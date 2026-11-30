@@ -15,6 +15,7 @@ mod follow_up;
 mod look;
 mod meeting;
 mod meeting_session;
+pub mod mcp;
 mod models;
 mod notify;
 mod permissions;
