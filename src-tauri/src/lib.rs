@@ -1170,6 +1170,11 @@ impl follow_up::App for Tauri {
     }
 }
 
+/// `s` cut to `max` characters, the last one an ellipsis, so a long meeting name doesn't widen the menu.
+fn short(s: &str, max: usize) -> String {
+    if s.chars().count() <= max { s.into() } else { s.chars().take(max - 1).collect::<String>().trim_end().to_owned() + "…" }
+}
+
 fn sync_recent(app: &AppHandle) {
     let (Some(r), Some(d)) = (app.try_state::<Recent>(), app.try_state::<Data>()) else { return };
     // Read first: the menu calls wait on the main thread, which mustn't wait on this lock.
@@ -1187,7 +1192,7 @@ fn sync_recent(app: &AppHandle) {
         items.push(tauri::menu::MenuItemKind::MenuItem(h));
     }
     for m in rows.iter().take(3) {
-        let label = format!("{}  ·  {}", m.title, meeting::when(m.started, now));
+        let label = format!("{}  ·  {}", short(&m.title, 28), meeting::when(m.started, now));
         if let Ok(i) = MenuItemBuilder::with_id(format!("recent-{}", m.id), label).build(app) {
             items.push(tauri::menu::MenuItemKind::MenuItem(i));
         }
@@ -1476,7 +1481,14 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::byte_range;
+    use super::{byte_range, short};
+
+    #[test]
+    fn long_meeting_names_are_cut_for_the_menu() {
+        assert_eq!(short("Backend coding round: restaurant reservations", 28), "Backend coding round: resta…");
+        assert_eq!(short("Standup", 28), "Standup");
+        assert_eq!(short("आज की मीटिंग का सारांश और अगले कदम", 10), "आज की मीट…"); // by code point: a vowel sign at the cut may go, never left dangling
+    }
 
     #[test]
     fn ranges_go_out_whole() {
