@@ -9,6 +9,7 @@
   import type { Snippet } from "svelte";
   import AgentsRead from "$lib/AgentsRead.svelte";
   import BrowserAddon from "$lib/BrowserAddon.svelte";
+  import MarkdownFolder from "$lib/MarkdownFolder.svelte";
   import Permissions, { type Perms } from "$lib/Permissions.svelte";
   import ShortcutButton from "$lib/ShortcutButton.svelte";
   import { PRESS, Recorder } from "$lib/recorder.svelte";
@@ -98,6 +99,7 @@
     </ul>
     <p class="err" role="status">{keepError}</p>
   </section>
+  <MarkdownFolder />
   <BrowserAddon bind:connected bind:code {loadError} />
   <AgentsRead />
   {@render models()}

@@ -492,10 +492,15 @@ impl World for Mac {
     }
     fn follow_up(&self, id: i64) {
         let app = self.0.clone();
-        std::thread::spawn(move || app.state::<crate::follow_up::FollowUp>().run(id));
+        // Written up (or again): its Markdown follows once the title, cleanup and Summary are in.
+        std::thread::spawn(move || {
+            app.state::<crate::follow_up::FollowUp>().run(id);
+            crate::markdown_sync(&app, id);
+        });
     }
     fn echo_checked(&self, id: i64) {
         let _ = self.0.emit("meeting-echo", id);
+        crate::markdown_sync(&self.0, id);
     }
     fn keys(&self) -> &dyn crate::ai::Keys {
         &*self.0.state::<crate::Data>().inner().keys

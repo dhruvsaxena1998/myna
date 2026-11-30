@@ -146,6 +146,9 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
 /// Brings meeting `id`'s file up to date, if Save as Markdown is on. The database is never locked during file work.
 /// A failure is kept for the meeting's page and tried again on the next change; it never fails the meeting.
 pub fn sync(db: &Mutex<Connection>, id: i64) -> Result<(), String> {
+    // One at a time: two changes in a row must not write the same file at once.
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let (rendered, before, dir) = {
         let db = db.lock().unwrap();
         let (on, dir) = get(&db)?;

@@ -18,6 +18,7 @@
 
 <script lang="ts">
   import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+  import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { tick, untrack } from "svelte";
   import type { Ai, Model } from "./AiProviders.svelte";
@@ -127,6 +128,15 @@
       if (v && sum) sum = { versions: [v, ...sum.versions.filter((x) => x.id !== v.id)], showing: v.id };
       load();
     });
+  });
+  // Save as Markdown: why this meeting's file wasn't saved, or was left alone because the user edited it.
+  let mdNote = $state<string | null>(null);
+  $effect(() => {
+    const id = page.id;
+    const read = () => invoke<string | null>("markdown_note", { id }).then((n) => (mdNote = n), () => (mdNote = null));
+    read();
+    const off = listen<number>("meeting-markdown", ({ payload }) => payload === id && read());
+    return () => void off.then((f) => f());
   });
   // A model set in Settings shows here on coming back.
   $effect(() => {
@@ -418,6 +428,7 @@
       <h1 id="mt">{page.title}</h1>
       <p class="meta">{date[1] ? `${date[1]} · ` : `${date[0]} · `}{meta(page)}</p>
       {#if page.note}<p class="note">{page.note}</p>{/if}
+      {#if mdNote}<p class="note">{mdNote}</p>{/if}
       {#if !writing(page)}
         <div class="player" role="group" aria-label="Meeting audio">
           <!-- svelte-ignore a11y_media_has_caption -->
