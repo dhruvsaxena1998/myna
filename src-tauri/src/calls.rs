@@ -64,6 +64,9 @@ const SNOOZE: i64 = 60_000;
 const ABSENT: i64 = 3_000;
 /// How long the countdown gives the user, or the app, to come back.
 const GRACE: i64 = 30_000;
+/// Playing sound counts as in the call only this long after the app last held the mic: muted, some apps let go of
+/// it, but Gather and browsers keep their sound open between calls, which would hold the recording open forever.
+const MUTED: i64 = 10 * 60_000;
 
 /// The offer: "Meeting detected" (or "Huddle detected"), what it is, and the app's name to tag the meeting with.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
@@ -92,10 +95,11 @@ struct Run {
     last: i64,
 }
 
-/// The call being recorded: its app, when it was last in the call, and the countdown's end if one is on.
+/// The call being recorded: its app, when it was last in the call and last on the mic, and the countdown's end if one is on.
 struct End {
     bundle: String,
     present: i64,
+    mic: i64,
     deadline: Option<i64>,
 }
 
@@ -120,7 +124,7 @@ impl Watcher {
         if self.last.is_some_and(|l| now - l > GAP) {
             self.runs.clear();
             if let Some(e) = &mut self.end {
-                e.present = now;
+                (e.present, e.mic) = (now, now);
             }
         }
         self.last = Some(now);
@@ -163,7 +167,7 @@ impl Watcher {
         });
         self.end = held.map(|bundle| {
             self.snoozed.insert(bundle.clone());
-            End { bundle, present: now, deadline: None }
+            End { bundle, present: now, mic: now, deadline: None }
         });
     }
 
@@ -178,14 +182,7 @@ impl Watcher {
         if !on || self.offered.is_some() {
             return;
         }
-        let mut ready: Vec<_> = self
-            .runs
-            .iter()
-            .filter(|(b, r)| r.last == now && !self.snoozed.contains(*b) && call_app(b).is_some_and(|(_, hold)| now - r.since >= hold))
-            .map(|(b, _)| b.clone())
-            .collect();
-        ready.sort();
-        if let Some(b) = ready.into_iter().next() {
+        if let Some(b) = self.ready(now) {
             let (label, _) = call_app(&b).unwrap();
             let name = self.names.get(&b).cloned().unwrap_or_default();
             let title = if b == SLACK { "Huddle detected" } else { "Meeting detected" };
@@ -194,7 +191,24 @@ impl Watcher {
         }
     }
 
+    /// The call app holding the mic now, long enough to count as a call (first by bundle), unless snoozed.
+    fn ready(&self, now: i64) -> Option<String> {
+        let mut ready: Vec<_> = self
+            .runs
+            .iter()
+            .filter(|(b, r)| r.last == now && !self.snoozed.contains(*b) && call_app(b).is_some_and(|(_, hold)| now - r.since >= hold))
+            .map(|(b, _)| b.clone())
+            .collect();
+        ready.sort();
+        ready.into_iter().next()
+    }
+
     fn end(&mut self, now: i64, apps: Option<&[App]>, stop: bool, out: &mut Vec<Do>) {
+        // Started before the call app took the mic: the first one to hold it as long as an offer needs is the call.
+        if self.end.is_none() && !self.kept && let Some(b) = self.ready(now) {
+            self.snoozed.insert(b.clone());
+            self.end = Some(End { bundle: b, present: now, mic: now, deadline: None });
+        }
         let Some(e) = &mut self.end else { return };
         if !stop || self.kept {
             if e.deadline.take().is_some() {
@@ -202,8 +216,12 @@ impl Watcher {
             }
             return;
         }
-        // In the call while it holds the mic or plays sound: apps that let go of the mic when muted still play.
-        let present = apps.is_none_or(|apps| apps.iter().any(|a| a.bundle == e.bundle && (a.input || a.output)));
+        let me = apps.map(|apps| apps.iter().find(|a| a.bundle == e.bundle));
+        if me.is_some_and(|a| a.is_some_and(|a| a.input)) {
+            e.mic = now;
+        }
+        // In the call while it holds the mic, or plays sound having held it lately (muted).
+        let present = me.is_none_or(|a| a.is_some_and(|a| a.input || (a.output && now - e.mic < MUTED)));
         if present {
             e.present = now;
             if e.deadline.take().is_some() {
@@ -400,6 +418,27 @@ mod tests {
     fn a_manual_recording_with_no_call_app_on_the_mic_has_no_end_watch() {
         let mut w = Watcher::default();
         assert!(run(&mut w, 0, 120_000, Some(&[]), true).is_empty());
+    }
+
+    #[test]
+    fn sound_without_the_mic_for_over_10_min_is_no_longer_in_the_call() {
+        // Gather and browsers keep their sound open after the call.
+        let mut w = in_a_call();
+        let d = run(&mut w, 500, 700_000, Some(&[app(CHROME, false, false), app(TEAMS, false, true)]), true);
+        assert_eq!(d, [(602_500, Do::Countdown(632_500)), (632_500, Do::Stop)]);
+    }
+
+    #[test]
+    fn a_recording_started_before_the_call_watches_the_app_that_then_holds_the_mic() {
+        let mut w = Watcher::default();
+        run(&mut w, 0, 10_000, Some(&[]), true);
+        assert!(run(&mut w, 10_500, 20_000, Some(&mic(TEAMS)), true).is_empty());
+        assert_eq!(run(&mut w, 20_500, 60_000, Some(&[]), true), [(23_000, Do::Countdown(53_000)), (53_000, Do::Stop)]);
+        // A browser voice note isn't a call: the recording keeps going.
+        let mut w = Watcher::default();
+        run(&mut w, 0, 5_000, Some(&[]), true);
+        run(&mut w, 5_500, 11_000, Some(&mic(CHROME)), true);
+        assert!(run(&mut w, 11_500, 120_000, Some(&[]), true).is_empty());
     }
 
     #[test]
