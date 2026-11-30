@@ -262,6 +262,7 @@ mod tests {
         (tmp, Mutex::new(db))
     }
 
+    #[allow(clippy::type_complexity)]
     fn script(turns: Vec<Result<Turn, String>>) -> (Arc<Mutex<Vec<Value>>>, Arc<Mutex<Vec<String>>>, impl Fn(i64) -> Result<Box<dyn Backend>, String>) {
         let (seen, streamed) = (Arc::new(Mutex::new(vec![])), Arc::new(Mutex::new(vec![])));
         let turns = Arc::new(Mutex::new(Some(turns)));

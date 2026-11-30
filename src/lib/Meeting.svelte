@@ -22,6 +22,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { tick, untrack } from "svelte";
   import type { Ai, Model } from "./AiProviders.svelte";
+  import AskPanel from "./AskPanel.svelte";
   import HostPill from "./HostPill.svelte";
   import type { Model as LocalModel, Task } from "./models";
   import { changes, clips, clock, dayHead, groups, hm, meta, writing, type CleanupRun, type Cost, type Page, type Progress, type SttPick, type SummaryRun, type Version } from "./meetings";
@@ -38,6 +39,7 @@
   let sum = $state<{ versions: Version[]; showing: number | null } | null>(null);
   let ai = $state<Ai | null>(null);
   let panel = $state(false);
+  let tab = $state<"transcript" | "ask">("transcript"); // which the side panel shows
   let orig = $state(false); // Show original: the transcript as Myna heard it, before cleanup
   let hit = $state<number | null>(null);
   let pop = $state<"" | "vers" | "regen" | "redo">("");
@@ -170,6 +172,9 @@
     }
   }
 
+  // Transcript and Ask in the bar: open the panel on that tab, or close it if it's already showing.
+  const open = (t: typeof tab) => (panel && tab === t ? (panel = false) : ((panel = true), (tab = t)));
+
   // A [hh:mm:ss] in the Summary: the transcript opens at the first line starting at or after it.
   async function jump(e: MouseEvent) {
     const ms = (e.target as Element).closest<HTMLElement>("[data-ms]")?.dataset.ms;
@@ -178,7 +183,7 @@
     const first = (g: (typeof rows)[number]) => all(g)[0];
     const row = rows.find((g) => all(g).at(-1)!.start_ms >= +ms) ?? rows.at(-1); // the row holding the first line at or after it
     if (!row) return;
-    (panel = true), (hit = first(row).id);
+    (panel = true), (tab = "transcript"), (hit = first(row).id);
     await tick();
     const el = document.getElementById(`seg-${hit}`);
     el?.scrollIntoView({ block: "center" });
@@ -325,6 +330,7 @@
 
 <svelte:window onpointerdown={outside} onkeydown={keys} />
 
+{#snippet answer(text: string)}<div class="sum ans" role="presentation" onclick={jump}>{@html render(text)}</div>{/snippet}
 {#snippet icon(d: string)}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">{@html d}</svg>{/snippet}
 {#snippet copyIcon(done: boolean)}{@render icon(done ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>')}{/snippet}
 
@@ -412,7 +418,10 @@
   <button class="btn plain" aria-label="Back to meetings" onclick={onback}>{@render icon('<path d="M15 5l-7 7 7 7"/>')}Meetings</button>
   <span class="grow"></span>
   {#if page.segments.length}
-    <button class="btn" aria-pressed={panel} onclick={() => (panel = !panel)}>{@render icon('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>')}Transcript</button>
+    {#if page.state === "done"}
+      <button class="btn" aria-pressed={panel && tab === "ask"} onclick={() => open("ask")}>{@render icon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}Ask</button>
+    {/if}
+    <button class="btn" aria-pressed={panel && tab === "transcript"} onclick={() => open("transcript")}>{@render icon('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>')}Transcript</button>
   {/if}
   {#if deleting}
     <span class="del-ask">Delete this meeting and its audio?</span>
@@ -526,16 +535,25 @@
     </article>
   </div>
   {#if panel}
-    <aside class="panel" aria-labelledby="tp-h" onpointerover={heard} onpointerleave={() => (tip = null)} onscroll={() => (tip = null)}>
+    <aside class="panel" aria-label={tab === "ask" ? "Ask" : "Transcript"} onpointerover={heard} onpointerleave={() => (tip = null)} onscroll={() => (tip = null)}>
       <div class="panel-head">
-        <h2 id="tp-h">Transcript</h2><span class="grow"></span>
-        <button class="btn icon plain" aria-label="Close transcript" onclick={() => (panel = false)}>{@render icon('<path d="M7 7l10 10M17 7L7 17"/>')}</button>
-        <div class="panel-acts">
+        {#if page.state === "done"}
+          <div class="tabs" role="tablist" aria-label="Side panel">
+            <button role="tab" class="tab" aria-selected={tab === "transcript"} onclick={() => (tab = "transcript")}>Transcript</button>
+            <button role="tab" class="tab" aria-selected={tab === "ask"} onclick={() => (tab = "ask")}>Ask</button>
+          </div>
+        {:else}<h2>Transcript</h2>{/if}
+        <span class="grow"></span>
+        <button class="btn icon plain" aria-label="Close the panel" onclick={() => (panel = false)}>{@render icon('<path d="M7 7l10 10M17 7L7 17"/>')}</button>
+        {#if tab === "transcript"}<div class="panel-acts">
           <button class="btn small" onclick={() => copy("panel")}>{@render copyIcon(copied === "panel")}{copied === "panel" ? "Copied" : "Copy"}</button>
           {#if cleaned}<button class="btn small" aria-pressed={orig} onclick={() => (orig = !orig)}>{orig ? "Show cleaned" : "Show original"}</button>{/if}
           <button class="btn small" aria-haspopup="dialog" disabled={writing(page)} onclick={openRedo}>Transcribe again</button>
-        </div>
+        </div>{/if}
       </div>
+      {#if tab === "ask"}
+        <AskPanel id={page.id} {answer} />
+      {:else}
       <div class="transcript">
         {#if cleanup?.state === "reading"}<p class="tmeta" role="status">Cleaning up the transcript: part {cleanup.n} of {cleanup.of}…</p>
         {:else if cleanup?.state === "failed"}<p class="tmeta fail" role="status">Couldn’t clean up the transcript: {cleanup.error}</p>{/if}
@@ -553,6 +571,7 @@
           {/if}
         {/each}
       </div>
+      {/if}
     </aside>
   {/if}
 </div>
@@ -578,6 +597,10 @@
   .panel { min-height: 0; overflow: hidden auto; scrollbar-width: thin; padding: 0 var(--sp-4) var(--sp-4); border-radius: var(--r-xl); background: var(--bg-inset); box-shadow: inset 0 0 0 .5px var(--line); user-select: text; }
   .panel-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); background: var(--bg-inset); }
   .panel-head h2 { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+  .tabs { display: flex; gap: 2px; padding: 2px; border-radius: var(--r-md); background: var(--bg-window); }
+  .tab { padding: 2px var(--sp-3); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: inherit; font-weight: var(--fw-semibold); }
+  .tab[aria-selected="true"] { background: var(--bg-raised, var(--bg-inset)); color: var(--text-1); box-shadow: 0 0 0 .5px var(--line); }
+  .ans { margin-top: 0; font-size: var(--fs-body); line-height: 1.5; }
   .panel-acts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--sp-2); } /* own row under the title, so the × stays put */
   article { max-width: var(--w-doc, 920px); margin: 0 auto; user-select: text; }
   h1 { margin: 0; font-size: var(--fs-title1); line-height: 1.2; font-weight: var(--fw-bold, 700); }
