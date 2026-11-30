@@ -67,6 +67,10 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE trace ADD COLUMN cleared INTEGER;",
     // `provider.position`: the order AI providers lists them in, and so every model picker; NULL (an older Myna's row) goes last.
     "ALTER TABLE provider ADD COLUMN position INTEGER;",
+    // `markdown`: Save each meeting as Markdown (`markdown.rs`): the file Myna last wrote for a meeting and the hash of what
+    // it wrote, so a file the user edited is left alone, and why the last write failed. `started` tells a meeting that
+    // reused a deleted one's id from it.
+    "CREATE TABLE markdown(meeting INTEGER PRIMARY KEY, started INTEGER NOT NULL, path TEXT, hash TEXT, error TEXT);",
 ];
 const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 
