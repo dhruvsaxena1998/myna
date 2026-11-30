@@ -14,8 +14,9 @@ const KINDS: [&str; 2] = ["openai", "openrouter"];
 const SLOTS: [&str; 2] = ["main", "fast"];
 /// Features with their own model, as a setting: (key, label, the slot it uses while the key is missing).
 /// Meeting speech-to-text's "slot" is "local": while its key is missing, the Local model transcribes.
-const OWN: [(&str, &str, &str); 5] = [
+const OWN: [(&str, &str, &str); 6] = [
     ("summary_model", "Summary model", "main"),
+    (crate::chat::MODEL, "Chat model", "main"),
     ("transcript_cleanup_model", "Cleanup model", "fast"),
     (DECIDE, "Decision model", "fast"),
     (crate::title::KEY, "Title model", "fast"),

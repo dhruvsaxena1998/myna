@@ -5,6 +5,7 @@ mod ai;
 mod ai_log;
 mod apple;
 mod calls;
+mod chat;
 mod cleanup;
 mod dictation;
 mod download;

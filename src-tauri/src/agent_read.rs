@@ -149,8 +149,51 @@ pub fn summary(db: &Connection, id: i64) -> Result<String, String> {
     let (all, showing) = crate::summary::versions(db, id)?;
     match all.into_iter().find(|v| Some(v.id) == showing) {
         Some(v) => Ok(format!("{}\nSummary ({}, {})\n\n{}", heading(db, &m)?, v.template, date_time(v.created), v.text)),
-        None => Ok(format!("Meeting #{id} has no summary yet.")),
+        None => Ok(format!("{}\nNo summary yet.", heading(db, &m)?)),
     }
+}
+
+/// Meeting `id`'s lines that match `query` (stemmed, every word, else any), each with the line before and after,
+/// best first, at most `limit` hits and `cap` characters; and when each hit was said, for Chat's citations.
+pub fn lookup(db: &Connection, id: i64, query: &str, speaker: Option<&str>, limit: usize, cap: usize) -> Result<(String, Vec<i64>), String> {
+    let lines: Vec<Line> = meeting::lines(db, id)?.into_iter().filter(|l| !l.hidden).collect();
+    let words: Vec<String> = query.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| format!("\"{w}\"")).collect();
+    if words.is_empty() {
+        return Err("Search for some words.".into());
+    }
+    let err = |e: rusqlite::Error| format!("Couldn't search the meeting: {e}");
+    let fts = Connection::open_in_memory().map_err(err)?;
+    fts.execute_batch("CREATE VIRTUAL TABLE l USING fts5(body, speaker UNINDEXED, tokenize = 'porter unicode61')").map_err(err)?;
+    for (i, l) in lines.iter().enumerate() {
+        fts.execute("INSERT INTO l(rowid, body, speaker) VALUES (?1, ?2, ?3)", (i as i64, l.clean.as_ref().unwrap_or(&l.text), &l.speaker)).map_err(err)?;
+    }
+    let hits = |q: &str| -> Result<Vec<usize>, String> {
+        fts.prepare("SELECT rowid FROM l WHERE l MATCH ?1 AND (?2 IS NULL OR lower(speaker) = lower(?2)) ORDER BY bm25(l) LIMIT ?3")
+            .and_then(|mut st| st.query_map((q, speaker, limit.max(1) as i64), |r| r.get::<_, i64>(0).map(|i| i as usize)).and_then(|r| r.collect()))
+            .map_err(err)
+    };
+    let mut found = hits(&words.join(" "))?;
+    if found.is_empty() && words.len() > 1 {
+        found = hits(&words.join(" OR "))?;
+    }
+    if found.is_empty() {
+        return Ok((format!("Nothing in this meeting matches \"{}\".", query.trim()), vec![]));
+    }
+    let (mut out, mut at) = (String::new(), vec![]);
+    for i in found {
+        let block: String = lines[i.saturating_sub(1)..(i + 2).min(lines.len())]
+            .iter()
+            .map(|l| format!("{} {}\n{}", l.speaker, hms(l.start_ms), l.clean.as_ref().unwrap_or(&l.text)))
+            .collect::<Vec<_>>()
+            .join("\n");
+        if !out.is_empty() && out.len() + block.len() > cap {
+            break;
+        }
+        out += &block;
+        out += "\n---\n";
+        at.push(lines[i].start_ms);
+    }
+    Ok((out.trim_end_matches("\n---\n").to_string(), at))
 }
 
 /// A full-text index (BM25, English stemming) of what the notes keep, built in memory by the reader and built again
@@ -324,9 +367,20 @@ mod tests {
     }
 
     #[test]
+    fn a_lookup_in_one_meeting_brings_neighbouring_lines_and_never_a_left_out_one() {
+        let (_t, db) = db();
+        let (text, at) = lookup(&db, 1, "reserve", None, 6, 8_000).unwrap();
+        assert_eq!(at, [2_472_000]);
+        assert!(text.starts_with("Me 00:00:04\nHi, thanks for having me.\nPriya 00:41:12\nhow would you handle two reservations"), "the line before comes too: {text}");
+        assert!(lookup(&db, 1, "secret password", None, 6, 8_000).unwrap().1.is_empty());
+        assert!(lookup(&db, 1, "reservations", Some("me"), 6, 8_000).unwrap().1.is_empty(), "only Priya said it");
+    }
+
+    #[test]
     fn a_summary_is_the_version_on_show() {
         let (_t, db) = db();
-        assert_eq!(summary(&db, 1).unwrap(), "Meeting #1 has no summary yet.");
+        let none = summary(&db, 1).unwrap();
+        assert!(none.starts_with("#1 · Backend coding round") && none.ends_with("\nNo summary yet."), "{none}");
         db.execute("INSERT INTO summary(meeting, template, prompt, provider, model, created, parts, cost, text, edited) VALUES (1, 'Recap', '', 'p', 'm', 1764505000000, 1, '\"unknown\"', '## Recap\n- Locks per table', 0)", []).unwrap();
         let s = summary(&db, 1).unwrap();
         assert!(s.starts_with("#1 · Backend coding round") && s.contains("Summary (Recap,") && s.ends_with("- Locks per table"), "{s}");
