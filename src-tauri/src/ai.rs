@@ -134,6 +134,24 @@ pub struct Check {
     limit: Option<f64>,
 }
 
+/// A function the model asked to run, with its arguments as the JSON text it wrote.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Call {
+    pub id: String,
+    pub name: String,
+    pub arguments: String,
+}
+
+/// One turn of a chat that may use tools: the text so far, and the calls the model wants answered before it goes on.
+#[derive(Debug)]
+pub struct Turn {
+    pub reply: Reply,
+    pub calls: Vec<Call>,
+}
+
+/// A provider (or a model on it) that can't take tools: Chat falls back to passages put in the prompt.
+pub const NO_TOOLS: &str = "This model can't use tools";
+
 pub trait Backend: Send {
     fn models(&self) -> Result<Vec<Model>, String>;
     /// USD used and limit of the key, for a service that reports them (OpenRouter); None for the rest.
@@ -145,6 +163,11 @@ pub trait Backend: Send {
         let r = self.chat(model, system, prompt, secs)?;
         on(&r.text);
         Ok(r)
+    }
+    /// One turn of a conversation with `tools` (OpenAI function definitions), `messages` in OpenAI's chat shape. Text
+    /// streams to `on`; tool calls come back for the caller to run and send again. `tools_off` asks for an answer now.
+    fn chat_turn(&self, _model: &str, _messages: &[Value], _tools: &[Value], _tools_off: bool, _secs: u64, _on: &mut dyn FnMut(&str)) -> Result<Turn, String> {
+        Err(NO_TOOLS.into())
     }
     /// Test's own check before the usual one: an Agent runs once, to see it's installed and signed in.
     fn check(&self) -> Result<(), String> {
@@ -324,20 +347,26 @@ impl OpenAi {
     /// `ask` as a stream (server-sent events), `on` getting the text so far as it grows. A server that ignores
     /// `stream` and answers whole is read as `ask` reads it.
     fn ask_stream(&self, model: &str, system: Option<&str>, prompt: &str, secs: u64, on: &mut dyn FnMut(&str)) -> Result<Reply, String> {
+        let body = json!({"model": model, "messages": messages(system, prompt), "stream": true, "stream_options": {"include_usage": true}});
+        self.stream(model, body, secs, on).map(|t| t.reply)
+    }
+
+    /// `body` sent as a stream (server-sent events), `on` getting the text so far as it grows, with any tool calls the
+    /// model made. A server that ignores `stream` and answers whole is read as `ask` reads it.
+    fn stream(&self, model: &str, body: Value, secs: u64, on: &mut dyn FnMut(&str)) -> Result<Turn, String> {
         let mut raw = String::new();
-        let r = self.ask_stream_into(model, system, prompt, secs, on, &mut raw);
+        let r = self.stream_into(model, body, secs, on, &mut raw);
         let raw = (!raw.is_empty()).then_some(raw).or_else(take_raw);
         match r {
-            Ok(r) => Ok(Reply { raw, ..r }),
+            Ok(t) => Ok(Turn { reply: Reply { raw, ..t.reply }, calls: t.calls }),
             Err(e) => with_raw(raw, Err(e)),
         }
     }
 
-    /// `ask_stream`, every line read kept in `raw`.
-    fn ask_stream_into(&self, model: &str, system: Option<&str>, prompt: &str, secs: u64, on: &mut dyn FnMut(&str), raw: &mut String) -> Result<Reply, String> {
+    /// `stream`, every line read kept in `raw`.
+    fn stream_into(&self, model: &str, body: Value, secs: u64, on: &mut dyn FnMut(&str), raw: &mut String) -> Result<Turn, String> {
         use std::io::BufRead;
         let unreachable = |e: String| format!("Couldn't reach {}: {e}", self.url);
-        let body = json!({"model": model, "messages": messages(system, prompt), "stream": true, "stream_options": {"include_usage": true}});
         let mut res = self.request("/chat/completions", Some((body.to_string().into_bytes(), "application/json".into())), secs)?;
         let status = res.status().as_u16();
         if status >= 400 {
@@ -346,6 +375,7 @@ impl OpenAi {
             return self.answer(status, &text).and_then(|_| Err(unreachable(format!("HTTP {status}"))));
         }
         let (mut text, mut usage, mut whole, mut streamed) = (String::new(), Value::Null, String::new(), false);
+        let mut calls: Vec<Call> = vec![]; // tool calls arrive in pieces, by index
         for line in std::io::BufReader::new(res.body_mut().as_reader()).lines() {
             let line = line.map_err(|e| unreachable(e.to_string()))?;
             raw.push_str(&line);
@@ -371,20 +401,41 @@ impl OpenAi {
                 text.push_str(d);
                 on(&text);
             }
+            for c in v["choices"][0]["delta"]["tool_calls"].as_array().into_iter().flatten() {
+                let i = c["index"].as_u64().unwrap_or(calls.len() as u64) as usize;
+                while calls.len() <= i {
+                    calls.push(Call { id: String::new(), name: String::new(), arguments: String::new() });
+                }
+                let call = &mut calls[i];
+                if let Some(id) = c["id"].as_str() {
+                    call.id = id.into();
+                }
+                call.name.push_str(c["function"]["name"].as_str().unwrap_or_default());
+                call.arguments.push_str(c["function"]["arguments"].as_str().unwrap_or_default());
+            }
             if v["usage"].is_object() {
                 usage = v["usage"].clone();
             }
         }
         if !streamed {
             let json = self.answer(status, &whole)?;
-            text = json["choices"][0]["message"]["content"].as_str().ok_or_else(|| format!("{} sent no reply", self.url))?.to_string();
+            let m = &json["choices"][0]["message"];
+            text = m["content"].as_str().unwrap_or_default().to_string();
+            calls = m["tool_calls"].as_array().into_iter().flatten().map(|c| Call {
+                id: c["id"].as_str().unwrap_or_default().into(),
+                name: c["function"]["name"].as_str().unwrap_or_default().into(),
+                arguments: c["function"]["arguments"].as_str().unwrap_or_default().into(),
+            }).collect();
             usage = json["usage"].clone();
-            on(&text);
+            if !text.is_empty() {
+                on(&text);
+            }
         }
-        if text.is_empty() {
+        calls.retain(|c| !c.name.is_empty());
+        if text.is_empty() && calls.is_empty() {
             return Err(format!("{} sent no reply", self.url));
         }
-        Ok(self.reply(model, text, &usage))
+        Ok(Turn { reply: self.reply(model, text, &usage), calls })
     }
 
     /// A reply's text with its tokens and cost, from the `usage` the service sent.
@@ -425,6 +476,19 @@ impl Backend for OpenAi {
 
     fn chat_stream(&self, model: &str, system: Option<&str>, prompt: &str, secs: u64, on: &mut dyn FnMut(&str)) -> Result<Reply, String> {
         self.ask_stream(model, system, prompt, secs, on)
+    }
+
+    fn chat_turn(&self, model: &str, messages: &[Value], tools: &[Value], tools_off: bool, secs: u64, on: &mut dyn FnMut(&str)) -> Result<Turn, String> {
+        let mut body = json!({"model": model, "messages": messages, "stream": true, "stream_options": {"include_usage": true}});
+        if !tools.is_empty() {
+            body["tools"] = json!(tools);
+            body["tool_choice"] = json!(if tools_off { "none" } else { "auto" });
+        }
+        self.stream(model, body, secs, on).map_err(|e| {
+            // A server that can't take tools says so in its own words: Chat falls back to passages.
+            let l = e.to_lowercase();
+            if !tools.is_empty() && (l.contains("tool") || l.contains("function")) && (l.contains("support") || l.contains("not") || l.contains("unknown") || l.contains("invalid")) { format!("{NO_TOOLS}: {e}") } else { e }
+        })
     }
 
     fn decision_models(&self) -> Result<Vec<Model>, String> {
@@ -1140,6 +1204,26 @@ pub(crate) mod tests {
 
     fn adapter(url: String, rich: bool) -> OpenAi {
         OpenAi { url, key: Some("k".into()), rich }
+    }
+
+    #[test]
+    fn a_turn_brings_back_tool_calls_streamed_in_pieces_and_a_refusal_of_tools_is_named() {
+        let sse = concat!(
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"search_transcript\",\"arguments\":\"{\\\"query\\\":\"}}]}}]}\n\n",
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"locks\\\"}\"}}]}}]}\n\n",
+            "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":3,\"cost\":0.002}}\n\ndata: [DONE]\n\n",
+        );
+        let (base, bodies) = server(move |_, _, _| (200, sse.into()));
+        let tools = [json!({"type": "function", "function": {"name": "search_transcript"}})];
+        let msgs = [json!({"role": "user", "content": "locks?"})];
+        let t = adapter(format!("{base}/v1"), false).chat_turn("m", &msgs, &tools, false, 10, &mut |_| {}).unwrap();
+        assert_eq!(t.calls, [Call { id: "c1".into(), name: "search_transcript".into(), arguments: "{\"query\":\"locks\"}".into() }]);
+        assert_eq!((t.reply.text.as_str(), t.reply.cost), ("", Cost::Usd { usd: 0.002 }));
+        let sent: Value = serde_json::from_slice(&bodies.lock().unwrap()[0]).unwrap();
+        assert_eq!((sent["tools"][0]["function"]["name"].as_str(), sent["tool_choice"].as_str()), (Some("search_transcript"), Some("auto")));
+        let (base, _) = server(|_, _, _| (400, json!({"error": {"message": "registry.ollama.ai/library/gemma does not support tools"}}).to_string()));
+        let e = adapter(format!("{base}/v1"), false).chat_turn("m", &msgs, &tools, false, 10, &mut |_| {}).unwrap_err();
+        assert!(e.starts_with(NO_TOOLS), "{e}");
     }
 
     #[test]
