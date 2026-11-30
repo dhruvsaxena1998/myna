@@ -64,7 +64,8 @@
     (audioErr = ""), (until = to ?? null);
     if (!src) {
       try {
-        src = convertFileSrc(await invoke<string>("meeting_audio", { id: page.id }));
+        await invoke("meeting_audio", { id: page.id });
+        src = convertFileSrc(String(page.id), "meeting");
       } catch (err) {
         return void (audioErr = String(err));
       }
@@ -517,10 +518,12 @@
     <aside class="panel" aria-labelledby="tp-h" onpointerover={heard} onpointerleave={() => (tip = null)} onscroll={() => (tip = null)}>
       <div class="panel-head">
         <h2 id="tp-h">Transcript</h2><span class="grow"></span>
-        {#if cleaned}<button class="btn" aria-pressed={orig} onclick={() => (orig = !orig)}>{orig ? "Show cleaned" : "Show original"}</button>{/if}
-        <button class="btn" aria-haspopup="dialog" disabled={writing(page)} onclick={openRedo}>Transcribe again</button>
-        <button class="btn" onclick={() => copy("panel")}>{@render copyIcon(copied === "panel")}{copied === "panel" ? "Copied" : "Copy"}</button>
         <button class="btn icon plain" aria-label="Close transcript" onclick={() => (panel = false)}>{@render icon('<path d="M7 7l10 10M17 7L7 17"/>')}</button>
+        <div class="panel-acts">
+          <button class="btn small" onclick={() => copy("panel")}>{@render copyIcon(copied === "panel")}{copied === "panel" ? "Copied" : "Copy"}</button>
+          {#if cleaned}<button class="btn small" aria-pressed={orig} onclick={() => (orig = !orig)}>{orig ? "Show cleaned" : "Show original"}</button>{/if}
+          <button class="btn small" aria-haspopup="dialog" disabled={writing(page)} onclick={openRedo}>Transcribe again</button>
+        </div>
       </div>
       <div class="transcript">
         {#if cleanup?.state === "reading"}<p class="tmeta" role="status">Cleaning up the transcript: part {cleanup.n} of {cleanup.of}…</p>
@@ -564,6 +567,7 @@
   .panel { min-height: 0; overflow: hidden auto; scrollbar-width: thin; padding: 0 var(--sp-4) var(--sp-4); border-radius: var(--r-xl); background: var(--bg-inset); box-shadow: inset 0 0 0 .5px var(--line); user-select: text; }
   .panel-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); background: var(--bg-inset); }
   .panel-head h2 { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+  .panel-acts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--sp-2); } /* own row under the title, so the × stays put */
   article { max-width: var(--w-doc, 920px); margin: 0 auto; user-select: text; }
   h1 { margin: 0; font-size: var(--fs-title1); line-height: 1.2; font-weight: var(--fw-bold, 700); }
   .meta { margin: var(--sp-1) 0 0; color: var(--text-3); font-variant-numeric: tabular-nums; }

@@ -711,14 +711,53 @@ fn meeting_again(s: tauri::State<Arc<MeetingSession>>, id: i64, stt: stt::Pick) 
     s.again(id, &stt)
 }
 
-/// Play on a meeting's page: the path of its mixed audio, which the page may now load and nothing else near it.
+/// Play on a meeting's page: mixes its audio, which the page then loads from `meeting://localhost/<id>`.
 #[tauri::command]
-async fn meeting_audio(app: AppHandle, s: tauri::State<'_, Arc<MeetingSession>>, id: i64) -> Result<String, String> {
+async fn meeting_audio(s: tauri::State<'_, Arc<MeetingSession>>, id: i64) -> Result<(), String> {
     let s = s.inner().clone();
     // An hour of audio takes a moment to mix the first time.
-    let path = tauri::async_runtime::spawn_blocking(move || s.audio(id)).await.map_err(|e| e.to_string())??;
-    app.asset_protocol_scope().allow_file(&path).map_err(|e| e.to_string())?;
-    Ok(path.to_string_lossy().into_owned())
+    tauri::async_runtime::spawn_blocking(move || s.audio(id)).await.map_err(|e| e.to_string())?.map(|_| ())
+}
+
+/// `meeting://localhost/<id>`: a meeting's mixed audio for Play. Tauri's asset protocol cuts every range to 1 MB, and
+/// WebKit gives up on a meeting past about 90 minutes, whose sample table it asks for in one bigger piece.
+fn meeting_audio_scheme(ctx: tauri::UriSchemeContext<'_, Wry>, req: tauri::http::Request<Vec<u8>>, res: tauri::UriSchemeResponder) {
+    use std::io::{Read, Seek, SeekFrom};
+    use tauri::http::{header::*, Response};
+    let s = ctx.app_handle().state::<Arc<MeetingSession>>().inner().clone();
+    let id = req.uri().path().trim_start_matches('/').parse::<i64>();
+    let range = req.headers().get(RANGE).and_then(|r| r.to_str().ok()).map(str::to_owned);
+    tauri::async_runtime::spawn_blocking(move || {
+        let reply = (|| -> Result<Response<Vec<u8>>, String> {
+            let path = s.audio(id.map_err(|_| "No such meeting.".to_string())?)?;
+            let mut f = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+            let len = f.metadata().map_err(|e| e.to_string())?.len();
+            let mime = if path.extension().is_some_and(|e| e == "m4a") { "audio/mp4" } else { "audio/wav" };
+            let r = Response::builder().header(CONTENT_TYPE, mime).header(ACCEPT_RANGES, "bytes");
+            let (r, start, end) = match range.as_deref().map(|h| byte_range(h, len)) {
+                None => (r.status(200), 0, len),
+                Some(Some((a, b))) => (r.status(206).header(CONTENT_RANGE, format!("bytes {a}-{b}/{len}")), a, b + 1),
+                Some(None) => return Ok(Response::builder().status(416).header(CONTENT_RANGE, format!("bytes */{len}")).body(vec![]).unwrap()),
+            };
+            let mut buf = Vec::with_capacity((end - start) as usize);
+            f.seek(SeekFrom::Start(start)).and_then(|_| f.take(end - start).read_to_end(&mut buf)).map_err(|e| e.to_string())?;
+            r.header(CONTENT_LENGTH, buf.len()).body(buf).map_err(|e| e.to_string())
+        })();
+        res.respond(reply.unwrap_or_else(|e| Response::builder().status(404).header(CONTENT_TYPE, "text/plain").body(e.into_bytes()).unwrap()));
+    });
+}
+
+/// The first range a `Range` header asks for, inclusive, sent whole: none when it can't be met.
+fn byte_range(h: &str, len: u64) -> Option<(u64, u64)> {
+    let (a, b) = h.strip_prefix("bytes=")?.split(',').next()?.trim().split_once('-')?;
+    let last = len.checked_sub(1)?;
+    let (start, end) = match (a.parse::<u64>(), b.parse::<u64>()) {
+        (Ok(s), Ok(e)) => (s, e.min(last)),
+        (Ok(s), Err(_)) if b.is_empty() => (s, last),
+        (Err(_), Ok(n)) if a.is_empty() && n > 0 => (len.saturating_sub(n), last),
+        _ => return None,
+    };
+    (start <= end).then_some((start, end))
 }
 
 /// Pause and Resume on the recording pill and the Meetings list's live card.
@@ -1244,6 +1283,7 @@ fn open_update(app: &AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![pill::pill_hit, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_local, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
+        .register_asynchronous_uri_scheme_protocol("meeting", meeting_audio_scheme)
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Updates::default())
         .setup(|app| {
@@ -1432,4 +1472,22 @@ pub fn run() {
                 open_main(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::byte_range;
+
+    #[test]
+    fn ranges_go_out_whole() {
+        assert_eq!(byte_range("bytes=588-1171835", 100_000_000), Some((588, 1171835))); // bigger than the asset protocol's 1 MB
+        assert_eq!(byte_range("bytes=0-", 10), Some((0, 9)));
+        assert_eq!(byte_range("bytes=5-99", 10), Some((5, 9)));
+        assert_eq!(byte_range("bytes=-3", 10), Some((7, 9)));
+        assert_eq!(byte_range("bytes=0-1, 4-5", 10), Some((0, 1)));
+        assert_eq!(byte_range("bytes=10-", 10), None);
+        assert_eq!(byte_range("bytes=-0", 10), None);
+        assert_eq!(byte_range("bytes=0-0", 0), None);
+        assert_eq!(byte_range("items=0-1", 10), None);
+    }
 }
