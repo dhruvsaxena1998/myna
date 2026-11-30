@@ -126,6 +126,10 @@
       : view.sub === "template" ? (summary?.templates.find((x) => x.id === view.arg)?.name ?? "") : view.sub ? (view.title ?? SUBS[view.sub]?.title ?? "") : PAGES.find((p) => p.id === view.page)!.title,
   );
   let scroller: HTMLElement;
+  // Where each page and drill-in was scrolled to, so coming back finds your place (this window only).
+  const scrolled = new Map<string, number>();
+  const key = (v: View) => `${v.page}:${v.sub}:${v.arg}`;
+  const leave = () => scroller && scrolled.set(key(view), scroller.scrollTop);
   // Listen, Understand and Write (not their drill-ins) are headed by the stage path instead of a title.
   const stage = $derived(!view.sub && (view.page === "listen" || view.page === "understand" || view.page === "write") ? view.page : null);
   const sttPick = $derived(stt?.models.find((m) => m.id === sttActive));
@@ -139,10 +143,11 @@
   async function show(v: View, push = true) {
     if (v.page === "experimental" && !look?.experimental) v = { page: "general", sub: null, arg: null };
     if (view.page === "ai" && v.page !== "ai") await leaveAi();
+    leave();
     if (push) hist = { list: [...hist.list.slice(0, hist.i + 1), v], i: hist.i + 1 };
     else hist = { ...hist, list: hist.list.with(hist.i, v) };
     await tick();
-    scroller?.scrollTo(0, 0);
+    scroller?.scrollTo(0, v.sub ? 0 : (scrolled.get(key(v)) ?? 0)); // a drill-in opens at the top
   }
   const go = (page: PageId) => (page === view.page && !view.sub ? undefined : show({ page, sub: null, arg: null }));
   /** Opens a drill-in under the current page. `title` overrides the drill-in's own, e.g. a style's name. */
@@ -151,9 +156,10 @@
     const j = hist.i + d;
     if (j < 0 || j >= hist.list.length) return;
     if (view.page === "ai" && hist.list[j].page !== "ai") await leaveAi();
+    leave();
     hist = { ...hist, i: j };
     await tick();
-    scroller?.scrollTo(0, 0);
+    scroller?.scrollTo(0, scrolled.get(key(view)) ?? 0);
   }
   const back = () => step(-1);
   // Where a drill-in sits: its page, then the drill-in above it, if any. Each one goes there.
