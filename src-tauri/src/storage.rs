@@ -71,9 +71,10 @@ const MIGRATIONS: &[&str] = &[
     // it wrote, so a file the user edited is left alone, and why the last write failed. `started` tells a meeting that
     // reused a deleted one's id from it.
     "CREATE TABLE markdown(meeting INTEGER PRIMARY KEY, started INTEGER NOT NULL, path TEXT, hash TEXT, error TEXT);",
-    // `chat`: Ask this meeting (`chat.rs`), one thread per meeting. `passages`: JSON `{at: [start ms…], fallback}`;
+    // `chat`: Ask this meeting (`chat.rs`), one thread per meeting. `started`: the meeting's, so a thread an older Myna
+    // left behind never shows on a meeting that reused its id. `passages`: JSON `{at: [start ms…], fallback}`;
     // `cost`: an `ai::Cost` as JSON, on answers.
-    "CREATE TABLE chat(id INTEGER PRIMARY KEY, meeting INTEGER NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, passages TEXT, model TEXT, cost TEXT, created INTEGER NOT NULL);",
+    "CREATE TABLE chat(id INTEGER PRIMARY KEY, meeting INTEGER NOT NULL, started INTEGER NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, passages TEXT, model TEXT, cost TEXT, created INTEGER NOT NULL);",
 ];
 const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 

@@ -42,9 +42,10 @@
     return () => void [offStream, offFocus].forEach((o) => o.then((f) => f()));
   });
 
+  // The side panel scrolls, not the thread: bring the newest message into view.
   async function bottom() {
     await tick();
-    list?.scrollTo({ top: list.scrollHeight });
+    list?.lastElementChild?.scrollIntoView({ block: "end" });
   }
 
   async function ask() {

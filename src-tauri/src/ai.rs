@@ -488,7 +488,8 @@ impl Backend for OpenAi {
         self.stream(model, body, secs, on).map_err(|e| {
             // A server that can't take tools says so in its own words: Chat falls back to passages.
             let l = e.to_lowercase();
-            if !tools.is_empty() && (l.contains("tool") || l.contains("function")) && (l.contains("support") || l.contains("not") || l.contains("unknown") || l.contains("invalid")) { format!("{NO_TOOLS}: {e}") } else { e }
+            // Only "doesn't support tools"-type answers: a fault in a tool's schema mustn't mark the model tool-less for good.
+            if !tools.is_empty() && l.contains("support") && (l.contains("tool") || l.contains("function")) { format!("{NO_TOOLS}: {e}") } else { e }
         })
     }
 
@@ -1225,6 +1226,9 @@ pub(crate) mod tests {
         let (base, _) = server(|_, _, _| (400, json!({"error": {"message": "registry.ollama.ai/library/gemma does not support tools"}}).to_string()));
         let e = adapter(format!("{base}/v1"), false).chat_turn("m", &msgs, &tools, false, 10, &mut |_| {}).unwrap_err();
         assert!(e.starts_with(NO_TOOLS), "{e}");
+        let (base, _) = server(|_, _, _| (400, json!({"error": {"message": "Invalid schema for function 'search_transcript'"}}).to_string()));
+        let e = adapter(format!("{base}/v1"), false).chat_turn("m", &msgs, &tools, false, 10, &mut |_| {}).unwrap_err();
+        assert!(!e.starts_with(NO_TOOLS), "a schema fault isn't a model without tools: {e}");
     }
 
     #[test]

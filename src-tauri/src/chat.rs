@@ -48,7 +48,8 @@ fn now() -> i64 {
 
 /// Meeting `meeting`'s thread, oldest first.
 pub fn thread(db: &Connection, meeting: i64) -> Result<Vec<Msg>, String> {
-    db.prepare("SELECT id, role, text, passages, model, cost, created FROM chat WHERE meeting = ?1 ORDER BY id")
+    // Only rows written for this meeting: an older Myna's delete leaves them, and SQLite may give a new meeting the id.
+    db.prepare("SELECT c.id, c.role, c.text, c.passages, c.model, c.cost, c.created FROM chat c JOIN meeting m ON m.id = c.meeting AND m.started = c.started WHERE c.meeting = ?1 ORDER BY c.id")
         .and_then(|mut q| {
             q.query_map([meeting], |r| {
                 let passages: Option<String> = r.get(3)?;
@@ -192,12 +193,13 @@ pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>
     let db = db.lock().unwrap();
     let err = |e: rusqlite::Error| format!("Couldn't keep the chat: {e}");
     let at = now();
-    db.execute("INSERT INTO chat(meeting, role, text, created) VALUES (?1, 'user', ?2, ?3)", (meeting, question, at)).map_err(err)?;
+    let started: i64 = db.query_row("SELECT started FROM meeting WHERE id = ?1", [meeting], |r| r.get(0)).map_err(err)?;
+    db.execute("INSERT INTO chat(meeting, started, role, text, created) VALUES (?1, ?2, 'user', ?3, ?4)", (meeting, started, question, at)).map_err(err)?;
     let kept = json!({"at": passages, "fallback": fallback}).to_string();
     let id = db
         .query_row(
-            "INSERT INTO chat(meeting, role, text, passages, model, cost, created) VALUES (?1, 'assistant', ?2, ?3, ?4, ?5, ?6) RETURNING id",
-            (meeting, &answer, &kept, &model, serde_json::to_string(&cost).unwrap_or_default(), at),
+            "INSERT INTO chat(meeting, started, role, text, passages, model, cost, created) VALUES (?1, ?2, 'assistant', ?3, ?4, ?5, ?6, ?7) RETURNING id",
+            (meeting, started, &answer, &kept, &model, serde_json::to_string(&cost).unwrap_or_default(), at),
             |r| r.get(0),
         )
         .map_err(err)?;
@@ -333,6 +335,13 @@ mod tests {
         let (_, _, open) = script(vec![Ok(Turn { reply: reply("Hi."), calls: vec![] })]);
         ask(&db, &open, 1, "hi?", &mut |_| {}).unwrap();
         clear(&db.lock().unwrap(), 1).unwrap();
+        assert!(thread(&db.lock().unwrap(), 1).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_thread_left_by_a_deleted_meeting_with_the_same_id_never_shows() {
+        let (_t, db) = setup();
+        db.lock().unwrap().execute("INSERT INTO chat(meeting, started, role, text, created) VALUES (1, 5, 'user', 'an old question', 1)", []).unwrap();
         assert!(thread(&db.lock().unwrap(), 1).unwrap().is_empty());
     }
 }
