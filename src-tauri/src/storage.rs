@@ -75,6 +75,10 @@ pub fn open(dir: &Path) -> Result<Connection, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
     let db = dir.join("myna.sqlite");
     let conn = Connection::open(&db).map_err(|e| format!("Couldn't open {}: {e}", db.display()))?;
+    // WAL: `myna mcp` reads from another process while a recording writes, and a reader never blocks the writer.
+    // Kept in the file; an older Myna opens it as it is.
+    conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| format!("Couldn't open {}: {e}", db.display()))?;
+    conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(())).map_err(|e| format!("Couldn't open {}: {e}", db.display()))?;
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(|e| format!("Couldn't read {}: {e}", db.display()))?;
@@ -227,6 +231,24 @@ mod tests {
                 assert!(!def.contains("NOT NULL") || def.contains("DEFAULT"), "migration {} adds a NOT NULL column with no DEFAULT: an older Myna's inserts would fail", i + 1);
             }
         }
+    }
+
+    #[test]
+    fn another_process_reads_while_the_app_writes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = open(tmp.path()).unwrap();
+        app.execute_batch("CREATE TABLE t(x); INSERT INTO t VALUES (1);").unwrap();
+        let reader = Connection::open_with_flags(tmp.path().join("myna.sqlite"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        reader.execute_batch("BEGIN").unwrap();
+        let n: i64 = reader.query_row("SELECT count(*) FROM t", [], |r| r.get(0)).unwrap();
+        app.execute("INSERT INTO t VALUES (2)", []).unwrap(); // a reader mid-read doesn't block this
+        assert_eq!(n, 1);
+        reader.execute_batch("COMMIT").unwrap();
+        assert_eq!(reader.query_row("SELECT count(*) FROM t", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+        // With the app closed, the reader still opens.
+        drop((app, reader));
+        let reader = Connection::open_with_flags(tmp.path().join("myna.sqlite"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        assert_eq!(reader.query_row("SELECT count(*) FROM t", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
     }
 
     #[test]
