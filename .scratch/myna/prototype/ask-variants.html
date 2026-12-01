@@ -1,0 +1,261 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question (ask-meeting #05): what should Ask look like as a chat? Three structurally different
+     variants on a mock of the meeting's page, switchable via ?variant=. Nothing is real: answers are canned.
+     Open in a browser. ←/→ or the bar: variant. T: theme. E: empty thread / filled. Type a question and press Enter. Click a [time]. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Ask as a chat</title>
+<style>
+:root{--font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;--font-mono:ui-monospace,"SF Mono",Menlo,monospace;--fs-caption:11px;--fs-footnote:12px;--lh-footnote:16px;--fs-body:13px;--lh-body:18px;--fs-reading:15px;--fs-title3:15px;--fs-title2:18px;--fs-title1:26px;--r-sm:8px;--r-md:10px;--r-lg:14px;--r-xl:18px;--r-full:999px;
+ --bg-content:#F7F7F9;--bg-inset:#EFEFF2;--bg-raised:#FFF;--fill-field:rgba(0,0,0,.045);--fill-control:rgba(255,255,255,.92);--line:rgba(0,0,0,.07);--line-strong:rgba(0,0,0,.16);--text:#1D1D1F;--text-2:#4A4A50;--text-3:#66666C;--accent:#0A64D8;--accent-soft:rgba(10,100,216,.10);--page:#E4E4E8;--caution-text:#8A5300;--caution-soft:rgba(199,119,0,.12)}
+:root[data-theme="dark"]{--bg-content:#1E1E21;--bg-inset:#2A2A2D;--bg-raised:#323236;--fill-field:rgba(255,255,255,.07);--fill-control:rgba(255,255,255,.1);--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.16);--text:#F5F5F7;--text-2:#C7C7CC;--text-3:#98989F;--accent:#3D8BFF;--accent-soft:rgba(61,139,255,.16);--page:#111113;--caution-text:#FFD60A;--caution-soft:rgba(255,214,10,.12)}
+*{box-sizing:border-box} button,textarea,input{font:inherit;color:inherit}
+body{font:var(--fs-body)/var(--lh-body) var(--font);color:var(--text);background:var(--page);margin:0;padding:18px 18px 90px;-webkit-font-smoothing:antialiased}
+.win{border-radius:16px;overflow:hidden;background:var(--bg-content);box-shadow:0 0 0 .5px var(--line-strong);max-width:1180px;height:calc(100vh - 110px);min-height:560px;margin:0 auto;display:flex;flex-direction:column}
+.toolbar{height:52px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:.5px solid var(--line)}
+.grow{flex:1}
+.btn{height:28px;border:0;border-radius:var(--r-sm);padding:0 10px;background:var(--fill-control);box-shadow:inset 0 0 0 .5px var(--line-strong);display:inline-flex;align-items:center;gap:6px;cursor:default;white-space:nowrap}
+.btn.plain{background:none;box-shadow:none;color:var(--text-2)} .btn.small{height:24px;font-size:var(--fs-footnote);padding:0 8px}
+.btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 .5px var(--accent)}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:none} .btn:disabled{opacity:.4}
+.ic{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.body{flex:1;min-height:0;display:flex;gap:14px;padding:14px}
+.doc{flex:1;min-width:0;overflow:auto;padding:6px 18px}
+.doc h1{font-size:var(--fs-title1);line-height:1.2;margin:0}
+.meta{color:var(--text-3);font-size:var(--fs-footnote)}
+.sum h3{font-size:var(--fs-title3);margin:16px 0 4px} .sum ul{margin:0;padding-left:18px} .sum li{margin:3px 0}
+.sum{font-size:var(--fs-reading);line-height:24px}
+.ts{font:var(--fs-footnote) var(--font-mono);color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:1px 5px;cursor:pointer;white-space:nowrap}
+.ts:hover{background:var(--accent);color:#fff}
+.pill{font-size:var(--fs-caption);border-radius:var(--r-full);padding:0 8px;height:20px;display:inline-flex;align-items:center;gap:4px;background:var(--caution-soft);color:var(--caution-text);font-weight:500;white-space:nowrap}
+.side{width:400px;flex:none;border-radius:var(--r-xl);background:var(--bg-inset);box-shadow:inset 0 0 0 .5px var(--line);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tabs{display:flex;gap:2px;padding:2px;border-radius:var(--r-md);background:var(--bg-content)}
+.tab{border:0;background:none;border-radius:var(--r-sm);padding:2px 12px;font-weight:600;color:var(--text-2);cursor:default}
+.tab[aria-selected="true"]{background:var(--bg-raised);color:var(--text);box-shadow:0 0 0 .5px var(--line)}
+.side-head{display:flex;align-items:center;gap:8px;padding:10px 12px;flex:none}
+.tr{overflow:auto;padding:0 14px 14px}
+.seg{padding:6px 8px;border-radius:var(--r-sm)} .seg b{font-weight:600} .seg .t{color:var(--text-3);font:var(--fs-caption) var(--font-mono);margin-left:6px}
+.seg.hit{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
+.md p{margin:0 0 8px} .md p:last-child{margin:0} .md ul{margin:0 0 8px;padding-left:18px}
+.dots i{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-right:3px;animation:blink 1s infinite} .dots i:nth-child(2){animation-delay:.15s} .dots i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,60%,100%{opacity:.25}30%{opacity:1}}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+textarea{resize:none;border:0;outline:0;background:none;width:100%;line-height:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:0;border-radius:var(--r-full);height:28px;padding:0 12px;background:var(--fill-control);box-shadow:inset 0 0 0 .5px var(--line-strong);cursor:default;font-size:var(--fs-footnote)}
+.chip:hover{box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+.send{width:28px;height:28px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none;cursor:default} .send:disabled{background:var(--fill-field);color:var(--text-3)}
+
+/* ── A: a chat in the side panel ─────────────────────────────── */
+.a-thread{flex:1;overflow:auto;padding:4px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.a-q{align-self:flex-end;max-width:82%;background:var(--accent);color:#fff;border-radius:16px 16px 4px 16px;padding:7px 12px}
+.a-a{align-self:flex-start;max-width:92%}
+.new{animation:in .2s}
+.a-a .bub{background:var(--bg-raised);border-radius:4px 16px 16px 16px;padding:9px 12px;box-shadow:0 0 0 .5px var(--line)}
+.a-steps{display:grid;gap:2px;margin:0 0 6px 2px;font-size:var(--fs-footnote);color:var(--text-3)}
+.a-steps span{display:flex;align-items:center;gap:6px}
+.a-foot{display:flex;align-items:center;gap:8px;margin:4px 2px 0;font-size:var(--fs-caption);color:var(--text-3);opacity:0;transition:opacity .15s}
+.a-a:hover .a-foot,.a-a:last-child .a-foot{opacity:1}
+.a-foot button{border:0;background:none;color:var(--text-2);padding:0;cursor:default;text-decoration:underline}
+.a-compose{margin:0 10px 10px;background:var(--bg-raised);border-radius:var(--r-lg);box-shadow:0 0 0 .5px var(--line-strong);padding:8px 8px 6px 12px;flex:none}
+.a-compose:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.a-row{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:var(--fs-caption);color:var(--text-3)}
+.a-empty{flex:1;display:grid;align-content:center;justify-items:center;gap:10px;text-align:center;padding:20px;color:var(--text-3)}
+.a-empty b{color:var(--text);font-size:var(--fs-title3)}
+
+/* ── B: Ask takes the page ───────────────────────────────────── */
+.b-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.b-thread{flex:1;overflow:auto;padding:10px 0 20px}
+.b-col{max-width:660px;margin:0 auto;padding:0 20px}
+.b-turn{padding:14px 0;border-bottom:.5px solid var(--line)}
+.b-turn h2{font-size:var(--fs-title2);line-height:24px;margin:0 0 8px;font-weight:600}
+.b-turn .md{font-size:var(--fs-reading);line-height:24px}
+.b-src{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.b-src button{border:0;text-align:left;background:var(--bg-inset);border-radius:var(--r-md);box-shadow:inset 0 0 0 .5px var(--line);padding:6px 10px;max-width:210px;cursor:default;font-size:var(--fs-footnote)}
+.b-src button:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+.b-src b{display:block;font:600 var(--fs-caption) var(--font-mono);color:var(--accent)} .b-src span{display:block;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-foot{margin-top:8px;font-size:var(--fs-caption);color:var(--text-3);display:flex;gap:10px;align-items:center}
+.b-compose{max-width:660px;width:calc(100% - 40px);margin:0 auto 6px;background:var(--bg-raised);border-radius:22px;box-shadow:0 0 0 .5px var(--line-strong),0 6px 20px rgba(0,0,0,.12);padding:10px 10px 10px 16px;display:flex;align-items:flex-end;gap:8px;flex:none}
+.b-compose:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.b-under{max-width:660px;margin:0 auto;font-size:var(--fs-caption);color:var(--text-3);display:flex;gap:8px;align-items:center;padding:0 24px 4px}
+.b-hero{max-width:660px;margin:8vh auto 0;padding:0 20px;display:grid;gap:14px}
+.b-hero h2{font-size:var(--fs-title1);margin:0;line-height:1.2}
+.b-status{color:var(--text-3);font-size:var(--fs-footnote);display:flex;align-items:center;gap:8px;margin-bottom:8px}
+
+/* ── C: an ask bar under the notes ───────────────────────────── */
+.c-wrap{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.c-dock{flex:none;padding:0 18px 4px;position:relative}
+.c-bar{display:flex;align-items:center;gap:8px;background:var(--bg-raised);border-radius:var(--r-lg);box-shadow:0 0 0 .5px var(--line-strong),0 4px 16px rgba(0,0,0,.12);padding:8px 8px 8px 12px}
+.c-bar:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.c-sheet{position:absolute;left:18px;right:18px;bottom:calc(100% + 8px);max-height:62vh;overflow:auto;background:var(--bg-raised);border-radius:var(--r-xl);box-shadow:0 0 0 .5px var(--line-strong),0 20px 50px rgba(0,0,0,.35);padding:6px}
+.c-card{border-radius:var(--r-lg);padding:10px 12px}
+.c-card+.c-card{border-top:.5px solid var(--line)}
+.c-card.old{cursor:default} .c-card.old:hover{background:var(--fill-field)}
+.c-q{display:flex;gap:8px;align-items:baseline;font-weight:600} .c-q .when{margin-left:auto;font-weight:400;color:var(--text-3);font-size:var(--fs-caption)}
+.c-card.old .md,.c-card.old .c-foot{display:none}
+.c-card.old .c-peek{color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-footnote)}
+.c-card:not(.old) .c-peek{display:none}
+.c-card .md{margin-top:6px;font-size:var(--fs-reading);line-height:23px}
+.c-foot{margin-top:8px;display:flex;gap:10px;font-size:var(--fs-caption);color:var(--text-3);align-items:center}
+.c-head{display:flex;align-items:center;gap:8px;padding:4px 8px 6px;color:var(--text-3);font-size:var(--fs-footnote)}
+
+.say{max-width:1180px;margin:0 auto 10px;color:var(--text-2);font-size:var(--fs-footnote)} .say b{color:var(--text)}
+.protobar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#000;color:#fff;border-radius:999px;padding:5px;box-shadow:0 8px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.25);font:600 12px var(--font);z-index:99}
+.protobar button{width:28px;height:28px;border-radius:50%;border:0;background:#2a2a2a;color:#fff;cursor:pointer}
+.protobar span{padding:0 10px;min-width:230px;text-align:center}
+</style>
+</head>
+<body>
+<p class="say" id="say"></p>
+<div class="win">
+  <div class="toolbar" id="toolbar"></div>
+  <div class="body" id="body"></div>
+</div>
+<div class="protobar"><button id="prev" aria-label="Previous variant">←</button><span id="vlabel"></span><button id="next" aria-label="Next variant">→</button></div>
+
+<script>
+const V = {
+  A: ["A · Chat in the side panel", "Stays where Ask is today, but as a real chat: bubbles on both sides, the box pinned at the bottom, each lookup shown as it happens, and the details tucked under each answer. The notes stay in view on the left."],
+  B: ["B · Ask takes the page", "Ask becomes a mode of the page, not a tab: a wide reading column where each question is a heading and its answer reads like the Summary, with the lines it used as cards. The transcript opens beside it when you click a time."],
+  C: ["C · Ask bar under the notes", "No panel at all: one bar always at the bottom of the meeting. The answer rises over the notes as a sheet, with earlier questions folded into one line each. Closest to Spotlight; lightest on the page."],
+};
+const keys = Object.keys(V);
+let v = (new URLSearchParams(location.search).get("variant") || "A").toUpperCase(); if (!V[v]) v = "A";
+const $ = (id) => document.getElementById(id);
+const I = (d) => `<svg class="ic" viewBox="0 0 24 24">${d}</svg>`;
+const ICON = { back: '<path d="M15 5l-7 7 7 7"/>', ask: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>', tr: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', up: '<path d="M12 19V6M6 12l6-6 6 6"/>', x: '<path d="M7 7l10 10M17 7L7 17"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>' };
+
+const LINES = [
+  ["Me", "00:00:04", "Hi, thanks for having me."],
+  ["Priya", "00:12:30", "Let's start with the data model. What tables do you need for a reservation?"],
+  ["Me", "00:13:05", "A restaurant, its tables with a seat count, and reservations with a start and an end time."],
+  ["Priya", "00:41:12", "So how would you handle two reservations for the same table at overlapping times?"],
+  ["Me", "00:41:40", "I'd lock the table row in a transaction and check for an overlap before inserting."],
+  ["Priya", "00:43:02", "And if two requests come in at the very same moment?"],
+  ["Me", "00:43:20", "An exclusion constraint on the table and time range, so the database itself refuses the second one."],
+  ["Priya", "01:31:47", "Great. We'll send a take-home on Friday; you'd have a week for it."],
+  ["Me", "01:32:10", "Sounds good. I'll send over the repo link from today as well."],
+];
+const SUGGEST = ["What did I promise to follow up on?", "How did I answer the overlap question?", "What happens next?"];
+const CANNED = [
+  { match: /follow|promise|next|friday/i, steps: ["Searched “follow up”", "Read 01:31:00 to 01:33:00"],
+    text: "<p>Two things were agreed at the end:</p><ul><li>Priya will <b>send a take-home on Friday</b>, with a week to finish it [01:31:47].</li><li>You said you'd <b>send the repo link</b> from today's session [01:32:10].</li></ul>", src: [7, 8] },
+  { match: /./, steps: ["Searched “overlapping reservations”", "Searched “same moment”"],
+    text: "<p>Priya asked how you'd handle two reservations for the same table at overlapping times [00:41:12].</p><p>You gave two layers: <b>lock the table row</b> in a transaction and check for an overlap before inserting [00:41:40], and an <b>exclusion constraint</b> on table and time range so the database refuses the second request when two arrive together [00:43:20].</p>", src: [3, 4, 6] },
+];
+const first = () => [{ q: "What tables did I say I'd need?", steps: ["Searched “tables”"], text: "<p>A restaurant, its <b>tables</b> with a seat count, and <b>reservations</b> with a start and an end time [00:13:05].</p>", src: [2], done: true, seen: true, when: "16:52" }];
+const S = { thread: first(), hit: null, draft: "", busy: false, tr: false, mode: "notes", sheet: false, open: 0 };
+
+const md = (t) => t.replace(/\[(\d\d:\d\d:\d\d)\]/g, '<span class="ts" data-ts="$1">$1</span>');
+const pill = `<span class="pill">Sends text off your Mac</span>`;
+const model = `Opus 5.5 · Claude Code`;
+const foot = (t) => `Looked up ${t.src.length} passage${t.src.length === 1 ? "" : "s"} · ${model} · $0.004`;
+const summary = `<h1>Backend coding round: restaurant reservations</h1><p class="meta">Today 16:01 · 1 h 44 min · Google Chrome · Me, Priya</p>
+<div class="sum"><h3>Recap</h3><ul><li>Designed the data model: restaurants, tables with seat counts, reservations with start and end ${md("[00:13:05]")}.</li><li>Overlapping reservations: a row lock plus an exclusion constraint ${md("[00:41:40]")}.</li></ul>
+<h3>Next steps</h3><ul><li>Take-home arrives Friday, one week to do it ${md("[01:31:47]")}.</li><li>Send the repo link from today.</li></ul>
+<h3>Decisions</h3><ul><li>Postgres, with the constraint in the database and not only in code.</li><li>Times stored in UTC; the restaurant's time zone kept on the restaurant.</li></ul></div>`;
+const transcript = () => `<div class="tr">${LINES.map((l, i) => `<div class="seg ${S.hit === i ? "hit" : ""}" id="seg-${i}"><b>${l[0]}</b><span class="t">${l[1]}</span><div>${l[2]}</div></div>`).join("")}</div>`;
+const steps = (t) => t.steps.slice(0, t.shown ?? t.steps.length).map((s, i) => `<span>${I(t.done || i < (t.shown ?? 9) - 1 || t.text ? ICON.ok : ICON.find)}${s}</span>`).join("");
+
+function toolbar() {
+  const b = (id, on, icon, label) => `<button class="btn" id="${id}" aria-pressed="${on}">${I(icon)}${label}</button>`;
+  $("toolbar").innerHTML = `<button class="btn plain">${I(ICON.back)}Meetings</button><span class="grow"></span>` + (
+    v === "A" ? b("t-ask", S.side === "ask", ICON.ask, "Ask") + b("t-tr", S.side === "tr", ICON.tr, "Transcript")
+    : v === "B" ? `<div class="tabs"><button class="tab" id="m-notes" aria-selected="${S.mode === "notes"}">Notes</button><button class="tab" id="m-ask" aria-selected="${S.mode === "ask"}">Ask</button></div><span class="grow"></span>` + b("t-tr", S.tr, ICON.tr, "Transcript")
+    : b("t-tr", S.tr, ICON.tr, "Transcript"));
+}
+
+// ── A ──
+function A() {
+  S.side ??= "ask";
+  const empty = !S.thread.length;
+  const ask = `<div class="a-thread" id="scroll">${empty ? `<div class="a-empty"><b>Ask about this meeting</b><span>Answers come from the transcript and cite the moment.</span><div class="chips" style="justify-content:center">${SUGGEST.map((s) => `<button class="chip" data-suggest>${s}</button>`).join("")}</div></div>` :
+    S.thread.map((t) => `<div class="a-q ${t.seen ? "" : "new"}">${t.q}</div><div class="a-a ${t.seen ? "" : "new"}"><div class="a-steps">${steps(t)}</div>${t.text ? `<div class="bub md">${md(t.text)}</div>` : `<div class="bub"><span class="dots"><i></i><i></i><i></i></span></div>`}${t.done ? `<div class="a-foot"><span>${foot(t)}</span><button>Copy</button></div>` : ""}</div>`).join("")}</div>
+    <div class="a-compose"><textarea id="box" rows="1" placeholder="Ask about this meeting"></textarea><div class="a-row">${pill}<span class="grow"></span>${S.thread.length ? `<button class="btn plain small" id="clear">Clear</button>` : ""}<button class="send" id="send" aria-label="Ask" disabled>${I(ICON.up)}</button></div></div>`;
+  return `<div class="doc">${summary}</div>${S.side ? `<aside class="side"><div class="side-head"><div class="tabs"><button class="tab" id="s-tr" aria-selected="${S.side === "tr"}">Transcript</button><button class="tab" id="s-ask" aria-selected="${S.side === "ask"}">Ask</button></div><span class="grow"></span><button class="btn plain small" id="s-x" aria-label="Close">${I(ICON.x)}</button></div>${S.side === "ask" ? ask : transcript()}</aside>` : ""}`;
+}
+// ── B ──
+function B() {
+  const side = S.tr ? `<aside class="side" style="width:340px"><div class="side-head"><b>Transcript</b><span class="grow"></span><button class="btn plain small" id="s-x" aria-label="Close">${I(ICON.x)}</button></div>${transcript()}</aside>` : "";
+  if (S.mode === "notes") return `<div class="doc">${summary}</div>${side}`;
+  const compose = `<div class="b-compose"><textarea id="box" rows="1" placeholder="Ask a follow-up"></textarea><button class="send" id="send" aria-label="Ask" disabled>${I(ICON.up)}</button></div><div class="b-under">${pill}<span>${model}</span><span class="grow"></span>${S.thread.length ? `<button class="btn plain small" id="clear">Clear</button>` : ""}</div>`;
+  const body = !S.thread.length ? `<div class="b-hero"><p class="meta">Backend coding round: restaurant reservations</p><h2>What do you want to know about this meeting?</h2><div class="chips">${SUGGEST.map((s) => `<button class="chip" data-suggest>${s}</button>`).join("")}</div></div>` :
+    `<div class="b-col">${S.thread.map((t) => `<div class="b-turn ${t.seen ? "" : "new"}"><h2>${t.q}</h2>${t.done ? "" : `<div class="b-status"><span class="dots"><i></i><i></i><i></i></span>${t.steps[(t.shown ?? 1) - 1] ?? "Thinking"}</div>`}${t.text ? `<div class="md">${md(t.text)}</div>` : ""}
+      ${t.done ? `<div class="b-src">${t.src.map((i) => `<button data-ts="${LINES[i][1]}"><b>${LINES[i][1]} · ${LINES[i][0]}</b><span>${LINES[i][2]}</span></button>`).join("")}</div><div class="b-foot"><span>${model} · $0.004</span><button class="btn plain small">Copy</button></div>` : ""}</div>`).join("")}</div>`;
+  return `<div class="b-main"><div class="b-thread" id="scroll">${body}</div>${compose}</div>${side}`;
+}
+// ── C ──
+function C() {
+  const n = S.thread.length, open = Math.min(S.open, n - 1);
+  const sheet = S.sheet && n ? `<div class="c-sheet" id="scroll"><div class="c-head"><span>${n} question${n === 1 ? "" : "s"} about this meeting</span><span class="grow"></span><button class="btn plain small" id="clear">Clear</button><button class="btn plain small" id="c-x" aria-label="Close">${I(ICON.x)}</button></div>
+    ${S.thread.map((t, i) => `<div class="c-card ${i === open ? "" : "old"}" data-open="${i}"><div class="c-q">${I(ICON.ask)}<span>${t.q}</span><span class="when">${t.when ?? "now"}</span></div><div class="c-peek">${t.text.replace(/<[^>]+>/g, " ")}</div>
+      ${t.text ? `<div class="md">${md(t.text)}</div>` : `<div class="b-status" style="margin:8px 0 0"><span class="dots"><i></i><i></i><i></i></span>${t.steps[(t.shown ?? 1) - 1] ?? "Thinking"}</div>`}${t.done ? `<div class="c-foot"><span>${foot(t)}</span><button class="btn plain small">Copy</button></div>` : ""}</div>`).join("")}</div>` : "";
+  const side = S.tr ? `<aside class="side" style="width:340px"><div class="side-head"><b>Transcript</b><span class="grow"></span><button class="btn plain small" id="s-x" aria-label="Close">${I(ICON.x)}</button></div>${transcript()}</aside>` : "";
+  return `<div class="c-wrap"><div class="doc">${summary}</div><div class="c-dock">${sheet}<div class="c-bar">${I(ICON.ask)}<textarea id="box" rows="1" placeholder="Ask about this meeting"></textarea>${n && !S.sheet ? `<button class="btn small" id="c-open">${n} answer${n === 1 ? "" : "s"}</button>` : ""}${pill}<button class="send" id="send" aria-label="Ask" disabled>${I(ICON.up)}</button></div></div></div>${side}`;
+}
+
+function render(keep) {
+  const had = document.activeElement?.id === "box";
+  toolbar();
+  $("body").innerHTML = { A, B, C }[v]();
+  $("say").innerHTML = `<b>${V[v][0]}.</b> ${V[v][1]} <span style="opacity:.7">Keys: ←/→ variant, T theme, E empty or filled thread.</span>`;
+  $("vlabel").textContent = V[v][0];
+  history.replaceState(null, "", "?variant=" + v);
+  const box = $("box");
+  if (box) { box.value = S.draft; grow(box); $("send").disabled = !S.draft.trim() || S.busy; if (had || keep) box.focus(); }
+  const sc = $("scroll"); if (sc && !S.jumping) sc.scrollTop = sc.scrollHeight;
+  if (S.hit != null) $("seg-" + S.hit)?.scrollIntoView({ block: "center" });
+  S.jumping = false;
+  S.thread.forEach((t) => (t.seen = true));
+}
+const grow = (b) => { b.style.height = "auto"; b.style.height = Math.min(b.scrollHeight, 120) + "px"; };
+
+function ask(q) {
+  q = q.trim(); if (!q || S.busy) return;
+  const c = CANNED.find((c) => c.match.test(q));
+  const t = { q, steps: c.steps, shown: 0, text: "", src: c.src, done: false };
+  S.thread.push(t); S.draft = ""; S.busy = true; S.sheet = true; S.open = S.thread.length - 1;
+  if (v === "A") S.side = "ask"; if (v === "B") S.mode = "ask";
+  render(true);
+  const words = c.text.split(/(?<=\s)/); let i = 0;
+  const step = () => { t.shown++; render(); if (t.shown < t.steps.length) setTimeout(step, 700); else setTimeout(type, 600); };
+  const type = () => { i += 3; t.text = words.slice(0, i).join(""); if (i >= words.length) { t.text = c.text; t.done = true; S.busy = false; } render(); if (!t.done) setTimeout(type, 45); };
+  setTimeout(step, 350);
+}
+function jump(ts) {
+  S.hit = LINES.findIndex((l) => l[1] === ts); S.jumping = true;
+  if (v === "A") S.side = "tr"; else S.tr = true;
+  render();
+}
+document.addEventListener("click", (e) => {
+  const t = e.target, id = t.closest("button")?.id;
+  const ts = t.closest("[data-ts]"); if (ts) return jump(ts.dataset.ts);
+  if (t.closest("[data-suggest]")) return ask(t.closest("[data-suggest]").textContent);
+  const card = t.closest(".c-card.old"); if (card) { S.open = +card.dataset.open; S.jumping = true; return render(); }
+  if (id === "send") return ask($("box").value);
+  if (id === "clear") { S.thread = []; S.sheet = false; return render(true); }
+  if (id === "t-ask") S.side = S.side === "ask" ? null : "ask";
+  else if (id === "t-tr") { if (v === "A") S.side = S.side === "tr" ? null : "tr"; else S.tr = !S.tr; }
+  else if (id === "s-tr") S.side = "tr"; else if (id === "s-ask") S.side = "ask";
+  else if (id === "s-x") { if (v === "A") S.side = null; else S.tr = false; }
+  else if (id === "m-notes") S.mode = "notes"; else if (id === "m-ask") S.mode = "ask";
+  else if (id === "c-x") S.sheet = false; else if (id === "c-open") S.sheet = true;
+  else return;
+  S.jumping = true; render();
+});
+document.addEventListener("input", (e) => { if (e.target.id === "box") { S.draft = e.target.value; grow(e.target); $("send").disabled = !S.draft.trim() || S.busy; } });
+document.addEventListener("keydown", (e) => {
+  if (e.target.id === "box") { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(e.target.value); } if (e.key === "Escape") { S.sheet = false; e.target.blur(); render(); } return; }
+  if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1);
+  else if (e.key.toLowerCase() === "t") document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  else if (e.key.toLowerCase() === "e" && !S.busy) { S.thread = S.thread.length ? [] : first(); S.sheet = !!S.thread.length; render(); }
+});
+function go(d) { v = keys[(keys.indexOf(v) + d + keys.length) % keys.length]; S.hit = null; if (v === "A") S.side = "ask"; if (v === "B") S.mode = "ask"; if (v === "C") S.sheet = !!S.thread.length; render(); }
+$("prev").onclick = () => go(-1); $("next").onclick = () => go(1);
+if (v === "B") S.mode = "ask"; if (v === "C") S.sheet = true;
+render();
+</script>
+</body>
+</html>

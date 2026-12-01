@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question (qol #20): how should a dropdown behave when its button is pressed again while it's open,
+     so it stops jittering? Four behaviours on the same two dropdowns (a menu and a model picker), switchable via ?variant=.
+     Open in a browser. ←/→ or the bar: variant. T: theme. Press a dropdown's button twice and watch it and the log. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · dropdowns</title>
+<style>
+:root{--font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;--font-mono:ui-monospace,"SF Mono",Menlo,monospace;--fs-caption:11px;--fs-footnote:12px;--lh-footnote:16px;--fs-body:13px;--lh-body:18px;--fs-title3:15px;--fs-title2:18px;--r-sm:8px;--r-md:10px;--r-lg:14px;--r-full:999px;
+ --bg-content:#F7F7F9;--bg-inset:#EFEFF2;--bg-raised:#FFF;--fill-field:rgba(0,0,0,.045);--fill-control:rgba(255,255,255,.92);--line:rgba(0,0,0,.07);--line-strong:rgba(0,0,0,.16);--text:#1D1D1F;--text-2:#4A4A50;--text-3:#66666C;--accent:#0A64D8;--page:#E4E4E8}
+:root[data-theme="dark"]{--bg-content:#1E1E21;--bg-inset:#2A2A2D;--bg-raised:#323236;--fill-field:rgba(255,255,255,.07);--fill-control:rgba(255,255,255,.1);--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.16);--text:#F5F5F7;--text-2:#C7C7CC;--text-3:#98989F;--accent:#3D8BFF;--page:#111113}
+*{box-sizing:border-box} button,input{font:inherit;color:inherit}
+body{font:var(--fs-body)/var(--lh-body) var(--font);color:var(--text);background:var(--page);margin:0;padding:28px 20px 110px;-webkit-font-smoothing:antialiased}
+.win{border-radius:16px;background:var(--bg-content);box-shadow:0 0 0 .5px var(--line-strong);max-width:860px;margin:0 auto;padding:18px;display:grid;gap:16px}
+h1{font-size:var(--fs-title2);margin:0} h2{font-size:var(--fs-title3);margin:0 0 6px}
+.help{color:var(--text-3);font-size:var(--fs-footnote);line-height:var(--lh-footnote);margin:0}
+.list{list-style:none;margin:0;padding:0;background:var(--bg-inset);border-radius:var(--r-lg);box-shadow:inset 0 0 0 .5px var(--line)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:48px}
+.row+.row{border-top:.5px solid var(--line)}
+.row .name{display:block;font-weight:500}.row .desc{display:block;color:var(--text-3);font-size:var(--fs-footnote)}
+.end{margin-left:auto;position:relative}
+.btn{height:28px;border:0;border-radius:var(--r-sm);padding:0 10px;background:var(--fill-control);box-shadow:inset 0 0 0 .5px var(--line-strong);display:inline-flex;align-items:center;gap:6px;cursor:default}
+.btn[aria-expanded="true"]{background:var(--fill-field)}
+.btn svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+.pop{position:absolute;z-index:10;right:0;top:calc(100% + 4px);min-width:240px;padding:5px;border-radius:var(--r-lg);background:var(--bg-raised);box-shadow:0 12px 32px rgba(0,0,0,.28),0 0 0 .5px var(--line-strong)}
+.pop[hidden]{display:none}
+.pk{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;border:0;background:none;border-radius:var(--r-sm);padding:6px 9px;text-align:left;cursor:default}
+.pk:hover,.pk.hot{background:var(--accent);color:#fff}
+.pk small{opacity:.7}
+.search{width:100%;height:28px;border:0;border-radius:var(--r-sm);background:var(--fill-field);padding:0 9px;margin-bottom:4px;outline:none}
+/* The app's own open animation, replayed on every open: with the bug this is the visible jitter. */
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.v-now .pop:not([hidden]){animation:rise .18s cubic-bezier(.2,.8,.2,1)}
+/* A and B: grows from the button, and leaves the same way. */
+.v-a .pop,.v-b .pop{transform-origin:top right;transition:opacity .12s ease,transform .12s ease,visibility .12s}
+.v-a .pop[hidden],.v-b .pop[hidden]{display:block;visibility:hidden;opacity:0;transform:scale(.97) translateY(-4px);pointer-events:none}
+/* C: the browser's popover; it does the toggling and outside-click itself. */
+.v-c .pop{position:fixed;inset:auto;margin:0;border:0;color:inherit;transition:opacity .12s ease,transform .12s ease,display .12s allow-discrete,overlay .12s allow-discrete;opacity:0;transform:translateY(-4px)}
+.v-c .pop:popover-open{opacity:1;transform:none}
+@starting-style{.v-c .pop:popover-open{opacity:0;transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none!important;transition:none!important}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.log{background:var(--bg-inset);border-radius:var(--r-lg);box-shadow:inset 0 0 0 .5px var(--line);padding:10px 12px;font:var(--fs-caption)/16px var(--font-mono);height:300px;overflow:auto;color:var(--text-2)}
+.log b{color:var(--text)} .log .bad{color:#FF6B5E} .log .ok{color:#34C759}
+.say{background:var(--bg-inset);border-radius:var(--r-lg);padding:10px 14px;box-shadow:inset 0 0 0 .5px var(--line)}
+.say b{display:block;margin-bottom:2px}
+.protobar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:#000;color:#fff;border-radius:999px;padding:5px;box-shadow:0 8px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.25);font:600 12px var(--font);z-index:99}
+.protobar button{width:28px;height:28px;border-radius:50%;border:0;background:#2a2a2a;color:#fff;cursor:pointer}
+.protobar span{padding:0 10px;min-width:250px;text-align:center}
+</style>
+</head>
+<body>
+<div class="win" id="win">
+  <div><h1>Dropdowns: pressing the button again while it's open</h1>
+  <p class="help">Open a dropdown, then press its button again. Then try: press outside, press the other dropdown's button while one is open, Esc, and picking an item.</p></div>
+  <div class="say" id="say"></div>
+  <div class="cols">
+    <div>
+      <h2>Summary</h2>
+      <ul class="list">
+        <li class="row"><span><span class="name">Versions</span><span class="desc">A small menu, like "3 versions" on a meeting's page</span></span>
+          <span class="end"><button class="btn" id="b-menu" aria-haspopup="menu" aria-expanded="false">3 versions <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="pop" id="p-menu" hidden role="menu"></div></span></li>
+        <li class="row"><span><span class="name">Main model</span><span class="desc">A picker with a search box, like AI providers</span></span>
+          <span class="end"><button class="btn" id="b-model" aria-haspopup="dialog" aria-expanded="false"><span id="model-now">Claude Code · Opus 5.5</span> <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="pop" id="p-model" hidden role="dialog" aria-label="Pick a model"></div></span></li>
+      </ul>
+      <p class="help" style="margin-top:10px">The plain system selects (the Chat model row) are drawn by macOS and aren't part of this: they don't go through this code.</p>
+    </div>
+    <div><h2>What happened</h2><div class="log" id="log"></div>
+      <p class="help" style="margin-top:6px"><b id="count">0</b> opens · <b id="flick">0</b> close-then-reopen in one press (the jitter)</p></div>
+  </div>
+</div>
+
+<div class="protobar"><button id="prev" aria-label="Previous variant">←</button><span id="vlabel"></span><button id="next" aria-label="Next variant">→</button></div>
+
+<script>
+const V = {
+  now: ["Now (the bug)", "What ships today. The window closes the dropdown on pointer-down because the press is 'outside' it; then the button's click sees it closed and opens it again. One press, two changes, and the open animation plays again."],
+  a:   ["A · Button toggles", "The button counts as part of its dropdown, so a press on it only toggles. It closes with a short fade back into the button. Smallest change to today's code: one shared helper."],
+  b:   ["B · Opens on press", "Like a macOS menu: it opens the moment you press, not on release, so it feels faster. Press again to close. You can also press, drag onto an item and let go."],
+  c:   ["C · Browser popover", "The browser's own popover: no window listener of ours at all. It handles the button toggle, outside press and Esc, and sits above everything so nothing can clip it. Least code; the button and its menu are tied by an attribute."],
+};
+const keys = Object.keys(V);
+let v = new URLSearchParams(location.search).get("variant"); if (!V[v]) v = "now";
+const $ = (id) => document.getElementById(id);
+const pairs = [["b-menu", "p-menu"], ["b-model", "p-model"]];
+let opens = 0, flicks = 0, lastClose = 0;
+
+function log(html) { const l = $("log"); l.insertAdjacentHTML("beforeend", `<div>${html}</div>`); l.scrollTop = l.scrollHeight; }
+function fill() {
+  $("p-menu").innerHTML = ["Recap · today 16:40", "Recap · today 16:12", "Edited · yesterday"].map((t, i) => `<button class="pk" role="menuitemradio"><span>${t}</span>${i ? "" : "<small>showing</small>"}</button>`).join("");
+  $("p-model").innerHTML = `<input class="search" placeholder="Search models" aria-label="Search models">` +
+    ["Default", "Fable 5.2", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5"].map((t) => `<button class="pk" data-model="${t}"><span>${t}</span><small>On your plan</small></button>`).join("");
+}
+const isOpen = (p) => v === "c" ? p.matches(":popover-open") : !p.hidden;
+function set(b, p, open, why) {
+  if (isOpen(p) === open) return;
+  if (v === "c") { open ? p.showPopover() : p.hidePopover(); return; } // its toggle event logs it
+  p.hidden = !open; note(b, p, open, why);
+}
+function note(b, p, open, why) {
+  b.setAttribute("aria-expanded", open);
+  if (open) {
+    opens++; $("count").textContent = opens;
+    const flick = performance.now() - lastClose < 400 && lastCloseOf === p;
+    if (flick) { flicks++; $("flick").textContent = flicks; }
+    log(`<b>${p.id.slice(2)}</b> opened <span class="${flick ? "bad" : "ok"}">${flick ? "right after closing: jitter" : why}</span>`);
+    p.querySelector("input")?.focus();
+  } else { lastClose = performance.now(); lastCloseOf = p; log(`<b>${p.id.slice(2)}</b> closed (${why})`); }
+}
+let lastCloseOf = null;
+
+function wire() {
+  const ac = new AbortController(), on = { signal: ac.signal };
+  $("win").className = "win v-" + v;
+  fill();
+  for (const [bid, pid] of pairs) {
+    const b = $(bid), p = $(pid);
+    p.hidden = v !== "c"; p.removeAttribute("popover"); b.removeAttribute("popovertarget"); b.setAttribute("aria-expanded", false);
+    const others = () => pairs.filter(([, o]) => o !== pid).forEach(([ob, op]) => set($(ob), $(op), false, "another one opened"));
+    if (v === "now") {
+      b.addEventListener("click", () => { const o = !isOpen(p); if (o) others(); set(b, p, o, o ? "button click" : "button click"); }, on);
+    } else if (v === "a") {
+      b.addEventListener("click", () => { const o = !isOpen(p); if (o) others(); set(b, p, o, "button"); }, on);
+    } else if (v === "b") {
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); const o = !isOpen(p); if (o) others(); set(b, p, o, "press"); }, on);
+      b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set(b, p, !isOpen(p), "key"); } }, on);
+      p.addEventListener("pointerup", (e) => e.target.closest(".pk")?.click(), on); // press, drag, let go on an item
+    } else {
+      p.setAttribute("popover", "auto"); b.setAttribute("popovertarget", pid);
+      p.addEventListener("toggle", (e) => { const open = e.newState === "open";
+        if (open) { const r = b.getBoundingClientRect(); p.style.top = r.bottom + 4 + "px"; p.style.left = Math.max(8, r.right - p.offsetWidth) + "px"; }
+        note(b, p, open, open ? "the browser" : "the browser: button, outside or Esc"); }, on);
+    }
+    p.addEventListener("click", (e) => { const k = e.target.closest(".pk"); if (!k) return;
+      if (k.dataset.model) $("model-now").textContent = "Claude Code · " + k.dataset.model;
+      set(b, p, false, "picked"); }, on);
+  }
+  // Outside press and Esc, as the app does it on the window. "now" forgets that the button belongs to its dropdown.
+  if (v !== "c") {
+    addEventListener("pointerdown", (e) => {
+      const inside = v === "now" ? ".pop" : ".pop, .btn[aria-haspopup]";
+      for (const [bid, pid] of pairs) if (isOpen($(pid)) && !e.target.closest(inside)) set($(bid), $(pid), false, "pressed outside");
+      if (v !== "now") for (const [bid, pid] of pairs) if (isOpen($(pid)) && e.target.closest(".btn[aria-haspopup]") && e.target.closest(".btn") !== $(bid)) set($(bid), $(pid), false, "another button");
+    }, on);
+    addEventListener("keydown", (e) => { if (e.key === "Escape") for (const [bid, pid] of pairs) if (isOpen($(pid))) { set($(bid), $(pid), false, "Esc"); $(bid).focus(); } }, on);
+  }
+  $("say").innerHTML = `<b>${V[v][0]}</b>${V[v][1]}`;
+  $("vlabel").textContent = V[v][0];
+  $("log").innerHTML = ""; opens = flicks = 0; $("count").textContent = $("flick").textContent = 0;
+  history.replaceState(null, "", "?variant=" + v);
+  return ac;
+}
+let ac = wire();
+function go(d) { ac.abort(); v = keys[(keys.indexOf(v) + d + keys.length) % keys.length]; ac = wire(); }
+$("prev").onclick = () => go(-1); $("next").onclick = () => go(1);
+addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea, [contenteditable]")) return;
+  if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1);
+  else if (e.key.toLowerCase() === "t") document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+});
+</script>
+</body>
+</html>
