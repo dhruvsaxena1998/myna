@@ -26,13 +26,14 @@
   import HostPill from "./HostPill.svelte";
   import { press } from "./press";
   import type { Model as LocalModel, Task } from "./models";
-  import { changes, clips, clock, dayHead, groups, hm, meta, writing, type CleanupRun, type Cost, type Page, type Progress, type SttPick, type SummaryRun, type Version } from "./meetings";
+  import { changes, clips, clock, dayHead, groups, hm, meta, writing, type CleanupRun, type Cost, type Folder, type Page, type Progress, type SttPick, type SummaryRun, type Version } from "./meetings";
 
   // `onreload`: the page's lines changed in the backend (a speaker renamed), so it reads them again.
   // `error`: why something the main window did for this page (Include, Try again, a reload) failed.
   // `ondelete`: the meeting is gone, so the page closes.
-  let { page, progress, summary, cleanup, error: failed = "", onback, onretry, onlocal, oninclude, onreload, ondelete }: {
-    page: Page; progress?: Progress; summary?: SummaryRun; cleanup?: CleanupRun; error?: string; onback: () => void; onretry: (id: number) => void; onlocal: (id: number) => void; oninclude: (ids: number[]) => void; onreload: () => Promise<void>; ondelete: () => void;
+  // `folders` and `onmoved`: Move to in the bar, and the suggested folder under the title (story 11).
+  let { page, folders = [], onmoved = () => {}, progress, summary, cleanup, error: failed = "", onback, onretry, onlocal, oninclude, onreload, ondelete }: {
+    page: Page; folders?: Folder[]; onmoved?: () => void; progress?: Progress; summary?: SummaryRun; cleanup?: CleanupRun; error?: string; onback: () => void; onretry: (id: number) => void; onlocal: (id: number) => void; oninclude: (ids: number[]) => void; onreload: () => Promise<void>; ondelete: () => void;
   } = $props();
   let copied = $state<"" | "doc" | "panel">("");
   let error = $state("");
@@ -170,6 +171,18 @@
     } catch (err) {
       error = String(err);
       return false;
+    }
+  }
+
+  const filed = $derived(folders.find((f) => f.id === page.folder));
+  const hinted = $derived(!filed && page.hint?.folder ? folders.find((f) => f.id === page.hint!.folder) : undefined);
+  async function folderAct(cmd: string, args: Record<string, unknown>) {
+    error = "";
+    try {
+      await invoke(cmd, args);
+      onmoved();
+    } catch (e) {
+      error = String(e);
     }
   }
 
@@ -418,6 +431,12 @@
 <header data-tauri-drag-region>
   <button class="btn plain" aria-label="Back to meetings" onclick={onback}>{@render icon('<path d="M15 5l-7 7 7 7"/>')}Meetings</button>
   <span class="grow"></span>
+  {#if folders.length}
+    <select class="select" aria-label="Folder" title="Move to" value={String(filed?.id ?? "")} onchange={(e) => folderAct("meeting_move", { id: page.id, folder: e.currentTarget.value ? +e.currentTarget.value : null })}>
+      <option value="">Inbox</option>
+      {#each folders as f (f.id)}<option value={String(f.id)}>{f.name}</option>{/each}
+    </select>
+  {/if}
   {#if page.segments.length}
     {#if page.state === "done"}
       <button class="btn" aria-pressed={panel && tab === "ask"} onclick={() => open("ask")}>{@render icon('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>')}Ask</button>
@@ -437,6 +456,17 @@
     <article aria-labelledby="mt">
       <h1 id="mt">{page.title}</h1>
       <p class="meta">{date[1] ? `${date[1]} · ` : `${date[0]} · `}{meta(page)}</p>
+      {#if hinted}
+        <p class="hint">Suggested folder: <b>{hinted.name}</b>
+          <button class="btn small" onclick={() => folderAct("meeting_move", { id: page.id, folder: hinted.id })}>Move</button>
+          <button class="btn small plain" onclick={() => folderAct("folder_hint_dismiss", { id: page.id })}>Dismiss</button>
+        </p>
+      {:else if !filed && page.hint?.error}
+        <p class="hint" title={page.hint.error}>Couldn’t suggest a folder
+          <button class="btn small" onclick={() => folderAct("folder_suggest", { id: page.id })}>Retry</button>
+          <button class="btn small plain" onclick={() => folderAct("folder_hint_dismiss", { id: page.id })}>Dismiss</button>
+        </p>
+      {/if}
       {#if page.note}<p class="note">{page.note}</p>{/if}
       {#if mdNote}<p class="note">{mdNote}</p>{/if}
       {#if !writing(page)}
@@ -595,6 +625,7 @@
   .panel-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); background: var(--bg-inset); }
   .panel-head h2 { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-semibold); }
   .ans { margin-top: 0; font-size: var(--fs-body); line-height: 1.5; }
+  .hint { display: inline-flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0 0; padding: 3px 4px 3px 12px; border-radius: var(--r-full); background: var(--accent-soft); font-size: var(--fs-footnote); }
   .panel-acts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--sp-2); } /* own row under the title, so the × stays put */
   article { max-width: var(--w-doc, 920px); margin: 0 auto; user-select: text; }
   h1 { margin: 0; font-size: var(--fs-title1); line-height: 1.2; font-weight: var(--fw-bold, 700); }

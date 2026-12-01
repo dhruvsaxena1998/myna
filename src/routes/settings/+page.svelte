@@ -16,6 +16,7 @@
   import CleanupStyles, { type Cleanup } from "$lib/CleanupStyles.svelte";
   import SummarySettings, { type Summary } from "$lib/SummarySettings.svelte";
   import TranscriptCleanup, { type Cleanup as Tcl } from "$lib/TranscriptCleanup.svelte";
+  import FolderSuggest from "$lib/FolderSuggest.svelte";
   import MeetingChat from "$lib/MeetingChat.svelte";
   import MeetingTitle from "$lib/MeetingTitle.svelte";
   import Write from "$lib/Write.svelte";
@@ -366,6 +367,7 @@
                 {:else}<ErrorState title="Myna couldn't read the cleanup settings" message={data.transcript?.ok === false ? data.transcript.error : ""} />{/if}
                 <MeetingTitle {ai} />
                 <MeetingChat {ai} />
+                <FolderSuggest {ai} />
               {/snippet}
             </MeetingNotes>
             {:else}<ErrorState title="Myna couldn't read meeting notes' settings" message={data.notes?.ok === false ? data.notes.error : ""} />{/if}

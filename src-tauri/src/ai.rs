@@ -992,6 +992,11 @@ pub fn decide(db: &Mutex<Connection>, keys: &dyn Keys, question: &str, options: 
     Ok(d)
 }
 
+/// Whether a Decision can be asked for at all: its model, or the Fast model behind it, is set.
+pub fn can_decide(db: &Connection) -> bool {
+    feature(db, DECIDE).is_ok()
+}
+
 /// Saves the Decision model, in `feature_get`'s form ("fast" uses the Fast model).
 pub fn decide_set(db: &Connection, value: &str) -> Result<(), String> {
     feature_set(db, DECIDE, value)

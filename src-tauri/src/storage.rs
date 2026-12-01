@@ -75,6 +75,11 @@ const MIGRATIONS: &[&str] = &[
     // left behind never shows on a meeting that reused its id. `passages`: JSON `{at: [start ms…], fallback}`;
     // `cost`: an `ai::Cost` as JSON, on answers.
     "CREATE TABLE chat(id INTEGER PRIMARY KEY, meeting INTEGER NOT NULL, started INTEGER NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, passages TEXT, model TEXT, cost TEXT, created INTEGER NOT NULL);",
+    // Folders (`folders.rs`): `meeting.folder` is the folder's id, NULL or a folder that's gone being the Inbox.
+    // `meeting.folder_hint`: the suggested folder as JSON, `{folder}`, `{error}` or `{done}`; NULL is never asked.
+    "CREATE TABLE folder(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, created INTEGER NOT NULL);
+     ALTER TABLE meeting ADD COLUMN folder INTEGER;
+     ALTER TABLE meeting ADD COLUMN folder_hint TEXT;",
 ];
 const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 

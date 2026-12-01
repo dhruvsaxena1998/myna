@@ -38,6 +38,7 @@ impl FollowUp {
     fn run_all(&self, id: i64) {
         self.clean(id);
         self.name(id);
+        self.file(id);
         let r = summary::auto(&self.db, &|p| self.open(p, "Summary"), id, &mut |p| self.summary_progress(id, p));
         self.say_summary(match r {
             Ok(Some(v)) => json!({ "id": id, "state": "done", "version": v }),
@@ -86,6 +87,30 @@ impl FollowUp {
             Ok(None) => {}
             Err(e) => eprintln!("meeting {id}: couldn't name it: {e}"), // it stays Untitled; the user can rename it
         }
+    }
+
+    /// Suggests a folder for a new meeting (`folders.rs`); `meeting-folder` when its chip should show, or say why not.
+    fn file(&self, id: i64) {
+        if !ai::can_decide(&self.db.lock().unwrap()) {
+            return; // no Decision or Fast model: nothing to ask, and nothing to say about it
+        }
+        let decide = |q: &str, options: &[String], how: &str| ai::decide(&self.db, &*self.keys, q, options, how).map(|d| d.choice);
+        match crate::folders::suggest(&self.db, &decide, id, false) {
+            Ok(false) => {}
+            Ok(true) => self.app.emit("meeting-folder", json!(id)),
+            Err(e) => {
+                eprintln!("meeting {id}: couldn't suggest a folder: {e}");
+                self.app.emit("meeting-folder", json!(id));
+            }
+        }
+    }
+
+    /// Retry on a failed suggestion.
+    pub fn file_again(&self, id: i64) -> Result<(), String> {
+        let decide = |q: &str, options: &[String], how: &str| ai::decide(&self.db, &*self.keys, q, options, how).map(|d| d.choice);
+        let r = crate::ai_log::about(Some(format!("meeting:{id}")), || crate::folders::suggest(&self.db, &decide, id, true));
+        self.app.emit("meeting-folder", json!(id));
+        r.map(drop)
     }
 
     /// `meeting-summary` while it runs: "reading" part `n` of `of`, "merging", "writing" with the text so far.

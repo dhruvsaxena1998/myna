@@ -1,6 +1,15 @@
 /** A meeting as `meetings_list` returns it. `state`: recorded and transcribing are still being written up. */
+/** A folder for meetings (story 11); a meeting in none is in the Inbox. */
+export type Folder = { id: number; name: string; count: number };
+/** What the list shows: every meeting, the unfiled ones, or one folder's. */
+export type Pick = number | "inbox" | null;
+
 export type Meeting = {
   id: number;
+  /** Its folder's id; none, or a folder that's gone, is the Inbox. */
+  folder?: number | null;
+  /** A suggested folder not yet taken or dismissed, or why suggesting failed. */
+  hint?: { folder?: number; error?: string } | null;
   title: string;
   started: number;
   duration_ms: number | null;

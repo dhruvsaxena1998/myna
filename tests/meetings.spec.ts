@@ -738,3 +738,67 @@ test("Ask is a chat: the thread with what it looked up, a question shows its loo
   await expect(ask.locator(".a").last()).toContainText("Nobody said.");
   expect(await calls(page, "chat_ask")).toEqual([{ id: 5, question: "What about the budget?" }]);
 });
+
+// Folders (story 11): meeting 3 is filed in Acme; meeting 2 has a suggested folder, meeting 5 a failed suggestion.
+const FOLDERS = `window.__folders ??= { folders: [{ id: 1, name: "Acme", count: 1 }, { id: 2, name: "1:1s", count: 0 }], suggest: true }`;
+const FILED = `${MEETINGS}.map((m) => ({ ...m, folder: m.id === 3 ? 1 : null, hint: m.id === 2 ? { folder: 2 } : m.id === 5 ? { error: "Couldn't reach x" } : null }))`;
+const folderFakes = `folders_list: () => (${FOLDERS}), meeting_move: () => {}, folder_hint_dismiss: () => {}, folder_suggest: () => {}, folder_rename: () => {}, folder_delete: () => {},
+  folder_create: ({ name }) => { (${FOLDERS}).folders.push({ id: 3, name, count: 0 }); return 3; },`;
+
+test("folders sit in the sidebar with an Inbox; picking one lists its meetings, and Clear all stays on All meetings", async ({ page }) => {
+  await open(page, folderFakes, FILED);
+  const side = page.getByRole("group", { name: "Folders" });
+  await expect(side.getByRole("button", { name: /Inbox/ })).toHaveText("Inbox3");
+  await expect(side.getByRole("button", { name: /Acme/ })).toHaveText("Acme1");
+  await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
+  await side.getByRole("button", { name: /Acme/ }).click();
+  await expect(page.getByRole("heading", { name: "Acme", level: 1 })).toBeVisible();
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Clear all" })).toHaveCount(0);
+  await side.getByRole("button", { name: /1:1s/ }).click();
+  await expect(page.getByRole("heading", { name: "Nothing in 1:1s yet" })).toBeVisible();
+  // Rename and delete are in the folder's own header.
+  await page.getByRole("button", { name: "Rename folder" }).click();
+  await page.getByLabel("Folder name").fill("One on ones");
+  await page.getByLabel("Folder name").press("Enter");
+  expect(await calls(page, "folder_rename")).toEqual([{ id: 2, name: "One on ones" }]);
+  await page.getByRole("button", { name: "Delete folder" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  expect(await calls(page, "folder_delete")).toEqual([{ id: 2 }]);
+  // New folder: typed in the sidebar, and it opens.
+  await side.getByRole("button", { name: "New folder" }).click();
+  await side.getByLabel("Folder name").fill("Hiring");
+  await side.getByLabel("Folder name").press("Enter");
+  expect(await calls(page, "folder_create")).toEqual([{ name: "Hiring" }]);
+  await expect(page.getByRole("heading", { name: "Hiring", level: 1 })).toBeVisible();
+});
+
+test("a meeting moves by Move to, by a drag onto a folder, and by taking its suggestion; a failed suggestion offers Retry", async ({ page }) => {
+  await open(page, folderFakes + ` meeting_page: ({ id }) => ({ ...${FILED}.find((m) => m.id === id), segments: [] }),`, FILED);
+  const row = (n: number) => page.getByRole("listitem").nth(n); // 5, 4 (failed), 3, 2
+  await expect(row(2)).toContainText("Microsoft Teams · Acme"); // All meetings says where each is filed
+  await row(0).hover();
+  await row(0).getByLabel("Move to").click();
+  await page.getByRole("listbox", { name: "Move to" }).getByRole("option", { name: "Acme" }).click();
+  expect(await calls(page, "meeting_move")).toEqual([{ id: 5, folder: 1 }]);
+  // The suggestion chip: Move takes it, × dismisses it.
+  await expect(row(3).locator(".hint")).toContainText("Suggested folder: 1:1s");
+  await row(3).getByRole("button", { name: "Move", exact: true }).click();
+  expect((await calls(page, "meeting_move")).at(-1)).toEqual({ id: 2, folder: 2 });
+  await row(0).locator(".hint").getByRole("button", { name: "Retry" }).click();
+  expect(await calls(page, "folder_suggest")).toEqual([{ id: 5 }]);
+  await row(0).getByRole("button", { name: "Dismiss the suggestion" }).click();
+  expect(await calls(page, "folder_hint_dismiss")).toEqual([{ id: 5 }]);
+  // A drag from the row onto the Inbox takes meeting 3 out of Acme, and doesn't open it.
+  const from = (await row(2).locator(".meta").boundingBox())!, to = (await page.getByRole("group", { name: "Folders" }).getByRole("button", { name: /Inbox/ }).boundingBox())!;
+  await page.mouse.move(from.x + 10, from.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 20, to.y + 10, { steps: 6 });
+  await expect(page.locator(".ghost")).toHaveText("Untitled meeting");
+  await page.mouse.up();
+  expect((await calls(page, "meeting_move")).at(-1)).toEqual({ id: 3, folder: null });
+  await expect(page.getByRole("heading", { name: "All meetings", level: 1 })).toBeVisible();
+  // On the meeting's own page: the folder picker in the bar.
+  await row(2).getByRole("button", { name: "Untitled meeting" }).click();
+  await expect(page.getByRole("combobox", { name: "Folder" })).toHaveValue("1");
+});

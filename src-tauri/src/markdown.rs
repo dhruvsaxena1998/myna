@@ -136,6 +136,13 @@ fn free(dir: &Path, stem: &str, ours: &[&str]) -> PathBuf {
         .unwrap()
 }
 
+/// Removes the subfolder a file just left, if that emptied it; never the chosen folder itself.
+fn tidy(left: &Path, dir: &Path) {
+    if let Some(p) = left.parent().filter(|p| *p != dir) {
+        let _ = std::fs::remove_dir(p); // fails when it still holds something, which is the point
+    }
+}
+
 /// Written aside and moved in whole, so a crash never leaves half a file.
 fn write(path: &Path, text: &str) -> Result<(), String> {
     let part = path.with_extension("md.part");
@@ -151,35 +158,46 @@ pub fn sync(db: &Mutex<Connection>, id: i64) -> Result<(), String> {
     // One at a time: two changes in a row must not write the same file at once.
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
-    let (rendered, before, dir) = {
+    let (rendered, before, dir, sub) = {
         let db = db.lock().unwrap();
         let (on, dir) = get(&db)?;
         let Some(dir) = dir.filter(|_| on) else { return Ok(()) };
         let Some(r) = render(&db, id)? else { return Ok(()) };
         let before = kept(&db, id, r.2)?;
-        (r, before, PathBuf::from(dir))
+        (r, before, PathBuf::from(dir), crate::folders::dir_of(&db, id)?)
     };
+    // A filed meeting's file sits in a subfolder named after its Myna folder; an Inbox one at the top.
+    let target = sub.map_or(dir.clone(), |s| dir.join(s));
     let (text, stem, started) = rendered;
     let new_hash = hash(&text);
     let old = before.as_ref().and_then(|k| k.path.clone()).filter(|p| p.exists());
     // What Myna last wrote, and what it would write now (the file of a crash between `write` and `record`).
     let ours: Vec<&str> = before.as_ref().and_then(|k| k.hash.as_deref()).into_iter().chain([new_hash.as_str()]).collect();
+    let mut moved = None; // an edited file is never rewritten, but it follows its meeting to another folder
     let result: Result<PathBuf, String> = (|| {
         if !dir.is_dir() {
             return Err(format!("the folder {} isn't there", dir.display()));
         }
+        std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
         // Same folder: the meeting's own file, renamed with its title. Another folder: a new file; the old one is
         // left alone, edited or not.
-        let mine = old.as_deref().filter(|p| p.parent() == Some(dir.as_path()));
+        let mine = old.as_deref().filter(|p| p.starts_with(&dir));
         if let Some(m) = mine {
             let on_disk = std::fs::read_to_string(m).map_err(|e| e.to_string())?;
             if !ours.contains(&hash(&on_disk).as_str()) {
+                // Under its own name, unless another file has it there: then it stays where it is.
+                let to = target.join(m.file_name().unwrap_or_default());
+                if m.parent() != Some(target.as_path()) && !to.exists() && std::fs::rename(m, &to).is_ok() {
+                    tidy(m, &dir);
+                    moved = Some(to);
+                }
                 return Err(EDITED.into());
             }
         }
-        let path = free(&dir, &stem, &ours);
+        let path = free(&target, &stem, &ours);
         if let Some(m) = mine.filter(|m| *m != path) {
             std::fs::rename(m, &path).map_err(|e| e.to_string())?; // a rename, so a case-only change keeps the file
+            tidy(m, &dir);
         }
         if std::fs::read_to_string(&path).map_or(true, |t| hash(&t) != new_hash) {
             write(&path, &text)?;
@@ -189,7 +207,7 @@ pub fn sync(db: &Mutex<Connection>, id: i64) -> Result<(), String> {
     let db = db.lock().unwrap();
     match result {
         Ok(path) => record(&db, id, started, Some(&path), Some(&new_hash), None),
-        Err(e) if e == EDITED => record(&db, id, started, None, None, Some(EDITED)),
+        Err(e) if e == EDITED => record(&db, id, started, moved.as_deref(), None, Some(EDITED)),
         Err(e) => {
             record(&db, id, started, None, None, Some(&format!("Markdown not saved: {e}")))?;
             Err(e)
@@ -222,7 +240,7 @@ pub fn earlier(db: &Connection) -> Result<Vec<i64>, String> {
         .prepare("SELECT m.id, k.path FROM meeting m LEFT JOIN markdown k ON k.meeting = m.id AND k.started = m.started WHERE m.state = 'done' ORDER BY m.started")
         .map_err(|e| e.to_string())?;
     let rows: Vec<(i64, Option<String>)> = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).and_then(|r| r.collect()).map_err(|e| e.to_string())?;
-    Ok(rows.into_iter().filter(|(_, p)| p.as_ref().is_none_or(|p| Path::new(p).parent() != Some(Path::new(&dir)))).map(|(id, _)| id).collect())
+    Ok(rows.into_iter().filter(|(_, p)| p.as_ref().is_none_or(|p| !Path::new(p).starts_with(&dir))).map(|(id, _)| id).collect())
 }
 
 /// The meetings whose last write failed, to try again at launch.
@@ -394,6 +412,32 @@ mod tests {
         assert_eq!(earlier(&db.lock().unwrap()).unwrap(), [1]);
         sync(&db, 1).unwrap();
         assert_eq!((files(&vault).len(), files(&other).len()), (1, 1), "the old file stays where it was");
+    }
+
+    #[test]
+    fn a_filed_meetings_file_follows_its_folder_and_an_edited_one_moves_without_being_rewritten() {
+        let (_t, db, vault) = setup();
+        sync(&db, 1).unwrap();
+        let name = files(&vault)[0].clone();
+        let acme = crate::folders::create(&db.lock().unwrap(), "Clients: Acme").unwrap();
+        crate::folders::move_to(&db.lock().unwrap(), 1, Some(acme)).unwrap();
+        sync(&db, 1).unwrap();
+        assert_eq!(files(&vault), ["Clients Acme"], "moved, not copied");
+        assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+        assert!(earlier(&db.lock().unwrap()).unwrap().is_empty(), "a file in a subfolder is in the folder");
+        // The folder renamed: the file moves to the new subfolder and the emptied one goes.
+        crate::folders::rename(&db.lock().unwrap(), acme, "Acme").unwrap();
+        sync(&db, 1).unwrap();
+        assert_eq!((files(&vault), files(&vault.join("Acme"))), (vec!["Acme".to_string()], vec![name.clone()]));
+        // Edited by hand, then its folder deleted: it goes back to the top with the edit untouched.
+        std::fs::write(vault.join("Acme").join(&name), "my own notes").unwrap();
+        crate::folders::delete(&db.lock().unwrap(), acme).unwrap();
+        sync(&db, 1).unwrap();
+        assert_eq!(files(&vault), [name.clone()]);
+        assert_eq!(std::fs::read_to_string(vault.join(&name)).unwrap(), "my own notes");
+        assert_eq!(note(&db.lock().unwrap(), 1).unwrap().as_deref(), Some(EDITED));
+        sync(&db, 1).unwrap();
+        assert_eq!(files(&vault), [name], "and it stays put after");
     }
 
     #[test]

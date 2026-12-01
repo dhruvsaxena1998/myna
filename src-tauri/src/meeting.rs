@@ -1284,6 +1284,10 @@ pub struct Row {
     pub note: Option<String>,
     /// Failed with an Endpoint's chunks undone: it offers Transcribe locally beside Try again.
     pub incomplete: bool,
+    /// The folder it's filed in (`folders.rs`); none is the Inbox.
+    pub folder: Option<i64>,
+    /// A suggested folder not yet taken or dismissed, `{folder}`, or why suggesting failed, `{error}`.
+    pub hint: Option<serde_json::Value>,
 }
 
 /// The meeting's note with how many lines echo left out, after any note about voices. An earlier check's count goes.
@@ -1355,9 +1359,9 @@ pub struct Page {
 
 /// Every meeting, newest first. The one still recording isn't in it: the list shows it as its live card.
 pub fn list(db: &Connection) -> Result<Vec<Row>, String> {
-    let sql = "SELECT id, title, started, duration_ms, source_app, state, failure, note FROM meeting WHERE state <> 'recording' ORDER BY started DESC, id DESC";
+    let sql = "SELECT m.id, m.title, m.started, m.duration_ms, m.source_app, m.state, m.failure, m.note, f.id, m.folder_hint FROM meeting m LEFT JOIN folder f ON f.id = m.folder WHERE m.state <> 'recording' ORDER BY m.started DESC, m.id DESC";
     let rows = db.prepare(sql).and_then(|mut q| {
-        q.query_map([], |r| Ok(Row { id: r.get(0)?, title: r.get(1)?, started: r.get(2)?, duration_ms: r.get(3)?, source_app: r.get(4)?, state: r.get(5)?, failure: r.get(6)?, note: r.get(7)?, incomplete: false })).and_then(|r| r.collect())
+        q.query_map([], |r| Ok(Row { id: r.get(0)?, title: r.get(1)?, started: r.get(2)?, duration_ms: r.get(3)?, source_app: r.get(4)?, state: r.get(5)?, failure: r.get(6)?, note: r.get(7)?, incomplete: false, folder: r.get(8)?, hint: r.get::<_, Option<String>>(9)?.and_then(|h| serde_json::from_str(&h).ok()) })).and_then(|r| r.collect())
     });
     let mut rows: Vec<Row> = rows.map_err(|e| format!("Couldn't read your meetings: {e}"))?;
     rows.iter_mut().for_each(|r| r.incomplete = r.state == "failed" && r.failure.as_deref().is_some_and(|f| f.starts_with(INCOMPLETE)));

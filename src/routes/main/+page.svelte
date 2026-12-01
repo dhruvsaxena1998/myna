@@ -1,4 +1,4 @@
-<!-- The main window (docs/index.html `app()`): only what's built so far. Chat, Folders and Tags join the sidebar with their stories. -->
+<!-- The main window (docs/index.html `app()`): only what's built so far. Chat and Tags join the sidebar with their stories. -->
 <script lang="ts">
   let { data } = $props();
   import { invoke } from "@tauri-apps/api/core";
@@ -9,7 +9,7 @@
   import Meeting from "$lib/Meeting.svelte";
   import Meetings from "$lib/Meetings.svelte";
   import type { Notes } from "$lib/MeetingNotes.svelte";
-  import { writing, type Meeting as Row_, type Page, type Progress, type Running, type SummaryRun, type CleanupRun } from "$lib/meetings";
+  import { writing, type Folder, type Pick, type Meeting as Row_, type Page, type Progress, type Running, type SummaryRun, type CleanupRun } from "$lib/meetings";
   import AiLog from "$lib/AiLog.svelte";
   import Traces from "$lib/Traces.svelte";
   import Yours from "$lib/Yours.svelte";
@@ -51,7 +51,30 @@
     const un = listen<number>("fix", takeFix);
     return () => void un.then((f) => f());
   });
-  const refresh = () => invoke<Row_[]>("meetings_list").then((r) => (meetings = r), () => {});
+  // Folders: the Inbox and each folder list their meetings; none picked is All meetings.
+  let folders = $state<Folder[]>([]);
+  let folder = $state<Pick>(null);
+  let adding = $state(false); // New folder's name is being typed
+  let folderName = $state("");
+  const loadFolders = () => invoke<{ folders: Folder[] }>("folders_list").then((r) => (folders = r.folders ?? []), () => {});
+  loadFolders();
+  const refresh = () => (loadFolders(), invoke<Row_[]>("meetings_list").then((r) => (meetings = r), () => {}));
+  const filed = (m: Row_) => folders.some((f) => f.id === m.folder);
+  async function addFolder() {
+    if (!adding) return; // Enter saves and the blur that follows must not save again
+    adding = false;
+    const name = folderName.trim();
+    if (!name) return;
+    meetingError = "";
+    try {
+      const id = await invoke<number>("folder_create", { name });
+      await loadFolders(); // before it's picked: the list drops a pick it doesn't know
+      (folder = id), (current = "meetings"), (page = null);
+    } catch (err) {
+      meetingError = String(err);
+    }
+  }
+  const focusNow = (el: HTMLInputElement) => el.focus();
   async function include(ids: number[]) {
     meetingError = "";
     try {
@@ -102,6 +125,8 @@
       }),
       // A meeting recorded before echo handling was checked, and lines the speakers played into the mic were left out.
       listen<number>("meeting-echo", ({ payload }) => void refresh().then(() => void (page?.id === payload && openMeeting(payload, false)))),
+      // A folder was suggested for a meeting, or suggesting failed.
+      listen<number>("meeting-folder", ({ payload }) => void refresh().then(() => void (page?.id === payload && openMeeting(payload, false)))),
       // The Title model named a meeting.
       listen<number>("meeting-title", ({ payload }) => void refresh().then(() => void (page?.id === payload && openMeeting(payload, false)))),
       listen<SummaryRun>("meeting-summary", ({ payload }) => { summaries[payload.id] = payload; }),
@@ -165,7 +190,7 @@
 <div class="window">
   <nav class="sidebar" aria-label="Sidebar">
     <div class="titlebar" data-tauri-drag-region></div>
-    <button class="nav" aria-current={view === "meetings"} onclick={() => ((current = "meetings"), (page = null))}>
+    <button class="nav" aria-current={view === "meetings" && folder === null} onclick={() => ((current = "meetings"), (page = null), (folder = null))}>
       {@render icon('<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3.5v3M15 3.5v3"/>')}<span class="label">All meetings</span><span class="count">{meetings.filter((m) => !writing(m)).length}</span>
     </button>
     <button class="nav" aria-current={view === "history"} onclick={() => (current = "history")}>
@@ -184,6 +209,26 @@
         {@render icon('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>')}<span class="label">AI log</span>
       </button>
     {/if}
+    {#if data.meetings?.ok && notes.on}
+      <!-- Folders (story 11). A meeting dragged from the list drops on a row here: `data-folder` is where it goes. -->
+      <div class="group" role="group" aria-labelledby="fold-h">
+        <div class="ghead"><span id="fold-h">Folders</span>
+          <button class="add" aria-label="New folder" title="New folder" onclick={() => ((folderName = ""), (adding = true))}>{@render icon('<path d="M12 6v12M6 12h12"/>')}</button>
+        </div>
+        <button class="nav" data-folder="inbox" aria-current={view === "meetings" && folder === "inbox"} onclick={() => ((current = "meetings"), (page = null), (folder = "inbox"))}>
+          {@render icon('<path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/><path d="M4 13h4.5a3.5 3.5 0 0 0 7 0H20"/>')}<span class="label">Inbox</span><span class="count">{meetings.filter((m) => !writing(m) && !filed(m)).length}</span>
+        </button>
+        {#each folders as f (f.id)}
+          <button class="nav" data-folder={f.id} aria-current={view === "meetings" && folder === f.id} onclick={() => ((current = "meetings"), (page = null), (folder = f.id))}>
+            {@render icon('<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v7A1.5 1.5 0 0 1 18.500 18h-13A1.5 1.5 0 0 1 4 16.500v-9z"/>')}<span class="label">{f.name}</span><span class="count">{f.count}</span>
+          </button>
+        {/each}
+        {#if adding}
+          <input class="fname" aria-label="Folder name" placeholder="Folder name" maxlength="60" bind:value={folderName} use:focusNow onblur={addFolder}
+            onkeydown={(e) => { if (e.key === "Enter") addFolder(); else if (e.key === "Escape") adding = false; }} />
+        {/if}
+      </div>
+    {/if}
     <div class="foot">
       <button class="nav" onclick={() => invoke("settings_open")}>
         {@render icon('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>')}<span class="label">Settings</span><kbd>⌘,</kbd>
@@ -201,9 +246,9 @@
       <header data-tauri-drag-region><h1>All meetings</h1></header>
       <div class="content"><ErrorState title="Myna couldn't read your meetings" message={data.meetings.error} /></div>
     {:else if view === "meetings" && page}
-      {#key page.id}<Meeting {page} progress={progress[page.id]} summary={summaries[page.id]} cleanup={cleanups[page.id]} error={meetingError} onback={() => ((page = null), (meetingError = ""))} onretry={retry} onlocal={local} oninclude={include} onreload={() => openMeeting(page!.id)} ondelete={() => ((page = null), refresh())} />{/key}
+      {#key page.id}<Meeting {page} {folders} onmoved={() => refresh().then(() => page && openMeeting(page.id, false))} progress={progress[page.id]} summary={summaries[page.id]} cleanup={cleanups[page.id]} error={meetingError} onback={() => ((page = null), (meetingError = ""))} onretry={retry} onlocal={local} oninclude={include} onreload={() => openMeeting(page!.id)} ondelete={() => ((page = null), refresh())} />{/key}
     {:else if view === "meetings"}
-      <Meetings {meetings} {running} {progress} on={notes.on} error={meetingError} onenable={enable} onopen={openMeeting} onretry={retry} onlocal={local} onchange={refresh}
+      <Meetings {meetings} {folders} {folder} onpick={(f) => (folder = f)} {running} {progress} on={notes.on} error={meetingError} onenable={enable} onopen={openMeeting} onretry={retry} onlocal={local} onchange={refresh}
         onstart={() => invoke("meeting_toggle")} onstop={() => invoke("meeting_toggle")} />
     {:else if !data.traces?.ok || ((view === "nerds" || view === "yours") && !data.all?.ok)}
       {@const failed = !data.traces?.ok ? data.traces : data.all}
@@ -239,6 +284,15 @@
   .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .count, kbd { color: var(--text-3); font: inherit; font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; }
   .foot { margin-top: auto; }
+  .group { display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-3); min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+  .ghead { display: flex; align-items: center; height: 24px; padding: 0 var(--sp-1) 0 var(--sp-2); color: var(--text-3); font-size: var(--fs-footnote); font-weight: var(--fw-semibold); }
+  .ghead span { flex: 1; }
+  .add { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: inherit; }
+  .add:hover { background: var(--fill-hover); }
+  .add:focus-visible, .fname:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  .fname { box-sizing: border-box; width: 100%; height: var(--h-row); padding: 0 var(--sp-2); border: 0; border-radius: var(--r-md); background: var(--bg-raised); box-shadow: inset 0 0 0 .5px var(--line-strong); color: var(--text); font: inherit; }
+  /* A meeting is being dragged over this row (set by the list while it drags). */
+  .nav:global([data-drop]) { background: color-mix(in srgb, var(--accent) 28%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); }
   main { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-radius: var(--r-xl); background: var(--bg-content); box-shadow: var(--shadow-panel); overflow: hidden; }
   main > :global(header) { height: var(--h-toolbar); display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-5); }
   main > :global(header h1) { pointer-events: none; margin: 0; white-space: nowrap; font-size: var(--fs-title2); line-height: var(--lh-title2); font-weight: var(--fw-semibold); }

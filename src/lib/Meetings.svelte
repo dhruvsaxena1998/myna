@@ -8,11 +8,12 @@
   import { invoke } from "@tauri-apps/api/core";
   import ClearAll from "./ClearAll.svelte";
   import ErrorState from "./ErrorState.svelte";
-  import { clock, dayHead, meta, writing, type Meeting, type Progress, type Running } from "./meetings";
+  import { clock, dayHead, meta, writing, type Folder, type Meeting, type Pick, type Progress, type Running } from "./meetings";
 
   // `onchange`: a meeting was renamed or deleted, so the list reloads.
-  let { meetings, running, progress, on, error, onstart, onstop, onenable, onopen, onretry, onlocal, onchange }: {
-    meetings: Meeting[]; running: Running; progress: Record<number, Progress>; on: boolean; error: string;
+  // `folder`: the sidebar's pick (none is every meeting), `onpick` changes it.
+  let { meetings, folders = [], folder = null, onpick = () => {}, running, progress, on, error, onstart, onstop, onenable, onopen, onretry, onlocal, onchange }: {
+    meetings: Meeting[]; folders?: Folder[]; folder?: Pick; onpick?: (f: Pick) => void; running: Running; progress: Record<number, Progress>; on: boolean; error: string;
     onstart: () => void; onstop: () => void; onenable: () => void; onopen: (id: number) => void; onretry: (id: number) => void; onlocal: (id: number) => void; onchange: () => void;
   } = $props();
 
@@ -35,6 +36,49 @@
     if (name.trim() && name.trim() !== m.title) act("meeting_rename", { id: m.id, title: name });
   }
   const focus = (el: HTMLInputElement) => (el.focus(), el.select());
+
+  // Folders (story 11). A folder that's gone counts as the Inbox, as the backend has it.
+  const here = $derived(typeof folder === "number" ? folders.find((f) => f.id === folder) : undefined);
+  $effect(() => { if (typeof folder === "number" && folders.length && !here) onpick(null); }); // the folder showing was deleted
+  const filed = (m: Meeting) => folders.find((f) => f.id === m.folder);
+  const heading = $derived(folder === null ? "All meetings" : folder === "inbox" ? "Inbox" : (here?.name ?? "All meetings"));
+  const move = (id: number, to: number | null) => act("meeting_move", { id, folder: to });
+  let naming = $state(false); // the folder's name is being typed
+  let fname = $state("");
+  let removing = $state(false); // "Delete this folder?"
+  function renameFolder() {
+    if (!naming) return;
+    naming = false;
+    if (here && fname.trim() && fname.trim() !== here.name) act("folder_rename", { id: here.id, name: fname });
+  }
+  $effect(() => { void folder; (naming = false), (removing = false); });
+
+  // Dragging a row onto a folder in the sidebar (its rows carry `data-folder`). Pointer events, as the providers'
+  // reorder grip: the WebView's own drag and drop is taken by the window for dropped files.
+  let drag = $state<{ id: number; title: string; x: number; y: number; over: Element | null; moved: boolean } | null>(null);
+  let dragged = false; // the click that ends a drag mustn't open the meeting
+  function dragStart(e: PointerEvent, m: Meeting) {
+    if (e.button !== 0 || !folders.length || (e.target as Element).closest("input, select, .acts, .btn, .hint button")) return;
+    drag = { id: m.id, title: m.title, x: e.clientX, y: e.clientY, over: null, moved: false };
+  }
+  function dragMove(e: PointerEvent) {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-folder]") ?? null;
+    if (over !== drag.over) (drag.over?.removeAttribute("data-drop"), over?.setAttribute("data-drop", ""));
+    drag = { ...drag, x: e.clientX, y: e.clientY, over, moved: true };
+  }
+  function dragEnd() {
+    if (!drag) return;
+    const { id, over, moved } = drag;
+    over?.removeAttribute("data-drop");
+    drag = null;
+    if (!moved) return;
+    dragged = true;
+    setTimeout(() => (dragged = false));
+    const to = over?.getAttribute("data-folder");
+    if (to) move(id, to === "inbox" ? null : +to);
+  }
   const focusOn = (el: HTMLElement) => el.focus();
 
   // One tick a second drives the recording's timer.
@@ -57,7 +101,7 @@
     if (!query) return void (found = null);
     invoke<number[]>("meetings_search", { q: query }).then((ids) => q.trim() === query && (found = new Set(ids)), (err) => (failed = String(err)));
   });
-  const all = $derived(meetings.filter((m) => !writing(m)));
+  const all = $derived(meetings.filter((m) => !writing(m) && (folder === null || (folder === "inbox" ? !filed(m) : m.folder === folder))));
   const listed = $derived(found ? all.filter((m) => found!.has(m.id)) : all);
   const groups = $derived.by(() => {
     const out: { head: string; sub: string; items: Meeting[] }[] = [];
@@ -80,12 +124,29 @@
   const percent = (id: number) => Math.round((progress[id]?.progress ?? 0) * 100);
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={dragEnd} />
+
+{#if drag?.moved}<div class="ghost" style:left="{drag.x + 12}px" style:top="{drag.y + 8}px" aria-hidden="true">{drag.title}</div>{/if}
 
 {#snippet icon(d: string)}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">{@html d}</svg>{/snippet}
 
 <header data-tauri-drag-region>
-  <h1>All meetings</h1>
+  {#if naming && here}
+    <input class="name hname" aria-label="Folder name" maxlength="60" bind:value={fname} use:focus onblur={renameFolder}
+      onkeydown={(e) => { if (e.key === "Enter") renameFolder(); else if (e.key === "Escape") naming = false; }} />
+  {:else}
+    <h1>{heading}</h1>
+  {/if}
+  {#if here && !naming}
+    {#if removing}
+      <span class="ask">Delete this folder? Its meetings go back to the Inbox.</span>
+      <button class="btn" use:focusOn onclick={() => (removing = false)} onkeydown={(e) => e.key === "Escape" && (removing = false)}>Cancel</button>
+      <button class="btn danger" onclick={() => ((removing = false), act("folder_delete", { id: here.id }))} onkeydown={(e) => e.key === "Escape" && (removing = false)}>Delete</button>
+    {:else}
+      <button class="icon" aria-label="Rename folder" title="Rename folder" onclick={() => ((fname = here.name), (naming = true))}>{@render icon('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button>
+      <button class="icon" aria-label="Delete folder" title="Delete folder" onclick={() => (removing = true)}>{@render icon('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>')}</button>
+    {/if}
+  {/if}
   <span class="grow"></span>
   {#if on && all.length}
     <label class="search">
@@ -95,7 +156,7 @@
       <kbd aria-hidden="true">/</kbd>
     </label>
   {/if}
-  {#if on && all.length && !q.trim()}
+  {#if on && all.length && !q.trim() && folder === null}
     <ClearAll count={all.length} onclear={onchange} ask="Delete every meeting, with its transcript, summaries and audio? This can’t be undone." clear={() => invoke("meeting_delete", { id: null })} />
   {/if}
   {#if on && !running}
@@ -139,18 +200,31 @@
           <h2 id="dg-{i}"><span>{g.head}</span>{#if g.sub}<span class="dsub">{g.sub}</span>{/if}</h2>
           <ul>
             {#each g.items as m (m.id)}
-              <li>
+              <!-- svelte-ignore a11y_no_noninteractive_element_interactions (dragging onto a folder; Move to does the same from the keyboard) -->
+              <li onpointerdown={(e) => dragStart(e, m)} class:lifted={drag?.moved && drag.id === m.id}>
                 <div class="body">
                   {#if editing === m.id}
                     <input class="name" aria-label="Meeting name" maxlength="200" bind:value={name} use:focus onblur={() => rename(m)}
                       onkeydown={(e) => { if (e.key === "Enter") rename(m); else if (e.key === "Escape") editing = null; }} />
                   {:else}
-                    <button class="title" onclick={() => onopen(m.id)}>{m.title}</button>
+                    <button class="title" onclick={() => !dragged && onopen(m.id)}>{m.title}</button>
                   {/if}
                   {#if m.state === "failed"}
                     <span class="meta fail">{m.failure ?? "Myna couldn't write up this meeting."}</span>
                   {:else}
-                    <span class="meta">{meta(m)}</span>
+                    <span class="meta">{meta(m)}{folder === null && filed(m) ? ` · ${filed(m)!.name}` : ""}</span>
+                  {/if}
+                  {#if !filed(m) && m.hint?.folder && folders.some((f) => f.id === m.hint!.folder)}
+                    {@const to = folders.find((f) => f.id === m.hint!.folder)!}
+                    <span class="hint">Suggested folder: <b>{to.name}</b>
+                      <button onclick={() => move(m.id, to.id)}>Move</button>
+                      <button aria-label="Dismiss the suggestion" title="Dismiss" onclick={() => act("folder_hint_dismiss", { id: m.id })}>{@render icon('<path d="M7 7l10 10M17 7L7 17"/>')}</button>
+                    </span>
+                  {:else if !filed(m) && m.hint?.error}
+                    <span class="hint fail" title={m.hint.error}>Couldn’t suggest a folder
+                      <button onclick={() => act("folder_suggest", { id: m.id })}>Retry</button>
+                      <button aria-label="Dismiss the suggestion" title="Dismiss" onclick={() => act("folder_hint_dismiss", { id: m.id })}>{@render icon('<path d="M7 7l10 10M17 7L7 17"/>')}</button>
+                    </span>
                   {/if}
                 </div>
                 {#if m.incomplete}<button class="btn" onclick={() => onlocal(m.id)}>Transcribe locally</button>{/if}
@@ -162,6 +236,12 @@
                   <button class="btn danger" onclick={() => ((deleting = null), act("meeting_delete", { id: m.id }))} onkeydown={(e) => e.key === "Escape" && (deleting = null)}>Delete</button>
                 {:else if editing !== m.id}
                   <span class="acts">
+                    {#if folders.length}
+                      <select class="select" aria-label="Move to" title="Move to" value={String(filed(m)?.id ?? "")} onchange={(e) => move(m.id, e.currentTarget.value ? +e.currentTarget.value : null)}>
+                        <option value="">Inbox</option>
+                        {#each folders as f (f.id)}<option value={String(f.id)}>{f.name}</option>{/each}
+                      </select>
+                    {/if}
                     <button class="icon" aria-label="Rename" title="Rename" onclick={() => ((name = m.title), (editing = m.id))}>{@render icon('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button>
                     <button class="icon" aria-label="Delete" title="Delete" onclick={() => (deleting = m.id)}>{@render icon('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>')}</button>
                   </span>
@@ -176,6 +256,11 @@
         <h2>No matches</h2>
         <p>Search looks in titles, what was said, speakers’ names and summaries.</p>
         <button class="btn" onclick={() => { q = ""; search?.focus(); }}>Clear search</button>
+      </div>
+    {:else if folder !== null && !q.trim()}
+      <div class="empty">
+        <h2>{folder === "inbox" ? "Nothing in the Inbox" : `Nothing in ${heading} yet`}</h2>
+        <p>{folder === "inbox" ? "Every meeting is filed in a folder." : "Drag a meeting onto this folder in the sidebar, or use Move to on its row."}</p>
       </div>
     {:else if !running && !busy.length && !q.trim()}
       <div class="empty">
@@ -245,6 +330,23 @@
   .mic { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
   @keyframes lvl { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+
+  .hname { width: 260px; margin-left: 0; }
+  header .icon { flex: none; }
+  .acts { align-items: center; }
+  .acts .select { max-width: 150px; }
+  li.lifted { opacity: .5; }
+  .ghost { position: fixed; z-index: var(--z-menu, 50); max-width: 260px; padding: 4px 10px; border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); font-weight: var(--fw-semibold);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--shadow-menu); pointer-events: none; }
+  /* DESIGN.md › Colour: a suggestion wears --accent-soft. Above the row's click target, like its buttons. */
+  .hint { position: relative; z-index: 1; justify-self: start; display: inline-flex; align-items: center; gap: var(--sp-1h); margin-top: 2px; padding: 2px 4px 2px 10px; border-radius: var(--r-full);
+    background: var(--accent-soft); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+  .hint.fail { background: var(--fill-field); color: var(--text-2); }
+  .hint button { display: inline-grid; place-items: center; height: 20px; min-width: 20px; padding: 0 8px; border: 0; border-radius: var(--r-full); background: none; color: var(--accent-text); font: inherit; font-weight: var(--fw-semibold); }
+  .hint button:hover { background: var(--fill-hover); }
+  .hint button:focus-visible { outline: 2px solid var(--focus-ring); }
+  .hint button[aria-label] { padding: 0; color: var(--text-2); }
+  .hint .ic { width: 12px; height: 12px; }
 
   .empty { padding: var(--sp-6) var(--sp-4); text-align: center; }
   .empty h2 { display: block; margin: 0 0 var(--sp-1); font-size: var(--fs-title3); line-height: var(--lh-title3); }
