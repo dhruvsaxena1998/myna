@@ -1,0 +1,2 @@
+# worktrunk project config. Runs once when `wt switch --create` makes a worktree.
+pre-start = "scripts/worktree-setup.sh"

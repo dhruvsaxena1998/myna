@@ -14,6 +14,9 @@ while IFS= read -r f; do
 done < <(git -C "$main" -c core.quotepath=off ls-files --others --ignored --exclude-standard -- .env.local .impeccable .scratch)
 echo "local files: copied $n"
 
+# A new worktree is a new path, so mise asks to trust its mise.toml (node lts + pnpm) again.
+mise trust -q mise.toml
+
 # whisper-rs-sys needs cmake; mise has no global version, so pin the installed one here.
 if [ ! -f mise.local.toml ]; then
   v=$(mise ls --installed --json cmake 2>/dev/null | grep -o '"version": *"[^"]*"' | tail -1 | sed 's/.*"\([^"]*\)"$/\1/')
