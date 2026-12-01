@@ -186,6 +186,25 @@
     }
   }
 
+  // Rename on the page: Enter or leaving the field saves, Esc keeps the old name.
+  let titling = $state(false);
+  let tname = $state("");
+  const focusAll = (el: HTMLInputElement) => (el.focus(), el.select());
+  async function retitle() {
+    if (!titling) return; // Enter saves and the blur that follows must not save again
+    titling = false;
+    const title = tname.trim();
+    if (!title || title === page.title) return;
+    error = "";
+    try {
+      await invoke("meeting_rename", { id: page.id, title });
+      await onreload();
+      onmoved(); // the list and the sidebar read it again
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
   // Transcript and Ask in the bar: open the panel on that tab, or close it if it's already showing.
   const open = (t: typeof tab) => (panel && tab === t ? (panel = false) : ((panel = true), (tab = t)));
 
@@ -454,7 +473,13 @@
 <div class="content" class:split={panel}>
   <div class="doc">
     <article aria-labelledby="mt">
-      <h1 id="mt">{page.title}</h1>
+      {#if titling}
+        <input class="tname" aria-label="Meeting name" maxlength="200" bind:value={tname} use:focusAll onblur={retitle}
+          onkeydown={(e) => { if (e.key === "Enter") retitle(); else if (e.key === "Escape") (e.preventDefault(), (titling = false)); }} />
+      {:else}
+        <!-- The name is its own Rename: click it, or the pencil that shows beside it (qol 13). -->
+        <h1 id="mt"><button class="tbtn" title="Rename" aria-label="{page.title}, rename" onclick={() => ((tname = page.title), (titling = true))}>{page.title}{@render icon('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button></h1>
+      {/if}
       <p class="meta">{date[1] ? `${date[1]} · ` : `${date[0]} · `}{meta(page)}</p>
       {#if hinted}
         <p class="hint">Suggested folder: <b>{hinted.name}</b>
@@ -629,6 +654,13 @@
   .panel-acts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--sp-2); } /* own row under the title, so the × stays put */
   article { max-width: var(--w-doc, 920px); margin: 0 auto; user-select: text; }
   h1 { margin: 0; font-size: var(--fs-title1); line-height: 1.2; font-weight: var(--fw-bold, 700); }
+  .tbtn { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; margin: 0 calc(-1 * var(--sp-2)); padding: 0 var(--sp-2); border: 0; border-radius: var(--r-md); background: none; color: inherit; font: inherit; text-align: left; user-select: text; }
+  .tbtn :global(.ic) { flex: none; color: var(--text-3); opacity: 0; transition: opacity var(--dur) var(--ease-out); }
+  .tbtn:hover { background: var(--fill-hover); }
+  .tbtn:hover :global(.ic), .tbtn:focus-visible :global(.ic) { opacity: 1; }
+  .tbtn:focus-visible, .tname:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .tname { display: block; box-sizing: border-box; width: calc(100% + 2 * var(--sp-2)); margin: 0 calc(-1 * var(--sp-2)); padding: 0 var(--sp-2); border: 0; border-radius: var(--r-md); background: var(--bg-inset); box-shadow: inset 0 0 0 .5px var(--line-strong);
+    color: var(--text); font: inherit; font-size: var(--fs-title1); line-height: 1.2; font-weight: var(--fw-bold, 700); }
   .meta { margin: var(--sp-1) 0 0; color: var(--text-3); font-variant-numeric: tabular-nums; }
   .note { margin: var(--sp-1) 0 0; color: var(--text-3); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
   .err { margin: var(--sp-1) 0; min-height: var(--lh-footnote); color: var(--danger-text); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }

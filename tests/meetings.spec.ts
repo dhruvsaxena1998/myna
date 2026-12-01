@@ -802,3 +802,17 @@ test("a meeting moves by Move to, by a drag onto a folder, and by taking its sug
   await row(2).getByRole("button", { name: "Untitled meeting" }).click();
   await expect(page.getByRole("combobox", { name: "Folder" })).toHaveValue("1");
 });
+
+test("a meeting is renamed from its own page: Enter saves, Esc keeps the name and stays on the page", async ({ page }) => {
+  await open(page, `meeting_rename: () => {},`);
+  await page.getByRole("button", { name: "Untitled meeting" }).first().click();
+  await page.getByRole("button", { name: "Untitled meeting, rename" }).click();
+  await page.getByLabel("Meeting name").fill("Launch review");
+  await page.getByLabel("Meeting name").press("Escape");
+  await expect(page.getByRole("heading", { name: /Untitled meeting/, level: 1 })).toBeVisible(); // still on the page, name unchanged
+  expect(await calls(page, "meeting_rename")).toEqual([]);
+  await page.getByRole("button", { name: "Untitled meeting, rename" }).click();
+  await page.getByLabel("Meeting name").fill("Launch review");
+  await page.getByLabel("Meeting name").press("Enter");
+  expect(await calls(page, "meeting_rename")).toEqual([{ id: 5, title: "Launch review" }]); // once: the blur after Enter doesn't save again
+});
