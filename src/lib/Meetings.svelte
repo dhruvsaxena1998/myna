@@ -39,7 +39,7 @@
 
   // Folders (story 11). A folder that's gone counts as the Inbox, as the backend has it.
   const here = $derived(typeof folder === "number" ? folders.find((f) => f.id === folder) : undefined);
-  $effect(() => { if (typeof folder === "number" && folders.length && !here) onpick(null); }); // the folder showing was deleted
+  $effect(() => { if (typeof folder === "number" && !here) onpick(null); }); // the folder showing was deleted, the last one too
   const filed = (m: Meeting) => folders.find((f) => f.id === m.folder);
   const heading = $derived(folder === null ? "All meetings" : folder === "inbox" ? "Inbox" : (here?.name ?? "All meetings"));
   const move = (id: number, to: number | null) => act("meeting_move", { id, folder: to });

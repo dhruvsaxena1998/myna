@@ -742,7 +742,7 @@ test("Ask is a chat: the thread with what it looked up, a question shows its loo
 // Folders (story 11): meeting 3 is filed in Acme; meeting 2 has a suggested folder, meeting 5 a failed suggestion.
 const FOLDERS = `window.__folders ??= { folders: [{ id: 1, name: "Acme", count: 1 }, { id: 2, name: "1:1s", count: 0 }], suggest: true }`;
 const FILED = `${MEETINGS}.map((m) => ({ ...m, folder: m.id === 3 ? 1 : null, hint: m.id === 2 ? { folder: 2 } : m.id === 5 ? { error: "Couldn't reach x" } : null }))`;
-const folderFakes = `folders_list: () => (${FOLDERS}), meeting_move: () => {}, folder_hint_dismiss: () => {}, folder_suggest: () => {}, folder_rename: () => {}, folder_delete: () => {},
+const folderFakes = `folders_list: () => (${FOLDERS}), meeting_move: () => {}, folder_hint_dismiss: () => {}, folder_suggest: () => {}, folder_rename: () => {}, folder_delete: ({ id }) => { const f = ${FOLDERS}; f.folders = f.folders.filter((x) => x.id !== id); },
   folder_create: ({ name }) => { (${FOLDERS}).folders.push({ id: 3, name, count: 0 }); return 3; },`;
 
 test("folders sit in the sidebar with an Inbox; picking one lists its meetings, and Clear all stays on All meetings", async ({ page }) => {
@@ -765,6 +765,8 @@ test("folders sit in the sidebar with an Inbox; picking one lists its meetings, 
   await page.getByRole("button", { name: "Delete folder" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   expect(await calls(page, "folder_delete")).toEqual([{ id: 2 }]);
+  await expect(page.getByRole("heading", { name: "All meetings", level: 1 })).toBeVisible(); // the folder showing is gone: back to every meeting
+  await expect(page.getByRole("listitem")).toHaveCount(4);
   // New folder: typed in the sidebar, and it opens.
   await side.getByRole("button", { name: "New folder" }).click();
   await side.getByLabel("Folder name").fill("Hiring");

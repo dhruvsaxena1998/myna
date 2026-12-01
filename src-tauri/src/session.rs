@@ -463,7 +463,7 @@ impl World for Mac {
     }
     fn show(&self, p: Pill) {
         // A dictation just ended (its trace is saved by now): the menu's Copy last dictation follows.
-        if !matches!(p, Pill::Listening { .. } | Pill::Writing | Pill::Cleaning) {
+        if !matches!(p, Pill::Listening { .. } | Pill::Writing | Pill::Cleaning | Pill::Idle) {
             crate::sync_last_item(&self.0);
         }
         match p {
