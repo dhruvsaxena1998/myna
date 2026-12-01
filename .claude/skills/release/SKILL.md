@@ -1,7 +1,6 @@
 ---
 name: release
 description: Cut a new Myna release from main. Bumps the version, checks the README, writes the notes, tags, runs scripts/release.sh in a Rex pane, and checks the published release and update feed. Use when the user says "release", "new release", "ship a beta".
-disable-model-invocation: true
 ---
 
 # Release Myna
@@ -12,10 +11,10 @@ Background: `docs/RELEASING.md` and `scripts/release.sh`. Default to the next be
 
 ```sh
 git checkout main && git pull --ff-only && git status --porcelain --untracked-files=no
-wt list && wt step prune -y --min-age 0s --foreground
+wt list && wt step prune -y --foreground   # merged ones older than a day; .scratch edits are copied back first
 ```
 
-Stop if the tree is dirty or `main` doesn't fast-forward. Report any worktree that is left with unmerged work; don't delete it.
+Stop if the tree is dirty or `main` doesn't fast-forward. Report any worktree that is left with unmerged work; don't delete it. Prune also deletes merged branches that have no worktree.
 
 ## 2. What's in it
 
@@ -65,7 +64,7 @@ rex split -b "$REX_BLOCK" --split=below --focus=true -- zsh -ic \
   'cd <repo> && scripts/release.sh v<V>; s=$?; echo; echo "release.sh exited with $s"; exec zsh -i'
 ```
 
-Tell the user: "Type the updater key password in the pane below." Then wait with Monitor, using an until-loop on `rex capture -b <pane> --trim | grep -q "release.sh exited with"`. Don't poll by hand. A build takes 4 to 10 minutes.
+`rex split` prints the new block id; that's `<pane>` below. Tell the user: "Type the updater key password in the pane below." Then wait with Monitor, using an until-loop on `rex capture -b <pane> --trim | grep -q "release.sh exited with"`. Don't poll by hand. A build takes 4 to 10 minutes.
 
 ## 8. Check what was published
 
@@ -89,4 +88,4 @@ Report the release link, the version in `beta.json`, and that the installed app 
 
 ## If it fails
 
-Read the error in the pane and fix the cause. Then follow the RELEASING.md redo: delete the release if one was made, then `git push --delete origin v<V> && git tag -d v<V>`, tag again from step 6 and rerun. Never mark the release done on a non-zero exit or a feed that's missing the version.
+Read the error in the pane and fix the cause. Then follow the RELEASING.md redo: delete the release if one was made, then `git push --delete origin v<V> && git tag -d v<V>`, tag again from step 6 and rerun in a fresh pane (close the old one first; its "exited with" line would end the wait at once). Never mark the release done on a non-zero exit or a feed that's missing the version.
