@@ -1,2 +1,4 @@
 # worktrunk project config. Runs once when `wt switch --create` makes a worktree.
 pre-start = "scripts/worktree-setup.sh"
+# .scratch/ (the issue tracker) is gitignored, so removing a worktree would lose ticket edits made there.
+pre-remove = "rsync -a --update --exclude node_modules .scratch/ '{{ primary_worktree_path }}/.scratch/'"
