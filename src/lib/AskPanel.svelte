@@ -10,7 +10,8 @@
   import type { Cost } from "./meetings";
 
   type Msg = { id: number; role: "user" | "assistant"; text: string; passages: number[]; fallback: boolean; model: string | null; cost: Cost | null; created: number };
-  let { id, answer }: { id: number; answer: Snippet<[string]> } = $props();
+  // `hidden` rather than unmounting, so a question asked keeps going while another tab shows.
+  let { id, answer, hidden = false }: { id: number; answer: Snippet<[string]>; hidden?: boolean } = $props();
 
   let msgs = $state<Msg[]>([]);
   let model = $state<{ model: string; off: boolean } | null>(null);
@@ -22,6 +23,7 @@
   let copied = $state<number | null>(null);
   let list = $state<HTMLElement>();
   let timer: ReturnType<typeof setTimeout>;
+  let shown = 0; // which meeting's thread is showing, bumped when `id` changes: an answer for the last one is dropped
 
   // Chat's own pick is Not set: Meeting notes, where its row is; else Main is missing: AI providers.
   const onsetup = () => invoke("settings_open", { page: noModel.startsWith("Chat model") ? "meetings" : "ai" });
@@ -32,6 +34,7 @@
 
   $effect(() => {
     const m = id;
+    shown++, (busy = false), (streaming = ""), (error = ""), (q = "");
     invoke<Msg[]>("chat_get", { id: m }).then((r) => ((msgs = r), bottom()), (e) => (error = String(e)));
     loadModel();
     const offStream = listen<{ id: number; text: string }>("chat-stream", ({ payload }) => {
@@ -52,13 +55,16 @@
     const question = q.trim();
     if (!question || busy) return;
     (error = ""), (busy = true), (streaming = ""), (q = "");
+    const asked = shown;
     const mine: Msg = { id: -1, role: "user", text: question, passages: [], fallback: false, model: null, cost: null, created: Date.now() };
     msgs = [...msgs, mine];
     bottom();
     try {
       const a = await invoke<Msg>("chat_ask", { id, question });
+      if (asked !== shown) return; // kept with its meeting; shows when that thread loads
       msgs = [...msgs, a];
     } catch (e) {
+      if (asked !== shown) return;
       msgs = msgs.filter((m) => m !== mine);
       (q = question), (error = String(e));
     }
@@ -94,7 +100,7 @@
   };
 </script>
 
-<div class="ask">
+<div class="ask" {hidden}>
   {#if !model && !msgs.length}
     <div class="empty">
       <p class="name">Set a {noModel.startsWith("Chat model") ? "Chat" : "Main"} model to ask questions</p>
@@ -140,6 +146,7 @@
 </div>
 
 <style>
+  .ask[hidden] { display: none; }
   .ask { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 100%; }
   .thread { display: grid; gap: var(--sp-3); }
   .q { justify-self: end; max-width: 85%; margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-lg); background: var(--bg-raised, var(--bg-window)); overflow-wrap: break-word; user-select: text; }

@@ -1,7 +1,7 @@
 //! Ask this meeting (#252, story 17's first build): one thread per meeting. The model gets the meeting's header and
 //! Summary, never its whole transcript: it looks lines up through two tools bound to this meeting (`agent_read`),
-//! at most `LOOKUPS` times a question. A model that can't take tools gets the best passages in its prompt instead,
-//! and is remembered, so later questions go straight there.
+//! at most `LOOKUPS` times a question. A model that can't take tools gets the best passages in its prompt instead;
+//! one an Endpoint refused tools for is remembered, so later questions go straight there, until the Chat model is picked again.
 
 use crate::agent_read;
 use crate::ai::{Backend, Call, Cost, NO_TOOLS};
@@ -127,6 +127,26 @@ fn no_tools(db: &Connection) -> Vec<String> {
     crate::storage::read_text(db, NO_TOOLS_KEY).ok().flatten().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
+/// Picks the Chat model ("provider|model", or "" for Main). Picking forgets which models refused tools, so a model
+/// marked by mistake, or given tools since, gets them again.
+pub fn set_model(db: &Connection, pick: &str) -> Result<(), String> {
+    crate::ai::feature_set(db, MODEL, pick)?;
+    crate::storage::write_text(db, NO_TOOLS_KEY, "[]").map_err(|e| format!("Couldn't save the Chat model: {e}"))
+}
+
+/// Common words dropped from the fallback's search, which needs every word to match before it tries any.
+const STOP: &[&str] = &[
+    "a", "about", "an", "and", "are", "at", "be", "can", "could", "did", "do", "does", "for", "from", "he", "her", "him", "his", "how", "i", "in", "is", "it",
+    "me", "my", "of", "on", "or", "said", "say", "says", "she", "tell", "that", "the", "their", "them", "there", "they", "this", "to", "us", "was", "we",
+    "were", "what", "when", "where", "which", "who", "why", "will", "with", "would", "you",
+];
+
+/// The question's words worth searching for; the question as is when they're all common.
+fn keywords(question: &str) -> String {
+    let kept: Vec<&str> = question.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty() && !STOP.contains(&w.to_lowercase().as_str())).collect();
+    if kept.is_empty() { question.to_string() } else { kept.join(" ") }
+}
+
 /// Answers `question` about meeting `meeting` with the Chat model, streaming the answer so far to `on`, and keeps
 /// both in the thread. The database is never locked while the model works.
 pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>, String>, meeting: i64, question: &str, on: &mut dyn FnMut(&str)) -> Result<Msg, String> {
@@ -136,6 +156,10 @@ pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>
     }
     let (provider, model, header, history, tool_less) = {
         let db = db.lock().unwrap();
+        let state: Option<String> = db.query_row("SELECT state FROM meeting WHERE id = ?1", [meeting], |r| r.get(0)).ok();
+        if state.as_deref() != Some("done") {
+            return Err("You can ask about a meeting once its notes are written.".into());
+        }
         let (p, model) = crate::ai::feature(&db, MODEL)?;
         let header = agent_read::summary(&db, meeting)?;
         let all = thread(&db, meeting)?;
@@ -156,11 +180,14 @@ pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>
             let turn = match backend.chat_turn(&model, &msgs, &tools(), lookups >= LOOKUPS, SECS, on) {
                 Ok(t) => t,
                 Err(e) if e.starts_with(NO_TOOLS) && lookups == 0 => {
-                    let db = db.lock().unwrap();
-                    let mut list = no_tools(&db);
-                    list.push(format!("{}|{model}", provider.id));
-                    let _ = crate::storage::write_text(&db, NO_TOOLS_KEY, &serde_json::to_string(&list).unwrap_or_default());
-                    fallback = true;
+                    // Only an Endpoint's refusal, which carries the server's words, is remembered: a backend with no
+                    // tools in this build (an Agent) may get them in a later one.
+                    if e != NO_TOOLS {
+                        let db = db.lock().unwrap();
+                        let mut list = no_tools(&db);
+                        list.push(format!("{}|{model}", provider.id));
+                        let _ = crate::storage::write_text(&db, NO_TOOLS_KEY, &serde_json::to_string(&list).unwrap_or_default());
+                    }
                     break;
                 }
                 Err(e) => return Err(e),
@@ -170,8 +197,13 @@ pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>
                 answer = Some(turn.reply.text);
                 break;
             }
+            if lookups >= LOOKUPS {
+                break; // it ignored tool_choice "none": answered from passages below
+            }
             let calls: Vec<Value> = turn.calls.iter().map(|c| json!({"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}})).collect();
-            msgs.push(json!({"role": "assistant", "content": turn.reply.text, "tool_calls": calls}));
+            // null, not "", beside tool calls: some servers refuse an empty string there.
+            let text = if turn.reply.text.is_empty() { Value::Null } else { json!(turn.reply.text) };
+            msgs.push(json!({"role": "assistant", "content": text, "tool_calls": calls}));
             for c in &turn.calls {
                 lookups += 1;
                 let (result, at) = if lookups > LOOKUPS { ("No more lookups for this question: answer from what you have.".into(), vec![]) } else { run_tool(&db.lock().unwrap(), meeting, c) };
@@ -179,9 +211,11 @@ pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>
                 msgs.push(json!({"role": "tool", "tool_call_id": c.id, "content": result}));
             }
         }
+        // No answer from the turns (tools refused, or still asking for lookups): passages instead, the cost so far kept.
+        fallback = answer.is_none();
     }
     if fallback {
-        let (found, at) = agent_read::lookup(&db.lock().unwrap(), meeting, question, None, 6, RESULT * 2).unwrap_or_default();
+        let (found, at) = agent_read::lookup(&db.lock().unwrap(), meeting, &keywords(question), None, 6, RESULT * 2).unwrap_or_default();
         passages = at;
         let past: String = history.iter().map(|m| format!("{}: {}\n\n", if m.role == "user" { "Question" } else { "Answer" }, m.text)).collect();
         let prompt = format!("{past}Passages from the transcript that may help:\n{found}\n\nQuestion: {question}");
@@ -293,6 +327,7 @@ mod tests {
         assert!(first.contains("Backend coding round") && !first.contains("two reservations"), "the header, never the transcript: {first}");
         let second = sent[1]["messages"].to_string();
         assert!(second.contains("two reservations for the same table") && !second.contains("secret"), "the tool's result, without the muted line: {second}");
+        assert_eq!(sent[1]["messages"][2]["content"], Value::Null, "no empty text beside tool calls");
         let t = thread(&db.lock().unwrap(), 1).unwrap();
         assert_eq!(t.iter().map(|m| m.role.as_str()).collect::<Vec<_>>(), ["user", "assistant"]);
         assert_eq!(t[1].passages, [2_472_000]);
@@ -324,6 +359,41 @@ mod tests {
         assert_eq!(seen.lock().unwrap().len(), 1);
         assert_eq!(streamed.lock().unwrap().len(), 2);
         assert!(streamed.lock().unwrap()[1].contains("Question: reservations?\n\nAnswer: From the passages."), "the thread goes along");
+        // Picking the Chat model again forgets it, so tools are tried again.
+        set_model(&db.lock().unwrap(), "1|m").unwrap();
+        let (seen, _, open) = script(vec![Ok(Turn { reply: reply("Hi."), calls: vec![] })]);
+        assert!(!ask(&db, &open, 1, "hi?", &mut |_| {}).unwrap().fallback);
+        assert_eq!(seen.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_backend_with_no_tools_in_this_build_gets_passages_but_isnt_remembered() {
+        let (_t, db) = setup();
+        let (_, _, open) = script(vec![Err(NO_TOOLS.into())]);
+        assert!(ask(&db, &open, 1, "reservations?", &mut |_| {}).unwrap().fallback);
+        assert!(no_tools(&db.lock().unwrap()).is_empty());
+    }
+
+    #[test]
+    fn a_model_that_keeps_asking_for_lookups_is_answered_from_passages_with_every_turns_cost() {
+        let (_t, db) = setup();
+        let ask_more = || Ok(Turn { reply: reply(""), calls: vec![call("read_transcript", json!({"from": "00:00:00", "to": "00:10:00"}))] });
+        let (seen, streamed, open) = script((0..9).map(|_| ask_more()).collect());
+        let a = ask(&db, &open, 1, "What did they say about reservations?", &mut |_| {}).unwrap();
+        assert_eq!((a.text.as_str(), a.fallback, seen.lock().unwrap().len()), ("From the passages.", true, 9));
+        assert!(matches!(a.cost, Some(Cost::Usd { usd }) if (usd - 0.010).abs() < 1e-9), "{:?}", a.cost);
+        assert!(streamed.lock().unwrap()[0].contains("two reservations for the same table"), "the passages found");
+    }
+
+    #[test]
+    fn the_fallback_searches_without_common_words_and_only_a_done_meeting_is_asked() {
+        assert_eq!(keywords("What did they say about reservations?"), "reservations");
+        assert_eq!(keywords("What was it?"), "What was it?");
+        let (_t, db) = setup();
+        db.lock().unwrap().execute("UPDATE meeting SET state = 'transcribing' WHERE id = 1", []).unwrap();
+        let (seen, _, open) = script(vec![Ok(Turn { reply: reply("Hi."), calls: vec![] })]);
+        assert!(ask(&db, &open, 1, "hi?", &mut |_| {}).unwrap_err().contains("once its notes are written"));
+        assert!(seen.lock().unwrap().is_empty());
     }
 
     #[test]

@@ -452,6 +452,20 @@ impl OpenAi {
     }
 }
 
+/// A server's error saying it can't take tools ("does not support tools", "tool use is not supported"): "tool" or
+/// "function" within 4 words of "support", the model's name left out, so "contact support" about a "tool-7b" isn't one.
+/// A fault in a tool's schema has no "support" and mustn't mark the model tool-less.
+fn refuses_tools(said: &str, model: &str) -> bool {
+    let mut said = said.to_lowercase();
+    if !model.is_empty() {
+        said = said.replace(&model.to_lowercase(), " ");
+    }
+    let words: Vec<&str> = said.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    words.iter().enumerate().filter(|(_, w)| w.starts_with("support")).any(|(i, _)| {
+        words[i.saturating_sub(4)..(i + 5).min(words.len())].iter().any(|w| w.starts_with("tool") || w.starts_with("function"))
+    })
+}
+
 /// A chat's messages: the system message, when there is one, then the user's.
 fn messages(system: Option<&str>, prompt: &str) -> Vec<Value> {
     system.map(|s| json!({"role": "system", "content": s})).into_iter().chain([json!({"role": "user", "content": prompt})]).collect()
@@ -486,10 +500,10 @@ impl Backend for OpenAi {
             body["tool_choice"] = json!(if tools_off { "none" } else { "auto" });
         }
         self.stream(model, body, secs, on).map_err(|e| {
-            // A server that can't take tools says so in its own words: Chat falls back to passages.
-            let l = e.to_lowercase();
-            // Only "doesn't support tools"-type answers: a fault in a tool's schema mustn't mark the model tool-less for good.
-            if !tools.is_empty() && l.contains("support") && (l.contains("tool") || l.contains("function")) { format!("{NO_TOOLS}: {e}") } else { e }
+            // A server that can't take tools says so in its own words: Chat falls back to passages. Only the server's
+            // message counts, not our URL before it.
+            let said = e.strip_prefix(&format!("Couldn't reach {}: ", self.url)).unwrap_or(&e);
+            if !tools.is_empty() && refuses_tools(said, model) { format!("{NO_TOOLS}: {e}") } else { e }
         })
     }
 
@@ -1229,6 +1243,11 @@ pub(crate) mod tests {
         let (base, _) = server(|_, _, _| (400, json!({"error": {"message": "Invalid schema for function 'search_transcript'"}}).to_string()));
         let e = adapter(format!("{base}/v1"), false).chat_turn("m", &msgs, &tools, false, 10, &mut |_| {}).unwrap_err();
         assert!(!e.starts_with(NO_TOOLS), "a schema fault isn't a model without tools: {e}");
+        let (base, _) = server(|_, _, _| (429, json!({"error": {"message": "Rate limit reached for acme/tool-mixer-7b. If this keeps happening, contact support."}}).to_string()));
+        let e = adapter(format!("{base}/v1"), false).chat_turn("acme/tool-mixer-7b", &msgs, &tools, false, 10, &mut |_| {}).unwrap_err();
+        assert!(!e.starts_with(NO_TOOLS), "\"support\" and a model called tool-something aren't a refusal: {e}");
+        assert!(refuses_tools("No endpoints found that support tool use. Try disabling \"search_transcript\".", "m"));
+        assert!(refuses_tools("Tool use is not supported for this model", "m"));
     }
 
     #[test]

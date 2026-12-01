@@ -534,8 +534,9 @@
       {/if}
     </article>
   </div>
-  {#if panel}
-    <aside class="panel" aria-label={tab === "ask" ? "Ask" : "Transcript"} onpointerover={heard} onpointerleave={() => (tip = null)} onscroll={() => (tip = null)}>
+  <!-- A done meeting keeps the panel, hidden when closed, so a question asked survives closing it or switching tabs. -->
+  {#if panel || page.state === "done"}
+    <aside class="panel" hidden={!panel} aria-label={tab === "ask" ? "Ask" : "Transcript"} onpointerover={heard} onpointerleave={() => (tip = null)} onscroll={() => (tip = null)}>
       <div class="panel-head">
         {#if page.state === "done"}
           <div class="tabs" role="tablist" aria-label="Side panel">
@@ -551,9 +552,8 @@
           <button class="btn small" aria-haspopup="dialog" disabled={writing(page)} onclick={openRedo}>Transcribe again</button>
         </div>{/if}
       </div>
-      {#if tab === "ask"}
-        <AskPanel id={page.id} {answer} />
-      {:else}
+      {#if page.state === "done"}<AskPanel id={page.id} {answer} hidden={tab !== "ask"} />{/if}
+      {#if tab !== "ask" || page.state !== "done"}
       <div class="transcript">
         {#if cleanup?.state === "reading"}<p class="tmeta" role="status">Cleaning up the transcript: part {cleanup.n} of {cleanup.of}…</p>
         {:else if cleanup?.state === "failed"}<p class="tmeta fail" role="status">Couldn’t clean up the transcript: {cleanup.error}</p>{/if}

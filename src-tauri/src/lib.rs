@@ -999,7 +999,7 @@ fn chat_prefs_get(d: tauri::State<Data>) -> Result<serde_json::Value, String> {
 
 #[tauri::command]
 fn chat_prefs_set(d: tauri::State<Data>, model: String) -> Result<(), String> {
-    ai::feature_set(&d.db.lock().unwrap(), chat::MODEL, &model)
+    chat::set_model(&d.db.lock().unwrap(), &model)
 }
 
 /// Ask on a meeting's page: the answer so far comes as `chat-stream` `{id, text}`, the kept answer as the result.
