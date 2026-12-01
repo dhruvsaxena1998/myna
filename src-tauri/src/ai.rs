@@ -70,6 +70,9 @@ pub struct State {
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Default)]
 pub struct Model {
     pub id: String,
+    /// What the pickers show when the id isn't the name people know ("opus" is "Opus 5.5"); none shows the id.
+    #[serde(default)]
+    pub name: Option<String>,
     pub input_per_m: Option<f64>,
     pub output_per_m: Option<f64>,
     pub context: Option<u64>,
@@ -325,6 +328,7 @@ impl OpenAi {
                 let images = m["architecture"]["input_modalities"].as_array().map(|a| a.iter().any(|x| x == "image"));
                 Some(Model {
                     id,
+                    name: None,
                     input_per_m: per_m(&m["pricing"]["prompt"]),
                     output_per_m: per_m(&m["pricing"]["completion"]),
                     context: m["context_length"].as_u64(),
@@ -946,7 +950,8 @@ pub(crate) fn store(db: &Connection, id: i64, list: &[Model]) -> Result<(), Stri
 
 /// The model list of provider `id`: the cached one unless `fresh`, else fetched and cached. A failed fetch leaves the cache alone.
 pub fn models(db: &Mutex<Connection>, keys: &dyn Keys, id: i64, fresh: bool) -> Result<Vec<Model>, String> {
-    if !fresh && let Some(l) = cached(&db.lock().unwrap(), id) {
+    // An Agent's list is read from this Mac, so it's always asked: a cached one would miss new names and models.
+    if !fresh && !is_agent(&db.lock().unwrap(), id) && let Some(l) = cached(&db.lock().unwrap(), id) {
         return Ok(l);
     }
     let p = provider(&db.lock().unwrap(), keys, id, "Models")?; // the lock is not held while waiting on the network

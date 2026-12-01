@@ -10,6 +10,7 @@
     id: string; name: string; base: "main" | "fast"; value: string; gone: boolean; ai: Ai | null; rev: number; onpick: (value: string) => void;
   } = $props();
   let lists = $state<Record<number, string[]>>({});
+  let names = $state<Record<string, string>>({}); // "provider|model" to the name its list gives it, when it gives one
 
   const label = $derived(base === "main" ? "Main" : "Fast");
   const providers = $derived(ai?.providers ?? []);
@@ -27,25 +28,25 @@
     !providers.length ? "Add a provider on AI providers first."
       : value === "none" ? "Not set: its provider was removed."
       : !route ? `Uses the ${label} model, which is Not set.`
-      : `${uses}${route.model}${provider ? ` · ${provider.name}` : ""}`,
+      : `${uses}${names[`${route.provider}|${route.model}`] ?? route.model}${provider ? ` · ${provider.name}` : ""}`,
   );
   // The cached lists, plus the current pick in case its list was never fetched or no longer has it.
   const ids = (id: number) => [...new Set([...(lists[id] ?? []), ...(route && value !== base && route.provider === id ? [route.model] : [])])];
   $effect(() => {
-    for (const p of providers) invoke<Model[]>("ai_models", { id: p.id, fresh: false }).then((l) => { lists[p.id] = l.map((m) => m.id); }, () => {});
+    for (const p of providers) invoke<Model[]>("ai_models", { id: p.id, fresh: false }).then((l) => { lists[p.id] = l.map((m) => m.id); for (const m of l) if (m.name) names[`${p.id}|${m.id}`] = m.name; }, () => {});
   });
 </script>
 
 <li class="row">
   <span><label class="name" for={id}>{name}</label><span class="desc" title={desc}>
-    {#if route && providers.length}{uses}<span class="mono">{route.model}</span>{provider ? ` · ${provider.name}` : ""}{:else}{desc}{/if}</span></span>
+    {#if route && providers.length}{uses}<span class="mono">{names[`${route.provider}|${route.model}`] ?? route.model}</span>{provider ? ` · ${provider.name}` : ""}{:else}{desc}{/if}</span></span>
   <span class="end">
     {#if route?.gone}<span class="pill">No longer offered</span>{:else if route && provider}<HostPill off={provider.off_device} />{/if}
     {#key rev}
       <select {id} class="select" {value} disabled={!providers.length} onchange={(e) => onpick(e.currentTarget.value)}>
         {#if value === "none"}<option value="none">Not set</option>{/if}
         <option value={base}>Use the {label} model</option>
-        {#each providers as p (p.id)}<optgroup label={p.name}>{#each ids(p.id) as m (m)}<option value="{p.id}|{m}">{m}</option>{/each}</optgroup>{/each}
+        {#each providers as p (p.id)}<optgroup label={p.name}>{#each ids(p.id) as m (m)}<option value="{p.id}|{m}">{names[`${p.id}|${m}`] ?? m}</option>{/each}</optgroup>{/each}
       </select>
     {/key}
   </span>

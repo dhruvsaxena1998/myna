@@ -386,7 +386,7 @@
       <label class="field"><span class="label">Model</span>
         <select class="select" bind:value={form.pick} aria-describedby="rg-mh">
           {#if !form.pick}<option value="" disabled>Choose a model</option>{/if}
-          {#each ai.providers as p (p.id)}<optgroup label={p.name}>{#each ids(p) as m (m)}<option value="{p.id}|{m}">{m}</option>{/each}</optgroup>{/each}
+          {#each ai.providers as p (p.id)}<optgroup label={p.name}>{#each ids(p) as m (m)}<option value="{p.id}|{m}">{models[p.id]?.find((x) => x.id === m)?.name ?? m}</option>{/each}</optgroup>{/each}
         </select>
         <span class="help" id="rg-mh">Picking a model here doesn’t change your Summary model.</span></label>
       {#if est !== null && est > 1}<p class="est" role="status">About {usd(est)} for this meeting.</p>{/if}

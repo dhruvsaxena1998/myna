@@ -347,8 +347,11 @@ impl Backend for Agent {
     fn models(&self) -> Result<Vec<Model>, String> {
         let m = |id: &str, context| Model { id: id.into(), context, ..Default::default() };
         Ok(match self.kind {
-            // Aliases the CLI keeps pointing at the latest of each.
-            Kind::Claude => ["default", "fable", "opus", "sonnet", "haiku"].map(|id| m(id, Some(200_000))).to_vec(),
+            // Aliases the CLI keeps pointing at the latest of each, named as Claude Code's own /model names them.
+            // shortcut: the versions are written here, so they're stale once an alias moves on; read them from the CLI when it can list them.
+            Kind::Claude => [("default", "Default"), ("fable", "Fable 5.2"), ("opus", "Opus 5.5"), ("sonnet", "Sonnet 5.5"), ("haiku", "Haiku 5.5")]
+                .map(|(id, name)| Model { name: Some(name.into()), ..m(id, Some(200_000)) })
+                .to_vec(),
             // Codex's own cache of what the account offers; "default" alone when it isn't there.
             Kind::Codex => {
                 let cache = std::env::var("HOME").ok().and_then(|h| std::fs::read_to_string(format!("{h}/.codex/models_cache.json")).ok());

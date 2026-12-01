@@ -4,7 +4,7 @@
   export type Route = { provider: number; model: string; gone: boolean } | null;
   // `decide`: "fast" (uses the Fast model, also when missing), "none" (Not set: its provider was removed) or "<provider id>|<model>".
   export type Ai = { providers: Provider[]; main: Route; fast: Route; decide?: string };
-  export type Model = { id: string; input_per_m: number | null; output_per_m: number | null; context: number | null; images: boolean | null };
+  export type Model = { id: string; name?: string | null; input_per_m: number | null; output_per_m: number | null; context: number | null; images: boolean | null };
   type Test = { st: "run" } | { st: "err"; msg: string } | { st: "ok"; ms: number; models: number | null; used: number | null; limit: number | null };
   type Slot = "main" | "fast";
   type Decision = { choice: string; confidence: number | null; cost: Cost; ms: number };
@@ -47,7 +47,7 @@
 
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { flip } from "svelte/animate";
   import HostPill from "./HostPill.svelte";
   import type { Cost } from "./meetings";
@@ -80,7 +80,13 @@
   const prov = (id: number) => providers.find((p) => p.id === id);
   // A list fetched while Settings is open beats the backend's flag from the saved list.
   const gone = (r: Route) => !!r && (lists[r.provider]?.st === "ok" ? !lists[r.provider].models.some((m) => m.id === r.model) : r.gone);
-  const routeName = (r: Route) => (r ? `${prov(r.provider)?.name ?? "Unknown provider"} · ${r.model}` : "Not set");
+  // A model's name where its list gives one ("opus" is "Opus 5.5"), else its id.
+  const modelName = (r: NonNullable<Route>) => (lists[r.provider]?.st === "ok" && lists[r.provider].models.find((m) => m.id === r.model)?.name) || r.model;
+  // The saved lists, read once so a picked model shows its name before its picker was ever opened.
+  $effect(() => {
+    for (const p of providers) if (!untrack(() => lists[p.id])) invoke<Model[]>("ai_models", { id: p.id, fresh: false }).then((models) => { lists[p.id] ??= { st: "ok", models, msg: "", stale: "" }; }, () => {});
+  });
+  const routeName = (r: Route) => (r ? `${prov(r.provider)?.name ?? "Unknown provider"} · ${modelName(r)}` : "Not set");
   const none = $derived(!providers.length);
   // Decision model: its own pick, else the Fast model while that is usable; anything else is Not set.
   const dval = $derived(ai.decide ?? "fast");
@@ -288,7 +294,7 @@
   }
   function matches(p: Provider, m: Model) {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const hay = `${p.name} ${m.id}`.toLowerCase();
+    const hay = `${p.name} ${m.id} ${m.name ?? ""}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   }
   function meta(p: Provider, m: Model) {
@@ -460,7 +466,7 @@
                       {#each ms as m (m.id)}
                         {@const cur = (d ? dpick : r)?.provider === p.id && (d ? dpick : r)!.model === m.id}
                         <button type="button" class="pk" role="menuitemradio" aria-checked={cur} onclick={() => choose(slot, p.id, m.id)}>
-                          <span class="pk-t"><span class="trunc">{m.id}</span>{#if cur}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{/if}</span>
+                          <span class="pk-t"><span class="trunc">{m.name ?? m.id}</span>{#if cur}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{/if}</span>
                           <span class="pk-m">{meta(p, m)}</span>
                         </button>
                       {/each}
