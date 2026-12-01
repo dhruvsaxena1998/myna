@@ -83,6 +83,23 @@ struct MeetItem {
     menu: tauri::menu::Menu<Wry>,
 }
 
+/// "Copy last dictation" in the menubar menu (paste-last 01): greyed out while there's no dictation text to copy.
+struct LastItem(MenuItem<Wry>);
+
+/// The newest dictation's text as it was pasted; none when there is none, or Keep history cleared it.
+fn last_dictation(db: &rusqlite::Connection) -> Option<String> {
+    // shortcut: reads the whole history for its first row, like the History page; ask for one row if it grows large.
+    trace::list(db).ok()?.into_iter().find_map(|r| r.text.filter(|t| !t.trim().is_empty()))
+}
+
+/// Brings the item in step: after a dictation, and after history is deleted, cleared or shortened.
+pub(crate) fn sync_last_item(app: &AppHandle) {
+    let (Some(i), Some(d)) = (app.try_state::<LastItem>(), app.try_state::<Data>()) else { return };
+    // Read first: the menu call waits on the main thread, which mustn't wait on this lock.
+    let any = last_dictation(&d.db.lock().unwrap()).is_some();
+    let _ = i.0.set_enabled(any);
+}
+
 /// The last meetings under "Recent" in the menubar menu. Tauri menus can't hide an item, so they go in and out.
 struct Recent {
     menu: Menu<Wry>,
@@ -485,14 +502,18 @@ fn fix_take() -> Option<i64> {
 
 /// Delete in Voice typing history.
 #[tauri::command]
-fn trace_delete(d: tauri::State<Data>, id: i64) -> Result<(), String> {
-    trace::delete(&d.db.lock().unwrap(), id)
+fn trace_delete(app: AppHandle, d: tauri::State<Data>, id: i64) -> Result<(), String> {
+    trace::delete(&d.db.lock().unwrap(), id)?;
+    sync_last_item(&app);
+    Ok(())
 }
 
 /// Clear all, in Voice typing history and Stats for nerds: they read the same traces.
 #[tauri::command]
-fn traces_clear(d: tauri::State<Data>) -> Result<(), String> {
-    trace::clear(&d.db.lock().unwrap())
+fn traces_clear(app: AppHandle, d: tauri::State<Data>) -> Result<(), String> {
+    trace::clear(&d.db.lock().unwrap())?;
+    sync_last_item(&app);
+    Ok(())
 }
 
 /// Keep history, in Voice typing history: "forever" or a number of days. Saving it forgets what's older at once.
@@ -502,13 +523,17 @@ fn history_keep_get(d: tauri::State<Data>) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn history_keep_set(d: tauri::State<Data>, keep: String) -> Result<(), String> {
+fn history_keep_set(app: AppHandle, d: tauri::State<Data>, keep: String) -> Result<(), String> {
     if !trace::KEEP.contains(&keep.as_str()) {
         return Err(format!("Keep history can't be {keep}."));
     }
-    let db = d.db.lock().unwrap();
-    storage::write_text(&db, "history_keep", &keep).map_err(|e| format!("Couldn't save Keep history: {e}"))?;
-    trace::sweep(&db, now_ms())
+    {
+        let db = d.db.lock().unwrap();
+        storage::write_text(&db, "history_keep", &keep).map_err(|e| format!("Couldn't save Keep history: {e}"))?;
+        trace::sweep(&db, now_ms())?;
+    }
+    sync_last_item(&app);
+    Ok(())
 }
 
 fn now_ms() -> i64 {
@@ -1598,8 +1623,11 @@ pub fn run() {
             // Tauri menus have no section headers, so the section is the item and its note under it.
             let meet_item = MenuItemBuilder::with_id("meeting", "Start meeting notes").enabled(false).build(app)?;
             let meet_note = MenuItemBuilder::with_id("meeting-note", "Meeting notes are off. Turn them on in Settings.").enabled(false).build(app)?;
-            let menu = MenuBuilder::new(app).item(&voice_item).separator().item(&meet_item).item(&meet_note).separator().item(&open_item).item(&settings_item).separator().item(&quit_item).build()?;
+            let last_item = MenuItemBuilder::with_id("copy-last", "Copy last dictation").enabled(false).build(app)?;
+            let menu = MenuBuilder::new(app).item(&voice_item).item(&last_item).separator().item(&meet_item).item(&meet_note).separator().item(&open_item).item(&settings_item).separator().item(&quit_item).build()?;
             app.manage(VoiceItem(voice_item));
+            app.manage(LastItem(last_item));
+            sync_last_item(app.handle());
             let meet_pause = MenuItemBuilder::with_id("meeting-pause", "Pause recording").build(app)?;
             app.manage(MeetItem { item: meet_item, note: meet_note, pause: meet_pause, menu: menu.clone() });
             // Not in the menu until a Fast model is set; sync_clean_item adds it.
@@ -1635,6 +1663,11 @@ pub fn run() {
                 .on_menu_event(|app, e| match e.id().as_ref() {
                     "dictate" => app.state::<Arc<Session>>().toggle(false),
                     "dictate-clean" => app.state::<Arc<Session>>().toggle(true),
+                    "copy-last" => {
+                        if let Some(t) = app.try_state::<Data>().and_then(|d| last_dictation(&d.db.lock().unwrap())) {
+                            dictation::copy(&t);
+                        }
+                    }
                     "meeting" => toggle_meeting(app),
                     "meeting-pause" => {
                         let app = app.clone(); // off the main thread: pausing updates this menu, which waits on it

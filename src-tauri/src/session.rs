@@ -462,6 +462,10 @@ impl World for Mac {
         dictation::paste(text, typed)
     }
     fn show(&self, p: Pill) {
+        // A dictation just ended (its trace is saved by now): the menu's Copy last dictation follows.
+        if !matches!(p, Pill::Listening { .. } | Pill::Writing | Pill::Cleaning) {
+            crate::sync_last_item(&self.0);
+        }
         match p {
             Pill::Listening { hold, key, limit } => pill::listening(&self.0, hold, &key, limit),
             Pill::Writing => pill::show(&self.0, "writing"),
