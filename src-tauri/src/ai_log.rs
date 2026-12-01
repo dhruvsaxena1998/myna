@@ -36,7 +36,7 @@ pub struct Entry {
     pub kind: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
-    /// "chat", "chat_stream", "decide", "check", "models", "key_usage" or "transcribe".
+    /// "chat", "chat_stream", "chat_turn", "decide", "check", "models", "key_usage" or "transcribe".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -339,6 +339,28 @@ impl Backend for Logged {
         });
         e.ttft_ms = first;
         finish(&self.dir, e, start, &r, replied);
+        r
+    }
+
+    fn chat_turn(&self, model: &str, messages: &[serde_json::Value], tools: &[serde_json::Value], tools_off: bool, secs: u64, on: &mut dyn FnMut(&str)) -> Result<crate::ai::Turn, String> {
+        // The system message as the log's system; the rest of the conversation, tool results and all, as its prompt.
+        let system = messages.first().filter(|m| m["role"] == "system").and_then(|m| m["content"].as_str());
+        let rest: Vec<&serde_json::Value> = messages.iter().skip(system.is_some() as usize).collect();
+        let prompt = rest.iter().map(|m| format!("[{}] {}", m["role"].as_str().unwrap_or("?"), m["content"].as_str().map(str::to_string).unwrap_or_else(|| m["tool_calls"].to_string()))).collect::<Vec<_>>().join("\n\n");
+        let (mut e, start) = (self.sent(model, "chat_turn", system, &prompt, secs), begin());
+        let mut first = None;
+        let r = self.inner.chat_turn(model, messages, tools, tools_off, secs, &mut |t| {
+            first.get_or_insert_with(|| start.elapsed().as_millis() as u64);
+            on(t)
+        });
+        e.ttft_ms = first;
+        finish(&self.dir, e, start, &r, |e, t| {
+            replied(e, &t.reply);
+            let calls: Vec<String> = t.calls.iter().map(|c| format!("→ {}({})", c.name, c.arguments)).collect();
+            if !calls.is_empty() {
+                e.text = Some([t.reply.text.clone(), calls.join("\n")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n"));
+            }
+        });
         r
     }
 

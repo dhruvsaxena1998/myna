@@ -960,7 +960,7 @@ impl Meetings {
                 .map_err(err)?;
             let tx = db.unchecked_transaction().map_err(err)?;
             for m in &ids {
-                for table in ["segment", "mute_event", "caption_event", "chunk_note", "summary", "markdown"] {
+                for table in ["segment", "mute_event", "caption_event", "chunk_note", "summary", "markdown", "chat"] {
                     tx.execute(&format!("DELETE FROM {table} WHERE meeting = ?1"), [m]).map_err(err)?;
                 }
                 tx.execute("DELETE FROM meeting WHERE id = ?1", [m]).map_err(err)?;
