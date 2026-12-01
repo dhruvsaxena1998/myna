@@ -33,6 +33,12 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - A subagent's report lists every process it leaves running (test runs, dev servers, release panes). When asked what is still running, check with `ps` before answering.
 - Before saying work is done: Rust tests, `pnpm check` (svelte-check) and clippy with no new warnings.
 
+### Review
+
+- Review with the `/trial` skill (`.claude/skills/trial/SKILL.md`). It sets the risk tier from what the diff touches (`risk.md` there).
+- A high-risk change needs a trial with no blocking charges before it merges or is pushed to `main`. A medium-risk change should get one.
+- A PR body states the trial's tier and verdict, or that the change is low risk. The trial record (`.scratch/trials/`) stays local.
+
 ### Shipping
 
 - A user-visible feature, or a change to one, updates `README.md` in the same commit: what works today, and what's planned.
