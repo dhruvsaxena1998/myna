@@ -10,9 +10,11 @@ mod dictation;
 mod download;
 mod echo;
 mod feedback;
+mod folder;
 mod fnkey;
 mod follow_up;
 mod look;
+mod markdown;
 mod meeting;
 mod meeting_session;
 pub mod mcp;
@@ -641,6 +643,10 @@ async fn meeting_set(app: AppHandle, d: tauri::State<'_, Data>, notes: meeting::
     }
     let _ = sync_meeting(&app);
     let _ = app.emit_to("pill", "meeting-show", notes.show_pill);
+    // Keep my voice decides which lines the notes leave out, and those must leave the files too.
+    if (was.keep_teams, was.keep_meet) != (notes.keep_teams, notes.keep_meet) {
+        markdown_each(app.clone(), markdown::written(&d.db.lock().unwrap()).unwrap_or_default());
+    }
     if !notes.on {
         app.state::<Arc<MeetingSession>>().stop();
     }
@@ -770,8 +776,10 @@ fn meeting_pause(s: tauri::State<Arc<MeetingSession>>, paused: bool) -> Result<(
 
 /// Rename on the Meetings list.
 #[tauri::command]
-fn meeting_rename(s: tauri::State<Arc<MeetingSession>>, id: i64, title: String) -> Result<(), String> {
-    s.rename(id, &title)
+fn meeting_rename(app: AppHandle, s: tauri::State<Arc<MeetingSession>>, id: i64, title: String) -> Result<(), String> {
+    s.rename(id, &title)?;
+    markdown_sync(&app, id);
+    Ok(())
 }
 
 /// Delete on a meeting in the Meetings list, or Clear all when `id` is none.
@@ -794,8 +802,10 @@ fn meetings_list(d: tauri::State<Data>) -> Result<Vec<meeting::Row>, String> {
 
 /// A speaker's name on a meeting's page: renames, or merges into a speaker already called `to`.
 #[tauri::command]
-fn speaker_rename(d: tauri::State<Data>, id: i64, from: String, to: String) -> Result<(), String> {
-    meeting::rename_speaker(&d.db.lock().unwrap(), id, &from, &to)
+fn speaker_rename(app: AppHandle, d: tauri::State<Data>, id: i64, from: String, to: String) -> Result<(), String> {
+    meeting::rename_speaker(&d.db.lock().unwrap(), id, &from, &to)?;
+    markdown_sync(&app, id);
+    Ok(())
 }
 
 /// One meeting and its transcript, for its page.
@@ -920,28 +930,35 @@ fn summary_get(d: tauri::State<Data>, id: i64) -> Result<serde_json::Value, Stri
 }
 
 #[tauri::command]
-fn summary_pick(d: tauri::State<Data>, id: i64, version: i64) -> Result<(), String> {
-    summary::pick(&d.db.lock().unwrap(), id, version)
+fn summary_pick(app: AppHandle, d: tauri::State<Data>, id: i64, version: i64) -> Result<(), String> {
+    summary::pick(&d.db.lock().unwrap(), id, version)?;
+    markdown_sync(&app, id);
+    Ok(())
 }
 
 #[tauri::command]
-fn summary_delete(d: tauri::State<Data>, id: i64, version: i64) -> Result<(), String> {
-    summary::delete(&d.db.lock().unwrap(), id, version)
+fn summary_delete(app: AppHandle, d: tauri::State<Data>, id: i64, version: i64) -> Result<(), String> {
+    summary::delete(&d.db.lock().unwrap(), id, version)?;
+    markdown_sync(&app, id);
+    Ok(())
 }
 
 /// Edit › Save: kept as a new "Edited" version.
 #[tauri::command]
-fn summary_edit(d: tauri::State<Data>, id: i64, text: String) -> Result<summary::Version, String> {
-    summary::edit(&d.db.lock().unwrap(), id, &text)
+fn summary_edit(app: AppHandle, d: tauri::State<Data>, id: i64, text: String) -> Result<summary::Version, String> {
+    let v = summary::edit(&d.db.lock().unwrap(), id, &text)?;
+    markdown_sync(&app, id);
+    Ok(v)
 }
 
 /// Regenerate: the template's name and instruction text for this run, on `provider`'s `model`. Progress, then
 /// "done" or "failed", comes as `meeting-summary`, like the automatic run; the answer is the new version.
 #[tauri::command]
 async fn summary_run(app: AppHandle, id: i64, template: String, prompt: String, provider: i64, model: String) -> Result<summary::Version, String> {
-    tauri::async_runtime::spawn_blocking(move || app.state::<follow_up::FollowUp>().regenerate(id, template, prompt, provider, model))
-        .await
-        .map_err(|e| e.to_string())?
+    let a = app.clone();
+    let v = tauri::async_runtime::spawn_blocking(move || a.state::<follow_up::FollowUp>().regenerate(id, template, prompt, provider, model)).await.map_err(|e| e.to_string())??;
+    markdown_sync(&app, id);
+    Ok(v)
 }
 
 /// Regenerate's estimate in USD for `provider`'s `model`; None when its price isn't known.
@@ -1155,8 +1172,87 @@ fn meeting_text(d: tauri::State<Data>, id: i64, original: bool) -> Result<String
 
 /// "Include" on a collapsed run of muted lines: keeps them, marked.
 #[tauri::command]
-fn segments_include(d: tauri::State<Data>, ids: Vec<i64>) -> Result<(), String> {
-    meeting::include(&d.db.lock().unwrap(), &ids)
+fn segments_include(app: AppHandle, d: tauri::State<Data>, ids: Vec<i64>) -> Result<(), String> {
+    let db = d.db.lock().unwrap();
+    meeting::include(&db, &ids)?;
+    let meeting: Option<i64> = ids.first().and_then(|s| db.query_row("SELECT meeting FROM segment WHERE id = ?1", [s], |r| r.get(0)).ok());
+    drop(db);
+    if let Some(m) = meeting {
+        markdown_sync(&app, m);
+    }
+    Ok(())
+}
+
+/// Save as Markdown: brings meeting `id`'s file up to date in the background, then tells its page (`meeting-markdown`).
+pub(crate) fn markdown_sync(app: &AppHandle, id: i64) {
+    let Some(d) = app.try_state::<Data>() else { return };
+    let (db, app) = (d.db.clone(), app.clone());
+    std::thread::spawn(move || {
+        if let Err(e) = markdown::sync(&db, id) {
+            eprintln!("meeting {id}: {e}");
+        }
+        let _ = app.emit("meeting-markdown", id);
+    });
+}
+
+/// Settings › Meeting notes › Save each meeting as Markdown: `{on, dir, earlier}`, earlier being how many finished
+/// meetings have no file in the folder yet.
+#[tauri::command]
+fn markdown_get(d: tauri::State<Data>) -> Result<serde_json::Value, String> {
+    let db = d.db.lock().unwrap();
+    let (on, dir) = markdown::get(&db)?;
+    Ok(serde_json::json!({ "on": on, "dir": dir, "earlier": markdown::earlier(&db)?.len() }))
+}
+
+/// The switch. On with no folder yet asks for one first, in the page.
+#[tauri::command]
+fn markdown_set(d: tauri::State<Data>, on: bool) -> Result<(), String> {
+    markdown::set(&d.db.lock().unwrap(), on, None)
+}
+
+/// Choose… / Change…: the folder picker; a pick turns saving on. Cancelled leaves everything as it was.
+#[tauri::command]
+async fn markdown_pick(app: AppHandle) -> Result<bool, String> {
+    let d = app.state::<Data>();
+    let start = markdown::get(&d.db.lock().unwrap())?.1;
+    let a = app.clone();
+    let Some(dir) = tauri::async_runtime::spawn_blocking(move || folder::pick(&a, start)).await.map_err(|e| e.to_string())?? else { return Ok(false) };
+    markdown::set(&d.db.lock().unwrap(), true, Some(&dir))?;
+    Ok(true)
+}
+
+/// Also save your N earlier meetings: each one's file, in the background, one after another.
+#[tauri::command]
+fn markdown_backfill(app: AppHandle, d: tauri::State<Data>) -> Result<(), String> {
+    markdown_each(app, markdown::earlier(&d.db.lock().unwrap())?);
+    Ok(())
+}
+
+/// Brings meetings `ids`' files up to date in the background, one after another.
+fn markdown_each(app: AppHandle, ids: Vec<i64>) {
+    let Some(d) = app.try_state::<Data>() else { return };
+    let db = d.db.clone();
+    std::thread::spawn(move || {
+        for id in ids {
+            if let Err(e) = markdown::sync(&db, id) {
+                eprintln!("meeting {id}: {e}");
+            }
+            let _ = app.emit("meeting-markdown", id);
+        }
+    });
+}
+
+/// Show in Finder on the folder.
+#[tauri::command]
+fn markdown_reveal(d: tauri::State<Data>) -> Result<(), String> {
+    let dir = markdown::get(&d.db.lock().unwrap())?.1.ok_or("No folder is set.")?;
+    std::process::Command::new("open").arg(&dir).spawn().map(drop).map_err(|e| format!("Couldn't open {dir}: {e}"))
+}
+
+/// The meeting page's note about its file: not saved and why, or left alone because the user edited it.
+#[tauri::command]
+fn markdown_note(d: tauri::State<Data>, id: i64) -> Result<Option<String>, String> {
+    markdown::note(&d.db.lock().unwrap(), id)
 }
 
 /// Settings › Meeting notes › Your coding agents: `{on, exe}`, exe being this Myna's binary, which an agent starts as `exe mcp`.
@@ -1303,7 +1399,7 @@ fn open_update(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![pill::pill_hit, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_local, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
+        .invoke_handler(tauri::generate_handler![pill::pill_hit, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_local, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
         .register_asynchronous_uri_scheme_protocol("meeting", meeting_audio_scheme)
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Updates::default())
@@ -1354,6 +1450,11 @@ pub fn run() {
                         downloads: Default::default(),
                         keys,
                     });
+                    // Markdown files a write failed for last time (a drive that was unplugged) get another try.
+                    let failed = markdown::failed(&app.state::<Data>().db.lock().unwrap()).unwrap_or_default();
+                    for id in failed {
+                        markdown_sync(app.handle(), id);
+                    }
                     app.manage(Shortcuts::new(Box::new(shortcuts::Mac(app.handle().clone()))));
                     app.handle().plugin(
                         tauri_plugin_global_shortcut::Builder::new()
