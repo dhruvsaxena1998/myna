@@ -16,10 +16,28 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ### Worktrees
 
-- After creating a git worktree, run `scripts/worktree-setup.sh` in it: copies the gitignored local files (`.env.local`, `.scratch/`, `.impeccable/`), pins cmake for mise, runs `pnpm install`.
-- Use worktrunk for managing worktrees `wt` 
-- Remember to cleanup storage and worktree after the work has been merged.
+- Manage worktrees only with worktrunk: `wt switch --create <branch> -y`. Its `pre-start` hook (`.config/wt.toml`) runs `scripts/worktree-setup.sh`: copies the gitignored local files (`.env.local`, `.scratch/`, `.impeccable/`), trusts `mise.toml`, pins cmake, runs `pnpm install`. Don't use plain `git worktree add`.
+- A worktree is done when its work is on `main` (PR merged, or ad-hoc commit pushed). Remove it in the same turn: `wt remove <branch> -y --reap --foreground` from the main checkout. `--reap` kills its leftover test runs, dev servers and watchers. Each worktree has its own `src-tauri/target/` (10+ GB), so a forgotten one fills the disk.
+- Before ending a session that used worktrees, and before every release: run `wt list`, then `wt step prune -y --min-age 0s --foreground` to remove the ones already merged. Report any worktree you leave behind, and why.
 - Work with no GitHub ticket (ad-hoc fixes): commit and push straight to `main`, no PR.
+
+### Toolchain
+
+- `mise.toml` pins Node to `lts` and pnpm to an exact version. pnpm is its own mise tool, so it works under any Node. Run `pnpm` from the repo (or `mise exec -- pnpm …`); never `mise exec node@<version>` to work around a missing pnpm. Fix `mise.toml` instead.
+- cmake is pinned per checkout in `mise.local.toml` (made by `worktree-setup.sh`). `release.sh` runs the build under `mise exec cmake@…`.
+
+### Tests
+
+- Run Rust tests with a time limit: `timeout 900 cargo test …` from `src-tauri/`. If it hits the limit, a test is hung. That's a bug to find, not a slow run to wait out.
+- A test must never hold the database `Mutex` (or any lock) while calling code that takes the same lock, such as `markdown::sync`. That deadlocks `cargo test` forever.
+- A subagent's report lists every process it leaves running (test runs, dev servers, release panes). When asked what is still running, check with `ps` before answering.
+- Before saying work is done: Rust tests, `pnpm check` (svelte-check) and clippy with no new warnings.
+
+### Shipping
+
+- A user-visible feature, or a change to one, updates `README.md` in the same commit: what works today, and what's planned.
+- Independent features get one PR each, based on `main`. Stack PRs only when one really needs another's code. Stacks plus squash merges mean rebasing every branch above.
+- Release with the `/release` skill (`.claude/skills/release/SKILL.md`). Check success against the published GitHub release and the `beta.json` feed, never against a wrapper's exit code.
 
 ### Compatibility: a user's data outlives the build
 
