@@ -1,7 +1,7 @@
 <!-- Settings › AI providers (`part="page"`) and its Add a provider drill-in (`"add"`): docs/settings.html, VIEWS.ai and VIEWS.add. One `ai`, held by the shell, so the page, the drill-in and the other pages agree. -->
 <script lang="ts" module>
   export type Provider = { id: number; kind: "openai" | "openrouter" | "claude-code" | "codex"; name: string; url: string; has_key: boolean; off_device: boolean };
-  export type Route = { provider: number; model: string; gone: boolean } | null;
+  export type Route = { provider: number; model: string; gone: boolean; name?: string | null } | null;
   // `decide`: "fast" (uses the Fast model, also when missing), "none" (Not set: its provider was removed) or "<provider id>|<model>".
   export type Ai = { providers: Provider[]; main: Route; fast: Route; decide?: string };
   export type Model = { id: string; name?: string | null; input_per_m: number | null; output_per_m: number | null; context: number | null; images: boolean | null };
@@ -47,9 +47,10 @@
 
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import { tick, untrack } from "svelte";
+  import { tick } from "svelte";
   import { flip } from "svelte/animate";
   import HostPill from "./HostPill.svelte";
+  import { press } from "./press";
   import type { Cost } from "./meetings";
 
   // `open`: a drill-in under AI providers. `back`: leaves one. `agents`: Agents are on (Experimental), so Add offers them.
@@ -81,11 +82,7 @@
   // A list fetched while Settings is open beats the backend's flag from the saved list.
   const gone = (r: Route) => !!r && (lists[r.provider]?.st === "ok" ? !lists[r.provider].models.some((m) => m.id === r.model) : r.gone);
   // A model's name where its list gives one ("opus" is "Opus 5.5"), else its id.
-  const modelName = (r: NonNullable<Route>) => (lists[r.provider]?.st === "ok" && lists[r.provider].models.find((m) => m.id === r.model)?.name) || r.model;
-  // The saved lists, read once so a picked model shows its name before its picker was ever opened.
-  $effect(() => {
-    for (const p of providers) if (!untrack(() => lists[p.id])) invoke<Model[]>("ai_models", { id: p.id, fresh: false }).then((models) => { lists[p.id] ??= { st: "ok", models, msg: "", stale: "" }; }, () => {});
-  });
+  const modelName = (r: NonNullable<Route>) => (lists[r.provider]?.st === "ok" && lists[r.provider].models.find((m) => m.id === r.model)?.name) || r.name || r.model;
   const routeName = (r: Route) => (r ? `${prov(r.provider)?.name ?? "Unknown provider"} · ${modelName(r)}` : "Not set");
   const none = $derived(!providers.length);
   // Decision model: its own pick, else the Fast model while that is usable; anything else is Not set.
@@ -440,7 +437,7 @@
             <span class="desc" title={help}>{help}</span>
           </span>
           <div class="pop-wrap" data-pop>
-            <button type="button" class="select pk-btn" bind:this={() => triggers[slot], (n) => { triggers[slot] = n!; }} disabled={none} aria-haspopup="dialog" aria-expanded={picker === slot} onclick={() => openPicker(slot)}>{d ? (dpick && droute ? routeName(dpick) : droute ? "Fast model" : "Not set") : routeName(r)}</button>
+            <button type="button" class="select pk-btn" bind:this={() => triggers[slot], (n) => { triggers[slot] = n!; }} disabled={none} aria-haspopup="dialog" aria-expanded={picker === slot} {...press(() => openPicker(slot))}>{d ? (dpick && droute ? routeName(dpick) : droute ? "Fast model" : "Not set") : routeName(r)}</button>
             {#if picker === slot}
               <!-- svelte-ignore a11y_no_noninteractive_element_interactions (keys are handled for the controls inside) -->
               <div class="pop" role="dialog" aria-label="Choose {title}" tabindex="-1" onkeydown={popKeys}>

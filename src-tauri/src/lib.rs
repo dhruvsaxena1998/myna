@@ -1012,9 +1012,8 @@ async fn chat_ask(app: AppHandle, id: i64, question: String) -> Result<chat::Msg
     tauri::async_runtime::spawn_blocking(move || {
         let d = app.state::<Data>();
         let open = |p: i64| ai::provider(&d.db.lock().unwrap(), &*d.keys, p, "Chat");
-        let r = ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut |t| {
-            let _ = app.emit("chat-stream", serde_json::json!({ "id": id, "text": t }));
-        }));
+        let said = |event: &'static str| { let app = app.clone(); move |t: &str| { let _ = app.emit(event, serde_json::json!({ "id": id, "text": t })); } };
+        let r = ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut said("chat-stream"), &mut said("chat-step")));
         r
     })
     .await

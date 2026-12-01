@@ -37,6 +37,8 @@ pub struct Msg {
     pub passages: Vec<i64>,
     /// Answered from passages put in the prompt, the model taking no tools.
     pub fallback: bool,
+    /// What it looked up, in order, as the thread shows it: "Searched “locks”", "Read 00:40:00 to 00:45:00".
+    pub steps: Vec<String>,
     pub model: Option<String>,
     pub cost: Option<Cost>,
     pub created: i64,
@@ -61,6 +63,7 @@ pub fn thread(db: &Connection, meeting: i64) -> Result<Vec<Msg>, String> {
                     text: r.get(2)?,
                     passages: p["at"].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default(),
                     fallback: p["fallback"].as_bool().unwrap_or(false),
+                    steps: p["steps"].as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect()).unwrap_or_default(),
                     model: r.get(4)?,
                     cost: cost.and_then(|c| serde_json::from_str(&c).ok()),
                     created: r.get(6)?,
@@ -106,6 +109,17 @@ fn tools() -> [Value; 2] {
     ]
 }
 
+/// A lookup in the words the thread shows while it runs.
+fn step_of(c: &Call) -> String {
+    let a: Value = serde_json::from_str(&c.arguments).unwrap_or(Value::Null);
+    let s = |k: &str| a[k].as_str().unwrap_or_default().trim().to_string();
+    match c.name.as_str() {
+        "search_transcript" => format!("Searched “{}”", s("query")),
+        "read_transcript" => format!("Read {} to {}", s("from"), s("to")),
+        other => other.to_string(),
+    }
+}
+
 /// A tool's answer for the model, and when the passages it brought start.
 fn run_tool(db: &Connection, meeting: i64, c: &Call) -> (String, Vec<i64>) {
     let a: Value = serde_json::from_str(&c.arguments).unwrap_or(Value::Null);
@@ -149,7 +163,7 @@ fn keywords(question: &str) -> String {
 
 /// Answers `question` about meeting `meeting` with the Chat model, streaming the answer so far to `on`, and keeps
 /// both in the thread. The database is never locked while the model works.
-pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>, String>, meeting: i64, question: &str, on: &mut dyn FnMut(&str)) -> Result<Msg, String> {
+pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>, String>, meeting: i64, question: &str, on: &mut dyn FnMut(&str), step: &mut dyn FnMut(&str)) -> Result<Msg, String> {
     let question = question.trim();
     if question.is_empty() {
         return Err("Ask something.".into());
@@ -174,6 +188,7 @@ pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>
     msgs.push(json!({"role": "user", "content": question}));
     let (mut cost, mut passages, mut fallback) = (Cost::Free, vec![], tool_less);
     let mut answer = None;
+    let mut steps: Vec<String> = vec![];
     if !tool_less {
         let mut lookups = 0;
         for _ in 0..LOOKUPS + 2 {
@@ -206,7 +221,13 @@ pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>
             msgs.push(json!({"role": "assistant", "content": text, "tool_calls": calls}));
             for c in &turn.calls {
                 lookups += 1;
-                let (result, at) = if lookups > LOOKUPS { ("No more lookups for this question: answer from what you have.".into(), vec![]) } else { run_tool(&db.lock().unwrap(), meeting, c) };
+                let (result, at) = if lookups > LOOKUPS {
+                    ("No more lookups for this question: answer from what you have.".into(), vec![])
+                } else {
+                    steps.push(step_of(c));
+                    step(steps.last().unwrap());
+                    run_tool(&db.lock().unwrap(), meeting, c)
+                };
                 passages.extend(at);
                 msgs.push(json!({"role": "tool", "tool_call_id": c.id, "content": result}));
             }
@@ -229,7 +250,7 @@ pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>
     let at = now();
     let started: i64 = db.query_row("SELECT started FROM meeting WHERE id = ?1", [meeting], |r| r.get(0)).map_err(err)?;
     db.execute("INSERT INTO chat(meeting, started, role, text, created) VALUES (?1, ?2, 'user', ?3, ?4)", (meeting, started, question, at)).map_err(err)?;
-    let kept = json!({"at": passages, "fallback": fallback}).to_string();
+    let kept = json!({"at": passages, "fallback": fallback, "steps": steps}).to_string();
     let id = db
         .query_row(
             "INSERT INTO chat(meeting, started, role, text, passages, model, cost, created) VALUES (?1, ?2, 'assistant', ?3, ?4, ?5, ?6, ?7) RETURNING id",
@@ -237,7 +258,7 @@ pub fn ask(db: &Mutex<Connection>, open: &dyn Fn(i64) -> Result<Box<dyn Backend>
             |r| r.get(0),
         )
         .map_err(err)?;
-    Ok(Msg { id, role: "assistant".into(), text: answer, passages, fallback, model: Some(model), cost: Some(cost), created: at })
+    Ok(Msg { id, role: "assistant".into(), text: answer, passages, fallback, steps, model: Some(model), cost: Some(cost), created: at })
 }
 
 #[cfg(test)]
@@ -318,7 +339,7 @@ mod tests {
             Ok(Turn { reply: reply("Priya asked about it at [00:41:12]."), calls: vec![] }),
         ]);
         let mut shown = vec![];
-        let a = ask(&db, &open, 1, "What about reservations?", &mut |t| shown.push(t.to_string())).unwrap();
+        let a = ask(&db, &open, 1, "What about reservations?", &mut |t| shown.push(t.to_string()), &mut |_| {}).unwrap();
         assert_eq!((a.text.as_str(), a.passages.as_slice(), a.fallback), ("Priya asked about it at [00:41:12].", &[2_472_000][..], false));
         assert_eq!(a.cost, Some(Cost::Usd { usd: 0.002 }));
         assert_eq!(shown, ["Priya asked about it at [00:41:12]."]);
@@ -331,6 +352,7 @@ mod tests {
         let t = thread(&db.lock().unwrap(), 1).unwrap();
         assert_eq!(t.iter().map(|m| m.role.as_str()).collect::<Vec<_>>(), ["user", "assistant"]);
         assert_eq!(t[1].passages, [2_472_000]);
+        assert_eq!((&t[1].steps, &a.steps), (&vec!["Searched “reservations”".to_string()], &t[1].steps), "what it looked up is kept for the thread");
     }
 
     #[test]
@@ -339,7 +361,7 @@ mod tests {
         let mut turns: Vec<Result<Turn, String>> = (0..8).map(|i| Ok(Turn { reply: reply(""), calls: vec![call("read_transcript", json!({"from": format!("00:0{i}:00"), "to": "00:10:00"}))] })).collect();
         turns.push(Ok(Turn { reply: reply("Done."), calls: vec![] }));
         let (seen, _, open) = script(turns);
-        ask(&db, &open, 1, "Everything?", &mut |_| {}).unwrap();
+        ask(&db, &open, 1, "Everything?", &mut |_| {}, &mut |_| {}).unwrap();
         let sent = seen.lock().unwrap();
         assert_eq!(sent.len(), 9);
         assert_eq!(sent[7]["tools_off"], false);
@@ -350,19 +372,19 @@ mod tests {
     fn a_model_without_tools_gets_passages_and_is_remembered() {
         let (_t, db) = setup();
         let (seen, streamed, open) = script(vec![Err(format!("{NO_TOOLS}: does not support tools"))]);
-        let a = ask(&db, &open, 1, "reservations?", &mut |_| {}).unwrap();
+        let a = ask(&db, &open, 1, "reservations?", &mut |_| {}, &mut |_| {}).unwrap();
         assert!(a.fallback && a.passages == [2_472_000], "{a:?}");
         assert!(streamed.lock().unwrap()[0].contains("two reservations for the same table"));
         assert!(!streamed.lock().unwrap()[0].contains("secret"));
         // The next question goes straight to passages: no turn is tried.
-        ask(&db, &open, 1, "reservations again?", &mut |_| {}).unwrap();
+        ask(&db, &open, 1, "reservations again?", &mut |_| {}, &mut |_| {}).unwrap();
         assert_eq!(seen.lock().unwrap().len(), 1);
         assert_eq!(streamed.lock().unwrap().len(), 2);
         assert!(streamed.lock().unwrap()[1].contains("Question: reservations?\n\nAnswer: From the passages."), "the thread goes along");
         // Picking the Chat model again forgets it, so tools are tried again.
         set_model(&db.lock().unwrap(), "1|m").unwrap();
         let (seen, _, open) = script(vec![Ok(Turn { reply: reply("Hi."), calls: vec![] })]);
-        assert!(!ask(&db, &open, 1, "hi?", &mut |_| {}).unwrap().fallback);
+        assert!(!ask(&db, &open, 1, "hi?", &mut |_| {}, &mut |_| {}).unwrap().fallback);
         assert_eq!(seen.lock().unwrap().len(), 1);
     }
 
@@ -370,7 +392,7 @@ mod tests {
     fn a_backend_with_no_tools_in_this_build_gets_passages_but_isnt_remembered() {
         let (_t, db) = setup();
         let (_, _, open) = script(vec![Err(NO_TOOLS.into())]);
-        assert!(ask(&db, &open, 1, "reservations?", &mut |_| {}).unwrap().fallback);
+        assert!(ask(&db, &open, 1, "reservations?", &mut |_| {}, &mut |_| {}).unwrap().fallback);
         assert!(no_tools(&db.lock().unwrap()).is_empty());
     }
 
@@ -379,7 +401,7 @@ mod tests {
         let (_t, db) = setup();
         let ask_more = || Ok(Turn { reply: reply(""), calls: vec![call("read_transcript", json!({"from": "00:00:00", "to": "00:10:00"}))] });
         let (seen, streamed, open) = script((0..9).map(|_| ask_more()).collect());
-        let a = ask(&db, &open, 1, "What did they say about reservations?", &mut |_| {}).unwrap();
+        let a = ask(&db, &open, 1, "What did they say about reservations?", &mut |_| {}, &mut |_| {}).unwrap();
         assert_eq!((a.text.as_str(), a.fallback, seen.lock().unwrap().len()), ("From the passages.", true, 9));
         assert!(matches!(a.cost, Some(Cost::Usd { usd }) if (usd - 0.010).abs() < 1e-9), "{:?}", a.cost);
         assert!(streamed.lock().unwrap()[0].contains("two reservations for the same table"), "the passages found");
@@ -392,7 +414,7 @@ mod tests {
         let (_t, db) = setup();
         db.lock().unwrap().execute("UPDATE meeting SET state = 'transcribing' WHERE id = 1", []).unwrap();
         let (seen, _, open) = script(vec![Ok(Turn { reply: reply("Hi."), calls: vec![] })]);
-        assert!(ask(&db, &open, 1, "hi?", &mut |_| {}).unwrap_err().contains("once its notes are written"));
+        assert!(ask(&db, &open, 1, "hi?", &mut |_| {}, &mut |_| {}).unwrap_err().contains("once its notes are written"));
         assert!(seen.lock().unwrap().is_empty());
     }
 
@@ -400,10 +422,10 @@ mod tests {
     fn a_failure_keeps_nothing_and_clear_empties_the_thread() {
         let (_t, db) = setup();
         let (_, _, open) = script(vec![Err("Couldn't reach x: HTTP 500".into())]);
-        assert!(ask(&db, &open, 1, "hi?", &mut |_| {}).is_err());
+        assert!(ask(&db, &open, 1, "hi?", &mut |_| {}, &mut |_| {}).is_err());
         assert!(thread(&db.lock().unwrap(), 1).unwrap().is_empty());
         let (_, _, open) = script(vec![Ok(Turn { reply: reply("Hi."), calls: vec![] })]);
-        ask(&db, &open, 1, "hi?", &mut |_| {}).unwrap();
+        ask(&db, &open, 1, "hi?", &mut |_| {}, &mut |_| {}).unwrap();
         clear(&db.lock().unwrap(), 1).unwrap();
         assert!(thread(&db.lock().unwrap(), 1).unwrap().is_empty());
     }

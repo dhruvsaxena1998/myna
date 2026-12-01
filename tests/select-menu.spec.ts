@@ -37,3 +37,20 @@ test("the menu works from the keyboard and Escape keeps the old choice", async (
   await page.keyboard.press("Enter");
   await expect(style).not.toHaveValue("orb");
 });
+
+test("pressing the dropdown again only closes its menu, and press, drag, let go picks a row", async ({ page }) => {
+  const style = page.getByRole("combobox", { name: "Style" }), menu = page.getByRole("listbox", { name: "Style" });
+  await style.click();
+  await expect(menu).toBeVisible();
+  const opens = page.evaluate(() => new Promise<number>((done) => { let n = 0; document.querySelector(".menu")!.addEventListener("toggle", (e: any) => e.newState === "open" && n++); setTimeout(() => done(n), 400); }));
+  await style.dispatchEvent("mousedown", { button: 0 }); // a second press on the select itself, wherever the menu sits
+  await expect(menu).toBeHidden();
+  expect(await opens).toBe(0); // it didn't shut and open again in the one press
+  const box = (await style.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(...(await menu.getByRole("option", { name: "Card" }).boundingBox().then((b) => [b!.x + 20, b!.y + b!.height / 2] as const)), { steps: 4 });
+  await page.mouse.up();
+  await expect(menu).toBeHidden();
+  await expect(style).toHaveValue("card");
+});

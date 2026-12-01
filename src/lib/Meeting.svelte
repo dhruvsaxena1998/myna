@@ -24,6 +24,7 @@
   import type { Ai, Model } from "./AiProviders.svelte";
   import AskPanel from "./AskPanel.svelte";
   import HostPill from "./HostPill.svelte";
+  import { press } from "./press";
   import type { Model as LocalModel, Task } from "./models";
   import { changes, clips, clock, dayHead, groups, hm, meta, writing, type CleanupRun, type Cost, type Page, type Progress, type SttPick, type SummaryRun, type Version } from "./meetings";
 
@@ -336,7 +337,7 @@
 
 <!-- No whitespace around the name: the row reads "Ana 00:10". -->
 {#snippet who(l: (typeof page.segments)[number])}{#if l.speaker === "Me"}<b>Me</b>{:else}<span class="pop-wrap" data-pop><button class="name" aria-haspopup="dialog" aria-expanded={spk?.row === l.id}
-  onclick={() => (spk = spk?.row === l.id ? null : { row: l.id, from: l.speaker, name: l.speaker, err: "", merge: null })}>{l.speaker}</button>{#if spk?.row === l.id}{@render speaker(spk)}{/if}</span>{/if}{/snippet}
+  {...press(() => (spk = spk?.row === l.id ? null : { row: l.id, from: l.speaker, name: l.speaker, err: "", merge: null }))}>{l.speaker}</button>{#if spk?.row === l.id}{@render speaker(spk)}{/if}</span>{/if}{/snippet}
 
 {#snippet speaker(s: NonNullable<typeof spk>)}
   <div class="pop spk left" role="dialog" aria-label="Speaker {s.from}">{#if s.merge}
@@ -460,7 +461,7 @@
             <div class="sum-bar">
               {#if sum.versions.length > 1}
                 <div class="pop-wrap" data-pop>
-                  <button class="btn plain" aria-haspopup="menu" aria-expanded={pop === "vers"} onclick={() => (pop = pop === "vers" ? "" : "vers")}>{sum.versions.length} versions{@render icon('<path d="M7 10l5 5 5-5"/>')}</button>
+                  <button class="btn plain" aria-haspopup="menu" aria-expanded={pop === "vers"} {...press(() => (pop = pop === "vers" ? "" : "vers"))}>{sum.versions.length} versions{@render icon('<path d="M7 10l5 5 5-5"/>')}</button>
                   {#if pop === "vers"}
                     <div class="pop vmenu left" role="menu" aria-label="Versions">
                       {#each sum.versions as v (v.id)}
@@ -538,14 +539,10 @@
   {#if panel || page.state === "done"}
     <aside class="panel" hidden={!panel} aria-label={tab === "ask" ? "Ask" : "Transcript"} onpointerover={heard} onpointerleave={() => (tip = null)} onscroll={() => (tip = null)}>
       <div class="panel-head">
-        {#if page.state === "done"}
-          <div class="tabs" role="tablist" aria-label="Side panel">
-            <button role="tab" class="tab" aria-selected={tab === "transcript"} onclick={() => (tab = "transcript")}>Transcript</button>
-            <button role="tab" class="tab" aria-selected={tab === "ask"} onclick={() => (tab = "ask")}>Ask</button>
-          </div>
-        {:else}<h2>Transcript</h2>{/if}
+        <!-- The bar's Ask and Transcript buttons choose what shows here; no second set of tabs. -->
+        <h2>{tab === "ask" && page.state === "done" ? "Ask" : "Transcript"}</h2>
         <span class="grow"></span>
-        <button class="btn icon plain" aria-label="Close the panel" onclick={() => (panel = false)}>{@render icon('<path d="M7 7l10 10M17 7L7 17"/>')}</button>
+        <button class="btn icon plain" aria-label={tab === "ask" && page.state === "done" ? "Close Ask" : "Close transcript"} onclick={() => (panel = false)}>{@render icon('<path d="M7 7l10 10M17 7L7 17"/>')}</button>
         {#if tab === "transcript"}<div class="panel-acts">
           <button class="btn small" onclick={() => copy("panel")}>{@render copyIcon(copied === "panel")}{copied === "panel" ? "Copied" : "Copy"}</button>
           {#if cleaned}<button class="btn small" aria-pressed={orig} onclick={() => (orig = !orig)}>{orig ? "Show cleaned" : "Show original"}</button>{/if}
@@ -553,7 +550,7 @@
         </div>{/if}
       </div>
       {#if page.state === "done"}<AskPanel id={page.id} {answer} hidden={tab !== "ask"} />{/if}
-      {#if tab !== "ask" || page.state !== "done"}
+      {#if panel && (tab !== "ask" || page.state !== "done")}
       <div class="transcript">
         {#if cleanup?.state === "reading"}<p class="tmeta" role="status">Cleaning up the transcript: part {cleanup.n} of {cleanup.of}…</p>
         {:else if cleanup?.state === "failed"}<p class="tmeta fail" role="status">Couldn’t clean up the transcript: {cleanup.error}</p>{/if}
@@ -597,9 +594,6 @@
   .panel { min-height: 0; overflow: hidden auto; scrollbar-width: thin; padding: 0 var(--sp-4) var(--sp-4); border-radius: var(--r-xl); background: var(--bg-inset); box-shadow: inset 0 0 0 .5px var(--line); user-select: text; }
   .panel-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0 var(--sp-2); background: var(--bg-inset); }
   .panel-head h2 { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-semibold); }
-  .tabs { display: flex; gap: 2px; padding: 2px; border-radius: var(--r-md); background: var(--bg-window); }
-  .tab { padding: 2px var(--sp-3); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: inherit; font-weight: var(--fw-semibold); }
-  .tab[aria-selected="true"] { background: var(--bg-raised, var(--bg-inset)); color: var(--text-1); box-shadow: 0 0 0 .5px var(--line); }
   .ans { margin-top: 0; font-size: var(--fs-body); line-height: 1.5; }
   .panel-acts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--sp-2); } /* own row under the title, so the × stays put */
   article { max-width: var(--w-doc, 920px); margin: 0 auto; user-select: text; }

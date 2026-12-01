@@ -56,6 +56,8 @@ pub struct Route {
     model: String,
     /// The provider's last good list no longer has this model; features treat the slot as Not set.
     gone: bool,
+    /// The model's name where its list gives one ("opus" is "Opus 5.5"), for showing in place of the id.
+    name: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -677,7 +679,7 @@ fn view(r: Record, keys: &dyn Keys) -> Result<Provider, String> {
 fn get_route(db: &Connection, slot: &str) -> Result<Option<Route>, String> {
     let r = db.query_row("SELECT provider_id, model FROM route WHERE slot = ?1", [slot], |r| Ok((r.get(0)?, r.get::<_, String>(1)?)))
         .optional().map_err(|e| e.to_string())?;
-    Ok(r.map(|(provider, model)| Route { gone: gone(db, provider, &model), provider, model }))
+    Ok(r.map(|(provider, model)| Route { gone: gone(db, provider, &model), name: self::model(db, provider, &model).and_then(|m| m.name), provider, model }))
 }
 
 // No saved list means unknown, not gone: a failed fetch never marks a model as gone.

@@ -227,7 +227,7 @@ test("Play loads the meeting's audio once, a paragraph's time plays from there, 
 
   await player.getByRole("button", { name: "Play" }).click();
   expect(await calls(page, "meeting_audio")).toEqual([{ id: 5 }]);
-  await expect(page.locator("audio")).toHaveAttribute("src", "asset://localhost/data/meetings/5/mix.wav");
+  await expect(page.locator("audio")).toHaveAttribute("src", "asset://localhost5"); // the meeting scheme streams it by the meeting's id, not its path
   await player.getByRole("button", { name: "Pause" }).click();
 
   const rows = page.locator(".seg");
@@ -708,4 +708,33 @@ test("Transcribe again: from the saved audio, through the Local model, another d
   await pop.getByRole("button", { name: "Transcribe", exact: true }).click();
   expect((await calls(page, "meeting_again"))[1]).toEqual({ id: 5, stt: { kind: "endpoint", provider: 1, model: "openai/whisper-1" } });
   await expect(pop).toBeHidden();
+});
+
+test("Ask is a chat: the thread with what it looked up, a question shows its lookups as they happen, and only the bar's buttons switch the panel", async ({ page }) => {
+  const past = [
+    { id: 1, role: "user", text: "What was decided?", passages: [], fallback: false, steps: [], model: null, cost: null, created: 1 },
+    { id: 2, role: "assistant", text: "Launch stays on the 18th [00:01:15].", passages: [75000], fallback: false, steps: ["Searched “launch”"], model: "opus", cost: { kind: "usd", usd: 0.004 }, created: 1 },
+  ];
+  const next = { id: 4, role: "assistant", text: "Nobody said.", passages: [], fallback: false, steps: ["Searched “budget”"], model: "opus", cost: { kind: "free" }, created: 2 };
+  await summary(page, [], `chat_get: () => (${JSON.stringify(past)}), chat_model: () => ({ provider: 1, model: "opus", off: true }), chat_ask: () => new Promise((r) => (window.__answer = () => r(${JSON.stringify(next)}))),`);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const ask = page.getByRole("complementary", { name: "Ask" });
+  await expect(ask.getByRole("tab")).toHaveCount(0); // no second set of tabs: Ask and Transcript in the bar choose
+  await expect(ask.locator(".q")).toHaveText("What was decided?");
+  await expect(ask.locator(".a")).toContainText("Searched “launch”");
+  await expect(ask.locator(".a .meta")).toContainText("Looked up 1 passage · opus · $0.0040");
+  await ask.getByLabel("Ask about this meeting").fill("What about the budget?");
+  await ask.getByLabel("Ask about this meeting").press("Enter");
+  await expect(ask.locator(".q").last()).toHaveText("What about the budget?");
+  await expect(ask.getByRole("status", { name: "Looking it up" })).toBeVisible();
+  await emit(page, "chat-step", { id: 5, text: "Searched “budget”" });
+  await expect(ask.locator(".a[aria-busy] .steps")).toHaveText("Searched “budget”");
+  // The transcript shows meanwhile; coming back, the question is still being answered.
+  await page.getByRole("button", { name: "Transcript", exact: true }).click();
+  await expect(page.locator(".seg")).toHaveCount(2);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(ask.locator(".a[aria-busy]")).toBeVisible();
+  await page.evaluate(() => (window as any).__answer());
+  await expect(ask.locator(".a").last()).toContainText("Nobody said.");
+  expect(await calls(page, "chat_ask")).toEqual([{ id: 5, question: "What about the budget?" }]);
 });

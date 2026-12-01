@@ -23,6 +23,10 @@
   const shown = $derived(q.trim() ? items.filter((x) => (x.kind === "opt" ? hit(x) : items.some((y) => y.kind === "opt" && y.group === x.label && hit(y)))) : items);
   const opts = () => shown.filter((x): x is Extract<Item, { kind: "opt" }> => x.kind === "opt");
 
+  let pressed: { x: number; y: number } | null = null; // where the press that opened the menu landed, until the next press
+  // Letting go of the press that opened the menu picks a row only after a drag onto it: the menu can open under the pointer.
+  const dragged = (e: MouseEvent) => !pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 4;
+
   let home: ParentNode | null = null; // where the menu lives when no dialog holds it
 
   function open(s: HTMLSelectElement, byKey: boolean) {
@@ -96,12 +100,15 @@
   $effect(() => {
     // manual, not auto: auto's light dismiss would shut the menu on the mouseup of the click that opened it.
     const down = (e: MouseEvent) => {
-      if (menu?.matches(":popover-open") && !menu.contains(e.target as Node)) close(false);
+      // The select whose menu is showing: a press on it again only closes, or the menu would shut and reopen in one press.
+      const was = menu?.matches(":popover-open") ? sel : null;
+      pressed = null;
+      if (was && !menu!.contains(e.target as Node)) close(false);
       const s = target(e);
       if (!s || e.button !== 0) return;
       e.preventDefault(); // stops WebKit opening its own menu
       s.focus();
-      open(s, false);
+      if (s !== was) (pressed = { x: e.clientX, y: e.clientY }), open(s, false);
     };
     const key = (e: KeyboardEvent) => {
       const s = target(e);
@@ -136,9 +143,9 @@
     {#if it.kind === "head"}
       <div class="head" role="presentation">{it.label}</div>
     {:else}
-      <!-- svelte-ignore a11y_click_events_have_key_events (keys are handled on the listbox) -->
+      <!-- mouseup, not click: press the select, drag to a row and let go picks it, like a native menu. Keys are handled on the listbox. -->
       <div class="opt" role="option" tabindex="-1" id="sm-{it.i}" data-i={it.i} aria-selected={it.i === sel?.selectedIndex} aria-disabled={it.disabled} class:active={it.i === active}
-        onpointermove={() => { if (!it.disabled) active = it.i; }} onclick={() => { if (!it.disabled) pick(it.i); }}>
+        onpointermove={() => { if (!it.disabled) active = it.i; }} onmouseup={(e) => { if (e.button === 0 && !it.disabled && dragged(e)) pick(it.i); }}>
         <svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         <span>{it.label}</span>
       </div>
