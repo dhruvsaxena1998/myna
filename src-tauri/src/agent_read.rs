@@ -62,12 +62,11 @@ fn duration(ms: i64) -> String {
     if m >= 60 { format!("{} h {} min", m / 60, m % 60) } else { format!("{} min", m.max(1)) }
 }
 
+/// Who spoke in lines the notes keep: someone heard only in a left-out line isn't named.
 fn speakers(db: &Connection, id: i64) -> Result<Vec<String>, String> {
-    let mut all: Vec<String> = db
-        .prepare("SELECT DISTINCT COALESCE(label, speaker) FROM segment WHERE meeting = ?1")
-        .and_then(|mut q| q.query_map([id], |r| r.get(0)).and_then(|r| r.collect()))
-        .map_err(|e| format!("Couldn't read the meeting: {e}"))?;
+    let mut all: Vec<String> = meeting::lines(db, id)?.into_iter().filter(|l| !l.hidden).map(|l| l.speaker).collect();
     all.sort_by_key(|s: &String| (s != "Me", s.clone()));
+    all.dedup();
     Ok(all)
 }
 
@@ -207,7 +206,7 @@ pub struct Index {
 impl Index {
     pub fn new() -> Result<Index, String> {
         let fts = Connection::open_in_memory().map_err(|e| e.to_string())?;
-        fts.execute_batch("CREATE VIRTUAL TABLE doc USING fts5(body, meeting UNINDEXED, speaker UNINDEXED, start UNINDEXED, kind UNINDEXED, tokenize = 'porter unicode61')")
+        fts.execute_batch("CREATE VIRTUAL TABLE doc USING fts5(body, raw, speaker, meeting UNINDEXED, start UNINDEXED, kind UNINDEXED, tokenize = 'porter unicode61')")
             .map_err(|e| format!("Couldn't set up search: {e}"))?;
         Ok(Index { fts, built: None })
     }
@@ -221,15 +220,16 @@ impl Index {
         let tx = self.fts.transaction().map_err(err)?;
         tx.execute("DELETE FROM doc", []).map_err(err)?;
         {
-            let mut add = tx.prepare("INSERT INTO doc(body, meeting, speaker, start, kind) VALUES (?1, ?2, ?3, ?4, ?5)").map_err(err)?;
+            // `body` is what the snippet shows (the cleaned line); `raw` is the words as heard, when cleanup changed them.
+            let mut add = tx.prepare("INSERT INTO doc(body, raw, meeting, speaker, start, kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").map_err(err)?;
             for m in meeting::list(db)?.into_iter().filter(|m| m.state == "done") {
-                add.execute((&m.title, m.id, None::<String>, None::<i64>, "title")).map_err(err)?;
+                add.execute((&m.title, None::<String>, m.id, None::<String>, None::<i64>, "title")).map_err(err)?;
                 for l in meeting::lines(db, m.id)?.into_iter().filter(|l| !l.hidden) {
-                    add.execute((l.clean.as_ref().unwrap_or(&l.text), m.id, &l.speaker, l.start_ms, "line")).map_err(err)?;
+                    add.execute((l.clean.as_ref().unwrap_or(&l.text), l.clean.is_some().then_some(&l.text), m.id, &l.speaker, l.start_ms, "line")).map_err(err)?;
                 }
                 let (all, showing) = crate::summary::versions(db, m.id)?;
                 if let Some(v) = all.into_iter().find(|v| Some(v.id) == showing) {
-                    add.execute((&v.text, m.id, None::<String>, None::<i64>, "summary")).map_err(err)?;
+                    add.execute((&v.text, None::<String>, m.id, None::<String>, None::<i64>, "summary")).map_err(err)?;
                 }
             }
         }
@@ -327,6 +327,9 @@ mod tests {
         assert_eq!(list(&db, None, None, Some("chrome"), 20).unwrap().lines().count(), 1);
         assert_eq!(list(&db, None, None, Some("zoom"), 20).unwrap(), "No meetings found.");
         assert!(list(&db, Some("yesterday"), None, None, 20).unwrap_err().contains("isn't a date"));
+        // Someone heard only as echo isn't named.
+        db.execute("INSERT INTO segment(meeting, start_ms, end_ms, speaker, text, echo) VALUES (1, 3200000, 3201000, 'Ravi', 'echoed', 1)", []).unwrap();
+        assert!(list(&db, None, None, None, 20).unwrap().ends_with("Me, Priya"));
     }
 
     #[test]
@@ -364,6 +367,11 @@ mod tests {
         // A change after the first search is found by the next one.
         db.execute("INSERT INTO segment(meeting, start_ms, end_ms, speaker, text) VALUES (1, 5000000, 5001000, 'Priya', 'any questions about overbooking')", []).unwrap();
         assert!(ix.search(&db, "overbooking", None, 20).unwrap().contains("Priya 01:23:20"));
+        // The words as heard and the speaker are found too; the snippet shows the cleaned line.
+        db.execute("INSERT INTO segment(meeting, start_ms, end_ms, speaker, text, clean) VALUES (1, 5100000, 5101000, 'Me', 'gonna ship friday', 'Going to ship Friday.')", []).unwrap();
+        assert!(ix.search(&db, "gonna", None, 20).unwrap().contains("Me 01:25:00 · Going to ship Friday."));
+        let r = ix.search(&db, "Priya", None, 20).unwrap();
+        assert!(r.contains("Priya 00:41:12") && !r.contains("Me 00:"), "{r}");
     }
 
     #[test]

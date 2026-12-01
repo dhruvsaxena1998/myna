@@ -57,13 +57,14 @@ fn duration(ms: i64) -> String {
 }
 
 /// `2026-11-30 1601 Backend coding round restaurant reservations`: characters Finder or Obsidian dislike dropped,
-/// spaces collapsed, at most 120 characters.
+/// spaces collapsed, at most 120 characters and 200 bytes (a file name holds 255, ` (2).md.part` included).
 pub fn file_stem(started: i64, title: &str) -> String {
     let tm = local(started);
     let clean: String = title.chars().filter(|c| !"/:\\*?\"<>|#^[]".contains(*c) && !c.is_control()).collect();
     let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
     let stem = format!("{}-{:02}-{:02} {:02}{:02} {}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, if clean.is_empty() { "Untitled" } else { &clean });
-    stem.chars().take(120).collect::<String>().trim_end().trim_end_matches('.').to_string()
+    let short: String = stem.chars().scan(0, |bytes, c| { *bytes += c.len_utf8(); (*bytes <= 200).then_some(c) }).take(120).collect();
+    short.trim_end().trim_end_matches('.').to_string()
 }
 
 /// Meeting `id` as Markdown, and its file name stem; none until it's written up.
@@ -126,11 +127,12 @@ fn record(db: &Connection, id: i64, started: i64, path: Option<&Path>, hash: Opt
     .map_err(|e| format!("Couldn't keep the Markdown record: {e}"))
 }
 
-/// A free `<stem>.md` in `dir`, or `<stem> (2).md`…; `mine` (the meeting's own file) counts as free.
-fn free(dir: &Path, stem: &str, mine: Option<&Path>) -> PathBuf {
+/// A free `<stem>.md` in `dir`, or `<stem> (2).md`…; a file holding exactly what Myna wrote or would write for this
+/// meeting counts as free: it's this meeting's own (under another case of the name, or left by a crash before `record`).
+fn free(dir: &Path, stem: &str, ours: &[&str]) -> PathBuf {
     (1..)
         .map(|n| dir.join(if n == 1 { format!("{stem}.md") } else { format!("{stem} ({n}).md") }))
-        .find(|p| !p.exists() || Some(p.as_path()) == mine)
+        .find(|p| !p.exists() || std::fs::read_to_string(p).is_ok_and(|t| ours.contains(&hash(&t).as_str())))
         .unwrap()
 }
 
@@ -160,32 +162,33 @@ pub fn sync(db: &Mutex<Connection>, id: i64) -> Result<(), String> {
     let (text, stem, started) = rendered;
     let new_hash = hash(&text);
     let old = before.as_ref().and_then(|k| k.path.clone()).filter(|p| p.exists());
-    let result: Result<Option<PathBuf>, String> = (|| {
-        if let Some(old) = &old {
-            let on_disk = std::fs::read_to_string(old).map_err(|e| e.to_string())?;
-            if before.as_ref().and_then(|k| k.hash.as_deref()) != Some(hash(&on_disk).as_str()) {
-                return Err(EDITED.into());
-            }
-        }
+    // What Myna last wrote, and what it would write now (the file of a crash between `write` and `record`).
+    let ours: Vec<&str> = before.as_ref().and_then(|k| k.hash.as_deref()).into_iter().chain([new_hash.as_str()]).collect();
+    let result: Result<PathBuf, String> = (|| {
         if !dir.is_dir() {
             return Err(format!("the folder {} isn't there", dir.display()));
         }
-        // Same folder: the meeting's own file, renamed with its title. Another folder: a new file; the old stays.
+        // Same folder: the meeting's own file, renamed with its title. Another folder: a new file; the old one is
+        // left alone, edited or not.
         let mine = old.as_deref().filter(|p| p.parent() == Some(dir.as_path()));
-        let path = free(&dir, &stem, mine);
-        if mine == Some(path.as_path()) && before.as_ref().and_then(|k| k.hash.as_deref()) == Some(new_hash.as_str()) {
-            return Ok(None); // already up to date
+        if let Some(m) = mine {
+            let on_disk = std::fs::read_to_string(m).map_err(|e| e.to_string())?;
+            if !ours.contains(&hash(&on_disk).as_str()) {
+                return Err(EDITED.into());
+            }
         }
-        write(&path, &text)?;
+        let path = free(&dir, &stem, &ours);
         if let Some(m) = mine.filter(|m| *m != path) {
-            let _ = std::fs::remove_file(m);
+            std::fs::rename(m, &path).map_err(|e| e.to_string())?; // a rename, so a case-only change keeps the file
         }
-        Ok(Some(path))
+        if std::fs::read_to_string(&path).map_or(true, |t| hash(&t) != new_hash) {
+            write(&path, &text)?;
+        }
+        Ok(path)
     })();
     let db = db.lock().unwrap();
     match result {
-        Ok(Some(path)) => record(&db, id, started, Some(&path), Some(&new_hash), None),
-        Ok(None) => record(&db, id, started, None, None, None),
+        Ok(path) => record(&db, id, started, Some(&path), Some(&new_hash), None),
         Err(e) if e == EDITED => record(&db, id, started, None, None, Some(EDITED)),
         Err(e) => {
             record(&db, id, started, None, None, Some(&format!("Markdown not saved: {e}")))?;
@@ -199,7 +202,17 @@ pub fn note(db: &Connection, id: i64) -> Result<Option<String>, String> {
     if !get(db)?.0 {
         return Ok(None);
     }
-    db.query_row("SELECT error FROM markdown WHERE meeting = ?1", [id], |r| r.get(0)).optional().map(Option::flatten).map_err(|e| e.to_string())
+    db.query_row(&format!("SELECT k.error FROM {THIS} WHERE k.meeting = ?1"), [id], |r| r.get(0)).optional().map(Option::flatten).map_err(|e| e.to_string())
+}
+
+/// Rows of the meetings that have them; one left by a deleted meeting whose id was reused (an older Myna) isn't its.
+const THIS: &str = "markdown k JOIN meeting m ON m.id = k.meeting AND m.started = k.started";
+
+/// The meetings with a file, to bring them all up to date when what the notes leave out changes.
+pub fn written(db: &Connection) -> Result<Vec<i64>, String> {
+    db.prepare(&format!("SELECT k.meeting FROM {THIS} WHERE k.path IS NOT NULL"))
+        .and_then(|mut q| q.query_map([], |r| r.get(0)).and_then(|r| r.collect()))
+        .map_err(|e| e.to_string())
 }
 
 /// The finished meetings with no file in the current folder yet: "Also save your N earlier meetings".
@@ -214,7 +227,7 @@ pub fn earlier(db: &Connection) -> Result<Vec<i64>, String> {
 
 /// The meetings whose last write failed, to try again at launch.
 pub fn failed(db: &Connection) -> Result<Vec<i64>, String> {
-    db.prepare("SELECT meeting FROM markdown WHERE error IS NOT NULL AND error <> ?1")
+    db.prepare(&format!("SELECT k.meeting FROM {THIS} WHERE k.error IS NOT NULL AND k.error <> ?1"))
         .and_then(|mut q| q.query_map([EDITED], |r| r.get(0)).and_then(|r| r.collect()))
         .map_err(|e| e.to_string())
 }
@@ -251,6 +264,61 @@ mod tests {
         assert!(file_stem(0, "Backend: coding #round? [v2]").ends_with(" Backend coding round v2"));
         assert!(file_stem(0, "  ").ends_with(" Untitled"));
         assert_eq!(file_stem(0, &"x".repeat(300)).chars().count(), 120);
+        assert!(file_stem(0, &"会".repeat(100)).len() <= 200, "a file name holds 255 bytes, not characters");
+    }
+
+    #[test]
+    fn turning_keep_my_voice_off_takes_the_lines_out_of_the_files() {
+        let (_t, db, vault) = setup();
+        write_switch(&db.lock().unwrap(), "meeting_keep_teams", true).unwrap();
+        sync(&db, 1).unwrap();
+        let path = vault.join(&files(&vault)[0]);
+        assert!(std::fs::read_to_string(&path).unwrap().contains("my secret"));
+        write_switch(&db.lock().unwrap(), "meeting_keep_teams", false).unwrap();
+        let ids = written(&db.lock().unwrap()).unwrap(); // the lock goes before sync takes it
+        for id in ids {
+            sync(&db, id).unwrap();
+        }
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("my secret"));
+    }
+
+    #[test]
+    fn a_case_only_title_change_renames_the_file() {
+        let (_t, db, vault) = setup();
+        db.lock().unwrap().execute("UPDATE meeting SET title = 'interview' WHERE id = 1", []).unwrap();
+        sync(&db, 1).unwrap();
+        db.lock().unwrap().execute("UPDATE meeting SET title = 'Interview' WHERE id = 1", []).unwrap();
+        sync(&db, 1).unwrap();
+        let f = files(&vault);
+        assert!(f.len() == 1 && f[0].ends_with(" Interview.md"), "{f:?}");
+    }
+
+    #[test]
+    fn a_file_written_just_before_a_crash_is_still_myna_s() {
+        let (_t, db, vault) = setup();
+        let (text, stem, _) = render(&db.lock().unwrap(), 1).unwrap().unwrap();
+        std::fs::write(vault.join(format!("{stem}.md")), &text).unwrap(); // written, never recorded
+        sync(&db, 1).unwrap();
+        assert_eq!(files(&vault), [format!("{stem}.md")], "no (2)");
+        db.lock().unwrap().execute("INSERT INTO summary(meeting, template, prompt, provider, model, created, parts, cost, text, edited) VALUES (1, 'Recap', '', 'p', 'm', 1, 1, '\"unknown\"', '- Locks', 0)", []).unwrap();
+        std::fs::write(vault.join(format!("{stem}.md")), render(&db.lock().unwrap(), 1).unwrap().unwrap().0).unwrap();
+        sync(&db, 1).unwrap();
+        assert_eq!(note(&db.lock().unwrap(), 1).unwrap(), None, "not taken for the user's edit");
+    }
+
+    #[test]
+    fn an_edited_file_in_the_old_folder_doesnt_stop_the_new_one() {
+        let (tmp, db, vault) = setup();
+        sync(&db, 1).unwrap();
+        std::fs::write(vault.join(&files(&vault)[0]), "my own notes").unwrap();
+        let other = tmp.path().join("other");
+        std::fs::create_dir(&other).unwrap();
+        set(&db.lock().unwrap(), true, Some(other.to_str().unwrap())).unwrap();
+        sync(&db, 1).unwrap();
+        assert_eq!(files(&other).len(), 1);
+        assert_eq!(std::fs::read_to_string(vault.join(&files(&vault)[0])).unwrap(), "my own notes");
+        assert_eq!(note(&db.lock().unwrap(), 1).unwrap(), None);
+        assert!(earlier(&db.lock().unwrap()).unwrap().is_empty());
     }
 
     #[test]
@@ -337,5 +405,8 @@ mod tests {
         sync(&db, 1).unwrap();
         assert_eq!(std::fs::read_to_string(&stale).unwrap(), "old");
         assert_eq!(files(&vault).len(), 2);
+        db.lock().unwrap().execute("INSERT INTO markdown(meeting, started, error) VALUES (2, 5, 'Markdown not saved: gone')", []).unwrap();
+        let db = db.lock().unwrap();
+        assert_eq!((note(&db, 2).unwrap(), failed(&db).unwrap()), (None, vec![]), "nor its error");
     }
 }

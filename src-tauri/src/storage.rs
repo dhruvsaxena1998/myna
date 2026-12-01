@@ -108,7 +108,9 @@ pub fn seed(from: &Path, to: &Path) -> Result<(), String> {
     }
     std::fs::create_dir_all(to).map_err(|e| format!("Couldn't create {}: {e}", to.display()))?;
     let c = Connection::open_with_flags(&src, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| format!("Couldn't read {}: {e}", src.display()))?;
-    c.execute("VACUUM INTO ?1", [dst.to_string_lossy()]).map(drop).map_err(|e| format!("Couldn't copy {}: {e}", src.display()))
+    c.execute("VACUUM INTO ?1", [dst.to_string_lossy()]).map_err(|e| format!("Couldn't copy {}: {e}", src.display()))?;
+    // The copy would write into the installed app's Markdown folder, and its files would then look edited to it.
+    Connection::open(&dst).and_then(|d| write_switch(&d, crate::markdown::ON, false)).map_err(|e| format!("Couldn't turn Save as Markdown off in {}: {e}", dst.display()))
 }
 
 // Settings: one row per key in `setting`. An older Myna reads what a newer one wrote, so:
@@ -183,10 +185,12 @@ mod tests {
         seed(&real, &dev).unwrap(); // nothing to copy yet
         assert!(!dev.exists());
         open(&real).unwrap().execute("INSERT INTO word(spelling) VALUES ('Myna')", []).unwrap();
+        write_switch(&open(&real).unwrap(), crate::markdown::ON, true).unwrap();
         let before = std::fs::read(real.join("myna.sqlite")).unwrap();
         seed(&real, &dev).unwrap();
         let words = |d: &Path| open(d).unwrap().query_row("SELECT count(*) FROM word", [], |r| r.get::<_, i64>(0)).unwrap();
         assert_eq!(words(&dev), 1);
+        assert!(!read_switch(&open(&dev).unwrap(), crate::markdown::ON, false).unwrap(), "the dev copy never writes the real Markdown folder");
         open(&dev).unwrap().execute("INSERT INTO word(spelling) VALUES ('Dev')", []).unwrap();
         seed(&real, &dev).unwrap(); // already there: left alone
         assert_eq!(words(&dev), 2);

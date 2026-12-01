@@ -644,6 +644,10 @@ async fn meeting_set(app: AppHandle, d: tauri::State<'_, Data>, notes: meeting::
     }
     let _ = sync_meeting(&app);
     let _ = app.emit_to("pill", "meeting-show", notes.show_pill);
+    // Keep my voice decides which lines the notes leave out, and those must leave the files too.
+    if (was.keep_teams, was.keep_meet) != (notes.keep_teams, notes.keep_meet) {
+        markdown_each(app.clone(), markdown::written(&d.db.lock().unwrap()).unwrap_or_default());
+    }
     if !notes.on {
         app.state::<Arc<MeetingSession>>().stop();
     }
@@ -1267,7 +1271,13 @@ async fn markdown_pick(app: AppHandle) -> Result<bool, String> {
 /// Also save your N earlier meetings: each one's file, in the background, one after another.
 #[tauri::command]
 fn markdown_backfill(app: AppHandle, d: tauri::State<Data>) -> Result<(), String> {
-    let ids = markdown::earlier(&d.db.lock().unwrap())?;
+    markdown_each(app, markdown::earlier(&d.db.lock().unwrap())?);
+    Ok(())
+}
+
+/// Brings meetings `ids`' files up to date in the background, one after another.
+fn markdown_each(app: AppHandle, ids: Vec<i64>) {
+    let Some(d) = app.try_state::<Data>() else { return };
     let db = d.db.clone();
     std::thread::spawn(move || {
         for id in ids {
@@ -1277,7 +1287,6 @@ fn markdown_backfill(app: AppHandle, d: tauri::State<Data>) -> Result<(), String
             let _ = app.emit("meeting-markdown", id);
         }
     });
-    Ok(())
 }
 
 /// Show in Finder on the folder.
