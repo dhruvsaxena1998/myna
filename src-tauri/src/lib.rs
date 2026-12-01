@@ -1360,12 +1360,11 @@ fn markdown_note(d: tauri::State<Data>, id: i64) -> Result<Option<String>, Strin
     markdown::note(&d.db.lock().unwrap(), id)
 }
 
-/// Settings › Meeting notes › Your coding agents: `{on, exe}`, exe being this Myna's binary, which an agent starts as `exe mcp`.
+/// Settings › Meeting notes › Your coding agents: `{on}`, the switch that lets `myna mcp` answer.
 #[tauri::command]
 fn agents_read_get(d: tauri::State<Data>) -> Result<serde_json::Value, String> {
     let on = storage::read_switch(&d.db.lock().unwrap(), agent_read::ON, false).map_err(|e| format!("Couldn't read the setting: {e}"))?;
-    let exe = std::env::current_exe().map_err(|e| format!("Couldn't find Myna's own path: {e}"))?;
-    Ok(serde_json::json!({ "on": on, "exe": exe.to_string_lossy() }))
+    Ok(serde_json::json!({ "on": on }))
 }
 
 /// The switch that lets `myna mcp` answer; it reads it on every call, so this takes effect at once.
