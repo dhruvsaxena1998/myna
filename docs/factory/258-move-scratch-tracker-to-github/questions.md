@@ -80,3 +80,12 @@ Answer: accepted. Removing or pruning a worktree cut before the merge copies its
 
 ### Q23: Precedents from trial 1
 Answer: add P1 (one-shot scripts writing to an external system lock and re-check live state before writing or deleting) and P2 (no bare `#NNN` meaning another repo's issue in text published to GitHub) to `.claude/skills/trial/precedents.md`. (user)
+
+### Q24: Stale lock after a crash (trial 3, C-r3-1)
+Answer: no automatic takeover. When the lock's pid is dead, apply exits 2 with "delete <lock> and re-run"; after a crash the owner deletes the lock folder by hand. (user)
+
+### Q25: Twin check after a crashed first run (trial 3, C-r3-2)
+Answer: take the fix: skip the `nothing newer` twin check only after a complete apply (`creates.every(r => num[r.Row])`). (user)
+
+### Q26: Rounds exhausted
+Answer: the two one-line fixes land as an owner-approved fourth build round, followed by a short check: Evidence re-runs the two experiments and the self-test; then the job moves to the owner's approval of the migration table. (user)

@@ -46,3 +46,4 @@
 2026-12-02 23:09 trial: second retrial (trial 3) started on round 3
 2026-12-02 23:20 trial: trial 3, C-corr2-1 and C-corr2-2 hold; 2 new leads (put-back race needing 4 runs; extension after a crashed first run); judge started
 2026-12-02 23:21 trial: trial 3 ruled; C-corr2-1, C-corr2-2 cleared; C-r3-1, C-r3-2 guilty (blocking), rounds exhausted: to the owner
+2026-12-03 00:08 user: Q24-Q26, no auto-takeover, ranBefore only after a complete apply, owner-approved round 4 with a short check
