@@ -14,3 +14,4 @@
 2026-12-02 21:33 builder: migration table built (235 rows, 121 creates, 2 closes); docs/wiki/ moved and copied; leak check clean
 2026-12-02 21:34 builder: repo docs repointed to GitHub Issues and docs/wiki/
 2026-12-02 21:39 builder: apply.sh written; self-test 25/25 pass; real dry run: 0 writes
+2026-12-02 21:41 builder: gate skipped: no code changed; leak check clean; apply self-test 25/25 pass; build.md written

@@ -1,4 +1,4 @@
-Built: 2026-12-02 16:02 UTC
+Built: 2026-12-02 16:10 UTC
 
 # Migration table: #258
 
@@ -470,10 +470,15 @@ Every person or company name found in a public text, and where it is already pub
 | R022 | auto-update/issues/01-update-ui-prototype.md | evidence is the `## Answer` section in the body |
 | R023 | auto-update/issues/02-updater-facts.md | evidence is the `## Answer` section in the body |
 | R025 | auto-update/issues/04-slice-story-14.md | evidence is the `## Answer` section in the body |
+| R033 | dictation-sounds/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
+| R034 | echo-bleed/fixtures/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | R038 | echo-bleed/map.md | folder has spec and map: spec is the parent, the map becomes an issue in the milestone |
+| R039 | echo-bleed/probe/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | R047 | learn-from-dictations/issues/01-read-back-across-apps.md | evidence is the `## Answer` section in the body |
+| R057 | learn-from-dictations/prototype/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | R078 | markdown-to-folder/issues/01-folder-picker.md | parent is the existing issue #251; apply never edits an issue, so #251 does not join the milestone |
 | R084 | markdown-to-folder/map.md | folder has spec and map: the spec's twin #251 is the parent, the map becomes an issue in the milestone |
+| R094 | meeting-settings-ux/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | R095 | meeting-settings-ux/inventory.md | other markdown: proposed wiki |
 | R105 | meeting-settings-ux/judge-brief.md | other markdown: proposed drop |
 | R112 | meeting-settings-ux/retrial-brief.md | other markdown: proposed drop |
@@ -484,6 +489,7 @@ Every person or company name found in a public text, and where it is already pub
 | R136 | myna/handoffs/04-dictation-ticket-3.md | handoff dropped (Q12) |
 | R137 | myna/handoffs/04-dictation-ticket-7-llm-cleanup.md | handoff dropped (Q12) |
 | R144 | qol/issues/01-research.md | evidence is the `## Answer` section in the body |
+| R172 | rules-cleanup/fixtures/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | R173 | rules-cleanup/issues/01-raw-model-output.md | evidence is the `## Answer` section in the body |
 | R174 | rules-cleanup/issues/02-model-biasing.md | evidence is the `## Answer` section in the body |
 | R175 | rules-cleanup/issues/03-filler-list.md | evidence is the `## Answer` section in the body |
@@ -494,7 +500,14 @@ Every person or company name found in a public text, and where it is already pub
 | R181 | rules-cleanup/issues/09-how-rules-work.md | evidence is the `## Answer` section in the body |
 | R182 | rules-cleanup/issues/10-apple-speech.md | evidence is the `## Answer` section in the body |
 | R183 | rules-cleanup/issues/11-spoken-numbers.md | evidence is the `## Answer` section in the body |
+| R196 | settings-prototype/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
+| R202 | shots/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
+| R214 | stop-when-call-ends/map.md | nothing newer: the helper drafted a comment restating that #214 resolved the map; the builder judged it adds nothing to #214 |
+| R215 | story-18/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | R217 | stt-catalog/issues/01-stt-model-candidates.md | evidence is the `## Answer` section in the body |
+| R222 | unslop-ui/settings-v2/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
+| R232 | unslop-ui/shots/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
+| R234 | unslop-ui/story/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | — | Names table | company, product and account names no tracked file or issue names yet are kept (public vendors and publishers cited in research); none is removed |
 | — | Names table | the example speaker name in speaker-editing ticket 03 is kept as an invented example |
 | — | meeting text | the interview meeting title and participant name in the markdown-to-folder, meetings-mcp and ask-meeting specs are already public in #250 and #251; their merge rows send nothing of it |

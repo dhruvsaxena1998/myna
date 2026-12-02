@@ -37,7 +37,7 @@ const done = {};
 for (const f of ['done-A.tsv', 'done-B.tsv', 'done-C.tsv']) for (const [p, v, ev, left, note, ms, twin] of tsv(f)) done[p] = { v, ev, left, note, ms, twin };
 const mergeRows = Object.fromEntries(tsv('merge.tsv').filter(r => r[1] !== 'none').map(([p, n, t, note]) => [p, { n: +n, t, note }]));
 // Builder override (see Calls): #214 is the issue that answered this map; restating that on #214 adds nothing.
-mergeRows['stop-when-call-ends/map.md'] = { n: 214, t: 'nothing newer', note: 'the map says it was resolved by #214 itself; nothing to add' };
+mergeRows['stop-when-call-ends/map.md'] = { n: 214, t: 'nothing newer', note: 'the map says it was resolved by #214 itself; nothing to add', call: 'nothing newer: the helper drafted a comment restating that #214 resolved the map; the builder judged it adds nothing to #214' };
 const wikiMap = Object.fromEntries(tsv('wikimap.tsv'));
 const names = tsv('names.tsv');
 
@@ -83,7 +83,7 @@ function row(o) { rows.push(o); return o; }
 // Folder rows first, so per-file rows can be recognised as their own.
 row({ path: 'myna/', action: 'wiki', target: 'docs/wiki/product/', notes: 'committed folder (Q8): `git mv` by the PR; tickets and prototype included; handoffs have their own rows' });
 row({ path: 'local-ai/', action: 'wiki', target: 'docs/wiki/local-ai/', notes: 'committed folder (Q8): `git mv` by the PR; its local research/ notes are copied' });
-for (const [f, why] of Object.entries(KEEP_FOLDERS)) row({ path: f, action: 'keep', notes: why });
+for (const [f, why] of Object.entries(KEEP_FOLDERS)) row({ path: f, action: 'keep', notes: why, call: 'keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop' });
 
 for (const p of ALL) {
   if (p.startsWith('myna/handoffs/')) { row({ path: p, action: 'drop', notes: 'handoff note (Q6, Q12); tracked, so the PR removes it with `git rm` and git history keeps it', call: 'handoff dropped (Q12)' }); continue; }
@@ -96,7 +96,7 @@ for (const p of ALL) {
   const base = path.basename(p);
   if (/^(walk|outline)/.test(base)) { row({ path: p, action: 'drop', notes: 'walk or outline: finished working note (Q6)' }); continue; }
   if (OTHER_MD[p]) { const [a, t, why] = OTHER_MD[p]; row({ path: p, action: a, target: t ? 'docs/wiki/' + t : '', notes: `other markdown; builder's proposal: ${why}`, call: `other markdown: proposed ${a}` }); continue; }
-  if (mergeRows[p]) { const m = mergeRows[p]; row({ path: p, action: 'merge', twin: m.n, mtext: m.t, notes: m.note }); continue; }
+  if (mergeRows[p]) { const m = mergeRows[p]; row({ path: p, action: 'merge', twin: m.n, mtext: m.t, notes: m.note, call: m.call }); continue; }
   row({ path: p, action: 'create' });
 }
 // Every non-markdown file must sit under a keep or wiki folder row.
@@ -141,7 +141,7 @@ for (const [f, other] of [['echo-bleed', 'echo-bleed/map.md'], ['markdown-to-fol
   const r = rows.find(x => x.path === other);
   r.call = f === 'echo-bleed' ? 'folder has spec and map: spec is the parent, the map becomes an issue in the milestone' : `folder has spec and map: the spec's twin #${FOLDERS[f].twinParent} is the parent, the map becomes an issue in the milestone`;
 }
-for (const f of ['ask-meeting', 'markdown-to-folder', 'meetings-mcp', 'auto-update']) {
+for (const f of ['ask-meeting', 'markdown-to-folder', 'meetings-mcp']) {
   const r = rows.find(x => x.parentTwin === FOLDERS[f].twinParent);
   if (r) r.call = r.call || `parent is the existing issue #${FOLDERS[f].twinParent}; apply never edits an issue, so #${FOLDERS[f].twinParent} does not join the milestone`;
 }
