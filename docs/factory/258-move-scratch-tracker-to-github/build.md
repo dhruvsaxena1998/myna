@@ -102,3 +102,133 @@ self-test: 25/25 PASS
 - Twin parents (#250, #251, #252) have no milestone and apply can't add them (it never edits an issue), so the new milestones for those folders hold the tickets and the map, each starting `Part of #<twin>`. AC7's "parent issue row" is the twin's `merge` row there.
 - The helper that paired twins drafted a comment for `stop-when-call-ends/map.md` on #214; the builder overrode it to `nothing newer` (in *Calls for the owner*).
 - `migration.md`'s first line changes on every `gen.mjs` run; the GitHub closes table is rebuilt from the live open list each time.
+
+## Round 2
+
+**Gate skipped: no code changed.** Nothing under `src-tauri/` or `src/` changed this round. Fixes the three blocking charges of trial 1, applies the owner's rulings Q20 to Q22, and fixes the five quality charges and AC19.
+
+### What changed, per charge and ruling
+
+- **C-corr-1** (`apply.sh`): `--apply` takes `<state dir>/lock` before its first `gh` read, by renaming a temporary folder that holds its pid. A second run finds the lock held by a live pid and exits 2 before any call. The lock is released on every exit: an `exit` handler covers normal ends, failures and `process.exit`. SIGINT, SIGTERM and SIGHUP handlers exit with 130, 143 and 129. Each write is followed by an awaited pause, so a signal is handled between calls. A lock whose pid is dead (SIGKILL, power loss) is reported as stale and taken over.
+- **C-corr-2** (`apply.sh`, `gen.mjs`): `gen.mjs` writes `migration/twins.sha256`, the SHA-256 of each merge twin's `title\nbody` as read at build time (48 twins). Before any write, apply checks each close row's live title against the table, and each twin's live title and body against that hash. Any mismatch, or a missing issue, exits 2 and lists the rows.
+- **C-corr-3 / P2** (`gen.mjs`): on a line that names Hex, a `#N` that isn't one of this repo's issue or PR numbers becomes `https://github.com/anomalyco/hex/issues/N`. That fixes R139 (877), R203 (632), R208 (630, 678), R220 (633) and R221 (1032). A new check fails the build (`PROBLEMS`) on any bare `#N` in a `migration/` text that doesn't resolve here or sits on a line naming Hex. Run on round 1's five texts, it flags all six refs.
+- **Q20** (`gen.mjs`, `docs/wiki/README.md`): every wiki `Status:` line becomes `Tracked in GitHub:` plus links:
+  - stories with a milestone (01, 03, 04, 05, 07, 10, 14, 16, 18) link the milestone and the story issue;
+  - the 35 local-ai tickets link the milestone "10 · AI providers and models";
+  - the rest (stories 02, 06, 08, 09, 11, 12, 13, 15, 17 and the phase 1 spec) link the milestones list.
+  The stories index loses "All stories are draft" and the "Next up" section. The wiki index line now starts "GitHub holds the status". These choices are in *Calls for the owner*.
+- **Q21** (`gen.mjs`, `apply.sh`, `docs/agents/issue-tracker.md`): R038, R084 and R129 are `create-closed` children (`Part of {{R040}}`, `#251` and `#250`), with no `wayfinder:map` label. Their evidence is the PR that built the feature (#231, #254, #253). Apply sets the milestone of an existing issue that a create row is `Part of`, when it differs from that row's milestone. That gives one `issue edit --milestone` each on #250, #251 and #252, after `before.json`; #70 already has its milestone and is skipped. The tracker doc says a spec beats a map and that the parent sits in its milestone.
+- **Q22** (`AGENTS.md`, *Worktrees*): one line telling you to re-run `apply.sh --apply` after removing or pruning a worktree cut before the migration.
+- **C-arch-2** (`gen.mjs`): a link whose text is a `.scratch/` path is replaced once, by the inline form. Probe run with "Next up" kept: `2. Echo handling (the issue "Echo handling: keep the call out of "Me"" (milestone Echo bleed), tickets 01 to 03)`.
+- **C-compat-3** (`apply.sh`): `.impeccable/config.json` and `surfaces/*.md` are repointed in every checkout `git worktree list` shows. The self-test seeds both files in main and in the worktree.
+- **C-corr-4** (`apply.sh`): line 3 sets `SELF="$SELF_DIR/$(basename "$0")"`.
+- **C-corr-5** (`apply.sh`): a wiki source left because its target isn't on origin goes into a `wiki target not on origin yet, left in place:` list in the summary, and the exit is 1.
+- **C-corr-6** (`apply.sh`): each body file is removed in `try/finally`, and any still open is removed by the `exit` handler, which also covers the `process.exit` paths that skip `finally`. The 7 leftover `apply258-*` self-test folders in `$TMPDIR` (from killed runs) were deleted. No `apply258-*.md` files were left there.
+- **AC19 / R113** (`gen.mjs`): a folder whose markdown files all become issues is named by its milestone. R113 now says "Tickets: the issues in the milestone "Meeting notes settings overview"". A recheck over `migration/` and `docs/wiki/` finds 0 `.scratch/` refs to a non-`keep` row.
+- **C189** (`gen/done-D.tsv`): the evidence is now `#227 (closed #194, #197); f71f291 (closed #192); 0287cb2 (closed #196)`, the PR and commits that closed the four children #189's own comment names. `evidenceOk` ignores a trailing note in parentheses.
+
+Counts: create-open 51 (was 54), create-closed 70 (was 67), merge 48, wiki 36, drop 18, keep 12; GitHub closes: close 2, stays open 29. Real dry run (read-only `gh`): 1 label, 14 milestones, 3 `issue edit --milestone` (#250, #251, #252), 121 creates, 70 comments, 69 closes, 0 write calls, exit 0. It would delete 217 files in main, 217 in this job's worktree and 187 in `myna.trial-beta-26`.
+
+### Oath (author witness)
+
+1. **Architecture.** Still no app change. `gen/gen.mjs` (builder tool) reads the main checkout's `.scratch/`, the TSVs and read-only `gh` lists (issues with body, all PR numbers, milestones with numbers). It writes `migration.md`, `migration/*.md`, `migration/sources.sha256`, the new `migration/twins.sha256` and `order.txt`, and rewrites `docs/wiki/*.md` from source, with `Status:` lines turned into links. `apply.sh --apply` runs in this order:
+   1. lock (`<main>/.scratch/factory/258/lock`);
+   2. auth and repo check, then the issue list (now with milestone);
+   3. the re-check of close titles, twin hashes and parent milestones (exit 2 on a mismatch);
+   4. `before.json`, then comments, labels and milestones;
+   5. twin parents' milestone edits;
+   6. creates, merge comments, closes, write-back;
+   7. deletions in every checkout, `.impeccable` in every checkout;
+   8. the summary.
+   State: GitHub markers as before, plus the lock folder while a run is live.
+2. **Why this approach.**
+   - Lock: a rename-into-place folder with a pid, not `flock`, which macOS lacks as a command. Node has no `flock` either.
+   - Signals: handled by awaiting the pause between writes. The alternatives were a shell trap in the wrapper, which doesn't know the lock path, or making every call async. A pid check covers SIGKILL, which nothing can trap.
+   - Twin hashes instead of copying twin bodies into the pack: the bodies would put already-public text through the leak check and double the pack's size.
+   - Hex refs as full URLs: that is the judge's second option, and GitHub renders them as `anomalyco/hex#N`.
+   - Q20 links use milestone numbers for existing milestones, which are stable URLs.
+3. **Assumptions.**
+   - `gh issue list --json body` returns the same body to `gen.mjs` and to apply. If it ever normalises differently, every twin mismatches and apply exits 2 before writing, which is safe but blocks.
+   - Story `NN` maps to the milestone titled `NN · …` and the issue titled `Story NN:`. If a story was tracked elsewhere, its page points at the milestones list instead.
+   - Local-ai tickets belong to milestone 10. That is a judgment, listed in Calls.
+   - Hex's `#N` refs are issues. If one is a PR, GitHub redirects `/issues/N` to `/pull/N`.
+   - Only Hex is named as an upstream. Another project's `#N` above this repo's highest number would still be caught by the P2 check; a lower one on a line not naming Hex would not.
+4. **Races and failure.**
+   - Two `--apply` runs: the second exits 2 before any call (self-test).
+   - SIGTERM mid-run: exit 143, lock released, nothing deleted (self-test). SIGKILL: the lock stays with a dead pid; the next run takes it over and finishes with no duplicate (self-test).
+   - Two runs that both find the same stale lock could race. This is commented as a shortcut: one owner, one-shot script.
+   - A signal during the deletion phase, which is synchronous, is handled after deletions end.
+   - Q22 re-run: a later edit to a twin's body makes the re-run exit 2 before deleting anything. The message names the row, and the owner must regenerate `twins.sha256`.
+   - Older Myna builds: unaffected.
+5. **Proof.**
+   - `sh apply.sh --self-test` from the pack folder (relative `$0`) → `self-test: 41/41 PASS` (was 25; 16 new checks, 18 failing before the fix).
+   - `./apply.sh` → exit 0, `0 write call(s)`, `grep -c '^would: gh issue edit'` → 3.
+   - `./leak-check.sh` → `leak-check: clean (259 files)`. `--self-test` → PASS.
+   - `node gen/gen.mjs` → no `PROBLEMS`. A second run changes only the `Built:` line.
+   - `grep -rn '^\**Status' docs/wiki` → nothing (AC38).
+   - The P2 check run on round 1's R139/R203/R208/R220/R221 → 6 flagged.
+6. **Blast radius.**
+   - `apply.sh` now makes 3 `issue edit --milestone` calls, the only edits to existing issues (AC35 as amended). `gen.mjs` output changed in the 5 Hex texts, R113, the 3 map rows, C189, Calls, and 55 wiki pages' status lines.
+   - `AGENTS.md` gains one line. `issue-tracker.md` gains one sentence.
+   - Anyone running `apply.sh` must now have `migration/twins.sha256` in the pack. `gen.mjs` writes it.
+7. **Not tested.**
+   - `--apply` against real GitHub (forbidden before approval).
+   - The exact rendering of `Tracked in GitHub:` links, and the Hex URLs on GitHub. Checked by reading, not in a browser.
+   - Whether local-ai belongs to milestone 10 (owner's call).
+   - Signal handling when the signal arrives during a long synchronous `gh` call: handled after the call returns, not tested separately.
+
+### Gate
+
+gate skipped: no code changed. Test counts before and after: not run (no app code changed). Script self-test: 25 → 41 checks, all pass.
+
+**leak-check.sh** (pass, under 1 s)
+
+<details><summary>output</summary>
+
+```
+leak-check: clean (259 files)
+```
+
+`--self-test`:
+
+```
+seeded.md:5: class 4 (value from .env.local or .secrets/)
+seeded.md:6: class 5 (name marked removed)
+self-test: seeded hits 7, classes reported 1,2,3,4,5, clean-file hits 0, matched values printed 0: PASS
+```
+
+</details>
+
+**apply.sh --self-test** (pass, 77 s, run as `sh apply.sh --self-test` from the pack folder)
+
+<details><summary>output</summary>
+
+```
+PASS C-corr-4 SELF is an absolute path
+PASS AC39 dry run lists exactly three issue edit --milestone, on #250 #251 #252
+PASS AC35 only allowed calls
+PASS AC35 first write after repo check and before.json
+PASS AC39 issue edit --milestone on #250 #251 #252 once each, after before.json, into its children's milestone
+PASS C-compat-3 .impeccable config.json and surfaces/*.md repointed in every checkout
+PASS C-corr-6 no body file left in TMPDIR
+PASS C-corr-1 lock released after a run
+PASS AC31 second run: zero creates, comments, closes, edits
+PASS AC32 fail at edit:1: non-zero exit, every scratch file kept, lock released, no body file left
+PASS AC32 fail at edit:1: re-run completes, no duplicate create or comment
+PASS C-corr-2 a close row's title changed: exit 2, no write, every file kept
+PASS C-corr-2 a merge twin's title changed: exit 2, no write, every file kept
+PASS C-corr-2 a merge twin's body changed: exit 2, no write, every file kept
+PASS C-corr-2 a merge twin is gone: exit 2, no write, every file kept
+PASS C-corr-1 a concurrent run is refused with exit 2 before any gh call
+PASS C-corr-1 SIGTERM stops the run and releases the lock
+PASS C-corr-1 a crash (SIGKILL) leaves a stale lock
+PASS C-corr-1 re-run after a crash takes the stale lock, completes, no duplicate, lock released
+PASS C-corr-5 wiki source left: exit 1, listed in the summary
+self-test: 41/41 PASS
+```
+
+The other 21 lines (AC30 to AC34, the other AC32 cases) pass as in round 1.
+
+</details>
+
+**apply.sh dry run** (pass, read-only `gh`, about 10 s): exit 0, `dry run done: 0 write call(s)`. Planned: label create 1, milestone create 14, issue edit 3, issue create 121, issue comment 70, issue close 69. Would delete 621 files across three checkouts.
