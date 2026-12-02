@@ -23,3 +23,6 @@
 2026-12-02 21:54 trial: compatibility filed 4 charges (3 compatibility, 1 quality)
 2026-12-02 21:56 trial: security filed no charges
 2026-12-02 21:59 trial: correctness filed 6 charges (4 correctness, 2 quality); phase two (Evidence experiments) started
+2026-12-02 22:06 trial: phase two, 11 of 15 charges confirmed by experiment, no new charges; rebuttal requested from the builder
+2026-12-02 22:07 trial: rebuttals in (6 correctness charges unrebutted); judge started
+2026-12-02 22:08 user: stopped the judge before it ruled; trial 1 paused at step 6
