@@ -1,0 +1,31 @@
+30	stays open		child #36 fresh-install check still open
+36	stays open		fresh-install check on macOS 26 and 14/15 by the owner
+39	stays open		children #45 and #46 still open
+45	stays open		built in #227; real-app check by the owner (real meeting through OpenRouter)
+46	stays open		fresh-install check of the models page by the owner
+70	stays open		child #80 fresh-install and update check still open
+80	stays open		fresh-install and update check on a clean Mac by the owner
+108	stays open		child #112 fresh-install check still open
+112	stays open		fresh-install check by the owner
+145	stays open		child #150 real meeting check still open
+150	stays open		real meeting check by the owner
+155	stays open		children #161 and #162 still open
+161	stays open		built in #227; real-app check by the owner on a real Meet call
+162	stays open		real Teams call check by the owner
+189	close	#213; #227	
+199	stays open		child #210 real-app check still open
+210	stays open		real-app check by the owner (fixes so far in 037702a)
+218	stays open		child #223 fresh-install check still open
+223	stays open		fresh-install check with a local Endpoint and OpenRouter by the owner
+234	stays open		Sarvam provider not built (SV.1-SV.4) and open questions undecided
+235	stays open		not built: no Sarvam provider kind in the code
+236	stays open		not built: no Sarvam batch job client
+237	stays open		not built: meeting write-ups through Sarvam
+238	stays open		not built: Sarvam mode, language and keyterms
+239	stays open		fix in 5b9f8ee; real-app check by the owner on real Slack, Teams and Meet calls
+240	close	3adb191; src/routes/settings/+page.svelte::scrolled	
+243	stays open		Deepgram speech-to-text not built
+250	stays open		built in #253 (FTS5 index in memory, not a table); real-app check by the owner in Claude Code and Codex
+251	stays open		built in #254; real-app check by the owner (folder picker, Obsidian vault, unplugged drive)
+252	stays open		built in #255; real-app check by the owner with a tools model and a no-tools model
+256	stays open		no charge fixed yet (C1, C2, C6, C12, C16, C17 blocking; quality charges and manual checks too)

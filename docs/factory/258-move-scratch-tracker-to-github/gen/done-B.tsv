@@ -1,0 +1,48 @@
+learn-from-dictations/map.md	open		thumbs and suggested fixes built (9de672d); read-back learning tickets 02-09 open	
+learn-from-dictations/issues/01-read-back-across-apps.md	done	answer in body		
+learn-from-dictations/issues/02-learn-from-this-flows.md	open		prototype the three manual Correction flows and pick	
+learn-from-dictations/issues/03-capturing-a-correction.md	open		grill when and how read-back captures a Correction	
+learn-from-dictations/issues/04-notes-shape.md	open		decide the notes shape and name it in the glossary	
+learn-from-dictations/issues/05-prompt-budget.md	open		measure notes token and latency cost against the 3 s budget	
+learn-from-dictations/issues/06-rollback-rule.md	open		decide when a notes version rolls back	
+learn-from-dictations/issues/07-swap-suggestions.md	open		decide how repeated swaps become Words to remember suggestions	
+learn-from-dictations/issues/08-settings-and-consent.md	open		decide Experimental settings and read-back consent	
+learn-from-dictations/issues/09-read-back-probe.md	open		owner runs the probe in each app and records the table	
+meeting-settings-ux/spec.md	open		build tickets 01-09 (overview with four drill-ins)	
+meeting-settings-ux/issues/01-fix-folder-suggest-and-local-model-under-endpoint.md	open		disable Folder suggest without a model; show local model under Endpoint	
+meeting-settings-ux/issues/02-meeting-prefs-in-route-load.md	open		load meeting prefs in the settings route load	
+meeting-settings-ux/issues/03-page-owns-permissions-state.md	open		lift permissions state to the settings page	
+meeting-settings-ux/issues/04-overview-with-calls-and-markdown-drill-ins.md	open		build the overview with Calls and Markdown folder drill-ins	
+meeting-settings-ux/issues/05-transcript-drill-in.md	open		build the Transcript drill-in	
+meeting-settings-ux/issues/06-names-summary-and-ask-drill-in.md	open		build the Names, summary and Ask drill-in	
+meeting-settings-ux/issues/07-ready-to-record-count-and-models-to-download.md	open		manual muted-stretch check, then the readiness count and Models to download	
+meeting-settings-ux/issues/08-set-up-opens-the-drill-in.md	open		Set up opens the Names, summary and Ask drill-in	
+meeting-settings-ux/issues/09-settings-spec-and-readme.md	open		update docs/settings.html and README, then trial	
+paste-last/map.md	open		Paste last dictation hotkey and Copy recent submenu	
+paste-last/issues/01-copy-last-dictation-from-the-menu-bar.md	open		real-app check by the owner	Status: resolved; verdict open (built in 27ebb4f, menu not checked in the running app)
+qol/issues/01-research.md	done	answer in body		
+qol/issues/02-meeting-page-errors-show-on-the-page.md	done	#232; e0d9493		
+qol/issues/03-confirm-before-deleting-a-summary-versio.md	done	#232; 3890dc7		
+qol/issues/04-confirm-before-removing-a-downloaded-mod.md	done	#232; c8c3c09		
+qol/issues/05-meeting-page-esc-goes-back-space-plays-a.md	done	#232; 9897787		
+qol/issues/06-summary-editor-cmdenter-saves-esc-cancel.md	done	#232; ddb66dc		
+qol/issues/07-keep-an-unsaved-summary-edit-when-leavin.md	open		decide keep drafts or ask before leaving, then build	
+qol/issues/08-summary-area-says-why-when-ai-providers-.md	done	#232; 3f40540		
+qol/issues/09-dismiss-writing-up-your-notes-on-the-pil.md	open		design and add Dismiss to the writing-up pill	
+qol/issues/10-stop-button-on-the-recording-pill.md	done	#241; 2eed623; src/routes/pill/+page.svelte::stop		Status: needs-triage; verdict done
+qol/issues/11-meetings-list-delete-confirm-keeps-focus.md	done	#232; 7689538		
+qol/issues/12-say-why-start-notes-is-greyed-out.md	done	#232; ae235b0		
+qol/issues/13-rename-a-meeting-from-its-page.md	done	6862609; src-tauri/src/lib.rs::meeting_rename		
+qol/issues/14-history-cmdf-focuses-search.md	done	#232; 92365e8		
+qol/issues/15-arrow-keys-seek-the-meeting-audio-cmd1-3.md	open		plan an app-wide shortcut map, then arrow seek and Cmd+1-3	
+qol/issues/16-settings-model-drill-in-says-why-when-it.md	done	#232; 4767d4d		
+qol/issues/17-search-the-meetings-list.md	done	#232; c3da400; src-tauri/src/meeting.rs::search		
+qol/issues/18-delete-a-meeting-from-its-page.md	done	#232; ee6af91		
+qol/issues/19-regenerate-as-a-modal-dialog.md	done	#232; 17a3591		
+qol/issues/20-dropdowns-jitter-when-clicked-while-open.md	done	ca21ff8; src/lib/press.ts::press		
+speaker-editing/issues/01-rename-a-speaker.md	done	#230; src-tauri/src/meeting.rs::rename_speaker		
+speaker-editing/issues/02-hear-a-speakers-clips.md	done	#230; src/lib/meetings.ts::clips		
+speaker-editing/issues/03-merge-split-speakers.md	done	#230; src-tauri/src/meeting.rs::rename_speaker		
+speaker-editing/issues/04-remember-voices.md	open		per-speaker embeddings, a voice table and a suggest-confirm UI	
+stt-catalog/map.md	done	#126; #127; #128		
+stt-catalog/issues/01-stt-model-candidates.md	done	answer in body		

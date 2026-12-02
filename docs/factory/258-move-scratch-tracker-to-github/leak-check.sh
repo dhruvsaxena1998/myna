@@ -62,7 +62,7 @@ function entropy(s) {
 }
 
 const KEY_PATTERNS = [
-  /sk-(?:ant-|or-v1-|proj-)?[A-Za-z0-9_-]{20,}/, /gh[pousr]_[A-Za-z0-9]{30,}/, /github_pat_[A-Za-z0-9_]{30,}/,
+  /(?<![A-Za-z0-9-])sk-(?:ant-|or-v1-|proj-)?[A-Za-z0-9_-]{20,}/, /gh[pousr]_[A-Za-z0-9]{30,}/, /github_pat_[A-Za-z0-9_]{30,}/,
   /xox[abprs]-[A-Za-z0-9-]{10,}/, /AKIA[0-9A-Z]{16}/, /AIza[0-9A-Za-z_-]{35}/, /hf_[A-Za-z0-9]{30,}/,
   /glpat-[A-Za-z0-9_-]{20,}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/, /dg_[A-Za-z0-9]{30,}/,
 ];
@@ -78,7 +78,7 @@ function scanText(text, ctx) {
     if (/\/(?:Users|home)\/[^\s/`'")\]]+/.test(l) || (ctx.homeName && l.includes(ctx.homeName))) hits.push([n, 1, 'local absolute path']);
     if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/.test(l)) hits.push([n, 2, 'email address']);
     if (KEY_PATTERNS.some(re => re.test(l))) hits.push([n, 3, 'key or token prefix']);
-    else for (const tok of l.match(/[A-Za-z0-9+/_=-]{32,}/g) || []) {
+    else for (const tok of l.replace(/https?:\/\/\S+/g, '').match(/[A-Za-z0-9+/_=-]{32,}/g) || []) { // link paths and commit hashes are not secrets
       if (/[a-z]/.test(tok) && /[A-Z]/.test(tok) && /[0-9]/.test(tok) && entropy(tok) > 4.5) { hits.push([n, 3, 'high-entropy string']); break; }
     }
   });

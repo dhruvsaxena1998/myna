@@ -1,0 +1,240 @@
+name	Anthropic	issues/04-per-response-usage.md,issues/06-gemma-runtime.md,issues/14-acp-research.md,issues/15-acp-provider.md,issues/17-prior-art-t3code-zed.md,issues/18-ask-anthropic.md,issues/20-curated-list-shape.md,issues/21-user-model-list.md,issues/22-live-pricing-source.md,issues/23-fill-curated-prices.md,issues/29-live-model-lists.md,issues/32-screenshots-in-ai.md,issues/34-t3-chat-compaction-handoff.md,live/32/notes.md,map.md,research/04-per-response-usage.md,research/14-acp-research.md,research/17-prior-art-t3code-zed.md,research/19-agent-image-input.md,research/22-live-pricing-source.md,research/34-t3-chat-compaction-handoff.md,research/37-t3code-providers-and-acp.md	GLOSSARY.md; docs/adr/0002-agents-as-ai-provider.md
+name	OpenAI	issues/03-decision-apis.md,issues/04-per-response-usage.md,issues/05-stt-models-and-endpoints.md,issues/06-gemma-runtime.md,issues/07-apple-model-role.md,issues/08-decision-provider-shape.md,issues/13-cloud-stt-endpoint.md,issues/14-acp-research.md,issues/16-hosted-decision-provider.md,issues/17-prior-art-t3code-zed.md,issues/20-curated-list-shape.md,issues/21-user-model-list.md,issues/22-live-pricing-source.md,issues/23-fill-curated-prices.md,issues/25-agent-single-mcp.md,issues/29-live-model-lists.md,issues/31-decision-wire-formats.md,issues/32-screenshots-in-ai.md,issues/34-t3-chat-compaction-handoff.md,live/32/notes.md,map.md,research/01-gemma-on-apple-silicon.md,research/03-decision-apis.md,research/04-per-response-usage.md,research/05-stt-models-and-endpoints.md,research/14-acp-research.md,research/17-prior-art-t3code-zed.md,research/19-agent-image-input.md,research/22-live-pricing-source.md,research/25-agent-single-mcp.md,research/26-sandboxed-agent-runs.md,research/31-decision-wire-formats.md,research/34-t3-chat-compaction-handoff.md	#252, #243, #194, GLOSSARY.md
+name	OpenRouter	issues/03-decision-apis.md,issues/04-per-response-usage.md,issues/06-gemma-runtime.md,issues/07-apple-model-role.md,issues/08-decision-provider-shape.md,issues/09-provider-configuration.md,issues/10-cost-and-context-display.md,issues/12-openrouter-key.md,issues/15-acp-provider.md,issues/16-hosted-decision-provider.md,issues/20-curated-list-shape.md,issues/21-user-model-list.md,issues/22-live-pricing-source.md,issues/23-fill-curated-prices.md,issues/29-live-model-lists.md,issues/30-t3-model-discovery.md,issues/31-decision-wire-formats.md,map.md,research/01-gemma-on-apple-silicon.md,research/03-decision-apis.md,research/04-per-response-usage.md,research/05-stt-models-and-endpoints.md,research/22-live-pricing-source.md,research/30-t3-model-discovery.md,research/31-decision-wire-formats.md	#252, #243, #194, GLOSSARY.md
+name	Apple	issues/01-gemma-on-apple-silicon.md,issues/02-apple-on-device-model.md,issues/05-stt-models-and-endpoints.md,issues/06-gemma-runtime.md,issues/07-apple-model-role.md,issues/26-sandboxed-agent-runs.md,map.md,research/01-gemma-on-apple-silicon.md,research/02-apple-on-device-model.md,research/05-stt-models-and-endpoints.md,research/26-sandboxed-agent-runs.md	#246, #214, README.md
+name	Google	issues/01-gemma-on-apple-silicon.md,issues/14-acp-research.md,issues/23-fill-curated-prices.md,map.md,research/01-gemma-on-apple-silicon.md,research/14-acp-research.md,research/17-prior-art-t3code-zed.md,research/37-t3code-providers-and-acp.md	#251, #250, README.md
+name	Meta (Muse Code)	research/17-prior-art-t3code-zed.md,research/37-t3code-providers-and-acp.md	not public
+name	NVIDIA	issues/05-stt-models-and-endpoints.md,research/05-stt-models-and-endpoints.md	#193, #125
+name	Hugging Face	issues/01-gemma-on-apple-silicon.md,issues/05-stt-models-and-endpoints.md,research/01-gemma-on-apple-silicon.md,research/05-stt-models-and-endpoints.md	#63, #44, PRODUCT.md
+name	Groq	issues/05-stt-models-and-endpoints.md,issues/13-cloud-stt-endpoint.md,issues/20-curated-list-shape.md,issues/22-live-pricing-source.md,map.md,research/01-gemma-on-apple-silicon.md,research/05-stt-models-and-endpoints.md,research/22-live-pricing-source.md	#243, #45, #39
+name	Together (Together AI)	issues/22-live-pricing-source.md,map.md,research/22-live-pricing-source.md	#45, #39
+name	Deepgram	issues/05-stt-models-and-endpoints.md,research/05-stt-models-and-endpoints.md	#243
+name	ElevenLabs	research/05-stt-models-and-endpoints.md	#234
+name	AssemblyAI	research/05-stt-models-and-endpoints.md	not public
+name	Mistral	issues/05-stt-models-and-endpoints.md,research/05-stt-models-and-endpoints.md,research/25-agent-single-mcp.md,research/37-t3code-providers-and-acp.md	not public
+name	Cursor (Anysphere)	research/17-prior-art-t3code-zed.md,research/25-agent-single-mcp.md,research/30-t3-model-discovery.md,research/36-cursor-cli.md,research/37-t3code-providers-and-acp.md	docs/adr/0002-agents-as-ai-provider.md
+name	Zed Industries	issues/17-prior-art-t3code-zed.md,map.md,research/17-prior-art-t3code-zed.md,research/36-cursor-cli.md,research/37-t3code-providers-and-acp.md	#256, #243
+name	JetBrains	research/17-prior-art-t3code-zed.md,research/37-t3code-providers-and-acp.md	not public
+name	Cloudflare	research/05-stt-models-and-endpoints.md,research/22-live-pricing-source.md,research/31-decision-wire-formats.md	.claude/skills/security-audit/SOURCE.md
+name	Vercel	research/22-live-pricing-source.md	not public
+name	Baseten	research/31-decision-wire-formats.md	not public
+name	Fireworks	issues/05-stt-models-and-endpoints.md,research/05-stt-models-and-endpoints.md	not public
+name	Perplexity	research/31-decision-wire-formats.md	not public
+name	Liquid (AI)	research/31-decision-wire-formats.md	#210, #208
+name	NEAR	research/22-live-pricing-source.md	not public
+name	TypeSafe	issues/03-decision-apis.md,issues/22-live-pricing-source.md,research/03-decision-apis.md,research/22-live-pricing-source.md,research/31-decision-wire-formats.md	src-tauri/src/ai.rs, docs/index.html
+name	Desert Ant Labs	issues/05-stt-models-and-endpoints.md,research/05-stt-models-and-endpoints.md	#208, #197, PRODUCT.md
+name	Zackriya (Meetily)	issues/01-gemma-on-apple-silicon.md,map.md,research/01-gemma-on-apple-silicon.md	not public
+name	Shuru / superhq-ai	issues/26-sandboxed-agent-runs.md,research/26-sandboxed-agent-runs.md	docs/adr/0003-agents-under-seatbelt.md
+name	pingdotgg (T3 Code)	issues/10-cost-and-context-display.md,issues/15-acp-provider.md,issues/17-prior-art-t3code-zed.md,issues/18-ask-anthropic.md,issues/23-fill-curated-prices.md,issues/29-live-model-lists.md,issues/30-t3-model-discovery.md,issues/33-summary-templates-chat-persistence.md,issues/34-t3-chat-compaction-handoff.md,map.md,research/17-prior-art-t3code-zed.md,research/19-agent-image-input.md,research/25-agent-single-mcp.md,research/30-t3-model-discovery.md,research/34-t3-chat-compaction-handoff.md,research/36-cursor-cli.md,research/37-t3code-providers-and-acp.md	docs/adr/0002-agents-as-ai-provider.md
+name	anomalyco (OpenCode)	issues/07-apple-model-role.md,issues/09-provider-configuration.md,issues/10-cost-and-context-display.md,issues/14-acp-research.md,issues/15-acp-provider.md,issues/17-prior-art-t3code-zed.md,issues/19-agent-image-input.md,issues/20-curated-list-shape.md,issues/21-user-model-list.md,issues/22-live-pricing-source.md,issues/25-agent-single-mcp.md,issues/27-live-seatbelt-run.md,issues/29-live-model-lists.md,issues/30-t3-model-discovery.md,issues/34-t3-chat-compaction-handoff.md,map.md,research/14-acp-research.md,research/17-prior-art-t3code-zed.md,research/19-agent-image-input.md,research/22-live-pricing-source.md,research/25-agent-single-mcp.md,research/26-sandboxed-agent-runs.md,research/30-t3-model-discovery.md,research/34-t3-chat-compaction-handoff.md,research/37-t3code-providers-and-acp.md	#250, GLOSSARY.md
+name	earendil-works (Pi)	research/14-acp-research.md,research/19-agent-image-input.md,research/25-agent-single-mcp.md	not public
+name	ml-explore (MLX)	issues/01-gemma-on-apple-silicon.md,issues/06-gemma-runtime.md,map.md,research/01-gemma-on-apple-silicon.md	not public
+name	jundot (oMLX author handle)	live/32/notes.md,research/04-per-response-usage.md,research/25-agent-single-mcp.md	not public
+name	svkozak (GitHub handle, person)	research/14-acp-research.md	not public
+name	oxiglade (GitHub handle, person)	research/01-gemma-on-apple-silicon.md	not public
+name	john-rocky (GitHub handle, person)	research/01-gemma-on-apple-silicon.md	not public
+name	selfup (GitHub handle, person)	research/01-gemma-on-apple-silicon.md	not public
+name	Blaizzy (GitHub handle, person)	research/01-gemma-on-apple-silicon.md	not public
+name	Brendonovich (GitHub handle, person)	research/02-apple-on-device-model.md	not public
+name	utilityai (GitHub org, llama-cpp-2)	research/01-gemma-on-apple-silicon.md	not public
+name	ggml-org (llama.cpp)	research/01-gemma-on-apple-silicon.md	#124, #44
+name	LiteLLM / BerriAI	issues/13-cloud-stt-endpoint.md,issues/22-live-pricing-source.md,map.md,research/22-live-pricing-source.md	not public
+name	E2B	issues/01-gemma-on-apple-silicon.md,map.md,research/01-gemma-on-apple-silicon.md	not public
+name	Ollama	issues/01-gemma-on-apple-silicon.md,issues/04-per-response-usage.md,issues/06-gemma-runtime.md,issues/09-provider-configuration.md,issues/11-long-meetings-context.md,issues/16-hosted-decision-provider.md,issues/25-agent-single-mcp.md,issues/32-screenshots-in-ai.md,live/32/notes.md,map.md,research/01-gemma-on-apple-silicon.md,research/04-per-response-usage.md,research/25-agent-single-mcp.md	#223, #195, GLOSSARY.md
+name	LM Studio	issues/04-per-response-usage.md,issues/06-gemma-runtime.md,issues/11-long-meetings-context.md,issues/25-agent-single-mcp.md,issues/32-screenshots-in-ai.md,live/32/notes.md,map.md,research/01-gemma-on-apple-silicon.md,research/04-per-response-usage.md,research/25-agent-single-mcp.md	#223, #194, GLOSSARY.md
+name	Pipecat	research/03-decision-apis.md	not public
+name	SpaceXAI	research/17-prior-art-t3code-zed.md	not public
+name	Requesty	research/05-stt-models-and-endpoints.md	not public
+name	Kiro	research/37-t3code-providers-and-acp.md	not public
+name	Conductor	issues/18-ask-anthropic.md,map.md	docs/adr/0002-agents-as-ai-provider.md
+name	GitHub / GitLab / Copilot	issues/22-live-pricing-source.md,issues/30-t3-model-discovery.md,map.md,research/14-acp-research.md,research/22-live-pricing-source.md,research/26-sandboxed-agent-runs.md,research/30-t3-model-discovery.md,research/37-t3code-providers-and-acp.md	#258 (GitHub only)
+name	Google Gemini / Antigravity	issues/14-acp-research.md,issues/29-live-model-lists.md,research/14-acp-research.md,research/17-prior-art-t3code-zed.md,research/34-t3-chat-compaction-handoff.md,research/37-t3code-providers-and-acp.md	docs/index.html (Gemini)
+name	Mercury / Clef / Longcat / MiniMax / Kimi / DeepSeek / GLM / Qwen / Grok / OpenClaw (model or vendor names)	research/14-acp-research.md,research/17-prior-art-t3code-zed.md,research/25-agent-single-mcp.md,research/30-t3-model-discovery.md,research/31-decision-wire-formats.md,research/37-t3code-providers-and-acp.md	not public
+name	Microsoft (Teams)	issues/32-screenshots-in-ai.md	#214, #68
+name	Factory Droid / Devin / Amp (agent products)	research/37-t3code-providers-and-acp.md	not public
+name	Pi (agent, Pi RPC)	issues/07-apple-model-role.md,issues/09-provider-configuration.md,issues/14-acp-research.md,issues/15-acp-provider.md,issues/17-prior-art-t3code-zed.md,issues/19-agent-image-input.md,issues/20-curated-list-shape.md,issues/21-user-model-list.md,issues/22-live-pricing-source.md,issues/24-chat-transcript-tools.md,issues/25-agent-single-mcp.md,issues/27-live-seatbelt-run.md,issues/29-live-model-lists.md,issues/30-t3-model-discovery.md,issues/34-t3-chat-compaction-handoff.md,map.md,research/14-acp-research.md,research/17-prior-art-t3code-zed.md,research/19-agent-image-input.md,research/22-live-pricing-source.md,research/25-agent-single-mcp.md,research/26-sandboxed-agent-runs.md,research/30-t3-model-discovery.md,research/34-t3-chat-compaction-handoff.md,research/36-cursor-cli.md,research/37-t3code-providers-and-acp.md	#250, GLOSSARY.md
+name	Codex / Claude Code / Gemini CLI	issues/07-apple-model-role.md,issues/09-provider-configuration.md,issues/14-acp-research.md,issues/15-acp-provider.md,issues/17-prior-art-t3code-zed.md,issues/18-ask-anthropic.md,issues/19-agent-image-input.md,issues/20-curated-list-shape.md,issues/21-user-model-list.md,issues/23-fill-curated-prices.md,issues/24-chat-transcript-tools.md,issues/25-agent-single-mcp.md,issues/26-sandboxed-agent-runs.md,issues/27-live-seatbelt-run.md,issues/29-live-model-lists.md,issues/30-t3-model-discovery.md,issues/32-screenshots-in-ai.md,issues/34-t3-chat-compaction-handoff.md,live/32/notes.md,map.md,research/14-acp-research.md,research/17-prior-art-t3code-zed.md,research/19-agent-image-input.md,research/22-live-pricing-source.md,research/25-agent-single-mcp.md,research/26-sandboxed-agent-runs.md,research/30-t3-model-discovery.md,research/34-t3-chat-compaction-handoff.md,research/36-cursor-cli.md,research/37-t3code-providers-and-acp.md	#250, GLOSSARY.md
+name	Priya	issues/27-live-seatbelt-run.md	#251, #250, design/specimen.html
+name	Parakeet / Whisper / Voz / Uhm / Jev	issues/03-decision-apis.md,issues/05-stt-models-and-endpoints.md,issues/07-apple-model-role.md,issues/08-decision-provider-shape.md,issues/13-cloud-stt-endpoint.md,issues/16-hosted-decision-provider.md,issues/20-curated-list-shape.md,issues/21-user-model-list.md,issues/22-live-pricing-source.md,issues/28-llm-cleanup.md,issues/29-live-model-lists.md,issues/31-decision-wire-formats.md,issues/35-final-rewrite.md,map.md,research/03-decision-apis.md,research/05-stt-models-and-endpoints.md,research/22-live-pricing-source.md,research/31-decision-wire-formats.md	#193, #39, PRODUCT.md
+name	Laya	map.md,research/01-gemma-on-apple-silicon.md,research/03-decision-apis.md	not public
+name	Debian / Xcode / Homebrew / Docker	research/26-sandboxed-agent-runs.md	Xcode in README.md; Debian, Homebrew not public
+meeting-text	Sample meeting lines and title in live test	issues/27-live-seatbelt-run.md	
+other	Home directory symlink path to dotfiles folder	issues/27-live-seatbelt-run.md:34	
+other	Local absolute temp path	live/32/notes.md:2	
+other	Local temp path /tmp	research/26-sandboxed-agent-runs.md:131	
+other	Vendor licensing contact email address	research/05-stt-models-and-endpoints.md:11	
+name	Apple	myna/spec.md,myna/stories/01-app-shell.md,myna/stories/02-onboarding.md,myna/stories/03-models.md,myna/stories/04-dictation.md,research/hex/01-engine-speed.md,research/hex/02-accuracy.md,research/hex/03-audio.md,research/hex/04-output-ux.md,research/hex/05-call-detection.md,research/hex/06-meeting-audio.md,research/hinglish-stt-models.md,research/hinglish-stt.md,glass-ui/research.md	#246 #214 #193; README.md
+name	OpenAI	myna/spec.md,myna/stories/10-ai-providers.md,research/hex/02-accuracy.md,research/hinglish-stt.md	#252 #243 #237
+name	NVIDIA	myna/spec.md,research/hinglish-stt-models.md,research/hinglish-stt.md	#193 #125; docs/index.html
+name	Hugging Face	myna/spec.md,myna/stories/03-models.md,research/hex/04-output-ux.md,research/hinglish-stt-models.md,research/hinglish-stt.md	#63 #44 #41; PRODUCT.md
+name	Desert Ant	myna/spec.md,myna/stories/03-models.md,myna/stories/07-browser-extension.md,myna/stories/09-transcript-and-speakers.md,research/hinglish-stt.md	#208 #197 #193; PRODUCT.md
+name	Sarvam	research/hinglish-stt-models.md,research/hinglish-stt.md	#243 #238 #237
+name	Deepgram	research/hex/06-meeting-audio.md,research/hinglish-stt.md	#243
+name	Groq	myna/spec.md,myna/stories/03-models.md,research/hinglish-stt.md	#243 #45 #39
+name	Google	myna/spec.md,research/hex/05-call-detection.md,research/hinglish-stt.md	#251 #250 #214; README.md
+name	Microsoft	myna/stories/03-models.md,research/hex/05-call-detection.md	#214 #68; docs/index.html
+name	Zoom	myna/spec.md,research/hex/05-call-detection.md,research/hex/06-meeting-audio.md	#214 #150 #147
+name	Slack	myna/spec.md,research/hex/05-call-detection.md	#250 #246 #239; docs/index.html
+name	Granola	myna/spec.md,myna/stories/05-meeting-capture.md,research/hex/05-call-detection.md,research/hex/06-meeting-audio.md	#214 #150
+name	Hex (dictation app)	research/hex/01-engine-speed.md,research/hex/02-accuracy.md,research/hex/03-audio.md,research/hex/04-output-ux.md,research/hex/05-call-detection.md,research/hex/06-meeting-audio.md,hex-ideas.md	#214 #136
+name	Wispr Flow	myna/spec.md	not public
+name	ElevenLabs	research/hinglish-stt-models.md,research/hinglish-stt.md	#234
+name	Meta	research/hinglish-stt.md	not public
+name	Oriserve	research/hinglish-stt-models.md,research/hinglish-stt.md	models/local.json; src-tauri/src/runtime.rs
+name	AI4Bharat	research/hinglish-stt-models.md,research/hinglish-stt.md	not public
+name	IIT Madras	research/hinglish-stt.md	not public
+name	ARTPARK	research/hinglish-stt-models.md,research/hinglish-stt.md	not public
+name	Josh Talks	research/hinglish-stt.md	not public
+name	Trelis	research/hinglish-stt-models.md	not public
+name	OpenRouter	myna/handoffs/04-dictation-ticket-7-llm-cleanup.md,myna/spec.md,myna/stories/10-ai-providers.md,myna/stories/16-summary-and-cleanup.md,research/hinglish-stt-models.md,research/hinglish-stt.md	#252 #243 #234; GLOSSARY.md
+name	OpenCode	myna/spec.md,research/hex/02-accuracy.md	#250; GLOSSARY.md
+name	models.dev	myna/spec.md,myna/stories/10-ai-providers.md	not public
+name	Tauri	myna/handoffs/03-models-ticket-3.md,myna/handoffs/04-dictation-ticket-2.md,myna/handoffs/04-dictation-ticket-3.md,myna/spec.md,myna/stories/01-app-shell.md,myna/stories/14-release-and-updates.md,glass-ui/research.md	#256 #251 #250; .claude/skills/release/SKILL.md
+name	Chromium	myna/spec.md,myna/stories/01-app-shell.md,myna/stories/07-browser-extension.md,research/hex/04-output-ux.md,research/hex/05-call-detection.md,research/hex/06-meeting-audio.md,glass-ui/research.md	#156 #155
+name	Google Chrome	myna/spec.md,myna/stories/07-browser-extension.md,research/hex/05-call-detection.md,research/hex/06-meeting-audio.md	#251 #250 #239; DESIGN.md
+name	Arc browser	myna/spec.md,research/hex/05-call-detection.md	#239 #214
+name	Electron	research/hex/04-output-ux.md,research/hex/05-call-detection.md,research/hex/06-meeting-audio.md	#56 (comment)
+name	Alibaba Qwen	myna/stories/10-ai-providers.md,research/hex/02-accuracy.md,research/hinglish-stt-models.md	src-tauri/src/ai.rs; docs/index.html
+name	Mozilla Common Voice	research/hinglish-stt.md	src-tauri/src/calls.rs (Mozilla only)
+name	Glisse	myna/stories/01-app-shell.md,glass-ui/research.md	not public
+name	Brave	myna/spec.md,research/hex/05-call-detection.md	#214; docs/index.html
+name	Microsoft Edge	research/hex/05-call-detection.md	#214
+name	Firefox	research/hex/05-call-detection.md,glass-ui/research.md	#214; src-tauri/src/calls.rs
+name	Safari	myna/spec.md,research/hex/05-call-detection.md,glass-ui/research.md	#214; docs/index.html
+name	Discord	research/hex/05-call-detection.md	#214
+name	Webex	research/hex/05-call-detection.md	#214
+name	FaceTime	research/hex/05-call-detection.md	#214
+name	Ollama	myna/spec.md,myna/stories/10-ai-providers.md	#223 #195 #194; GLOSSARY.md
+name	LM Studio	myna/spec.md,myna/stories/10-ai-providers.md	#223 #194 #110; GLOSSARY.md
+name	Google Gemini	research/hinglish-stt.md	docs/index.html; docs/settings.html
+name	Claude	myna/spec.md	#256 #250 #138
+name	Cohere	research/hex/02-accuracy.md	not public
+name	AssemblyAI	research/hex/06-meeting-audio.md,research/hinglish-stt.md	not public
+name	Raycast	research/hex/04-output-ux.md	not public
+name	Fathom	myna/stories/05-meeting-capture.md	#150
+name	Voice Arena	research/hinglish-stt-models.md	not public
+name	Silero	research/hex/01-engine-speed.md,research/hex/02-accuracy.md,research/hex/03-audio.md,research/hex/06-meeting-audio.md	not public
+name	Spotify	research/hex/03-audio.md	not public
+name	WhatsApp	research/hex/05-call-detection.md	#214; docs/index.html
+name	Voxtral (Mistral)	research/hinglish-stt-models.md	not public
+name	Intel	myna/spec.md	not public
+name	Pi (coding agent)	myna/spec.md	#250; GLOSSARY.md
+name	bodhan-ai (HF org)	research/hinglish-stt.md	not public
+name	addyo07 (HF user)	research/hinglish-stt-models.md,research/hinglish-stt.md	not public
+name	jatsharma (HF user)	research/hinglish-stt-models.md	not public
+name	mayank-dubey-ai (HF user)	research/hinglish-stt-models.md	not public
+name	mtr1920 (HF user)	research/hinglish-stt-models.md	not public
+name	altunenes (GitHub user, parakeet-rs author)	research/hinglish-stt.md	models/local.json; src-tauri/src/models.rs
+name	0kzh (GitHub user, Glisse author)	glass-ui/research.md	not public
+other	local absolute path	myna/handoffs/03-models-ticket-3.md:3	
+other	local absolute path	myna/handoffs/04-dictation-ticket-2.md:3	
+other	local absolute path	myna/handoffs/04-dictation-ticket-3.md:3	
+other	mentions repo owner first name in test example	myna/stories/04-dictation.md:125	
+name	Dhruv (repo owner's first name, used as a sample person name)	rules-cleanup/issues/01-raw-model-output.md,rules-cleanup/issues/05-words-to-remember.md,rules-cleanup/issues/08-final-rewrite.md,rules-cleanup/map.md,unslop-ui/settings-v2/dictation/issue.md,unslop-ui/spec.md	README.md, docs/index.html, #248
+name	Acme (fictional sample company)	unslop-ui/settings-v2/decide/issue.md	docs/index.html, docs/settings.html, #256
+name	Jamie (meeting recorder product)	meeting-settings-ux/research.md	not public
+name	Superwhisper (product)	meeting-settings-ux/research.md	not public
+name	MacWhisper (product)	meeting-settings-ux/research.md	not public
+name	Granola (product)	meeting-settings-ux/research.md	#214, #150
+name	Notion (product)	meeting-settings-ux/research.md	docs/index.html
+name	Fathom (product)	meeting-settings-ux/research.md	#150
+name	Otter (product)	meeting-settings-ux/research.md	not public
+name	Krisp (product)	meeting-settings-ux/research.md	not public
+name	Fireflies (product)	meeting-settings-ux/research.md	not public
+name	Read.ai (product)	meeting-settings-ux/research.md	not public
+name	Zoom	meeting-settings-ux/research.md	PRODUCT.md, #214
+name	Slack	rules-cleanup/issues/01-raw-model-output.md,unslop-ui/settings-v2/dictation/issue.md	docs/index.html, #250
+name	Microsoft Teams	meeting-settings-ux/inventory.md,meeting-settings-ux/issues/07-ready-to-record-count-and-models-to-download.md,meeting-settings-ux/outline-A.md,meeting-settings-ux/outline-B.md,meeting-settings-ux/outline-C.md,meeting-settings-ux/outline-current.md,meeting-settings-ux/outlines.md,meeting-settings-ux/spec.md,meeting-settings-ux/walk-A.md,meeting-settings-ux/walk-A2.md,meeting-settings-ux/walk-B.md,meeting-settings-ux/walk-C.md,meeting-settings-ux/walk-current.md,meeting-settings-ux/walk-D.md,unslop-ui/settings-v2/meetings/issue.md	docs/index.html, #214
+name	Microsoft	meeting-settings-ux/inventory.md,stt-catalog/research/01-stt-model-candidates.md	docs/index.html, #214
+name	Google (Google Meet)	meeting-settings-ux/inventory.md,meeting-settings-ux/issues/09-settings-spec-and-readme.md,meeting-settings-ux/outline-A.md,meeting-settings-ux/outline-B.md,meeting-settings-ux/outline-C.md,meeting-settings-ux/outline-current.md,meeting-settings-ux/outlines.md,meeting-settings-ux/walk-A.md,meeting-settings-ux/walk-A2.md,meeting-settings-ux/walk-B.md,meeting-settings-ux/walk-C.md,meeting-settings-ux/walk-current.md,meeting-settings-ux/walk-D.md,meeting-settings-ux/walks.md	PRODUCT.md, README.md, #214
+name	Apple	meeting-settings-ux/research.md,rules-cleanup/issues/01-raw-model-output.md,rules-cleanup/issues/03-filler-list.md,rules-cleanup/issues/04-repeats-and-stutters.md,rules-cleanup/issues/06-non-english.md,rules-cleanup/issues/08-final-rewrite.md,rules-cleanup/issues/10-apple-speech.md,rules-cleanup/issues/11-spoken-numbers.md,rules-cleanup/map.md,rules-cleanup/research/10-apple-speech.md,stt-catalog/issues/01-stt-model-candidates.md,stt-catalog/map.md,stt-catalog/research/01-stt-model-candidates.md,unslop-ui/settings-v2/models/issue.md	PRODUCT.md, README.md, #214
+name	OpenAI	rules-cleanup/research/02-model-biasing.md,stt-catalog/research/01-stt-model-candidates.md,unslop-ui/settings-v2/ai/issue.md,unslop-ui/settings-v2/models/issue.md	#252, #243
+name	NVIDIA	stt-catalog/issues/01-stt-model-candidates.md,stt-catalog/map.md,stt-catalog/research/01-stt-model-candidates.md,unslop-ui/settings-v2/models/issue.md	design/specimen.html, docs/index.html, #193
+name	Cohere	stt-catalog/issues/01-stt-model-candidates.md,stt-catalog/map.md,stt-catalog/research/01-stt-model-candidates.md	not public
+name	Hugging Face	rules-cleanup/research/02-model-biasing.md,stt-catalog/issues/01-stt-model-candidates.md,stt-catalog/map.md,stt-catalog/research/01-stt-model-candidates.md	PRODUCT.md, src-tauri/src/download.rs, #63
+name	OpenRouter	unslop-ui/settings-v2/ai/issue.md,unslop-ui/settings-v2/decide/issue.md,unslop-ui/spec.md	GLOSSARY.md, PRODUCT.md, #252
+name	Ollama	unslop-ui/settings-v2/ai/issue.md,unslop-ui/settings-v2/decide/issue.md,unslop-ui/settings-v2/dictation/issue.md,unslop-ui/spec.md	GLOSSARY.md, PRODUCT.md, #223
+name	Desert Ant	stt-catalog/map.md,stt-catalog/research/01-stt-model-candidates.md,unslop-ui/settings-v2/about/issue.md,unslop-ui/settings-v2/models/issue.md	PRODUCT.md, design/specimen.html, #208
+name	Kyutai	stt-catalog/issues/01-stt-model-candidates.md,stt-catalog/research/01-stt-model-candidates.md	not public
+name	Qwen / Alibaba	stt-catalog/issues/01-stt-model-candidates.md,stt-catalog/map.md,stt-catalog/research/01-stt-model-candidates.md	docs/index.html, #195
+name	Mistral	stt-catalog/research/01-stt-model-candidates.md	not public
+name	IBM (Granite)	stt-catalog/research/01-stt-model-candidates.md	pnpm-lock.yaml (unrelated); not public otherwise
+name	FluidInference / FluidAudio	stt-catalog/map.md,stt-catalog/research/01-stt-model-candidates.md	not public
+name	Argmax	stt-catalog/research/01-stt-model-candidates.md	not public
+name	Moonshine AI / Useful Sensors	stt-catalog/issues/01-stt-model-candidates.md,stt-catalog/map.md,stt-catalog/research/01-stt-model-candidates.md	not public
+name	Photon / moondream	stt-catalog/research/01-stt-model-candidates.md	not public
+name	Anthropic	unslop-ui/spec.md	GLOSSARY.md, docs/adr/0002-agents-as-ai-provider.md, #138
+name	Claude	meeting-settings-ux/walks.md	#256, #250, #138
+name	PostgreSQL	rules-cleanup/issues/01-raw-model-output.md	not public
+name	Kubernetes	rules-cleanup/issues/01-raw-model-output.md,rules-cleanup/issues/05-words-to-remember.md	#105
+name	Playwright	meeting-settings-ux/issues/01-fix-folder-suggest-and-local-model-under-endpoint.md,meeting-settings-ux/issues/02-meeting-prefs-in-route-load.md,meeting-settings-ux/issues/03-page-owns-permissions-state.md,meeting-settings-ux/issues/07-ready-to-record-count-and-models-to-download.md,meeting-settings-ux/judge-brief.md,meeting-settings-ux/retrial-brief.md,meeting-settings-ux/spec.md,rules-cleanup/issues/08-final-rewrite.md,unslop-ui/spec.md	#256, #248
+name	Tauri	meeting-settings-ux/issues/08-set-up-opens-the-drill-in.md,meeting-settings-ux/spec.md,rules-cleanup/issues/01-raw-model-output.md,rules-cleanup/issues/10-apple-speech.md,rules-cleanup/map.md,stt-catalog/research/01-stt-model-candidates.md,unslop-ui/spec.md	README.md, #256
+name	SvelteKit	rules-cleanup/issues/01-raw-model-output.md	README.md, docs/settings.html
+name	GitHub	meeting-settings-ux/judge-brief.md,rules-cleanup/research/02-model-biasing.md,stt-catalog/research/01-stt-model-candidates.md,unslop-ui/settings-v2/about/issue.md,unslop-ui/spec.md	#258, #256
+name	k2-fsa (sherpa-onnx)	stt-catalog/research/01-stt-model-candidates.md	not public
+name	FunAudioLLM (SenseVoice)	stt-catalog/research/01-stt-model-candidates.md	not public
+name	ggerganov (person handle, whisper.cpp author)	stt-catalog/research/01-stt-model-candidates.md	src-tauri/src/models.rs, #124
+name	istupakov (person handle, HF model publisher)	stt-catalog/research/01-stt-model-candidates.md	src-tauri/src/models.rs
+name	altunenes (person handle, parakeet-rs author)	stt-catalog/research/01-stt-model-candidates.md	src-tauri/src/models.rs
+name	handy-computer (HF/GitHub account)	stt-catalog/research/01-stt-model-candidates.md	not public
+name	oruk (person handle, HF model publisher)	stt-catalog/issues/01-stt-model-candidates.md,stt-catalog/research/01-stt-model-candidates.md	not public
+name	prithivMLmods (person handle, HF publisher)	stt-catalog/research/01-stt-model-candidates.md	not public
+name	cstr (person handle, HF GGUF publisher)	stt-catalog/research/01-stt-model-candidates.md	not public
+other	phone-style number (fictional 555 test value)	rules-cleanup/issues/01-raw-model-output.md:24,54; rules-cleanup/issues/11-spoken-numbers.md:9	
+other	placeholder home path in sample UI text (generic)	unslop-ui/settings-v2/about/issue.md:26,63	
+name	Apple	auto-update/issues/02-updater-facts.md,auto-update/map.md,auto-update/research/02-updater-facts.md,dictation-session/spec.md,faster-engine/map.md,learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/issues/05-prompt-budget.md,learn-from-dictations/research/01-read-back-across-apps.md,live-text/map.md,model-list/map.md,pause-media/map.md,warm-model/map.md	#246, #214, #193, #68, PRODUCT.md
+name	OpenAI	ask-meeting/spec.md,deepgram-stt/spec.md,meeting-playback/issues/03-summary-streams.md,model-list/map.md,sarvam-stt/issues/03-meetings-through-sarvam.md,sarvam-stt/spec.md	#252, #243, #237, #236, .claude/skills/codebase-design/SOURCE.md
+name	Anthropic	agents-provider/map.md	#138, GLOSSARY.md
+name	Claude Code	agents-provider/issues/02-claude-code.md,agents-provider/issues/05-settings-ui.md,agents-provider/issues/06-adr.md,agents-provider/map.md,meetings-mcp/issues/06-real-check.md,meetings-mcp/issues/07-settings-switch-and-a-link.md,meetings-mcp/map.md,meetings-mcp/spec.md	#256, #250, #138, .claude/agents/factory-builder.md
+name	Deepgram	deepgram-stt/spec.md	#243
+name	Sarvam	deepgram-stt/spec.md,sarvam-stt/issues/01-sarvam-provider.md,sarvam-stt/issues/02-sarvam-batch-client.md,sarvam-stt/issues/03-meetings-through-sarvam.md,sarvam-stt/issues/04-mode-language-keyterms.md,sarvam-stt/spec.md	#243, #238, #237, #236
+name	Hugging Face	dictation-session/spec.md,model-list/map.md	#63, #44, #41, #40, PRODUCT.md
+name	Microsoft Teams	addon-protocol/issues/01-stop-tab-reaches-the-addon.md,addon-protocol/issues/03-one-addon-event.md,addon-protocol/spec.md,echo-bleed/spec.md,meeting-session/issues/01-session-behind-one-port.md,meeting-session/issues/03-addon-reports.md,meeting-session/issues/04-mic-words-in-one-place.md,meeting-session/spec.md,pause-media/map.md,stop-when-call-ends/map.md	#239, #214, #207, #192, docs/index.html
+name	Google Meet	architecture/issues/04-settings-spec-meetings-drift.md,echo-bleed/map.md,echo-bleed/spec.md	#214, #147, PRODUCT.md
+name	Zoom	stop-when-call-ends/map.md	#214, #150, #147, PRODUCT.md
+name	Slack	agents-provider/map.md,learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/issues/09-read-back-probe.md,learn-from-dictations/research/01-read-back-across-apps.md,meetings-mcp/spec.md,spoken-formatting/map.md	#250, #246, #239, #214, docs/index.html
+name	WhatsApp	learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/issues/09-read-back-probe.md,learn-from-dictations/research/01-read-back-across-apps.md	#214, docs/index.html
+name	Notion	learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/issues/09-read-back-probe.md,learn-from-dictations/research/01-read-back-across-apps.md	docs/index.html
+name	Obsidian	markdown-to-folder/issues/06-myna-folders-as-subfolders.md,markdown-to-folder/map.md,markdown-to-folder/spec.md	#251, src-tauri/src/folders.rs
+name	Google Chrome	addon-protocol/spec.md,echo-bleed/map.md,echo-bleed/spec.md,learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/issues/09-read-back-probe.md,learn-from-dictations/map.md,learn-from-dictations/research/01-read-back-across-apps.md,markdown-to-folder/spec.md,meeting-session/issues/03-addon-reports.md,meeting-session/spec.md,meetings-mcp/spec.md	#251, #250, #239, #214, src-tauri/src/agent_read.rs
+name	Chromium	learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/research/01-read-back-across-apps.md	#156, #155
+name	Safari	learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/issues/09-read-back-probe.md,learn-from-dictations/research/01-read-back-across-apps.md	#214, design/specimen.html
+name	Spotify	learn-from-dictations/research/01-read-back-across-apps.md,pause-media/map.md	not public
+name	Cursor	agents-provider/issues/06-adr.md,agents-provider/map.md	#198, #197, #191, #63, design/prototype-logo.html
+name	Codex	agents-provider/issues/01-agent-backend.md,agents-provider/issues/03-codex.md,agents-provider/issues/05-settings-ui.md,agents-provider/issues/06-adr.md,agents-provider/map.md,meetings-mcp/issues/06-real-check.md,meetings-mcp/issues/07-settings-switch-and-a-link.md,meetings-mcp/map.md,meetings-mcp/spec.md	#250, GLOSSARY.md
+name	OpenCode	agents-provider/issues/06-adr.md,agents-provider/map.md,meetings-mcp/map.md,meetings-mcp/spec.md	#250, GLOSSARY.md
+name	Pi	agents-provider/issues/06-adr.md,agents-provider/map.md,meetings-mcp/map.md,meetings-mcp/spec.md	#250, GLOSSARY.md
+name	Kiro	agents-provider/map.md	not public
+name	GitHub Copilot	agents-provider/map.md	not public
+name	OpenRouter	ask-meeting/spec.md,deepgram-stt/spec.md,learn-from-dictations/issues/05-prompt-budget.md,sarvam-stt/spec.md	#252, #243, #234, #223, GLOSSARY.md
+name	ElevenLabs	sarvam-stt/spec.md	#234
+name	NVIDIA	model-list/map.md	#193, #125, design/specimen.html
+name	Desert Ant Labs	echo-bleed/map.md,model-list/map.md	#208, #197, #193, #46, PRODUCT.md
+name	Hex Labs	smart-spacing/map.md,spoken-formatting/map.md,stop-when-call-ends/map.md,subtitle-export/map.md,transcribe-again/map.md	#214, #136
+name	T3 Code	agents-provider/map.md	docs/adr/0002-agents-as-ai-provider.md
+name	Tauri	addon-protocol/spec.md,agents-provider/map.md,auto-update/issues/02-updater-facts.md,auto-update/issues/03-signing-keys.md,auto-update/map.md,auto-update/research/02-updater-facts.md,dictation-session/spec.md,markdown-to-folder/spec.md,meeting-session/issues/01-session-behind-one-port.md,meeting-session/spec.md,meetings-mcp/spec.md,shortcuts/issues/01-voice-keys-behind-a-registrar.md,shortcuts/spec.md	#256, #251, #250, #248, .claude/factory/config.md
+name	GitHub	addon-protocol/spec.md,agents-provider/map.md,ask-meeting/issues/01-tool-calling.md,ask-meeting/issues/02-chat-core.md,ask-meeting/issues/03-ask-panel.md,ask-meeting/issues/04-real-check.md,auto-update/issues/02-updater-facts.md,auto-update/issues/03-signing-keys.md,auto-update/issues/04-slice-story-14.md,auto-update/map.md,auto-update/research/02-updater-facts.md,deepgram-stt/spec.md,dictation-session/issues/01-session-behind-one-port.md,dictation-session/issues/02-what-user-sees-after-release.md,dictation-session/issues/03-unload-timer-and-tap-limit.md,dictation-session/spec.md,learn-from-dictations/map.md,learn-from-dictations/research/01-read-back-across-apps.md,markdown-to-folder/issues/01-folder-picker.md,markdown-to-folder/issues/02-markdown-module.md,markdown-to-folder/issues/03-wiring.md,markdown-to-folder/issues/04-settings-row.md,markdown-to-folder/issues/05-real-check.md,meeting-session/spec.md,meetings-mcp/issues/01-wal.md,meetings-mcp/issues/02-fts.md,meetings-mcp/issues/03-query-layer.md,meetings-mcp/issues/04-mcp-server.md,meetings-mcp/issues/05-settings-row.md,meetings-mcp/issues/06-real-check.md,meetings-mcp/issues/07-settings-switch-and-a-link.md,sarvam-stt/issues/01-sarvam-provider.md,sarvam-stt/issues/02-sarvam-batch-client.md,sarvam-stt/issues/03-meetings-through-sarvam.md,sarvam-stt/issues/04-mode-language-keyterms.md,sarvam-stt/spec.md,setting-reader/spec.md,shortcuts/spec.md,stats-dashboard/issues/01-trace-contents.md,stats-dashboard/issues/02-rule-edits.md,stats-dashboard/issues/03-numbers-and-filters.md,stats-dashboard/issues/04-page-prototype.md,stats-dashboard/map.md	#258, #256, #248, #210, .claude/factory/config.md
+name	Playwright	echo-bleed/issues/02-leave-echo-out.md,echo-bleed/spec.md,meeting-session/issues/04-mic-words-in-one-place.md,meeting-session/spec.md,qol/issues/01-research.md,qol/issues/02-meeting-page-errors-show-on-the-page.md,qol/issues/03-confirm-before-deleting-a-summary-versio.md,qol/issues/04-confirm-before-removing-a-downloaded-mod.md,qol/issues/05-meeting-page-esc-goes-back-space-plays-a.md,qol/issues/06-summary-editor-cmdenter-saves-esc-cancel.md,qol/issues/08-summary-area-says-why-when-ai-providers-.md,qol/issues/11-meetings-list-delete-confirm-keeps-focus.md,qol/issues/12-say-why-start-notes-is-greyed-out.md,qol/issues/14-history-cmdf-focuses-search.md,qol/issues/16-settings-model-drill-in-says-why-when-it.md,qol/issues/17-search-the-meetings-list.md,qol/issues/18-delete-a-meeting-from-its-page.md,qol/issues/19-regenerate-as-a-modal-dialog.md,shortcuts/issues/01-voice-keys-behind-a-registrar.md,shortcuts/issues/02-meeting-key-joins.md,shortcuts/issues/03-one-key-one-action.md,shortcuts/issues/04-meeting-key-choices-once.md,shortcuts/spec.md,speaker-editing/issues/01-rename-a-speaker.md,speaker-editing/issues/02-hear-a-speakers-clips.md,speaker-editing/issues/03-merge-split-speakers.md	#256, #248, #246, #206, .claude/skills/diagnosing-bugs/SKILL.md
+name	Electron	learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/issues/09-read-back-probe.md,learn-from-dictations/map.md,learn-from-dictations/research/01-read-back-across-apps.md,smart-spacing/map.md	#56
+name	Rectangle	learn-from-dictations/research/01-read-back-across-apps.md	not public
+name	Azure	sarvam-stt/spec.md	#234
+name	Gemini	agents-provider/map.md	docs/index.html
+name	Moonshine	faster-engine/map.md	not public
+name	IBM Granite	faster-engine/map.md	not public
+name	Whisper	deepgram-stt/spec.md,fast-dictation/map.md,hallucination-filters/map.md,live-text/map.md,model-list/map.md,sarvam-stt/issues/04-mode-language-keyterms.md,sarvam-stt/spec.md	#246, #243, #238, #234, PRODUCT.md
+name	Silero	hallucination-filters/map.md	not public
+name	Gmail	agents-provider/map.md	src-tauri/src/agent.rs
+name	Google Docs	learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/issues/09-read-back-probe.md,learn-from-dictations/research/01-read-back-across-apps.md	not public
+name	YouTube	pause-media/map.md	not public
+name	Groq	deepgram-stt/spec.md	#243, #45, #39, tests/ai-log.spec.ts
+name	Ollama	learn-from-dictations/issues/05-prompt-budget.md	#223, #195, #194, #191, GLOSSARY.md
+name	Qwen	faster-engine/map.md,hallucination-filters/map.md	docs/index.html
+name	Parakeet	faster-engine/map.md,live-text/map.md,model-list/map.md,pre-roll/map.md	#193, #148, #125, #105, PRODUCT.md
+name	Priya	markdown-to-folder/spec.md,meetings-mcp/spec.md	#251, #250, design/specimen.html
+name	Ana	speaker-editing/issues/03-merge-split-speakers.md	not public
+name	Hex	echo-bleed/map.md,fast-dictation/map.md,faster-engine/map.md,hallucination-filters/map.md,hotkey-reliability/map.md,markdown-to-folder/map.md,meeting-title/map.md,meetings-mcp/map.md,mic-picker/map.md,paste-last/map.md,paste-meeting-since/map.md,paste-or-copy/map.md,pre-roll/map.md,smart-spacing/map.md,spoken-formatting/map.md,stop-when-call-ends/map.md,stream-while-held/map.md,subtitle-export/map.md,transcribe-again/map.md,warm-model/map.md	#136, #214, PRODUCT.md
+name	Google	architecture/issues/04-settings-spec-meetings-drift.md,echo-bleed/map.md,echo-bleed/spec.md,learn-from-dictations/issues/01-read-back-across-apps.md,learn-from-dictations/issues/09-read-back-probe.md,learn-from-dictations/research/01-read-back-across-apps.md,markdown-to-folder/spec.md,meetings-mcp/spec.md	#251, #250, #214, #161, PRODUCT.md
+name	Windows	auto-update/research/02-updater-facts.md,faster-engine/map.md	#251, #193, #190, #133, .claude/skills/diagnosing-bugs/SKILL.md
+meeting-text	meeting title of a recorded interview call	markdown-to-folder/spec.md,meetings-mcp/spec.md,ask-meeting/spec.md	
+meeting-text	interviewer-participant name in meeting examples (Priya)	markdown-to-folder/spec.md,meetings-mcp/spec.md	

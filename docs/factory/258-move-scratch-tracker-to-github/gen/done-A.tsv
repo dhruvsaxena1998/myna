@@ -1,0 +1,47 @@
+agents-provider/map.md	done	#244; src-tauri/src/agent.rs::Agent		Status: building; verdict done
+agents-provider/issues/01-agent-backend.md	done	#244; src-tauri/src/agent.rs::Agent		Status: ready-for-agent; verdict done
+agents-provider/issues/02-claude-code.md	done	#244; src-tauri/src/agent.rs::claude_answers_only_with_no_tools_and_no_mcp_servers		Status: ready-for-agent; verdict done
+agents-provider/issues/03-codex.md	done	#244; src-tauri/src/agent.rs::codex_answers_only_with_messages_and_reasoning		Status: ready-for-agent; verdict done
+agents-provider/issues/04-routing.md	done	#244; src-tauri/src/cleanup.rs::AGENT_BUDGET		Status: ready-for-agent; verdict done
+agents-provider/issues/05-settings-ui.md	done	#244; src/lib/AiProviders.svelte::agentDesc; src-tauri/src/ai.rs::agents_on		Status: ready-for-agent; verdict done
+agents-provider/issues/06-adr.md	done	#244; 2c0d056		Status: ready-for-agent; verdict done
+architecture/issues/01-meeting-settings-defects.md	open		disable the Folder suggest switch without a model; show the local model row under Endpoint	
+architecture/issues/02-settings-prefs-in-page-load.md	open		load the five meeting feature prefs in settings +page.ts	
+architecture/issues/03-glossary-agent-read-access.md	open		add a GLOSSARY term for agents reading meetings and use it in AgentsRead and the doc	
+architecture/issues/04-settings-spec-meetings-drift.md	open		bring docs/settings.html VIEWS.meetings up to date with the app	
+ask-meeting/spec.md	open		real-app check by the owner (ticket 04)	
+ask-meeting/issues/01-tool-calling.md	done	#255; src-tauri/src/ai.rs::chat_turn		
+ask-meeting/issues/02-chat-core.md	done	#255; src-tauri/src/chat.rs::ask		
+ask-meeting/issues/03-ask-panel.md	done	#255; src/lib/AskPanel.svelte		
+ask-meeting/issues/04-real-check.md	open		real-app check by the owner	
+ask-meeting/issues/05-ask-as-a-chat-and-ui-polish.md	done	ca21ff8; src/lib/AskPanel.svelte::chat-step		
+auto-update/map.md	done	#84; #85; #86; #87; src-tauri/tauri.conf.json::pubkey		
+auto-update/issues/01-update-ui-prototype.md	done	answer in body		
+auto-update/issues/02-updater-facts.md	done	answer in body		
+auto-update/issues/03-signing-keys.md	done	#84; src-tauri/tauri.conf.json::pubkey		
+auto-update/issues/04-slice-story-14.md	done	answer in body		
+echo-bleed/map.md	open		owner check that an old speaker-mode meeting loses its echo lines after updating (ticket 03)	Status: resolved; verdict open
+echo-bleed/spec.md	open		owner check that an old speaker-mode meeting loses its echo lines after updating (ticket 03)	
+echo-bleed/issues/01-echo-detection.md	done	#231; src-tauri/src/echo.rs::judge		
+echo-bleed/issues/02-leave-echo-out.md	done	#231; src-tauri/src/echo.rs::judge		
+echo-bleed/issues/03-check-existing-meetings.md	open		real-app check by the owner	Status: done; verdict open
+markdown-to-folder/map.md	open		real-app check by the owner (spec ticket 5)	
+markdown-to-folder/spec.md	open		real-app check by the owner (ticket 5)	
+markdown-to-folder/issues/01-folder-picker.md	done	#254; src-tauri/src/lib.rs::markdown_pick		
+markdown-to-folder/issues/02-markdown-module.md	done	#254; src-tauri/src/markdown.rs::sync		
+markdown-to-folder/issues/03-wiring.md	done	#254; src-tauri/src/lib.rs::markdown_sync		
+markdown-to-folder/issues/04-settings-row.md	done	#254; src/lib/MarkdownFolder.svelte		
+markdown-to-folder/issues/05-real-check.md	open		real-app check by the owner	
+markdown-to-folder/issues/06-myna-folders-as-subfolders.md	done	9d4a879; src-tauri/src/markdown.rs::sync		
+meetings-mcp/map.md	open		real-app check by the owner (spec ticket 6)	
+meetings-mcp/spec.md	open		real-app check by the owner (ticket 6)	
+meetings-mcp/issues/01-wal.md	done	#253; src-tauri/src/storage.rs::busy_timeout		
+meetings-mcp/issues/02-fts.md	done	#253; src-tauri/src/agent_read.rs::search_ranks_stems_and_never_finds_a_left_out_line		
+meetings-mcp/issues/03-query-layer.md	done	#253; src-tauri/src/agent_read.rs::list		
+meetings-mcp/issues/04-mcp-server.md	done	#253; src-tauri/src/mcp.rs::run		
+meetings-mcp/issues/05-settings-row.md	done	#253; src/lib/AgentsRead.svelte		
+meetings-mcp/issues/06-real-check.md	open		real-app check by the owner	
+meetings-mcp/issues/07-settings-switch-and-a-link.md	done	eb04bcd; docs/connect-your-agent.md		
+meeting-playback/issues/01-transcript-paragraphs.md	done	#229; src/lib/meetings.ts::groups		
+meeting-playback/issues/02-play-meeting-audio.md	done	#229; src-tauri/src/meeting.rs::mix		
+meeting-playback/issues/03-summary-streams.md	done	#229; src-tauri/src/summary.rs::run		

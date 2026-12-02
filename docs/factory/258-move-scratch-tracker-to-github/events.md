@@ -11,3 +11,4 @@
 2026-12-02 21:21 router: builder=opus, prosecutor=sonnet, judge=opus
 2026-12-02 21:21 foreman: build round 1 started
 2026-12-02 21:25 builder: round 1 started; leak-check.sh written, self-test pass
+2026-12-02 21:33 builder: migration table built (235 rows, 121 creates, 2 closes); docs/wiki/ moved and copied; leak check clean
