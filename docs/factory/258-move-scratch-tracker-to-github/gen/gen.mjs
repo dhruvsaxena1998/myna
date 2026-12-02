@@ -197,6 +197,11 @@ function describe(sp, mode, self, text) {
     const ws = ALL.filter(p => p.startsWith(sp + '/')).map(wikiPathOf);
     if (ws.length && ws.every(Boolean)) { const dir = path.posix.dirname(ws[0]) + '/'; const url = mode === 'issue' ? BLOB + dir : path.posix.relative(path.posix.dirname(self), dir) + '/'; return { inline: `[\`${dir}\`](${url})`, link: `[${text}](${url})` }; }
   }
+  if (!byPath[sp] && fs.existsSync(path.join(S, sp)) && fs.statSync(path.join(S, sp)).isDirectory()) { // a folder of tickets
+    const rs = ALL.filter(p => p.startsWith(sp + '/') && isMd(p)).map(p => byPath[p]);
+    const ms = [...new Set(rs.map(r => r?.action === 'create' && r.ms))];
+    if (rs.length && ms.length === 1 && ms[0]) { const words = `the issues in the milestone “${ms[0]}”`; return { inline: words, link: words }; }
+  }
   const r = ownerRow(sp);
   if (!r) return null;
   if (r.action === 'create' && r.path === sp) {
@@ -236,7 +241,7 @@ function rewrite(text, from, mode, self) {
     }
     const d = describe(res.scratch, mode, self, t);
     if (!d) { if (!exists(res.scratch)) { log.unresolved.push(target); return t; } log.unresolved.push(target); return m; }
-    log.links++; return d.link;
+    log.links++; return /^`?\.scratch\//.test(t) ? d.inline : d.link; // a path as link text would be rewritten again below (C-arch-2)
   });
   // bare .scratch/ paths, and backticked .md names that resolve to a scratch file
   text = text.replace(/`?\.scratch\/([A-Za-z0-9_.\/-]*[A-Za-z0-9_\/-])`?/g, (m, p) => {
@@ -378,7 +383,7 @@ fs.writeFileSync(path.join(MIG, 'sources.sha256'), hashes.join('\n') + '\n');
 const originMain = sh('git', ['-C', REPO, 'rev-parse', 'origin/main']).trim();
 function evidenceOk(ev) {
   if (!ev || /^resolved$/i.test(ev.trim()) || /^status/i.test(ev.trim())) return false;
-  return ev.split(';').map(s => s.trim()).filter(Boolean).every(part => {
+  return ev.split(';').map(s => s.replace(/\s*\(.*\)$/, '').trim()).filter(Boolean).every(part => {
     if (part === 'answer in body') return true;
     let m;
     if ((m = part.match(/^#(\d+)$/))) return merged.has(+m[1]);

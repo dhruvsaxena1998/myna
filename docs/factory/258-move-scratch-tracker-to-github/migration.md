@@ -1,4 +1,4 @@
-Built: 2026-12-02 16:57 UTC
+Built: 2026-12-02 17:00 UTC
 
 # Migration table: #258
 
@@ -142,7 +142,7 @@ Counts: merge 48, create-closed 70, create-open 51, wiki 36, keep 12, drop 18; G
 | R130 | meetings-mcp/spec.md | merge |  | #250 |  |  | [migration/R130.md](migration/R130.md) | Changed while building (merged PR #253): FTS5 replaced by in-memory index, no migration |
 | R131 | mic-picker/map.md | create-open | Choose the microphone, with a live level | 04 · Dictation | wayfinder:map |  | [migration/R131.md](migration/R131.md) | left: spec and build a microphone row with a level meter |
 | R132 | model-list/map.md | create-closed | Find a model in a long list: group by provider, sort, filter, search | 03 · Models | wayfinder:map | #140; src/lib/ModelList.svelte::fuzzy | [migration/R132.md](migration/R132.md) | references rewritten: 1 |
-| R133 | myna/ | wiki |  | docs/wiki/product/ |  |  |  | committed folder (Q8): `git mv` by the PR; tickets and prototype included; handoffs have their own rows; spec.md: references rewritten: 9; stories/01-app-shell.md: references rewritten: 1; stories/03-models.md: references rewritten: 2; stories/04-dictation.md: references rewritten: 9; stories/09-transcript-and-speakers.md: references rewritten: 2; stories/10-ai-providers.md: references rewritten: 3; stories/12-experimental.md: references rewritten: 1; stories/14-release-and-updates.md: references rewritten: 2; stories/16-summary-and-cleanup.md: references rewritten: 1; stories/17-chat.md: references rewritten: 1; stories/README.md: references rewritten: 2 |
+| R133 | myna/ | wiki |  | docs/wiki/product/ |  |  |  | committed folder (Q8): `git mv` by the PR; tickets and prototype included; handoffs have their own rows; spec.md: references rewritten: 9; stories/01-app-shell.md: references rewritten: 1; stories/03-models.md: references rewritten: 2; stories/04-dictation.md: references rewritten: 9; stories/09-transcript-and-speakers.md: references rewritten: 2; stories/10-ai-providers.md: references rewritten: 3; stories/12-experimental.md: references rewritten: 1; stories/14-release-and-updates.md: references rewritten: 2; stories/16-summary-and-cleanup.md: references rewritten: 1; stories/17-chat.md: references rewritten: 1; stories/README.md: references rewritten: 1 |
 | R134 | myna/handoffs/03-models-ticket-3.md | drop |  |  |  |  |  | handoff note (Q6, Q12); tracked, so the PR removes it with `git rm` and git history keeps it |
 | R135 | myna/handoffs/04-dictation-ticket-2.md | drop |  |  |  |  |  | handoff note (Q6, Q12); tracked, so the PR removes it with `git rm` and git history keeps it |
 | R136 | myna/handoffs/04-dictation-ticket-3.md | drop |  |  |  |  |  | handoff note (Q6, Q12); tracked, so the PR removes it with `git rm` and git history keeps it |
@@ -266,7 +266,7 @@ Open issues at build time (`gh issue list --state open --limit 500`), except #25
 | C155 | #155 | Story 07: Browser extension (Teams, then Meet) | stays open |  | children #161 and #162 still open |
 | C161 | #161 | 07.6 Meet: mute, tab audio and captions | stays open |  | built in #227; real-app check by the owner on a real Meet call |
 | C162 | #162 | 07.7 Real Teams call check | stays open |  | real Teams call check by the owner |
-| C189 | #189 | Settings unslop, pass 2: a clean, minimal settings panel | close | #213; #227 |  |
+| C189 | #189 | Settings unslop, pass 2: a clean, minimal settings panel | close | #227 (closed #194, #197); f71f291 (closed #192); 0287cb2 (closed #196) |  |
 | C199 | #199 | Story 18: Settings v2 | stays open |  | child #210 real-app check still open |
 | C210 | #210 | 18.11 Real app check | stays open |  | real-app check by the owner (fixes so far in 037702a) |
 | C218 | #218 | Story 16: Summary and transcript cleanup | stays open |  | child #223 fresh-install check still open |

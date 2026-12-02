@@ -12,7 +12,7 @@
 155	stays open		children #161 and #162 still open
 161	stays open		built in #227; real-app check by the owner on a real Meet call
 162	stays open		real Teams call check by the owner
-189	close	#213; #227	
+189	close	#227 (closed #194, #197); f71f291 (closed #192); 0287cb2 (closed #196)	
 199	stays open		child #210 real-app check still open
 210	stays open		real-app check by the owner (fixes so far in 037702a)
 218	stays open		child #223 fresh-install check still open
