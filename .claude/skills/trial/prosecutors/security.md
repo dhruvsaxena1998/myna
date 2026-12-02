@@ -9,5 +9,6 @@ Hunt:
 - **The meeting boundary:** an Agent able to read a meeting other than the one it's bound to; a socket or relay that accepts a meeting id from the run.
 - **IPC & extension:** Tauri capabilities widened; a command that trusts paths or ids from the webview; extension messages accepted from any origin.
 - **Secrets:** Keychain values logged, written to traces, or sent to a model.
+- **General:** text from the webview, the extension or a model that reaches `{@html}`, a file path, a SQL string or a shell argument unchecked; a new dependency with install scripts or a wide permission.
 
 Also check every precedent in your brief.

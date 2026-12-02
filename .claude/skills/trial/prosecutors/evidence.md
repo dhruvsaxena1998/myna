@@ -16,6 +16,16 @@ On a retrial the worktree already exists: switch to it and bring it up to the ne
 
 `src-tauri/target/` starts cold there. Run Rust builds and tests in the background with a Monitor deadline, as `AGENTS.md` *Tests* requires. A run that hits its deadline means a test is hung: file that as a charge. Leave the worktree in place; the coordinator removes it.
 
+## Exhibits (phase zero)
+
+When your brief asks for exhibits, take them before anything else, and only them:
+
+1. Find the routes and components the diff touches, and the states the spec names (empty, loading, error, filled, disabled).
+2. Write a throwaway Playwright spec in your worktree, `tests/exhibits.spec.ts`, using `fakeTauri` from `tests/tauri.ts` to put each screen in each state. Take each screenshot in dark and light (`colorScheme`).
+3. Run it with `pnpm test:ui tests/exhibits.spec.ts`. Save the screenshots as `<record dir>/exhibits/<route>-<state>-<theme>.png`, then delete the spec.
+
+Report one line per exhibit: file, route, state, theme. A state you couldn't reach with the fakes is a line saying why. Later, experiments from the ui or ux prosecutors that ask for more screenshots work the same way.
+
 ## Your own checks
 
 1. **Witness proofs:** run each command from both witnesses' oath question 5, exactly as written. A proof that doesn't reproduce is a charge.

@@ -30,8 +30,12 @@ Everything else: UI copy and styling in a single component, docs, tests only, co
 
 | Tier | Prosecutors |
 |---|---|
-| Low | architecture, evidence |
-| Medium | correctness, architecture, evidence |
-| High | correctness, compatibility, architecture, evidence, plus security when the *Agent sandbox* or *Permissions & signing* rows matched |
+| Low | architecture, security, evidence |
+| Medium | correctness, architecture, security, evidence |
+| High | correctness, compatibility, architecture, security, evidence |
 
-A high trial runs at most 5 prosecutors plus the fresh witness and the judge: 7 agents.
+Add **ui** and **ux** at any tier when the diff touches `src/routes/`, any `.svelte` file, or `extension/`.
+
+Security sits on every panel. When neither the *Agent sandbox* nor the *Permissions & signing* row matched, its brief says so, and it hunts only the general list (input from the webview, extension or model reaching commands, paths or HTML; secrets in logs).
+
+A high trial with a UI change runs at most 7 prosecutors plus the fresh witness and the judge: 9 agents.
