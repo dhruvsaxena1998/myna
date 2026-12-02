@@ -5,3 +5,6 @@
 2026-12-02 21:07 foreman: interview over, spec agent started
 2026-12-02 21:12 spec: pack written (37 criteria)
 2026-12-02 21:13 foreman: spec accepted; branch stays local from the first build commit (AC21); enrich started
+2026-12-02 21:16 user: Q11, only GitHub issue writes wait for approval; the job branch pushes as usual
+2026-12-02 21:19 enrich: pass
+2026-12-02 21:20 foreman: enrich passed, issue #258 marked ready-for-agent, routing build
