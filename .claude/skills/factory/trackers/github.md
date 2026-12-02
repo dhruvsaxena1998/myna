@@ -1,0 +1,17 @@
+# Tracker: GitHub Issues
+
+Issues live in this repo's GitHub Issues. Use `gh`. Triage roles are labels with the names in `docs/agents/triage-labels.md`, plus `in-factory`. If a label is missing, create it once (`gh label create <name>`).
+
+| Operation | How |
+|---|---|
+| Job id | the issue number |
+| Read an issue | `gh issue view <n> --json number,title,body,labels,milestone,comments` |
+| Create from free text | `gh issue create --title "<title>" --body "<request, then: Started by /factory>"`; the new number is the job id |
+| Start | `gh issue edit <n> --add-label in-factory` |
+| Spec passed | `gh issue edit <n> --add-label ready-for-agent --remove-label needs-triage,needs-info` |
+| Abandoned | `gh issue edit <n> --remove-label in-factory`, and a comment saying why with a link to the pack |
+| Close | the PR body says `Closes #<n>`; merging closes it |
+| Split into child jobs | one `gh issue create` per child, each body starting `Part of #<n>`, same milestone |
+| Backlog (dashboard) | `gh issue list --state open --limit 500 --json number,title,labels,milestone,updatedAt` |
+
+Issue bodies are public. Never paste local paths, secrets, or anything from `.scratch/` that the user hasn't seen in the issue text first.

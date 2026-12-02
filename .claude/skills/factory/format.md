@@ -1,0 +1,82 @@
+# Job files
+
+The contract between the foreman, the factory agents and the dashboard. Change a field's meaning only by adding a new one; the dashboard reads old jobs too.
+
+## Ids
+
+A job's id is its issue's id: the GitHub issue number (`142`), or for the scratch tracker `<feature>-<NN>` (`settings-v2-03`). The slug is the issue title in kebab case, at most 5 words.
+
+| Thing | Name |
+|---|---|
+| Branch and worktree | `factory/<id>-<slug>` |
+| Pack (committed) | `docs/factory/<id>-<slug>/` |
+| Runtime state (local) | `.scratch/factory/<id>/state.md` |
+
+## Pack: `docs/factory/<id>-<slug>/`
+
+Committed. The lasting record of the job.
+
+| File | Written by | Contents |
+|---|---|---|
+| `spec.md` | factory-spec, factory-enrich | Frontmatter (below), then *Problem*, *Behaviour*, *Acceptance criteria* (numbered `AC1`…, each testable), *Out of scope*, *Expected risk* (rows of `.claude/skills/trial/risk.md` it will touch) |
+| `context.md` | factory-spec | ADRs, `GLOSSARY.md` terms and code areas the job relies on, each with a link and one line on why |
+| `questions.md` | foreman | `## Open` then `## Answered`. Each question: `### Q<n>: <title>`, the question, `Answer:` and who answered (user or enrich) |
+| `research/*.md` | research subagent | One file per question researched |
+| `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
+| `build.md` | factory-builder | Per round: `## Round <n>`, what changed, the oath answers (`.claude/skills/trial/oath.md`), the gate results |
+| `trial-<n>.md` | foreman (`/trial`, factory mode) | The trial record for review round `n` |
+| `exhibits/*.png` | Evidence, prototype | Screenshots, `<route>-<state>-<theme>.png` |
+| `events.md` | everyone | Append-only, one line per milestone (below) |
+
+`spec.md` frontmatter:
+
+```yaml
+id: 142
+title: Dark mode for the pill
+issue: https://github.com/<owner>/<repo>/issues/142   # or the scratch file path
+created: 2026-12-02
+```
+
+### `events.md`
+
+One line per milestone, appended, never edited:
+
+```
+2026-12-02 10:42 builder: tests red (3 failing)
+2026-12-02 10:51 trial: C2 guilty (correctness)
+```
+
+Format: `YYYY-MM-DD HH:MM <actor>: <what happened>`, local time. Actors: `foreman`, `router`, `spec`, `enrich`, `research`, `builder`, `trial`, `gate`, `user`. A milestone is a stage change, a verdict, a gate result, a question asked or answered, a model chosen, a PR opened or merged. Not every tool call.
+
+## Runtime state: `.scratch/factory/<id>/state.md`
+
+Local and gitignored, because it changes often. Frontmatter only:
+
+```yaml
+id: 142
+slug: dark-mode-for-the-pill
+title: Dark mode for the pill
+stage: build            # spec | enrich | build | review | pr | done | abandoned
+waiting: null           # null, or why it waits on the user: questions | spec-change | high-risk-start | approve | rounds-exhausted | apply
+risk: medium            # low | medium | high, once known
+round: 2                # build round, 1-3
+open_questions: 0
+worktree: /abs/path/to/myna.factory-142-dark-mode-for-the-pill
+branch: factory/142-dark-mode-for-the-pill
+pr: https://github.com/<owner>/<repo>/pull/150   # once opened
+models:                 # stage: model, effort, reason
+  spec: { model: opus, reason: clear UI change }
+  builder: { model: sonnet, effort: high, reason: small, well specified }
+reviews:                # prosecutor: off | running | pass | fail
+  security: pass
+  ui: running
+  ux: running
+  correctness: pass
+  compatibility: off
+  architecture: pass
+  evidence: running
+stage_since: 2026-12-02T10:40:00
+heartbeat: 2026-12-02T10:51:12   # updated on every write; stalled after 30 min without one
+```
+
+A job is in the dashboard's **Needs you** column whenever `waiting` is not null. A review is `fail` when it filed a blocking charge that was ruled guilty.

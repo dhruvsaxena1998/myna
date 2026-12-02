@@ -37,7 +37,14 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 - Review with the `/trial` skill (`.claude/skills/trial/SKILL.md`). It sets the risk tier from what the diff touches (`risk.md` there).
 - A high-risk change needs a trial with no blocking charges before it merges or is pushed to `main`. A medium-risk change should get one.
-- A PR body states the trial's tier and verdict, or that the change is low risk. The trial record (`.scratch/trials/`) stays local.
+- A PR body states the trial's tier and verdict, or that the change is low risk. A trial run by hand keeps its record in `.scratch/trials/` (local). A factory job's trials are committed with its pack (`docs/factory/<id>-<slug>/trial-<n>.md`).
+
+### Factory
+
+- `/factory <request | issue>` takes a job through spec (interviewing the user), enrich, build, `/trial`, PR and merge (`.claude/skills/factory/SKILL.md`, `docs/adr/0004-software-factory.md`). Low risk merges itself; medium and high wait for `/factory approve <id>`.
+- Project settings (tracker, models per stage, the local gate, merge rules) live in `.claude/factory/config.md`. The job files the dashboard reads are defined in `.claude/skills/factory/format.md`.
+- `pnpm factory:dash` serves the board on `localhost:4317`.
+- Skills under `.claude/skills/` with a `SOURCE.md` are vendored: change them only as that file records, and reapply its changes on update.
 
 ### Shipping
 

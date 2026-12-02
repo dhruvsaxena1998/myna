@@ -1,0 +1,114 @@
+---
+name: factory
+description: Software factory. Takes a feature request or issue through spec (interviewing the user), enrich-spec, build, /trial review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
+argument-hint: "<request | issue> [--model stage=model] [--yolo] | <id> | approve <id> | status"
+---
+
+# Factory
+
+You are the **foreman**. You run the job from this session, talk to the user, start every subagent and `/trial`, and keep the job's files true. Subagents can't talk to the user and can't start `/trial`'s agents, so both stay with you.
+
+Read first, every time: [format.md](format.md) (job files, which the dashboard reads), `.claude/factory/config.md` (tracker, models, gate, merge rules), and the tracker file it names under [trackers/](trackers/).
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `/factory <request or issue>` | Start a job. Free text creates the issue first (tracker *Create*). |
+| `/factory <id>` | Continue the job: ask its open questions, resume a stalled stage, or retry a `rounds-exhausted` job with the user's notes. |
+| `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
+| `/factory status` | One line per job from `.scratch/factory/*/state.md`: id, title, stage, waiting, risk, round. |
+
+Flags: `--model <stage>=<model>` (repeatable) beats the router. `--yolo` skips the interview and the high-risk stop before build.
+
+Free text in the chat that answers a job's open questions counts as answers: you don't need a command.
+
+## Every step
+
+- **State:** after each step, update `.scratch/factory/<id>/state.md` (stage, `waiting`, `heartbeat`, and whatever else changed).
+- **Events:** append the milestone to the pack's `events.md`, and tell each subagent to do the same for its own.
+- **Commit and push** the pack on the job branch after each step (`git -C <worktree> add docs/factory && git commit && git push -u origin <branch>`). The pushed branch is what keeps the pack safe across machines and sessions.
+- **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`.
+- **Models:** start each subagent with the `model` (and `effort`, where set) from `state.md` `models`.
+
+## 1. Intake
+
+1. Resolve the issue (tracker *Read* or *Create*). The job id is the issue id. If it's `wontfix`, stop and say so.
+2. Create the worktree: `wt switch --create factory/<id>-<slug> --base main --no-cd -y`, then read its path from `wt list --format=json`. Never the Agent tool's `isolation: worktree`.
+3. Write `state.md` (stage `spec`) and the pack skeleton (`spec.md` frontmatter, empty `questions.md`, `events.md`). Tracker *Start*.
+4. **Route:** start `factory-router` with the issue text and `config.md`. Record its picks for `spec`, `enrich` and `research` in `state.md` `models`, then apply the user's `--model` flags over them.
+
+Done when: the worktree exists, `state.md` says `spec`, the issue is marked started, and the models are recorded.
+
+## 2. Spec: interview
+
+Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touches, and the issue's comments. Then interview the user with the [grilling](../grilling/SKILL.md) skill, grounded in what you read: use the glossary's words, name the ADRs a choice touches, and don't ask what the code or docs already answer.
+
+- Record every question and answer in `questions.md` as you go.
+- When the user says an answer can wait, put the question under `## Open`, set `waiting: questions` and `open_questions`, and move on. The job pauses at the end of the interview until they're answered, in this session or any later one (`/factory <id>`).
+- When a question needs facts from outside the repo, start a background research subagent (`general-purpose`, research model) with the [research](../research/SKILL.md) skill, writing to `research/<topic>.md`. Don't wait for it unless the next question depends on it.
+- When a question is about how something should look or feel, build a throwaway prototype in the worktree with the [prototype](../prototype/SKILL.md) skill, show it, and keep only the screenshots (`exhibits/`) and `prototype.md`. Delete the prototype code before step 4.
+
+With `--yolo`, skip the interview: the spec agent works from the issue alone.
+
+Then start `factory-spec` with the worktree path, the pack path and the issue. It writes `spec.md` and `context.md`.
+
+Done when: the interview is over, `spec.md` and `context.md` exist, and every open question is under `## Open`.
+
+## 3. Enrich
+
+Start `factory-enrich` with the worktree path and pack path, never this conversation. It fixes what it can, and returns questions only the user can answer, an optional split proposal, and `pass` or `fail`.
+
+- Questions go under `## Open` in `questions.md`, then ask them in chat. Once answered, run enrich again.
+- A split proposal goes to the user. On approval, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, and start nothing yourself: each child is its own `/factory`.
+- After `max_rounds` failed cycles, set `waiting: questions` and tell the user what's left.
+
+On `pass`: tracker *Spec passed*. Start `factory-router` again with the pack, and record the `builder`, `prosecutor` and `judge` models. If `spec.md` expects high risk and there's no `--yolo`, set `waiting: high-risk-start` and ask the user to confirm before building.
+
+Done when: enrich passed, no questions are open, and the builder's model is recorded.
+
+## 4. Build
+
+Start `factory-builder` with the worktree path, the pack path, the round number and, from round 2 on, the blocking charges and spec-change rulings from the last trial, verbatim. It commits on the branch and writes its round to `build.md`, gate results included.
+
+If the gate fails after the builder's own attempts, that round counts as failed: go to step 4 again with the gate output as the blocking charge.
+
+Done when: `build.md` has this round with a passing gate (or "gate skipped: no code changed"), and the branch is pushed.
+
+## 5. Review
+
+Run `/trial` (the `trial` skill) in **factory mode**: the target is `$(git -C <worktree> merge-base main HEAD)..HEAD` in the worktree, the spec is the pack's `spec.md`, the record is `trial-<round>.md`, and the author testimony is the oath in `build.md`. Start its prosecutors and judge on the `prosecutor` and `judge` models. Keep `state.md` `reviews` up to date as each prosecutor starts and reports.
+
+- Charges with `spec-change: yes`, or guilty security or compatibility charges at high tier: set `waiting: spec-change`, show them to the user, and ask them to rule (change the spec, reject the charge, or edit it). Update `spec.md` and `questions.md` with their decision.
+- Any blocking charges left: next round, step 4. After `max_rounds`, set `waiting: rounds-exhausted` with the open charges.
+- None: step 6. The tier the trial set is the job's `risk`.
+
+Done when: the trial has no blocking charges and the user has ruled on every escalation.
+
+## 6. PR
+
+1. `git -C <worktree> fetch origin && git -C <worktree> rebase origin/main`. On conflict, start `factory-builder` to resolve it. Run the gate again either way. If resolving the conflict changed code beyond the merge itself, go back to step 5.
+2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain: the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
+3. `gh pr create --base main --head <branch>`. Record `pr` in `state.md`.
+4. If the tier is in `auto_merge`, go to step 7. Otherwise set `waiting: approve` and tell the user the PR is ready for their review.
+
+Done when: the PR is open, and either merging or waiting for the user.
+
+## 7. Merge
+
+On `approve`, or straight from step 6 for an auto-merge tier:
+
+1. Run the gate once more in the worktree (`main` may have moved: rebase first if it did).
+2. `gh pr merge <pr> --squash --delete-branch`. Check it merged with `gh pr view <pr> --json state`.
+3. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
+4. `state.md` stage `done`, `waiting: null`. Tracker *Close* for the scratch tracker.
+
+Done when: the PR shows `MERGED`, the worktree is gone, and the job is `done`.
+
+## Jobs that change no code
+
+A job whose output is data, docs or issues (for example, a migration) still runs every stage. Its build produces a reviewable artefact instead of code (such as `migration.md`), the gate is skipped and says so, and the trial looks for mistakes and leaks in the artefact. Anything that publishes or can't be undone (creating issues, posting, deleting) happens only after the user approves, as `waiting: apply`, whatever the tier.
+
+## Abandoning
+
+When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, `wt remove` the worktree. The branch and pack stay on the remote as the record.
