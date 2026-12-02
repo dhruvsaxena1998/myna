@@ -8,3 +8,5 @@
 2026-12-02 21:16 user: Q11, only GitHub issue writes wait for approval; the job branch pushes as usual
 2026-12-02 21:19 enrich: pass
 2026-12-02 21:20 foreman: enrich passed, issue #258 marked ready-for-agent, routing build
+2026-12-02 21:21 router: builder=opus, prosecutor=sonnet, judge=opus
+2026-12-02 21:21 foreman: build round 1 started
