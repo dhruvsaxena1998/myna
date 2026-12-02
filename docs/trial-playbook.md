@@ -59,7 +59,7 @@ The procedure, the roles, the oath, the charge schema and the judge's rules port
 | A risk table: patterns in changed lines mapped to high, medium, low | Sets depth and the roster; keyed on what lines touch, not file names | Migrations and stored settings, locks and threads, the agent sandbox, deleting user files, signing and updates (`.claude/skills/trial/risk.md`) |
 | The compatibility law: what must survive across versions | The compatibility prosecutor charges under it | `AGENTS.md`: migrations only add, serde defaults, names a build looks up |
 | Domain docs: glossary, ADRs, design rules | The architecture prosecutor charges drift from them | `GLOSSARY.md`, `docs/adr/`, `DESIGN.md` |
-| Evidence commands: tests, type check, lint, how to run the app, what can't be automated | Evidence reruns proofs, mutates code, drives the app | `cargo test`, clippy, `pnpm check`, Playwright with a faked backend, a dev build in a terminal pane |
+| Evidence commands: tests, type check, lint, how to run the app, what can't be automated | Evidence reruns proofs, mutates code, drives the app | `cargo test`, clippy, `pnpm check`, Playwright with a faked backend, a dev build run in the background, with its log and a screenshot |
 | An isolated workspace and a time limit per run | Evidence must never touch the author's checkout; a hung test is a finding | worktrunk worktrees; background runs with a deadline |
 
 Two project facts change the roster, so find them before the first trial:

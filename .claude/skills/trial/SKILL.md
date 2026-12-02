@@ -15,7 +15,7 @@ Roles:
 
 **Target:** the argument (a PR number, a commit range, or a `.scratch/` ticket path). With no argument, the target is `$(git merge-base main HEAD)..HEAD` plus uncommitted changes and untracked files (`git ls-files -o --exclude-standard`). If there's a linked spec or issue in `.scratch/`, it's evidence of intent: what was promised, against what was delivered.
 
-**Record:** `.scratch/trials/YYYY-MM-DD-<slug>.md`. This path is gitignored, so use it for every trial, including `myna/` and `local-ai/` work, which are committed. Use the slug of the ticket if there is one, otherwise the branch, otherwise the subject of the last commit. Every step below appends its section to the record.
+**Record:** `.scratch/trials/YYYY-MM-DD-<slug>.md`. This path is gitignored, so use it for every trial, including `myna/` and `local-ai/` work, which are committed. Use the slug of the ticket if there is one, otherwise the branch, otherwise the subject of the last commit. Every step below appends its section to the record. Exhibits (screenshots) go in `.scratch/trials/YYYY-MM-DD-<slug>/exhibits/`.
 
 ## 1. Tier
 
@@ -40,6 +40,7 @@ Done when: every question of the oath is marked either "agree" or with the lead 
 
 Choose prosecutors by tier ([risk.md](risk.md), *Roster*). Each brief contains: the diff, both testimonies, the leads, its own file under `prosecutors/`, the precedents from [precedents.md](precedents.md) whose `paths` match the diff, and the **charge** schema below.
 
+0. **Phase zero, Verify and Exhibits:** when there's a spec with acceptance criteria, or ui or ux sits on the panel, spawn [Evidence](prosecutors/evidence.md) with its *Verify* and *Exhibits* sections, the diff and the spec. It returns the acceptance matrix and screenshots of the touched screens. Every prosecutor gets the matrix (a criterion with weak proof is a lead); ui and ux also get the screenshots.
 1. **Phase one:** spawn the non-executing prosecutors in parallel. Each one returns charges, and each charge can carry an `experiment` request for Evidence.
 2. **Phase two:** spawn [Evidence](prosecutors/evidence.md) with every experiment request from phase one plus its own checks. Evidence is the only prosecutor that runs anything. It attaches its results to the charges, or files new ones.
 
@@ -47,12 +48,13 @@ A **charge**, and the only thing the judge ever sees from a prosecutor:
 
 ```
 ### C<n>: <one-line claim>
-- prosecutor: correctness | compatibility | evidence | architecture | security
+- prosecutor: correctness | compatibility | evidence | architecture | security | ui | ux
 - class: correctness | compatibility | security | quality | architecture-debt
 - where: file:line
 - evidence: repro, test or command output, or "none yet"
 - experiment: what Evidence should run to prove or disprove it, or "none"
 - precedent: P<n>, if the charge applies one
+- spec-change: yes, if the fix would change an acceptance criterion, what the user sees, or the scope, or conflicts with the spec or an ADR; otherwise omit
 ```
 
 Done when: every lead is either covered by a charge or marked "no charge" with a one-line reason, and every requested experiment has a result or a reason why it couldn't run.
@@ -88,6 +90,21 @@ Tell the user, in a few lines: the tier, the blocking charges, the manual checks
 The author fixes the blocking charges. A prosecutor never fixes anything: fixing would make it defend its own fix. The retrial reruns steps 4 to 7 on only those charges plus the new diff. Evidence reuses its worktree and brings it up to the new diff. After **two** retrials, any charge still open goes to the user, whatever the tier.
 
 Done when: no charge is blocking, or the user has ruled on the open ones.
+
+## Permissions
+
+Any agent may report `permission needed: …`. Stop and ask the user for it, saying which app needs which permission and what it would prove. Once granted, run that agent again. Never rule on a charge whose evidence is waiting on a permission: it stays open.
+
+## Factory mode
+
+When `/factory` runs the trial (its brief says *factory mode* and names the job folder), these rules replace the ones above where they differ:
+
+- **Record:** `docs/factory/<id>-<slug>/trial-<n>.md`, one per review round, and exhibits in `docs/factory/<id>-<slug>/exhibits/`. Both are committed with the job.
+- **Testimony:** the author witness is the builder's `build.md` (its oath answers), not this session.
+- **Ruling:** a judge agent rules at every tier, high included. It sends a charge to the user only when the charge has `spec-change: yes`, or at high tier when a security or compatibility charge is guilty. Every other ruling stands, and the factory hands the blocking charges to the builder.
+- **Retrial:** the factory runs it after each build round, at most 3 rounds in total; then the job goes to the user.
+- **Verify:** the acceptance matrix goes to the pack's `verify.md`. Manual rows go to the user as `waiting: verify`; they sign each one off or fail it.
+- **Events:** append one line per step to the job's `events.md`, for example `10:51 trial: C2 guilty (correctness)`.
 
 ## Closing
 

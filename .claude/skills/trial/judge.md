@@ -12,10 +12,13 @@ Weigh only evidence. A rebuttal that only argues ("this can't happen because..."
 
 **Escalate** to the user when two pieces of evidence conflict, or when you can't decide. Write down what would settle it.
 
+**Spec change:** keep a charge's `spec-change: yes`, and add it yourself when the fix you'd write in `next` would change an acceptance criterion, what the user sees, or the scope. Those go to the user, not back to the author.
+
 Output, one per charge:
 
 ```
 C<n>: guilty | unproven | acquitted | escalated
 - why: one line, citing the evidence or file:line that decided it
 - next: the fix it needs, the experiment that would settle it, or "none"
+- spec-change: yes, or omit
 ```
