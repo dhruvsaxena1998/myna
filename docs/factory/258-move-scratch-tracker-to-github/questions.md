@@ -89,3 +89,9 @@ Answer: take the fix: skip the `nothing newer` twin check only after a complete 
 
 ### Q26: Rounds exhausted
 Answer: the two one-line fixes land as an owner-approved fourth build round, followed by a short check: Evidence re-runs the two experiments and the self-test; then the job moves to the owner's approval of the migration table. (user)
+
+### Q27: Approve the migration table
+Answer: approved as is (built 2026-12-02; trial 4 clean). Apply runs now. (user)
+
+### Q28: Keep rows
+Answer: after apply succeeds, delete the prototype and screenshot folders: dictation-sounds/, learn-from-dictations/prototype/, settings-prototype/, shots/, story-18/, unslop-ui/shots/, unslop-ui/story/ (rows R033, R057, R196, R202, R215, R232, R234), in the main checkout and every worktree. Every fixture and probe (R034, R039, R172), meeting-settings-ux/ (R094) and unslop-ui/settings-v2/ (R222) stay. (user)
