@@ -140,3 +140,152 @@ Matrix in [verify.md](verify.md): 34 pass, 1 fail (AC19), 2 waiting (AC36, AC37:
 - **E7** `sh apply.sh --self-test` crashes (`r.out.match is not a function`); `./apply.sh --self-test` works.
 - **E8** the dry run plans 187 deletions in the unrelated worktree `myna.trial-beta-26`.
 - Mutation: removing apply's "already applied" skip turned the self-test red (22/25). A second mutation hung and was killed: no result.
+
+### Phase one: architecture
+
+### C-arch-1: The wiki keeps stale `Status:` lines that say the opposite of GitHub, and the stories index contradicts its own pages
+- prosecutor: architecture
+- class: quality
+- where: docs/wiki/product/stories/README.md:3 and :7-8; docs/wiki/product/stories/*.md:3 (Status lines); docs/wiki/product/spec.md:3; docs/wiki/local-ai/issues/*.md:4; docs/wiki/README.md:5
+- evidence: The stories index says "All stories are **draft**". The story pages disagree: 04 is `done`, 11 is "core and suggestion built (2026-12-01)", 02 is "built on `feat/onboarding`... awaiting a clean-Mac test", and 01, 03, 05, 07, 14, 16 and 18 are `ready`. The index "Next up" block carries a frozen 2026-11-18 priority. The 19 `Status:` lines in `local-ai/issues/` all say `resolved`. `docs/wiki/README.md` tells the reader "GitHub wins" and does not say which lines are stale. Q10 says the wiki's purpose is that an agent can read "its status". A reader who trusts these lines gets wrong answers. AGENTS.md:17 and README.md:22 send agents to the wiki without saying status is elsewhere. The warning sits only in the wiki README. This is the drift the migration set out to remove, now spread across 18 stories, the spec and 19 pages.
+- experiment: none (grep shows it)
+- spec-change: yes, if the fix is to strip the lines or replace them with a milestone link. Otherwise the fix is a single rule: the wiki carries no `Status:`, and each story page links its milestone or issue.
+
+### C-arch-2: The Echo bleed "Next up" line in the stories index has a nested, duplicated link-rewrite
+- prosecutor: architecture
+- class: quality
+- where: docs/wiki/product/stories/README.md:8
+- evidence: The text reads: `Echo handling (the issue “Echo handling: …” (milestone Echo bleed) (the issue “Echo handling: …” (milestone Echo bleed)), tickets 01 to 03)`. The rewrite (a reference rewritten to a title) was applied twice. It names no issue number, so it doesn't link. Other rewritten references in the wiki are probably the same, because `gen.mjs` does this mechanically. The Names and leak checks don't look for it.
+- experiment: grep the wiki for `(the issue “` and `(milestone ` to count how many rewrites are unlinked or doubled.
+
+### C-arch-3: Milestone and parent structure breaks AC7 and Q5 for the twin-parented features (E3, E4)
+- prosecutor: architecture
+- class: quality
+- where: docs/factory/258-move-scratch-tracker-to-github/migration.md:50,52,96,141,475-486 (R038, R040, R084, R129)
+- evidence: For Markdown (R084) and MCP (R129), the real parents are the twins #251 and #250, which carry no milestone. The new milestone therefore holds a map issue and tickets, and the parent sits outside it. R084's title ("Save each meeting as Markdown in a folder") nearly repeats #251. The Markdown and MCP map issues are labelled `wayfinder:map` and sit next to the twin spec issues, so a reader sees two "parents" per feature. Echo bleed has R040 (spec, `ready-for-agent`) and R038 (map, `wayfinder:map`). Its Notes line says the spec is the parent, but both are created as peers. The tickets' `Part of` line points at one of them, and a `wayfinder:map` that is not the parent contradicts `docs/agents/issue-tracker.md` ("its spec or map is the milestone's parent issue"). Apply cannot edit a twin (AC35), so the structure is baked in. The owner should decide before approving: either accept the twin outside its milestone and write that down in the issue-tracker conventions, or let apply add one milestone-assign call for the twins.
+- experiment: none
+- spec-change: yes, since a fix means either a new apply write (edit a twin's milestone) or an amended AC7.
+
+### C-arch-4: The migration artefact is large and mixes review material with generator internals
+- prosecutor: architecture
+- class: architecture-debt
+- where: docs/factory/258-move-scratch-tracker-to-github/gen/ (gen.mjs 443 lines, 7 TSVs, merge/); migration.md (540 lines, plus 124 files under migration/)
+- evidence: `gen/` is not in the spec. It is also the only place the "removed" names exist (as hashes) and where the done-ness verdicts are recorded (`done-A…D.tsv`), so these are evidence the owner never sees in `migration.md`. The author witness says the first line of `migration.md` changes on every `gen.mjs` run and that the closes table is rebuilt from live GitHub, so the file the owner approves is not reproducible from the repo alone. Approval load: 540 lines across 6 tables plus 124 text files, most of them public bodies. A table row per file is what Q2 asks for, so the size is not itself a fault. The fault is that `gen/` and the pack stay in `main` forever (ADR 0004 says the pack merges), so about 250 KB of one-off tooling ships in the repo. Deeper fix: after apply and a verified check, delete `gen/`, `apply.sh` and `leak-check.sh` from the tree (git history keeps them), leaving only `migration.md` as the record. File it as an issue.
+- experiment: none
+
+### C-arch-5: The docs describe one tracker, with two places left behind
+- prosecutor: architecture
+- class: quality
+- where: .claude/skills/factory/trackers/scratch.md:1-17; docs/agents/issue-tracker.md; AGENTS.md:3-5; docs/wiki/product/stories/04-dictation.md:92
+- evidence: AGENTS.md, `docs/agents/*`, ADR 0002 and the ADR 0004 line are consistent: GitHub Issues is the tracker, and `.scratch/` is a setting plus runtime state. GLOSSARY.md has no tracker terms, so there is nothing to fix there. Two gaps remain. (a) `trackers/scratch.md` still documents `.scratch/<feature>/issues/NN-*.md`, which is the very tracker being retired. It stays as a selectable option, so the factory skill keeps a gitignored tracker that nothing in the docs now gives a reason for. It is fine as a setting, but `AGENTS.md` should not need to explain it, and nothing says that setting is not the default. (b) `04-dictation.md:92` points at `.scratch/rules-cleanup/fixtures/…`, a path that apply deletes or moves. It is the only dead local path in the wiki. Also, the wiki's `local-ai/issues/` folder name collides with "issue" meaning a GitHub Issue (an answered question stored as a page). A rename to `local-ai/questions/` would remove the collision, but it is not worth blocking on.
+- experiment: none
+
+Leads closed by architecture: L1, L2, L3, L4, E5, L5, L6, L8, L11, E7, E8, L9, L10, E1, E2, E6 (owned by other prosecutors, or untestable without GitHub writes); L7 → C-arch-5; E3, E4 → C-arch-3. Not checked: every rewritten reference in all 124 texts (C-arch-2 is one confirmed instance); `.impeccable/` repointing.
+
+### Phase one: compatibility
+
+### C-compat-1: pre-remove rsync (and `wt step prune`) resurrects deleted scratch files in main, including from an un-rebased worktree
+- prosecutor: compatibility
+- class: compatibility
+- where: .config/wt.toml:4 (`rsync -a --update --exclude node_modules .scratch/ '{{primary_worktree_path}}/.scratch/'`); interacts with docs/factory/258-move-scratch-tracker-to-github/apply.sh deletion loop (~l.138-157)
+- evidence: none yet (read only). The hook copies EVERYTHING under the worktree's `.scratch/` into main, with `--update` (copies if the source is newer or the destination is missing). After apply deletes main's scratch markdown, any worktree that still holds copies (apply leaves edited files, and `myna.trial-beta-26` tracks 88 files in `.scratch/` and has 187 planned deletions) puts them back when it is removed or pruned. `AGENTS.md` makes `wt step prune` a routine step before every release. Result: deleted tracker files reappear in main's `.scratch/`, untracked and invisible to git. The author witness says the same for stale worktrees, but nothing in the diff touches the hook's behaviour (only its comment). Also, the "wiki" sources are deleted from main only if the target is on origin. A resurrected `.scratch/myna/*` in main would then shadow nothing but would be stale duplicates of `docs/wiki/product/`.
+- experiment: In a temp clone, make a worktree, copy a file that apply deleted from main into the worktree's `.scratch/<feature>/issues/`, run the exact pre-remove rsync (substituting the path), and show the file reappears in main. Then run `./apply.sh` (dry run) afterwards and confirm it reports it as deletable again, i.e. that a re-run is the only cleanup. Decide: either add `--exclude` for the migrated folders or document "re-run apply.sh after pruning old worktrees".
+- spec-change: no
+
+### C-compat-2: `myna.trial-beta-26` (and any branch tracking `.scratch/myna/`) conflicts or silently diverges after main's renames
+- prosecutor: compatibility
+- class: compatibility
+- where: .gitignore:1 (`.scratch/`); renames `.scratch/myna/**` and `.scratch/local-ai/**` to `docs/wiki/**`; deleted `.scratch/myna/handoffs` and tracked `.DS_Store`
+- evidence: `git -C ../myna.trial-beta-26 ls-files .scratch` shows 88 tracked files; its merge-base with main is 1cb8bb02 (0.0.2-beta.26), so it carries the old tracked `.scratch/myna/` tree. Read-only inspection: no uncommitted changes there, none of its own commits touch `.scratch`. Consequences when it merges or rebases onto main: (a) rename detection follows `.scratch/myna/x.md` to `docs/wiki/product/x.md`, so any edit made on the branch to those files merges into the moved path (OK), but an edit to a handoff or the `.DS_Store` is a modify/delete conflict; (b) the new `.gitignore` ignores `.scratch/` entirely, but already-tracked files stay tracked, so the branch keeps showing them until it is rebased; (c) once rebased, git removes the tracked `.scratch/myna/` files from the working tree, which leaves the checkout's `.scratch/` copies gone, while main's apply already deleted untracked twins. A release cut from that worktree (`release.sh` runs from main, so this is lower risk) is unaffected. No app data is involved.
+- experiment: In a scratch clone, `git checkout 1cb8bb02 -b t`, make a local edit to one `.scratch/myna/stories/*.md` and one handoff, then `git merge <the PR branch>`; report conflicts and whether the story edit lands in `docs/wiki/product/stories/`. Also run `git status --short` after the merge to confirm no tracked `.scratch` files are left over.
+- spec-change: no
+
+### C-compat-3: `.impeccable/` is repointed only in the main checkout; every other worktree keeps the old `.scratch/myna/prototype/` paths
+- prosecutor: compatibility
+- class: compatibility
+- where: docs/factory/258-move-scratch-tracker-to-github/apply.sh:159-166 (`const imp = path.join(MAIN, '.impeccable')`); scripts/worktree-setup.sh:14 (`cp -n`, never overwrites)
+- evidence: `.impeccable/config.json` in the main checkout has `ignoreValues.files` entries `.scratch/myna/prototype/index.html` and `.scratch/myna/prototype/mini-pill-variants.html`. Apply rewrites only `MAIN/.impeccable`. Existing worktrees hold their own copied `.impeccable/` (gitignored, copied once by `worktree-setup.sh` with `cp -n`), which keep the old paths; the prototype HTML no longer lives there after the rename, so impeccable's detector would flag `nested-cards` and `pulsing-dot` again in those worktrees (a noisy false positive, not a failure). New worktrees copy the repointed main copy (fine). Also: the repoint only runs if apply reaches the end (exit 2 earlier skips it), and apply's self-test only checks `config.json`, not `surfaces/*.md`.
+- experiment: `grep -rn 'scratch/myna' ../myna.*/.impeccable` over every `git worktree list` entry to count stale copies; then in one such worktree run the impeccable detector on `docs/wiki/product/prototype/index.html` and show it reports `nested-cards`. Fix option: have apply repoint each `git worktree list` entry's `.impeccable/` too (same loop it already uses for deletions).
+- spec-change: no
+
+### C-compat-4: stale deleted-path references remain in code comments and a wiki story
+- prosecutor: compatibility
+- class: quality
+- where: src-tauri/src/echo.rs:397-398 (the edited comment lines still name `.scratch/echo-bleed/probe/fixture.sh` and `MYNA_ECHO_FIXTURE=.scratch/echo-bleed/fixtures/4`); docs/wiki/product/stories/04-dictation.md:92 (`.scratch/rules-cleanup/fixtures/{parakeet,whisper,apple}/`); .claude/skills/factory/trackers/scratch.md (describes `.scratch/<feature>/issues/` as the tracker, still valid as a setting)
+- evidence: `git grep -nE '\.scratch' -- . ':!docs/factory/258*' ...`. The `echo-bleed/fixtures/`, `echo-bleed/probe/` and `rules-cleanup/fixtures/` rows are `keep` in migration.md (R034, R039, R184), so those paths DO still exist on the owner's disk and the references are not broken for this machine. But `.scratch/` is gitignored and local, so on any other clone or fresh worktree (worktree-setup copies it from main, so fine there) the `#[ignore]` echo test cannot find its fixtures: that predates this change. No path that apply deletes is still named by a skill, script, hook or the dashboard (`factory/dashboard/server.mjs` reads `.scratch/factory`, `.scratch/factory/main.md` and, only for the scratch tracker, `.scratch/*/issues/*.md`; `.claude/factory/config.md` already says `tracker: github`). Only residual risk: if the owner flips the tracker back to `scratch`, the dashboard backlog will be empty after apply, which is the stated intent.
+- experiment: after apply, from the main checkout run `git grep -nE '\.scratch/(myna|local-ai|[a-z-]+/(issues|spec\.md|map\.md))' -- . ':!docs/factory'` and expect empty; run `pnpm factory:dash` with `tracker: scratch` and confirm it shows an empty backlog rather than throwing.
+- spec-change: no
+
+Leads closed by compatibility: L6 → C-compat-1, C-compat-2 (sha256 and tracked-file guards protect committed copies and leave edited ones, exit 1); L7 → C-compat-4 (no other name of a deleted path in .claude, scripts, ADRs, docs/agents, README, GLOSSARY, AGENTS.md, src-tauri); L8, L11 → C-compat-2, C-compat-1. No charge: `scripts/worktree-setup.sh` (copies only untracked ignored files with `cp -n`); factory and trial skills and the dashboard (`.scratch/factory/` and `.scratch/trials/` stay ignored and spared by apply); links into `docs/wiki/` from README, ADR 0002, AGENTS.md, issue-tracker.md (all resolve); app stored data (only two doc-comment lines under src-tauri; `migrations_only_add` untouched). L1-L5, L9, L10: other prosecutors. Not run: any experiment; worktrees other than `myna.trial-beta-26`.
+
+### Phase one: security
+
+No charges: nothing reaches the bar of trust boundary, principal and outcome.
+
+Leads closed, no charge:
+- **L4, E5 (names, private companies, customers).** Whole Names table read; n-gram sweep over every migration/R*.md and docs/wiki/ file (capitalised bigrams, then rare capitalised words), the context of every hit read. Every person name is an invented sample. No private company or customer name. The owner's first name appears only in already-public places. One Names row's class is mislabelled (an invented speaker name filed as a company): a labelling slip, not a leak.
+- **Third-party GitHub and Hugging Face handles** (~15 rows): public model and repo authors cited in research; already a call for the owner.
+- **Text from real meetings or dictations:** none found in the new files; the sample meeting and dictation lines are scripted fixtures. 2 of 13 screenshots viewed, nothing private; 11 not viewed.
+- **Interview title and participant in the three twin specs:** those rows are `merge` with nothing newer; no migration text or wiki file carries it. Whether it is already public on #250 and #251 was not checked.
+- **URLs, hosts, IPs, local paths:** every host a public vendor or docs site; no IPv4 beyond loopback; one sandbox hostname from research is not the owner's or employer's; no `/Users` or `/home` paths; the employer domain appears nowhere.
+- **`.env.local` and `.secrets/`:** fixed-string comparison printing file names and counts only: 0 hits in docs/, README.md, AGENTS.md, .claude/, .config/, the branch diff and its commit messages.
+- **Changed files outside the pack and wiki:** the added lines are free of paths, emails, tokens and hostnames (checked by hand: leak-check.sh doesn't scan them).
+- **Handoffs deleted from git:** already in public history; deleting adds no exposure.
+- **migration/sources.sha256:** paths and hashes, feature names only.
+- **Issue-body side effects:** no @mention, no cross-repo reference, no closing keyword before #N, no HTML or remote images.
+- **apply.sh injection:** `gh` runs through spawnSync with an argument array, no shell; bodies through --body-file; the repo is hardcoded and checked before any write.
+- **leak-check.sh blind spots** (none hides a real hit today; hardening for the owner): name matching misses possessive and hyphenated forms; a published hash of a short name can be dictionary-attacked (nothing is hashed now); it scans only the pack and docs/wiki/, not the other changed files, commit messages or the PR body; the `git@github.com` allowance isn't anchored; secrets match only as exact values, so a partial or split secret, or one with a prefix it has no pattern for, passes.
+
+Read in full: leak-check.sh, apply.sh (the self-test block skimmed), the Names and Calls for the owner tables, verify.md, the added lines outside the pack. The other ~124 migration texts and ~118 wiki files were covered by whole-corpus sweeps with context reads of every hit, not line by line. spec.md, questions.md, context.md, build.md and events.md: not swept. Risk: a name or real meeting fragment that no sweep matches would not show here.
+
+### Phase one: correctness
+
+### C-corr-1: two concurrent `--apply` runs both create every issue and comment (L5)
+- prosecutor: correctness
+- class: correctness
+- where: apply.sh:64-76 (read the markers), :90-98 (create), :103-104 (merge comment), :114 (close comment); no lock anywhere
+- evidence: none yet. By reading: the only idempotency is "marker already in an issue body or comment", read once at preflight. Run A and run B both start before either creates, so both see no markers and both run `gh issue create` for all 121 rows. The 8 s pause makes the overlap window about 37 min. `before.json` is also written by whichever run gets there first. The `.scratch/factory/258` state dir sits next to the run, so a mkdir lock fits there.
+- experiment: with the stub gh from `selfTest()` (a temp pack and an `APPLY_STATE_DIR`), start two `--apply` runs at the same time with `APPLY_PAUSE_MS=50`. Count the `issue create` calls per row id in the stub state. Expect two for some rows. Then re-run the same pair after adding a lock (for example `mkdir "$STATE_DIR/lock"`) and expect the second run to refuse.
+- spec-change: no
+
+### C-corr-2: apply acts on issue numbers copied from the table and never checks the live issue, so a stale table closes the wrong issue or deletes the only copy (L1)
+- prosecutor: correctness
+- class: correctness
+- where: apply.sh:108-116 (the `closes` loop uses `r.Issue` and ignores `r.Title`), :101-105 (merge target number), :133-157 (deletion for `merge` rows whose Text is "nothing newer")
+- evidence: none yet. By reading: `issues` (line 64) has each number's title and state, but nothing compares it to the table's Title column (C189 and C240 carry one) or to the twin the merge row was matched to. About 47 `merge` rows have no comment. Their only copy of the content is the twin's body on GitHub, as it was at 16:10 UTC. Apply deletes the local file with no check that the twin still exists or still matches. If the owner or another session edits, transfers or deletes #171-#174 (and the other twins) between build and apply, the local file goes and nothing holds its text. The two "close" targets (#189, #240) are closed on the table's say-so alone. Both are open and correct today.
+- experiment: with the stub, seed `state.issues` so that #189 has a different title (and, separately, a twin has a different body). Run `--apply`. Expected today: the close and the deletion go through. After a guard (title equality for close rows, body match for `merge` rows, or a re-verify pass before deleting) it should stop with exit 2 before any write.
+- spec-change: no (it adds a check; AC31's call counts stay the same)
+
+### C-corr-3: Hex Labs upstream issue numbers will autolink to this repo's issues (L10)
+- prosecutor: correctness
+- class: correctness
+- where: migration/R139.md:11 (#877), migration/R203.md:11 (#632), migration/R208.md:11 (#630, #678), migration/R220.md:11 (#633), migration/R221.md:11 (#1032). Row ids only; these are public issue bodies.
+- evidence: `gh issue view 877|632|835` returns "could not resolve" today (the repo's highest number is 258; about 379 after apply). The refs are Hex's numbers ("Hex Labs 'Smart spacing' (#632)"), not Myna's. In a GitHub issue body a bare `#NNN` renders as a link, or as a link to an unrelated issue once the repo reaches that number. The same checks found no other bad numbers. #41-#44 and #70-#82 resolve to the intended Myna issues, and the PR refs #126-#128, #140, #142 and #253-#255 resolve to the intended PRs. `docs/wiki/research/hex/05-call-detection.md:53` also has `issue #835`, but a wiki file is a rendered blob and does not autolink.
+- experiment: `grep -o '#[0-9]\+' migration/R*.md`, then `gh issue view` each number, and list the numbers that either don't resolve or whose context says "Hex". Expect those six refs. The fix is to write them as "Hex Labs issue 630" or as a URL, in the rows' Text (R139, R203, R208, R220, R221).
+- spec-change: no
+
+### C-corr-4: `sh apply.sh --self-test` (bare file name) crashes, so the self-test depends on how the script is invoked (E7)
+- prosecutor: correctness
+- class: quality
+- where: apply.sh:3 (`SELF="$0"`) and the `run` helper in `selfTest()` (`spawnSync(process.env.SELF, …)`)
+- evidence: Evidence's E7 (`r.out.match is not a function`). `$0` is passed on relative, and `spawnSync` with a bare name looks it up on PATH, so it fails with ENOENT and `stdout` is null. The real `--apply` path is not affected: it uses `SELF_DIR`, which is resolved to an absolute path, and `git -C`.
+- experiment: from the pack folder run `sh apply.sh --self-test`, then `cd /tmp && sh <abs>/apply.sh --self-test`, then `./apply.sh --self-test`. After the fix (`SELF="$SELF_DIR/$(basename "$0")"`) all three should print 25/25 PASS.
+- spec-change: no
+
+### C-corr-5: the wiki-target guard only checks that the path exists on a possibly stale `origin/*` ref, and "left" does not change the exit code (L6, E8)
+- prosecutor: correctness
+- class: correctness
+- where: apply.sh:136 (`inOrigin`, `git cat-file -e ref:path`), :151 (left, no `failed = true`), :168-170
+- evidence: none yet. By reading: the check never fetches, and `origin/<branch>` (the factory branch) and `origin/main` are whatever was last fetched. It tests existence only, not that the content on origin is the content that `gen.mjs` wrote. A scratch source for a `wiki` row is deleted when an older revision of the target is on origin. Because the source is the unscrubbed original and gen re-derives the target from it, a later gen needs the source back; it comes back only from the build host's own copy. When the guard refuses, the file is printed as "left (wiki target not on origin yet)" and the run still exits 0 and prints "done", so a re-run is easy to forget. The risk is small: the target is committed on the local branch, and the sha256 guard covers the source.
+- experiment: in a temp repo, commit a wiki target on `origin/main` with different content than the local one and delete its `.scratch` source with the stub. Check what happens (the source is deleted, because the check only asks whether the path exists). Then make the target absent from origin, run `--apply`, and check that the summary and the exit code say something was left.
+- spec-change: no
+
+### C-corr-6: `bodyFile` temp files are never removed
+- prosecutor: correctness
+- class: quality
+- where: apply.sh:58 (writer), :93 and :104 (callers)
+- evidence: each create and merge comment writes `apply258-<pid>-<hex>.md` into `os.tmpdir()` (about 122 files) with the public text and never unlinks it. Nothing deletes them on failure either.
+- experiment: stub run with `TMPDIR=<empty dir>`; count `apply258-*.md` left after `--apply` (expect about 122) and after the fix (expect 0).
+- spec-change: no
+
+Leads closed by correctness, no charge: L2 (275 writes × 8 s ≈ 37 min, under the hourly create limit; a rate-limit failure exits 2 and a re-run continues); L3 (all 69 verified by Evidence; every create-closed row has non-empty evidence); L4, L7, L8, E1, E5, E6 (other areas); L6 (a copy in another worktree is deleted only if untracked there and byte-identical; the 988 unhashed live files are all `keep` rows; wiki-origin part → C-corr-5); L9 (all 16 milestones open, 14 new ones created first, titles under 256 characters, none starts with `-`, `needs-triage` created first; apply stops if no issue number can be read); L10 → C-corr-3 (58 `{{R…}}` refs all point at earlier `create-*` rows; order.txt complete, no duplicates; every text carries its own marker once); L11 (tracked set checked per checkout); E2 (#189 rightly closed: all nine sub-issues #190-#198 closed; only the cited evidence is weak, cosmetic); E3, E4 (mapping choices; R182 is not a twin of #58); E7 → C-corr-4; E8 → C-corr-5. Also checked, no charge: argument handling (anything but a literal first `--apply` is a dry run); the table parser and write-back; every `gh` failure exits 2 before write-back and deletion; writes only after the repo check and before.json; retries after a crash at each step; running from another directory.

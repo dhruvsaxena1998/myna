@@ -19,3 +19,7 @@
 2026-12-02 21:43 trial: tier high (User data loss: apply.sh deletes local scratch files); fresh witness and Evidence phase zero started
 2026-12-02 21:46 trial: testimony in, 11 leads
 2026-12-02 21:52 trial: verify 34/37 (AC19 fail, AC36-37 after apply); phase one prosecutors started
+2026-12-02 21:54 trial: architecture filed 5 charges (4 quality, 1 architecture-debt)
+2026-12-02 21:54 trial: compatibility filed 4 charges (3 compatibility, 1 quality)
+2026-12-02 21:56 trial: security filed no charges
+2026-12-02 21:59 trial: correctness filed 6 charges (4 correctness, 2 quality); phase two (Evidence experiments) started
