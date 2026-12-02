@@ -24,6 +24,7 @@ Committed. The lasting record of the job.
 | `research/*.md` | research subagent | One file per question researched |
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
 | `build.md` | factory-builder | Per round: `## Round <n>`, what changed, the oath answers (`.claude/skills/trial/oath.md`), the gate results |
+| `verify.md` | Evidence (`/trial`, phase zero) | The acceptance matrix: one row per AC with its proof, how it was checked and the result (pass, fail, waiting); manual checklists below it |
 | `trial-<n>.md` | foreman (`/trial`, factory mode) | The trial record for review round `n` |
 | `exhibits/*.png` | Evidence, prototype | Screenshots, `<route>-<state>-<theme>.png` |
 | `events.md` | everyone | Append-only, one line per milestone (below) |
@@ -57,7 +58,7 @@ id: 142
 slug: dark-mode-for-the-pill
 title: Dark mode for the pill
 stage: build            # spec | enrich | build | review | pr | done | abandoned
-waiting: null           # null, or why it waits on the user: questions | spec-change | high-risk-start | approve | rounds-exhausted | apply
+waiting: null           # null, or why it waits on the user: questions | spec-change | high-risk-start | verify | permission | approve | rounds-exhausted | apply
 risk: medium            # low | medium | high, once known
 round: 2                # build round, 1-3
 open_questions: 0
@@ -67,6 +68,7 @@ pr: https://github.com/<owner>/<repo>/pull/150   # once opened
 models:                 # stage: model, effort, reason
   spec: { model: opus, reason: clear UI change }
   builder: { model: sonnet, effort: high, reason: small, well specified }
+verify: 5/6             # acceptance criteria proved / total, once the matrix exists
 reviews:                # prosecutor: off | running | pass | fail
   security: pass
   ui: running
@@ -78,5 +80,11 @@ reviews:                # prosecutor: off | running | pass | fail
 stage_since: 2026-12-02T10:40:00
 heartbeat: 2026-12-02T10:51:12   # updated on every write; stalled after 30 min without one
 ```
+
+## `main` health: `.scratch/factory/main.md`
+
+Written after each merge's check of `main` (factory step 7). Frontmatter: `broken: true | false`, `issue: <link>`, `checked: <time>`. The dashboard shows a red banner while `broken` is true.
+
+## Columns
 
 A job is in the dashboard's **Needs you** column whenever `waiting` is not null. A review is `fail` when it filed a blocking charge that was ruled guilty.

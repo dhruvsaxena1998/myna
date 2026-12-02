@@ -40,7 +40,7 @@ Done when: every question of the oath is marked either "agree" or with the lead 
 
 Choose prosecutors by tier ([risk.md](risk.md), *Roster*). Each brief contains: the diff, both testimonies, the leads, its own file under `prosecutors/`, the precedents from [precedents.md](precedents.md) whose `paths` match the diff, and the **charge** schema below.
 
-0. **Phase zero, Exhibits** (only when ui or ux sits on the panel): spawn [Evidence](prosecutors/evidence.md) with its *Exhibits* section, the diff and the spec. It returns screenshots of the touched screens. Add them to the ui and ux briefs.
+0. **Phase zero, Verify and Exhibits:** when there's a spec with acceptance criteria, or ui or ux sits on the panel, spawn [Evidence](prosecutors/evidence.md) with its *Verify* and *Exhibits* sections, the diff and the spec. It returns the acceptance matrix and screenshots of the touched screens. Every prosecutor gets the matrix (a criterion with weak proof is a lead); ui and ux also get the screenshots.
 1. **Phase one:** spawn the non-executing prosecutors in parallel. Each one returns charges, and each charge can carry an `experiment` request for Evidence.
 2. **Phase two:** spawn [Evidence](prosecutors/evidence.md) with every experiment request from phase one plus its own checks. Evidence is the only prosecutor that runs anything. It attaches its results to the charges, or files new ones.
 
@@ -91,6 +91,10 @@ The author fixes the blocking charges. A prosecutor never fixes anything: fixing
 
 Done when: no charge is blocking, or the user has ruled on the open ones.
 
+## Permissions
+
+Any agent may report `permission needed: …`. Stop and ask the user for it, saying which app needs which permission and what it would prove. Once granted, run that agent again. Never rule on a charge whose evidence is waiting on a permission: it stays open.
+
 ## Factory mode
 
 When `/factory` runs the trial (its brief says *factory mode* and names the job folder), these rules replace the ones above where they differ:
@@ -99,6 +103,7 @@ When `/factory` runs the trial (its brief says *factory mode* and names the job 
 - **Testimony:** the author witness is the builder's `build.md` (its oath answers), not this session.
 - **Ruling:** a judge agent rules at every tier, high included. It sends a charge to the user only when the charge has `spec-change: yes`, or at high tier when a security or compatibility charge is guilty. Every other ruling stands, and the factory hands the blocking charges to the builder.
 - **Retrial:** the factory runs it after each build round, at most 3 rounds in total; then the job goes to the user.
+- **Verify:** the acceptance matrix goes to the pack's `verify.md`. Manual rows go to the user as `waiting: verify`; they sign each one off or fail it.
 - **Events:** append one line per step to the job's `events.md`, for example `10:51 trial: C2 guilty (correctness)`.
 
 ## Closing

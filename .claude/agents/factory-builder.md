@@ -26,4 +26,6 @@ Write `## Round <n>` in the pack's `build.md`:
 
 Commit in small steps on the branch with clear messages, and push. Append milestones to `events.md` (`tests red (n failing)`, `tests green`, `gate pass`, `gate fail: <check>`).
 
+If macOS or Claude Code refuses something you need (a permission prompt denied, Screen Recording, Accessibility, Microphone), don't work around it: stop that check and report `permission needed: <permission> for <app or command>, to <why>`.
+
 Reply with: gate pass or fail, the commits, anything you couldn't do and why, and every process you left running.

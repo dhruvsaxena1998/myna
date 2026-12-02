@@ -29,6 +29,7 @@ Free text in the chat that answers a job's open questions counts as answers: you
 - **Events:** append the milestone to the pack's `events.md`, and tell each subagent to do the same for its own.
 - **Commit and push** the pack on the job branch after each step (`git -C <worktree> add docs/factory && git commit && git push -u origin <branch>`). The pushed branch is what keeps the pack safe across machines and sessions.
 - **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`.
+- **Permissions:** when a subagent or `/trial` reports `permission needed: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
 - **Models:** start each subagent with the `model` (and `effort`, where set) from `state.md` `models`.
 
 ## 1. Intake
@@ -77,7 +78,9 @@ Done when: `build.md` has this round with a passing gate (or "gate skipped: no c
 
 ## 5. Review
 
-Run `/trial` (the `trial` skill) in **factory mode**: the target is `$(git -C <worktree> merge-base main HEAD)..HEAD` in the worktree, the spec is the pack's `spec.md`, the record is `trial-<round>.md`, and the author testimony is the oath in `build.md`. Start its prosecutors and judge on the `prosecutor` and `judge` models. Keep `state.md` `reviews` up to date as each prosecutor starts and reports.
+Run `/trial` (the `trial` skill) in **factory mode**: the target is `$(git -C <worktree> merge-base main HEAD)..HEAD` in the worktree, the spec is the pack's `spec.md`, the record is `trial-<round>.md`, and the author testimony is the oath in `build.md`. Start its prosecutors and judge on the `prosecutor` and `judge` models. Keep `state.md` `reviews` up to date as each prosecutor starts and reports, and `verify` (proved/total) once the acceptance matrix is in.
+
+- Manual rows in `verify.md`: set `waiting: verify`, show the user each checklist, and record their sign-off or failure in the row. A failed row is a blocking charge.
 
 - Charges with `spec-change: yes`, or guilty security or compatibility charges at high tier: set `waiting: spec-change`, show them to the user, and ask them to rule (change the spec, reject the charge, or edit it). Update `spec.md` and `questions.md` with their decision.
 - Any blocking charges left: next round, step 4. After `max_rounds`, set `waiting: rounds-exhausted` with the open charges.
@@ -88,7 +91,7 @@ Done when: the trial has no blocking charges and the user has ruled on every esc
 ## 6. PR
 
 1. `git -C <worktree> fetch origin && git -C <worktree> rebase origin/main`. On conflict, start `factory-builder` to resolve it. Run the gate again either way. If resolving the conflict changed code beyond the merge itself, go back to step 5.
-2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain: the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
+2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix from `verify.md`; then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
 3. `gh pr create --base main --head <branch>`. Record `pr` in `state.md`.
 4. If the tier is in `auto_merge`, go to step 7. Otherwise set `waiting: approve` and tell the user the PR is ready for their review.
 
@@ -100,10 +103,11 @@ On `approve`, or straight from step 6 for an auto-merge tier:
 
 1. Run the gate once more in the worktree (`main` may have moved: rebase first if it did).
 2. `gh pr merge <pr> --squash --delete-branch`. Check it merged with `gh pr view <pr> --json state`.
-3. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
-4. `state.md` stage `done`, `waiting: null`. Tracker *Close* for the scratch tracker.
+3. **Check `main`:** jobs merged one after another can break `main` together even when each passed alone. In the job's worktree (its build cache is warm): `git fetch origin && git checkout --detach origin/main`, then run the gate. If it fails, create a `needs-triage` issue (tracker *Create*) naming this PR and the PRs merged since this branch was cut, with the failing output, and write `.scratch/factory/main.md` with `broken: true`, the issue link and the time. If it passes and `main.md` says broken, set `broken: false`.
+4. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
+5. `state.md` stage `done`, `waiting: null`. Tracker *Close* for the scratch tracker.
 
-Done when: the PR shows `MERGED`, the worktree is gone, and the job is `done`.
+Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, and the job is `done`.
 
 ## Jobs that change no code
 

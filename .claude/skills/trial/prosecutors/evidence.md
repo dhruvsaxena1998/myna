@@ -16,6 +16,33 @@ On a retrial the worktree already exists: switch to it and bring it up to the ne
 
 `src-tauri/target/` starts cold there. Run Rust builds and tests in the background with a Monitor deadline, as `AGENTS.md` *Tests* requires. A run that hits its deadline means a test is hung: file that as a charge. Leave the worktree in place; the coordinator removes it.
 
+## Permissions
+
+When a command fails because macOS or Claude Code refused it (Screen Recording for `screencapture`, Accessibility, Microphone, Automation, a denied tool call), don't work around it and don't drop the check. Report `permission needed: <permission> for <app or command>, to <what it would prove>`, and mark what depended on it as waiting. The coordinator asks the user and runs you again.
+
+## Verify (phase zero)
+
+When your brief includes a spec with acceptance criteria (`AC1`, `AC2`…), prove each one before anything else. The spec is the contract, not the diff and not the witnesses.
+
+For each criterion, find or make one proof:
+
+- **Test:** a test that checks it. Show it bites: revert the lines that implement it (or a one-line mutation), see the test go red, restore, see green.
+- **Exhibit:** a screenshot or app log of the stated state (*Exhibits* below, or the real app under check 5).
+- **Manual:** only when it needs hardware or a permission no run can get (mic, real audio, typing into another app): a step-by-step checklist for the user.
+
+Write the **acceptance matrix** to `<record dir>/verify.md`:
+
+```
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1 | `crate::mod::tests::name` | reverted → red, restored → green | pass |
+| AC2 | `exhibits/pill-idle-dark.png` | screenshot of the stated state | pass |
+| AC3 | manual: needs mic | checklist below | waiting |
+| AC4 | none found | | fail |
+```
+
+A criterion with no proof, or whose proof fails, is a charge with class `correctness`.
+
 ## Exhibits (phase zero)
 
 When your brief asks for exhibits, take them before anything else, and only them:
@@ -32,7 +59,7 @@ Report one line per exhibit: file, route, state, theme. A state you couldn't rea
 2. **Bite:** for each behavior the change claims, revert the lines that implement it (`git checkout <merge-base> -- <path>`, or a one-line mutation), and show that some test goes red. Restore the change afterward. A behavior that no test catches is a charge with class `correctness`, which the judge rules unproven until a test exists.
 3. **Done-checks:** the ones in `AGENTS.md` *Tests* (Rust tests, `pnpm check`, clippy with no new warnings), plus `pnpm test:ui`/`test:unit`/`test:extension` for whichever areas the diff touches.
 4. **Fakes vs. reality:** for each `fakeTauri` handler that a touched Playwright spec uses, check that the real `#[tauri::command]` has the same name, the same args and the same return shape. A mismatch is a charge.
-5. **Running app:** for a user-visible change, show it working: a Playwright spec, or `pnpm tauri dev` in a Rex pane (the `rex` skill), with a screenshot or log lines. Dev uses the `Myna Dev` data folder, so it's safe.
+5. **Running app:** for a user-visible change, show it working: a Playwright spec, or the real app. For the real app, start `pnpm tauri dev > <record dir>/app.log 2>&1 &` in your worktree, wait for the window, take proof from the log lines and from `screencapture -x -l <window id> <record dir>/exhibits/<name>.png` (the window id of the `Myna Dev` window), then stop it. Dev uses the `Myna Dev` data folder, so it's safe.
 6. **Manual checks:** whatever needs the mic, OS permissions, real audio or other hardware, write as a step-by-step checklist for the user. The charge it backs stays unproven until they sign it off.
 
 ## Report
@@ -40,4 +67,5 @@ Report one line per exhibit: file, route, state, theme. A state you couldn't rea
 - Charges, in the schema from your brief, each with the commands you ran and their output, trimmed to the lines that matter.
 - One result line per experiment request: `C<n>: <what ran> → <result>`, or why it couldn't run.
 - The manual checklist.
-- Every process you left running (test runs, dev servers, Rex panes), with its PID or pane.
+- Every process you left running (test runs, dev servers), with its PID.
+- Every `permission needed` line (below).
