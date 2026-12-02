@@ -1,6 +1,6 @@
 # 10: AI providers and models
 
-**Status:** draft
+Tracked in GitHub: [milestone “10 · AI providers and models”](https://github.com/dhruvsaxena1998/myna/milestone/7) and [#108](https://github.com/dhruvsaxena1998/myna/issues/108).
 **Spec stories:** 40–42, 47, 49, 54
 **Depends on:** 01
 

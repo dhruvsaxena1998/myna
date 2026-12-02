@@ -1,6 +1,6 @@
 # 08: Screenshots and window video
 
-**Status:** draft
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 **Spec stories:** 25–28, 37
 **Depends on:** 05
 

@@ -1,6 +1,6 @@
 # 13: Data and retention
 
-**Status:** draft
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 **Spec stories:** 58–61
 **Depends on:** 05
 

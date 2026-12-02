@@ -1,6 +1,6 @@
 # 18: Settings v2
 
-**Status:** ready
+Tracked in GitHub: [milestone “18 · Settings v2”](https://github.com/dhruvsaxena1998/myna/milestone/15) and [#199](https://github.com/dhruvsaxena1998/myna/issues/199).
 **GitHub:** milestone "18 · Settings v2", story #199
 **Design:** `docs/settings.html` (open it in a browser; the Prototype panel switches theme, accent and scenarios), DESIGN.md › Settings, Grouped list, Toolbar history, Stage path
 **Supersedes:** the unslop pass in milestone "UI polish (unslop)", #189 and #190–#198. Their findings are folded into the tickets below.

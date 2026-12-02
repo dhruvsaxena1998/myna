@@ -1,6 +1,6 @@
 # 17: Chat
 
-**Status:** draft
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 **Spec stories:** 46–48
 **Depends on:** 16
 

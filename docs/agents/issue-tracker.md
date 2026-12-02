@@ -7,7 +7,7 @@ Product docs, decisions and research notes live in [`docs/wiki/`](../wiki/README
 ## Conventions
 
 - **A feature is a milestone.** Story features are titled `NN · Name`; others by their name (`Refactor: …`, `Stats for nerds`).
-- **Its spec or map is the milestone's parent issue.** Its body is the spec or map.
+- **Its spec or map is the milestone's parent issue.** Its body is the spec or map. When a feature has both, the spec is the parent and the map a closed child, `Part of` it. The parent is in its milestone.
 - **A ticket is an issue** in that milestone, its body starting `Part of #<parent>`. One issue per ticket, never a combined tickets issue.
 - **Status is a label**: a triage role from `triage-labels.md`. An issue closed as done carries no triage label.
 - **Comments are issue comments.**

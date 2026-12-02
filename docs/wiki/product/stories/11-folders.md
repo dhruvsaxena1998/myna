@@ -1,6 +1,6 @@
 # 11: Folders
 
-**Status:** core and suggestion built (2026-12-01); per-folder template and cleanup prompt not built
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 **Spec stories:** 62–64
 **Depends on:** 05 (suggestion needs 10; per-folder template and cleanup prompt need 16)
 

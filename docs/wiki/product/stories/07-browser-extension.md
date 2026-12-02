@@ -1,6 +1,6 @@
 # 07: Browser extension (Teams, then Meet)
 
-**Status:** ready
+Tracked in GitHub: [milestone “07 · Browser extension”](https://github.com/dhruvsaxena1998/myna/milestone/10) and [#155](https://github.com/dhruvsaxena1998/myna/issues/155).
 **GitHub:** milestone "07 · Browser extension"
 **Spec stories:** 20, 36
 **Depends on:** 05 (and the core of 06, built here as ticket 2)

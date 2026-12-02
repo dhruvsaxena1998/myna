@@ -1,6 +1,6 @@
 # 16: Summary and transcript cleanup
 
-**Status:** ready
+Tracked in GitHub: [milestone “16 · Summary”](https://github.com/dhruvsaxena1998/myna/milestone/16) and [#218](https://github.com/dhruvsaxena1998/myna/issues/218).
 **GitHub:** milestone "16 · Summary", #218
 **Spec stories:** 43–45, 52, 57
 **Depends on:** 10

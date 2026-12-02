@@ -1,7 +1,7 @@
 # Cost and context-window display
 
 Type: grilling
-Status: resolved
+Tracked in GitHub: [milestone “10 · AI providers and models”](https://github.com/dhruvsaxena1998/myna/milestone/7).
 Blocked by: 04
 
 ## Question

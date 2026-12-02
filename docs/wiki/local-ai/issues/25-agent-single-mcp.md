@@ -1,7 +1,7 @@
 # Agents with only Myna's MCP server
 
 Type: research
-Status: resolved
+Tracked in GitHub: [milestone “10 · AI providers and models”](https://github.com/dhruvsaxena1998/myna/milestone/7).
 Blocked by: 
 
 ## Question

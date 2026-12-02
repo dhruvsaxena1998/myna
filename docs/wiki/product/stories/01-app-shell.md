@@ -1,6 +1,6 @@
 # 01: App shell and menubar
 
-**Status:** ready
+Tracked in GitHub: [milestone “01 · App shell”](https://github.com/dhruvsaxena1998/myna/milestone/1) and [#30](https://github.com/dhruvsaxena1998/myna/issues/30).
 **GitHub:** milestone "01 · App shell"
 **Spec stories:** 1–5
 **Depends on:** none

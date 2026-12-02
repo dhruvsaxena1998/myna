@@ -1,6 +1,6 @@
 # 03: Model catalog and downloads
 
-**Status:** ready
+Tracked in GitHub: [milestone “03 · Models”](https://github.com/dhruvsaxena1998/myna/milestone/2) and [#39](https://github.com/dhruvsaxena1998/myna/issues/39).
 **GitHub:** milestone "03 · Models"
 **Spec stories:** 13, 14, 39, 61, 65
 **Depends on:** 01 (the Endpoint option for meeting speech-to-text needs 10)

@@ -32,3 +32,4 @@
 2026-12-02 22:12 foreman: spec amended (AC35, AC38-AC40, out of scope), precedents P1 P2 added; build round 2 started
 2026-12-02 22:22 builder: round 2 started; apply.sh self-test extended for C-corr-1, C-corr-2, C-corr-4, C-corr-5, C-corr-6, C-compat-3, AC39: tests red (18 failing)
 2026-12-02 22:25 builder: apply.sh lock, live re-check, milestone edits, body-file cleanup, every-checkout .impeccable, wiki-left exit: tests green (self-test 41/41)
+2026-12-02 22:29 builder: owner rulings Q20-Q22 applied (wiki status links, maps as closed children, twin parents' milestones, AGENTS.md re-run line); leak check clean; self-test 41/41

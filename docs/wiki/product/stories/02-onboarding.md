@@ -1,6 +1,6 @@
 # 02: Onboarding to a working app
 
-**Status:** built on `feat/onboarding` (2026-11-21), awaiting a clean-Mac test
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 **Spec stories:** 1, 2, 3, 5a–5d
 **Depends on:** 01, 03; then grows as 04/05/09 land
 

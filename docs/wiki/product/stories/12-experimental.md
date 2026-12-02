@@ -1,6 +1,6 @@
 # 12: Experimental features
 
-**Status:** draft
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 **Spec stories:** 50, 51, 53, 56
 **Depends on:** 04, 05, 08, 10
 

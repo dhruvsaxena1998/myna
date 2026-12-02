@@ -1,6 +1,6 @@
 # 14: Release and auto-update
 
-**Status:** ready
+Tracked in GitHub: [milestone “14 · Release and auto-update”](https://github.com/dhruvsaxena1998/myna/milestone/5) and [#70](https://github.com/dhruvsaxena1998/myna/issues/70).
 **GitHub:** milestone "14 · Release and auto-update"
 **Spec stories:** 4
 **Depends on:** 01

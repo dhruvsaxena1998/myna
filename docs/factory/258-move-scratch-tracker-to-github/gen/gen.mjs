@@ -28,7 +28,8 @@ const ALL = [];
 ALL.sort();
 const issues = JSON.parse(sh('gh', ['issue', 'list', '-R', GH, '--state', 'all', '--limit', '500', '--json', 'number,title,state,createdAt,body']));
 const titleOf = Object.fromEntries(issues.map(i => [i.number, i.title]));
-const milestones = JSON.parse(sh('gh', ['api', `repos/${GH}/milestones?state=all&per_page=100`])).map(m => m.title);
+const msAll = JSON.parse(sh('gh', ['api', `repos/${GH}/milestones?state=all&per_page=100`]));
+const milestones = msAll.map(m => m.title);
 const labelsGH = JSON.parse(sh('gh', ['label', 'list', '-R', GH, '--limit', '500', '--json', 'name'])).map(l => l.name);
 // Every number that resolves in this repo (issues and PRs share one sequence); a bare #N must be one of them (P2).
 const known = new Set([...issues.map(i => i.number), ...JSON.parse(sh('gh', ['pr', 'list', '-R', GH, '--state', 'all', '--limit', '1000', '--json', 'number'])).map(p => p.number)]);
@@ -108,10 +109,13 @@ for (const p of ALL) if (!isMd(p) && !rows.some(r => r.path.endsWith('/') && p.s
 // ---------- create rows: milestone, parent, labels, state ----------
 const head = t => (t.match(/^# (.+)$/m) || [])[1]?.trim();
 const field = (t, k) => { const m = t.match(new RegExp(`^(?:\\*\\*)?${k}:?(?:\\*\\*)?:?\\s*(.*)$`, 'mi')) || t.match(new RegExp(`(?:^|· )${k}: ([a-z-]+)`, 'mi')); return m ? m[1].replace(/\*\*/g, '').trim() : ''; };
+// Q21: a map beside a parent spec is a closed child of it; the parent carries what is left. Evidence: the PR that built the feature.
+const MAP_CHILD = { 'echo-bleed/map.md': '#231', 'markdown-to-folder/map.md': '#254', 'meetings-mcp/map.md': '#253' };
+const d0 = () => 'map beside the parent spec: a closed child of it (Q21); what is left stays on the parent';
 const ROLES = ['needs-triage', 'needs-info', 'ready-for-agent', 'ready-for-human', 'wontfix'];
 const src = p => fs.readFileSync(path.join(S, p), 'utf8');
 for (const r of rows.filter(r => r.action === 'create')) {
-  const t = src(r.path), f = top(r.path), d = done[r.path];
+  const t = src(r.path), f = top(r.path), d = MAP_CHILD[r.path] ? { v: 'done', ev: MAP_CHILD[r.path], note: d0(r.path) } : done[r.path];
   if (!d) throw new Error('no done-ness for ' + r.path);
   r.title = head(t) || path.basename(r.path, '.md');
   r.closed = d.v === 'done';
@@ -128,25 +132,25 @@ for (const r of rows.filter(r => r.action === 'create')) {
   const labels = [];
   if (ROLES.includes(status) && !r.closed) labels.push(status);
   if (type && ['research', 'prototype', 'grilling', 'task'].includes(type)) labels.push('wayfinder:' + type);
-  if (path.basename(r.path) === 'map.md') labels.push('wayfinder:map');
+  if (path.basename(r.path) === 'map.md' && !MAP_CHILD[r.path]) labels.push('wayfinder:map');
   r.labels = labels;
   const n = [];
   if (d.note) n.push(d.note);
   if (status && !ROLES.includes(status)) n.push(`Status: ${status}, so no triage label`);
   else if (status && r.closed) n.push(`closed, so no triage label`);
   if (!r.closed) n.push(`left: ${d.left}`);
-  if (!ticket && r.role !== 'parent') n.push('not a ticket: issue in the milestone');
+  if (!ticket && r.role !== 'parent' && !MAP_CHILD[r.path]) n.push('not a ticket: issue in the milestone');
   r.notes = n.join('; ');
   if (/answer in body/.test(d.ev)) r.call = 'evidence is the `## Answer` section in the body';
 }
 // Second files in a folder with both spec and map.
 for (const [f, other] of [['echo-bleed', 'echo-bleed/map.md'], ['markdown-to-folder', 'markdown-to-folder/map.md'], ['meetings-mcp', 'meetings-mcp/map.md']]) {
   const r = rows.find(x => x.path === other);
-  r.call = f === 'echo-bleed' ? 'folder has spec and map: spec is the parent, the map becomes an issue in the milestone' : `folder has spec and map: the spec's twin #${FOLDERS[f].twinParent} is the parent, the map becomes an issue in the milestone`;
+  r.call = (f === 'echo-bleed' ? 'folder has spec and map: spec is the parent' : `folder has spec and map: the spec's twin #${FOLDERS[f].twinParent} is the parent`) + '; the map is a closed child, `Part of` it, with no `wayfinder:map` label (Q21)';
 }
 for (const f of ['ask-meeting', 'markdown-to-folder', 'meetings-mcp']) {
   const r = rows.find(x => x.parentTwin === FOLDERS[f].twinParent);
-  if (r) r.call = r.call || `parent is the existing issue #${FOLDERS[f].twinParent}; apply never edits an issue, so #${FOLDERS[f].twinParent} does not join the milestone`;
+  if (r) r.call = r.call || `parent is the existing issue #${FOLDERS[f].twinParent}; apply sets its milestone with one \`issue edit --milestone\`, its only edit to an existing issue (Q21)`;
 }
 // Titles: disambiguate repeats among new rows; none may equal an existing title.
 const ghTitles = new Set(issues.map(i => i.title.toLowerCase()));
@@ -324,6 +328,23 @@ for (const [sp, w] of Object.entries(wikiMap).concat([['meeting-settings-ux/inve
   fs.mkdirSync(path.dirname(path.join(WIKI, w)), { recursive: true });
   fs.copyFileSync(path.join(S, sp), path.join(WIKI, w));
 }
+// Q20: GitHub is the one source of status. A page's `Status:` line becomes a link to its milestone or issue,
+// and the stories index loses its "all draft" claim and its frozen "Next up" list.
+const ISSUES_URL = `https://github.com/${GH}/issues/`, MS_URL = `https://github.com/${GH}/milestone/`;
+function tracked(wp) {
+  const msLink = t => { const m = msAll.find(x => x.title === t); return m && `[milestone “${t}”](${MS_URL}${m.number})`; };
+  let story = wp.match(/^docs\/wiki\/product\/stories\/(\d\d)-/), links = [];
+  if (story) {
+    const m = msAll.find(x => x.title.startsWith(story[1] + ' · ')), i = issues.find(x => x.title.startsWith(`Story ${story[1]}:`));
+    links = [m && msLink(m.title), i && `[#${i.number}](${ISSUES_URL}${i.number})`].filter(Boolean);
+  } else if (wp.startsWith('docs/wiki/local-ai/')) links = [msLink('10 · AI providers and models')];
+  return links.length ? `Tracked in GitHub: ${links.join(' and ')}.` : `Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/${GH}/milestones).`;
+}
+function statusLinks(wp, text) {
+  text = text.replace(/^\**Status\b.*$/m, () => tracked(wp));
+  if (wp === 'docs/wiki/product/stories/README.md') text = text.replace(/^All stories are \*\*draft\*\*\. /m, '').replace(/^## Next up\n[\s\S]*?(?=^\| # )/m, '');
+  return text;
+}
 // Tracked pages are rewritten from their git-mv'd copy (the committed text), untracked ones from the copy just made.
 const wikiPages = sh('git', ['-C', REPO, 'ls-files', '--others', '--cached', '--exclude-standard', 'docs/wiki']).split('\n').filter(p => p.endsWith('.md') && p !== 'docs/wiki/README.md');
 const scratchOf = {}; // docs/wiki path -> scratch path
@@ -337,7 +358,7 @@ for (const wp of wikiPages) {
   const before = fs.readFileSync(path.join(S, sp), 'utf8'); // always from the source, so a re-run is idempotent
   const { text, log } = rewrite(before, sp, 'wiki', wp);
   const sc = scrub(text);
-  fs.writeFileSync(path.join(REPO, wp), sc.text);
+  fs.writeFileSync(path.join(REPO, wp), statusLinks(wp, sc.text));
   const ln = logNote(log, sc.log); if (ln) wikiLog[sp] = ln;
   if (log.unresolved.length) problems.push(`${wp} unresolved: ${log.unresolved.join(', ')}`);
 }
@@ -417,6 +438,7 @@ const extraCalls = [
   ['—', 'single maps', 'story milestone picks: live-text in 05 · Meetings, live-chapters in 16 · Summary; maps with no fitting story go to Ideas (none today)'],
   ['—', 'meeting-title/map.md', 'marked done: the built feature names the meeting after the write-up, not while recording as the map asks'],
   ['—', 'real-app checks', 'every ticket or issue whose only remaining work is the owner\'s real-app check stays open'],
+  ['—', 'docs/wiki status (Q20)', "each wiki `Status:` line now links its GitHub milestone and story issue; stories with no milestone (02, 06, 08, 09, 11, 12, 13, 15, 17) and the phase 1 spec link the milestones list; local-ai tickets link the milestone “10 · AI providers and models”"],
   ['—', 'titles', 'repeated ticket titles (Real check, Settings row) get " · <milestone>" appended'],
   ['—', 'Names table', 'a name marked `removed` is written as `sha256:<hash of the lowercased name>` so the table itself does not publish it; leak-check.sh matches the hash'],
 ];

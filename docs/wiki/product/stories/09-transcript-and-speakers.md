@@ -1,6 +1,6 @@
 # 09: Speakers and transcript
 
-**Status:** draft. **Next up:** speaker editing (rename, hear their clips, merge) is the priority for the next round (user, 2026-11-18). Diarization already runs (Sortformer, story 07).
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 **Spec stories:** 30–35, 38
 **Depends on:** 05
 

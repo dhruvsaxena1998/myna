@@ -2,7 +2,7 @@
 
 The product docs, decisions and research notes that used to live in the local markdown tracker on one machine. Decisions with lasting weight are ADRs in [`docs/adr/`](../adr/); the words are in [`GLOSSARY.md`](../../GLOSSARY.md).
 
-**Status lives in GitHub**, not here: each feature is a [milestone](https://github.com/dhruvsaxena1998/myna/milestones), its spec or map is the milestone's parent issue, and each ticket is an [issue](https://github.com/dhruvsaxena1998/myna/issues). A page here may still carry the `Status:` line it had when it moved; GitHub wins.
+**GitHub holds the status**, not this wiki: each feature is a [milestone](https://github.com/dhruvsaxena1998/myna/milestones), its spec or map is the milestone's parent issue, and each ticket is an [issue](https://github.com/dhruvsaxena1998/myna/issues). A page that had a `Status:` line links its milestone or issue in its place.
 
 ## Product
 

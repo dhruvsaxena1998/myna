@@ -1,6 +1,6 @@
 # 06: Mute state and private segments
 
-**Status:** draft
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 **Spec stories:** 19–24
 **Depends on:** 05
 

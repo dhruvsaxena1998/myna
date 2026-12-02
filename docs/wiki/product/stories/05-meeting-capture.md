@@ -1,6 +1,6 @@
 # 05: Meeting recording
 
-**Status:** ready
+Tracked in GitHub: [milestone “05 · Meetings”](https://github.com/dhruvsaxena1998/myna/milestone/9) and [#145](https://github.com/dhruvsaxena1998/myna/issues/145).
 **GitHub:** milestone "05 · Meetings"
 **Spec stories:** 16–18, 29
 **Depends on:** 01, 03

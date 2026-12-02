@@ -1,10 +1,10 @@
-Built: 2026-12-02 16:55 UTC
+Built: 2026-12-02 16:57 UTC
 
 # Migration table: #258
 
 Approve, change or drop any row before apply. Row ids are stable within a build; `{{R…}}` becomes `#<number>` when apply writes back. A folder row covers every file below it that has no row of its own. Texts under [migration/](migration/) are exactly what apply sends; a closing comment is the row's evidence, built by apply as "Done: <evidence>".
 
-Counts: merge 48, create-closed 67, create-open 54, wiki 36, keep 12, drop 18; GitHub closes: close 2, stays open 29.
+Counts: merge 48, create-closed 70, create-open 51, wiki 36, keep 12, drop 18; GitHub closes: close 2, stays open 29.
 
 ## Files
 
@@ -47,7 +47,7 @@ Counts: merge 48, create-closed 67, create-open 54, wiki 36, keep 12, drop 18; G
 | R035 | echo-bleed/issues/01-echo-detection.md | create-closed | 01: Tell echo lines from the user's own, checked against a real meeting | Echo bleed |  | #231; src-tauri/src/echo.rs::judge | [migration/R035.md](migration/R035.md) | Status: done, so no triage label; references rewritten: 1 |
 | R036 | echo-bleed/issues/02-leave-echo-out.md | create-closed | 02: New meetings leave the echo out, with Include to bring it back | Echo bleed |  | #231; src-tauri/src/echo.rs::judge | [migration/R036.md](migration/R036.md) | Status: done, so no triage label |
 | R037 | echo-bleed/issues/03-check-existing-meetings.md | create-open | 03: Meetings already recorded get checked once, without transcribing again | Echo bleed |  |  | [migration/R037.md](migration/R037.md) | Status: done; verdict open; Status: done, so no triage label; left: real-app check by the owner |
-| R038 | echo-bleed/map.md | create-open | Echo bleed: keep the other side out of "you" | Echo bleed | wayfinder:map |  | [migration/R038.md](migration/R038.md) | Status: resolved; verdict open; Status: resolved, so no triage label; left: owner check that an old speaker-mode meeting loses its echo lines after updating (ticket 03); not a ticket: issue in the milestone; references rewritten: 2 |
+| R038 | echo-bleed/map.md | create-closed | Echo bleed: keep the other side out of "you" | Echo bleed |  | #231 | [migration/R038.md](migration/R038.md) | map beside the parent spec: a closed child of it (Q21); what is left stays on the parent; Status: resolved, so no triage label; references rewritten: 2 |
 | R039 | echo-bleed/probe/ | keep |  |  |  |  |  | probe scripts echo.rs names |
 | R040 | echo-bleed/spec.md | create-open | Echo handling: keep the call out of "Me" | Echo bleed | ready-for-agent |  | [migration/R040.md](migration/R040.md) | left: owner check that an old speaker-mode meeting loses its echo lines after updating (ticket 03) |
 | R041 | fast-dictation/map.md | create-open | Make dictation fast | 04 · Dictation | wayfinder:map |  | [migration/R041.md](migration/R041.md) | left: warm model, pre-roll, faster engine and streaming maps all unbuilt; references rewritten: 12 |
@@ -93,7 +93,7 @@ Counts: merge 48, create-closed 67, create-open 54, wiki 36, keep 12, drop 18; G
 | R081 | markdown-to-folder/issues/04-settings-row.md | create-closed | Settings row · Save meetings as Markdown | Save meetings as Markdown | wayfinder:task | #254; src/lib/MarkdownFolder.svelte | [migration/R081.md](migration/R081.md) | Status: resolved, so no triage label; title gets " · Save meetings as Markdown" to tell it apart; references rewritten: 1 |
 | R082 | markdown-to-folder/issues/05-real-check.md | create-open | Real check · Save meetings as Markdown | Save meetings as Markdown | ready-for-human, wayfinder:task |  | [migration/R082.md](migration/R082.md) | left: real-app check by the owner; title gets " · Save meetings as Markdown" to tell it apart; references rewritten: 1 |
 | R083 | markdown-to-folder/issues/06-myna-folders-as-subfolders.md | create-closed | Myna folders as subfolders on disk | Save meetings as Markdown | wayfinder:task | 9d4a879; src-tauri/src/markdown.rs::sync | [migration/R083.md](migration/R083.md) | Status: resolved, so no triage label; references rewritten: 1 |
-| R084 | markdown-to-folder/map.md | create-open | Save each meeting as Markdown in a folder | Save meetings as Markdown | wayfinder:map |  | [migration/R084.md](migration/R084.md) | left: real-app check by the owner (spec ticket 5); not a ticket: issue in the milestone; references rewritten: 2 |
+| R084 | markdown-to-folder/map.md | create-closed | Save each meeting as Markdown in a folder | Save meetings as Markdown |  | #254 | [migration/R084.md](migration/R084.md) | map beside the parent spec: a closed child of it (Q21); what is left stays on the parent; references rewritten: 2 |
 | R085 | markdown-to-folder/spec.md | merge |  | #251 |  |  | nothing newer | only status and map.md link header lines differ |
 | R086 | meeting-playback/issues/01-transcript-paragraphs.md | create-closed | 01: Transcript reads in paragraphs, not fragments | Meeting playback |  | #229; src/lib/meetings.ts::groups | [migration/R086.md](migration/R086.md) | Status: done, so no triage label |
 | R087 | meeting-playback/issues/02-play-meeting-audio.md | create-closed | 02: Play a meeting's audio on its page, with the transcript following | Meeting playback |  | #229; src-tauri/src/meeting.rs::mix | [migration/R087.md](migration/R087.md) | Status: done, so no triage label |
@@ -138,7 +138,7 @@ Counts: merge 48, create-closed 67, create-open 54, wiki 36, keep 12, drop 18; G
 | R126 | meetings-mcp/issues/05-settings-row.md | create-closed | Settings row · Meetings for your agents (MCP) | Meetings for your agents (MCP) | wayfinder:task | #253; src/lib/AgentsRead.svelte | [migration/R126.md](migration/R126.md) | Status: resolved, so no triage label; title gets " · Meetings for your agents (MCP)" to tell it apart; references rewritten: 1 |
 | R127 | meetings-mcp/issues/06-real-check.md | create-open | Real check · Meetings for your agents (MCP) | Meetings for your agents (MCP) | ready-for-human, wayfinder:task |  | [migration/R127.md](migration/R127.md) | left: real-app check by the owner; title gets " · Meetings for your agents (MCP)" to tell it apart; references rewritten: 1 |
 | R128 | meetings-mcp/issues/07-settings-switch-and-a-link.md | create-closed | Settings: just the switch and a link to the setup guide | Meetings for your agents (MCP) | wayfinder:task | eb04bcd; docs/connect-your-agent.md | [migration/R128.md](migration/R128.md) | Status: resolved, so no triage label; references rewritten: 1 |
-| R129 | meetings-mcp/map.md | create-open | Meetings for the user's own agents (MCP / CLI) | Meetings for your agents (MCP) | wayfinder:map |  | [migration/R129.md](migration/R129.md) | left: real-app check by the owner (spec ticket 6); not a ticket: issue in the milestone; references rewritten: 3 |
+| R129 | meetings-mcp/map.md | create-closed | Meetings for the user's own agents (MCP / CLI) | Meetings for your agents (MCP) |  | #253 | [migration/R129.md](migration/R129.md) | map beside the parent spec: a closed child of it (Q21); what is left stays on the parent; references rewritten: 3 |
 | R130 | meetings-mcp/spec.md | merge |  | #250 |  |  | [migration/R130.md](migration/R130.md) | Changed while building (merged PR #253): FTS5 replaced by in-memory index, no migration |
 | R131 | mic-picker/map.md | create-open | Choose the microphone, with a live level | 04 · Dictation | wayfinder:map |  | [migration/R131.md](migration/R131.md) | left: spec and build a microphone row with a level meter |
 | R132 | model-list/map.md | create-closed | Find a model in a long list: group by provider, sort, filter, search | 03 · Models | wayfinder:map | #140; src/lib/ModelList.svelte::fuzzy | [migration/R132.md](migration/R132.md) | references rewritten: 1 |
@@ -466,24 +466,24 @@ Every person or company name found in a public text, and where it is already pub
 
 | Row | Path | Call (builder's proposal) |
 |---|---|---|
-| R016 | ask-meeting/issues/01-tool-calling.md | parent is the existing issue #252; apply never edits an issue, so #252 does not join the milestone |
+| R016 | ask-meeting/issues/01-tool-calling.md | parent is the existing issue #252; apply sets its milestone with one `issue edit --milestone`, its only edit to an existing issue (Q21) |
 | R022 | auto-update/issues/01-update-ui-prototype.md | evidence is the `## Answer` section in the body |
 | R023 | auto-update/issues/02-updater-facts.md | evidence is the `## Answer` section in the body |
 | R025 | auto-update/issues/04-slice-story-14.md | evidence is the `## Answer` section in the body |
 | R033 | dictation-sounds/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | R034 | echo-bleed/fixtures/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
-| R038 | echo-bleed/map.md | folder has spec and map: spec is the parent, the map becomes an issue in the milestone |
+| R038 | echo-bleed/map.md | folder has spec and map: spec is the parent; the map is a closed child, `Part of` it, with no `wayfinder:map` label (Q21) |
 | R039 | echo-bleed/probe/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | R047 | learn-from-dictations/issues/01-read-back-across-apps.md | evidence is the `## Answer` section in the body |
 | R057 | learn-from-dictations/prototype/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
-| R078 | markdown-to-folder/issues/01-folder-picker.md | parent is the existing issue #251; apply never edits an issue, so #251 does not join the milestone |
-| R084 | markdown-to-folder/map.md | folder has spec and map: the spec's twin #251 is the parent, the map becomes an issue in the milestone |
+| R078 | markdown-to-folder/issues/01-folder-picker.md | parent is the existing issue #251; apply sets its milestone with one `issue edit --milestone`, its only edit to an existing issue (Q21) |
+| R084 | markdown-to-folder/map.md | folder has spec and map: the spec's twin #251 is the parent; the map is a closed child, `Part of` it, with no `wayfinder:map` label (Q21) |
 | R094 | meeting-settings-ux/ | keep (not tracker text; deleting a never-committed file cannot be undone); owner may switch to drop |
 | R095 | meeting-settings-ux/inventory.md | other markdown: proposed wiki |
 | R105 | meeting-settings-ux/judge-brief.md | other markdown: proposed drop |
 | R112 | meeting-settings-ux/retrial-brief.md | other markdown: proposed drop |
-| R122 | meetings-mcp/issues/01-wal.md | parent is the existing issue #250; apply never edits an issue, so #250 does not join the milestone |
-| R129 | meetings-mcp/map.md | folder has spec and map: the spec's twin #250 is the parent, the map becomes an issue in the milestone |
+| R122 | meetings-mcp/issues/01-wal.md | parent is the existing issue #250; apply sets its milestone with one `issue edit --milestone`, its only edit to an existing issue (Q21) |
+| R129 | meetings-mcp/map.md | folder has spec and map: the spec's twin #250 is the parent; the map is a closed child, `Part of` it, with no `wayfinder:map` label (Q21) |
 | R134 | myna/handoffs/03-models-ticket-3.md | handoff dropped (Q12) |
 | R135 | myna/handoffs/04-dictation-ticket-2.md | handoff dropped (Q12) |
 | R136 | myna/handoffs/04-dictation-ticket-3.md | handoff dropped (Q12) |
@@ -516,6 +516,7 @@ Every person or company name found in a public text, and where it is already pub
 | — | single maps | story milestone picks: live-text in 05 · Meetings, live-chapters in 16 · Summary; maps with no fitting story go to Ideas (none today) |
 | — | meeting-title/map.md | marked done: the built feature names the meeting after the write-up, not while recording as the map asks |
 | — | real-app checks | every ticket or issue whose only remaining work is the owner's real-app check stays open |
+| — | docs/wiki status (Q20) | each wiki `Status:` line now links its GitHub milestone and story issue; stories with no milestone (02, 06, 08, 09, 11, 12, 13, 15, 17) and the phase 1 spec link the milestones list; local-ai tickets link the milestone “10 · AI providers and models” |
 | — | titles | repeated ticket titles (Real check, Settings row) get " · <milestone>" appended |
 | — | Names table | a name marked `removed` is written as `sha256:<hash of the lowercased name>` so the table itself does not publish it; leak-check.sh matches the hash |
 

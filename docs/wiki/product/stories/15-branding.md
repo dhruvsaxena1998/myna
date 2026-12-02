@@ -1,6 +1,6 @@
 # 15: Logo and menubar icon
 
-**Status:** draft
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 **Spec stories:** -
 **Depends on:** 01
 

@@ -21,6 +21,7 @@ Product docs, the stories, decisions in progress and research notes live in `doc
 - Manage worktrees only with worktrunk: `wt switch --create <branch> -y`. Its `pre-start` hook (`.config/wt.toml`) runs `scripts/worktree-setup.sh`: copies the gitignored local files (`.env.local`, `.scratch/` with factory state and trial records, `.impeccable/`), trusts `mise.toml`, pins cmake, runs `pnpm install`. Don't use plain `git worktree add`.
 - A worktree is done when its work is on `main` (PR merged, or ad-hoc commit pushed). Remove it in the same turn: `wt remove <branch> -y --reap --foreground` from the main checkout. `--reap` kills its leftover test runs, dev servers and watchers. Each worktree has its own `src-tauri/target/` (10+ GB), so a forgotten one fills the disk.
 - Before ending a session that used worktrees, and before every release: run `wt list`, then `wt step prune -y --foreground` to remove merged ones older than a day (the default `--min-age`; a younger one may be another session's fresh worktree). The `pre-remove` hook copies `.scratch/` edits back to main first. Report any worktree you leave behind, and why.
+- Removing or pruning a worktree cut before the scratch-tracker migration (#258) copies its old `.scratch/` tickets back to main. Run `docs/factory/258-move-scratch-tracker-to-github/apply.sh --apply` again afterwards: it deletes them and makes no GitHub write.
 - Work with no GitHub ticket (ad-hoc fixes): commit and push straight to `main`, no PR.
 
 ### Toolchain

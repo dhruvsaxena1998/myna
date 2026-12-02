@@ -1,6 +1,6 @@
 # Myna — phase 1 spec
 
-Status: draft (user review pending)
+Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
 Date: 2026-10-29, revised 2026-10-30 and 2026-11-01 (local AI decisions: [`docs/wiki/local-ai/map.md`](../local-ai/map.md))
 
 Stories by feature live in `stories/`. Nothing is built until the user has reviewed a story and asked for it.

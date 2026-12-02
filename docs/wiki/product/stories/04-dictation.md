@@ -1,6 +1,6 @@
 # 04: Dictation
 
-**Status:** done
+Tracked in GitHub: [milestone “04 · Dictation”](https://github.com/dhruvsaxena1998/myna/milestone/3) and [#47](https://github.com/dhruvsaxena1998/myna/issues/47).
 **GitHub:** milestone "04 · Dictation"
 **Spec stories:** 6–12, 15
 **Depends on:** 01, 03
