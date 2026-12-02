@@ -327,3 +327,74 @@ New charges: none. Processes left by Evidence: none (a `pnpm factory:dash`, the 
 - C-corr-4: No rebuttal. `SELF="$0"` is relative, and `spawnSync` looks a bare name up on PATH.
 - C-corr-5: Partial rebuttal on the staleness point only. `spec.md:120` defines the guard as existence ("only when its `docs/wiki/` target is in `origin/<branch>` or `origin/main`"), and `apply.sh` checks exactly that. On "left" not changing the exit code: no rebuttal.
 - C-corr-6: no rebuttal
+
+## 6. Ruling (judge agent, opus; verbatim)
+
+| Charge | Ruling | Class | Blocking | Escalate |
+|---|---|---|---|---|
+| C-arch-1 | guilty | quality | no | owner |
+| C-arch-2 | guilty (doubled rewrite); unlinked titles acquitted (Q16) | quality | no | no |
+| C-arch-3 | guilty | quality | no | owner |
+| C-arch-4 | guilty (gen/ outside spec, stays on main); non-reproducibility acquitted | architecture-debt | no | no |
+| C-arch-5 | acquitted | quality | no | no |
+| C-compat-1 | acquitted | compatibility | no | no |
+| C-compat-2 | acquitted | compatibility | no | no |
+| C-compat-3 | guilty | quality (reclassified from compatibility) | no | no |
+| C-compat-4 | acquitted | quality | no | no |
+| C-corr-1 | guilty | correctness | **yes** | no |
+| C-corr-2 | guilty | correctness | **yes** | no |
+| C-corr-3 | guilty | correctness | **yes** | no |
+| C-corr-4 | guilty | quality | no | no |
+| C-corr-5 | guilty (exit code); existence-only check acquitted | quality (reclassified from correctness) | no | no |
+| C-corr-6 | guilty | quality | no | no |
+
+**C-arch-1** reason: Evidence confirmed it. `docs/wiki/product/stories/README.md:3` says "All stories are **draft**", but the story pages say `done`, `ready` and "built". 35 files in `local-ai/issues/` say `resolved`, and `docs/wiki/product/spec.md` says "Status: draft". The rebuttal is right that `spec.md:198` puts content rewriting out of scope, and that `docs/wiki/README.md:5` carries the "GitHub wins" caveat. But Q10 says the wiki exists so that agents can read the product's status, and a spec rule that keeps known-false status lines in place is a spec defect, not an acquittal. The fix changes scope (`spec.md:198`), so it goes to the owner. Fix: strip the wiki's `Status:` lines (or replace each with its milestone or issue link) and drop the "All stories are draft" and frozen "Next up" lines. This needs an owner-approved scope change to spec.md:198.
+
+**C-arch-2** reason: Evidence found exactly one doubled rewrite, in `docs/wiki/product/stories/README.md:8`, and the author concedes it is a gen.mjs bug. The other half of the charge, that the 39 title references don't link, is acquitted: Q16 (`questions.md:59`) requires forward references to be written as titles. Fix: make gen.mjs skip text it has already rewritten, and regenerate that line so it says "(the issue "Echo handling: …" (milestone Echo bleed), tickets 01 to 03)" once.
+
+**C-arch-3** reason: The rebuttal is right that `spec.md:54` sends spec-plus-map folders to the owner, and `migration.md` lists them at R038, R084 and R129, along with R016, R078 and R122 for twins that can't join a milestone. Two points go unrebutted: `docs/agents/issue-tracker.md:10` ("Its spec or map is the milestone's parent issue") is contradicted by twin parents outside their milestone, and a `wayfinder:map` issue that is not the parent sits beside the real parent. Either fix (an issue-edit write that AC35 forbids, or an amended AC7 or conventions doc) is a spec change, so it goes to the owner. Fix: the owner picks one. Either accept a twin parent outside its milestone and write that down in `issue-tracker.md`, or allow apply one milestone-assign call per twin by amending AC35.
+
+**C-arch-4** reason: The author concedes that `gen/` (gen.mjs, the TSVs, `merge/`) is not in the spec and stays on main with the pack. The non-reproducibility part is acquitted: `spec.md:26` and AC12 (`spec.md:153`) require the build timestamp and a live closes table. Architecture debt never blocks. Fix: file an issue to delete `gen/`, `apply.sh` and `leak-check.sh` from the tree once apply has run and been verified, leaving `migration.md` as the record.
+
+**C-arch-5** reason: (a) `spec.md:129`, `:131` and `:195` keep `trackers/scratch.md` as a factory setting on purpose. (b) `04-dictation.md:92` names `.scratch/rules-cleanup/fixtures/`, which is a `keep` row (R184), and AC27 (`spec.md:174`) allows paths to `keep` files. Evidence confirmed the path exists. The `local-ai/issues/` folder-name collision is an opinion with no evidence of harm.
+
+**C-compat-1** reason: Evidence did reproduce the copy-back. But apply already deletes untracked copies in every worktree (apply.sh:139-157, `spec.md:117`). That leaves two ways back: tracked files in an un-rebased worktree, and copies edited after the table was built. The spec covers the first: `spec.md:121` and Q17 say running apply again clears them, and Evidence's second dry run listed the file as deletable again, so that cleanup works. An edited copy that is left behind and reported with exit 1 is the sha256 guard doing what AC34 asks. The proposed `--exclude` would not help: Q17 notes that worktrunk reads the hook from the worktree being removed, so older worktrees never see a changed hook. No data is lost; the files only come back.
+
+**C-compat-2** reason: The prosecutor's own read-only check found no uncommitted changes in `myna.trial-beta-26` and no commits of its own touching `.scratch`, so the real branch gets no conflict. Evidence's modify/delete conflict only appears after it added a handoff edit by hand, and that is ordinary git behaviour for a file the spec drops (Q12, `spec.md:56`). The story edit followed the rename into `docs/wiki/product/stories/04-dictation.md`, which matches `spec.md:121`.
+
+**C-compat-3** reason: Evidence confirmed it. `apply.sh:159` repoints only `MAIN/.impeccable`, and the job worktree and `myna.trial-beta-26` each still hold 5 `scratch/myna` lines. I reclassified it because no stored user data, app build or lookup name is involved. It is a lint ignore-list in transient, gitignored dev worktrees, and the claimed detector false positive was never run because impeccable isn't installed. `spec.md:122` doesn't forbid repointing the other worktrees, so the fix needs no spec change. The self-test checking only `config.json` and not `surfaces/*.md` is unrebutted. Fix: run the `.impeccable` repoint over every `checkouts` entry (the loop apply already uses for deletions), and add a `surfaces/*.md` case to the self-test.
+
+**C-compat-4** reason: Every named path is a `keep` row (R034, R039, R184), so apply doesn't delete it. `spec.md:131` and AC27 allow such references, and the rebuttal shows `git diff` leaves `echo.rs:397-398` unchanged. The dashboard's ENOENT on a fresh clone happened before this change, as Evidence found.
+
+**C-corr-1** reason: Evidence ran two concurrent `--apply` runs against the stub and recorded 242 `issue create` calls, every one of the 121 titles twice. The only idempotency check is the marker scan, read once at preflight (apply.sh:64-76). Apply can never delete an issue (AC35), so on a public repo the duplicates would be permanent. A `mkdir` lock made the second run refuse, but Evidence notes its lock was never released. Fix: take a `mkdir "$STATE_DIR/lock"` lock before the first write, refuse with exit 2 if it is already held, and release it on every exit path (normal, failure and signal).
+
+**C-corr-2** reason: Evidence confirmed both failures. With #189 retitled to something unrelated, apply still closed #189 (apply.sh:107-116 uses only `r.Issue`). With twin #172 gone, apply still deleted R001's never-committed scratch file and exited 0 (apply.sh:133-157). That is permanent loss of the owner's only copy. The preflight `issues` list (apply.sh:64) already holds what a check needs, so the guard adds no write and AC31 holds. Fix: before the first write, check that each close row's live title matches the table, and that each `merge` row's twin exists with the title and body it had when the table was built. On any mismatch, exit 2 before writing.
+
+**C-corr-3** reason: Evidence confirmed six bare refs (#630, #632, #633, #678, #877, #1032) in R139, R203, R208, R220 and R221, each with "Hex" in the surrounding text. None resolve today, and once Myna's own issues reach those numbers they will link to unrelated Myna issues. Apply never edits an issue body (`spec.md:114`), so the mistake can't be fixed after publishing. Every other ref resolves correctly. Fix: in those five rows' text, write the refs as "Hex Labs issue 632" or as the full upstream URL.
+
+**C-corr-4** reason: Evidence reproduced the crash from the pack folder, while `./apply.sh` and an absolute path both pass 25/25. `apply.sh:3` passes the relative `SELF="$0"` on. The real `--apply` path is unaffected because it uses `SELF_DIR`. Fix: set `SELF="$SELF_DIR/$(basename "$0")"` on apply.sh:3.
+
+**C-corr-5** reason: When the target is absent from origin, Evidence saw "left (wiki target not on origin yet)" followed by "done" and exit 0, so the exit code tells the caller everything finished while files stay behind (apply.sh:151 never sets `failed`). Nothing is lost: the file is left in place, a re-run is idempotent, and AC37 would catch it after apply, hence quality. The existence-only check is what `spec.md:120` defines. The worse outcome, deleting a source when origin holds an older revision of the target, needs the branch abandoned after the push, and no harm was shown. Fix: set `failed = true` when a wiki source is left, and list those files in the summary.
+
+**C-corr-6** reason: Evidence found 122 `apply258-*.md` files left in an empty `TMPDIR` after one `--apply`, plus about 6000 older ones from earlier self-test runs. apply.sh:58 writes them and nothing unlinks them. The text is meant to be public, so this is clutter, not a leak. Fix: unlink each body file after its `gh` call, in a try/finally.
+
+Judge's remarks: (1) C-compat-1: the owner should run `apply.sh --apply` again after removing or pruning any worktree cut before the merge; only `spec.md:121` says so, not AGENTS.md or migration.md. (2) Q17's acceptance of this is marked "(enrich)", not the owner's own answer; the owner may want to confirm it. (3) About 6000 stale `apply258-*.md` files in the shared `$TMPDIR` can be deleted.
+
+Proposed precedents (owner approves, precedents.md):
+
+```
+### P1: A one-shot script that writes to an external system acts on state captured earlier, with no lock and no re-check before it writes or deletes
+- detect: a create, close or comment loop keyed on numbers from a table or from a preflight list, with no lock file and no check of live title or body; or a local delete justified by remote content that is never re-read
+- paths: docs/factory/**/apply.sh, scripts/** | hits: 1 | last: 2026-12-02
+```
+```
+### P2: Text published to GitHub carries a bare `#NNN` that means another repo's issue
+- detect: `#[0-9]+` in an issue or comment body near an upstream project's name, instead of `owner/repo#N` or a URL
+- paths: docs/factory/**/migration/**, **/*.md sent with gh | hits: 1 | last: 2026-12-02
+```
+
+Architecture debt C-arch-4: to be filed as a GitHub issue. Held until the migration is approved, since Q11 allows no GitHub issue writes before then.
+
+## 7. Verdict
+
+Tier high. **Blocking:** C-corr-1, C-corr-2, C-corr-3 (guilty correctness). **Escalated to the owner (spec-change):** C-arch-1, C-arch-3. **Cheap quality fixes for round 2:** C-arch-2, C-compat-3, C-corr-4, C-corr-5, C-corr-6. **Manual checks:** AC36, AC37 wait for apply. **Debt:** C-arch-4. **Precedents proposed:** P1, P2.

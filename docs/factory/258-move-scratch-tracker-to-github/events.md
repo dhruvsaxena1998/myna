@@ -26,3 +26,5 @@
 2026-12-02 22:06 trial: phase two, 11 of 15 charges confirmed by experiment, no new charges; rebuttal requested from the builder
 2026-12-02 22:07 trial: rebuttals in (6 correctness charges unrebutted); judge started
 2026-12-02 22:08 user: stopped the judge before it ruled; trial 1 paused at step 6
+2026-12-02 22:09 user: resumed the judge (the stop was an accidental Esc)
+2026-12-02 22:10 trial: judge ruled; blocking C-corr-1, C-corr-2, C-corr-3 (correctness); C-arch-1 and C-arch-3 escalated to owner (spec-change)
