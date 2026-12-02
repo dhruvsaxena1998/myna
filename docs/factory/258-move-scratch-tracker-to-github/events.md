@@ -28,3 +28,5 @@
 2026-12-02 22:08 user: stopped the judge before it ruled; trial 1 paused at step 6
 2026-12-02 22:09 user: resumed the judge (the stop was an accidental Esc)
 2026-12-02 22:10 trial: judge ruled; blocking C-corr-1, C-corr-2, C-corr-3 (correctness); C-arch-1 and C-arch-3 escalated to owner (spec-change)
+2026-12-02 22:11 user: ruled on escalations Q20-Q23 (wiki status links, twin milestone edit, re-run rule documented, precedents P1 P2 approved)
+2026-12-02 22:12 foreman: spec amended (AC35, AC38-AC40, out of scope), precedents P1 P2 added; build round 2 started

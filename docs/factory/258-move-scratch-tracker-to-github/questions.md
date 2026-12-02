@@ -67,3 +67,16 @@ Answer: `gh issue list` needs `--limit` (default 30; 32 issues are open); `.DS_S
 ### Q19: Leaks on a pushed branch
 Q11 lets the branch push before approval, and the repo is public.
 Answer: the builder runs `leak-check.sh` before each commit that adds public text and commits only on exit 0, so Q2's "leak-checked" holds for what is pushed too. It can't catch people's names or text copied from real meetings; those rows are flagged for the owner. (enrich)
+
+### Q20: Status in the wiki (trial 1, C-arch-1)
+The wiki keeps old `Status:` lines that contradict GitHub and each other.
+Answer: replace each `Status:` line in `docs/wiki/` with a link to its GitHub milestone or issue, and drop the stories index's "All stories are draft" and frozen "Next up" lines. GitHub is the one source of status. This narrows the out-of-scope rule on rewriting moved pages. (user)
+
+### Q21: Twin parents outside their milestones (trial 1, C-arch-3)
+Answer: apply may set the milestone on the twin parents #250, #251 and #252 (one milestone edit each, recorded in `before.json` first). It is the only edit to an existing issue it makes. A folder's map that sits beside a parent spec (R038 Echo bleed, R084 Markdown, R129 MCP) becomes a closed child issue in the milestone, `Part of` its parent, not a second parent. (user)
+
+### Q22: Worktrees cut before the migration (trial 1, C-compat-1 remark; confirms Q17)
+Answer: accepted. Removing or pruning a worktree cut before the merge copies its `.scratch/` back; re-running `apply.sh --apply` clears it with no GitHub write. AGENTS.md's worktree section says so in one line. (user)
+
+### Q23: Precedents from trial 1
+Answer: add P1 (one-shot scripts writing to an external system lock and re-check live state before writing or deleting) and P2 (no bare `#NNN` meaning another repo's issue in text published to GitHub) to `.claude/skills/trial/precedents.md`. (user)

@@ -182,9 +182,13 @@ Checked against the artefacts before apply, unless marked *(after apply)*; those
 - **AC32** Given a stub that fails on the nth call (tried at least on a create, on a comment and between a closing comment and its close), the run exits non-zero and every scratch file still exists; a following run with a working stub completes with no duplicate create or comment.
 - **AC33** After a successful stub run, `migration.md` has an issue number in every `create-*` row and no `{{R…}}` placeholder is left in it; every text sent had its placeholders replaced by `#<number>`.
 - **AC34** After a successful stub run, every untracked file with a deleting action is gone from the temporary main checkout and from a second temporary worktree copy; a file git tracks there is still present; a file whose content was changed after `migration/sources.sha256` was written is still present, is named in the output, and the exit code is non-zero; every `keep` file, `factory/` and `trials/` are byte-for-byte unchanged; no empty folder is left.
-- **AC35** The calls the stub recorded use only: label create, milestone create, issue create, issue comment, issue close, and read-only calls. None edits or deletes an issue, and the first writing call comes after the repo check and the `before.json` snapshot.
+- **AC35** The calls the stub recorded use only: label create, milestone create, issue create, issue comment, issue close, and read-only calls. None deletes an issue, and none edits one except `issue edit --milestone` on #250, #251 and #252, once each (Q21), and the first writing call comes after the repo check and the `before.json` snapshot.
 - **AC36** *(after apply)* For every row, the GitHub issue exists with the row's state, milestone, labels and marker; the count of issues created equals the count of `create-*` rows; every `merge` twin's title and body equal those in `.scratch/factory/258/before.json`.
 - **AC37** *(after apply)* The main checkout's `.scratch/` holds only `factory/`, `trials/`, `keep` rows and files git still tracks on its branch; a dry run of the hook's copy from the job's worktree (`rsync -a --update --dry-run --itemize-changes --exclude node_modules <worktree>/.scratch/ <main>/.scratch/`) lists no path with a deleting action; `.impeccable/config.json` and `.impeccable/surfaces/*.md` no longer name `.scratch/myna/`.
+
+- **AC38** (Q20) `grep -rn '^\**Status' docs/wiki` returns nothing; each page that had a `Status:` line links its GitHub milestone or issue in its place, and the stories index has no "All stories are draft" or "Next up" lines.
+- **AC39** (Q21) R038, R084 and R129 are `create-closed` child rows starting `Part of` their parent, and the dry run lists exactly three `issue edit --milestone` calls (#250, #251, #252), each after `before.json`.
+- **AC40** (trial 1) apply takes a lock before its first write and releases it on every exit; re-checks each close row's live title and each merge twin's title and body against the table before the first write, exiting 2 on any mismatch; and no migration text carries a bare `#NNN` that names another repo's issue.
 
 ## Out of scope
 
@@ -195,7 +199,7 @@ Checked against the artefacts before apply, unless marked *(after apply)*; those
 - Removing the scratch tracker option from the factory (`trackers/scratch.md`, the dashboard's scratch backlog). ADR 0004 keeps it as a setting.
 - Moving `.scratch/factory/` or `.scratch/trials/`.
 - Deleting or moving prototype, screenshot, fixture, probe and script files; they are `keep` unless the owner changes a row at approval.
-- Rewriting or tidying the content of files moved to `docs/wiki/` beyond leak removal and fixing links the move breaks.
+- Rewriting or tidying the content of files moved to `docs/wiki/` beyond leak removal and fixing links the move breaks, and replacing `Status:` lines with milestone or issue links (Q20).
 - Any change to app behaviour. The only edits under `src-tauri/` are comments.
 
 ## Expected risk
