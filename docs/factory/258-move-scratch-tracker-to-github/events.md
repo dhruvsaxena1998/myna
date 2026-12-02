@@ -16,3 +16,6 @@
 2026-12-02 21:39 builder: apply.sh written; self-test 25/25 pass; real dry run: 0 writes
 2026-12-02 21:41 builder: gate skipped: no code changed; leak check clean; apply self-test 25/25 pass; build.md written
 2026-12-02 21:42 foreman: build round 1 checked (no GitHub writes, branch pushed), trial round 1 started
+2026-12-02 21:43 trial: tier high (User data loss: apply.sh deletes local scratch files); fresh witness and Evidence phase zero started
+2026-12-02 21:46 trial: testimony in, 11 leads
+2026-12-02 21:52 trial: verify 34/37 (AC19 fail, AC36-37 after apply); phase one prosecutors started
