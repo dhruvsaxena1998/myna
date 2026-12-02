@@ -35,3 +35,7 @@
 2026-12-02 22:29 builder: owner rulings Q20-Q22 applied (wiki status links, maps as closed children, twin parents' milestones, AGENTS.md re-run line); leak check clean; self-test 41/41
 2026-12-02 22:32 builder: C-arch-2 fixed in gen.mjs, R113 names its milestone (AC19), C189 evidence cites the commits and PR that closed #192 #194 #196 #197; stale apply258 temp folders removed; leak check clean
 2026-12-02 22:34 builder: round 2 done; gate skipped: no code changed; leak check clean; apply self-test 41/41 pass; real dry run: 0 writes, 3 milestone edits; build.md written
+2026-12-02 22:36 trial: retrial (trial 2) started on round 2: correctness and Evidence
+2026-12-02 22:38 trial: correctness (retrial) filed 2 correctness charges (stale-lock race, permanent re-check) and 1 quality; experiments sent to Evidence
+2026-12-02 22:52 trial: Evidence (retrial): C-corr-1..3 hold; C-corr2-1 confirmed 1/50, C-corr2-2 confirmed; verify 38/40, 0 fail; rebuttal requested
+2026-12-02 22:53 trial: retrial rebuttals in (4 conceded, C-corr2-3 rebutted); judge started
