@@ -50,3 +50,5 @@
 2026-12-03 00:11 builder: round 4 started (Q24, Q25); self-test updated: tests red (3 failing)
 2026-12-03 00:14 builder: no stale-lock takeover, twin check skipped only after a complete apply: tests green (self-test 47/47); dry run 0 writes; leak check clean
 2026-12-03 00:14 builder: round 4 done; gate skipped: no code changed; self-test 47/47; leak check clean; dry run 0 writes; build.md Round 4 written
+2026-12-03 00:15 trial: short check (trial 4) on round 4 started
+2026-12-03 00:24 trial: short check passed, no blocking charges; waiting for the owner to approve the migration table (waiting: apply)

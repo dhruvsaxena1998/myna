@@ -106,3 +106,7 @@ Proved: 38 of 40 (unchanged). Waiting: AC36, AC37.
 Leads (round 3):
 1. The put-back in `lock()` leaves `LOCK` absent for a moment; with a widened window (stub) 4 of 5 rounds with 3 runs plus a late fourth let two runs past the lock. Not reachable in the 3-run natural runs.
 2. The `nothing newer` extension skips the twin check once any create marker exists, including after a crashed first run. Deletes happen; `before.json` still holds the twin text.
+
+## Round 4 (retrial of `d38a4a1..HEAD`; Evidence, independent stub runs in mktemp throwaways)
+
+Proved: 40 of 42 (AC36, AC37 wait for a real apply). C-r3-1 (Q24) holds: dead-pid lock, 3 runs: exit 2 with the delete hint, 0 gh calls, lock kept; a leftover `lock.*` folder neither blocks nor misleads; after deleting the lock one run completes (121 creates, 121 unique), re-run 0 writes; 2 and 3 runs at once, 30 times each: exactly one past the lock, no lock left. C-r3-2 (Q25) holds: crashed first run (2 creates) then the `nothing newer` twin deleted: exit 2 before any write, all 222 files kept; after a completed apply with edited twins (incl. `nothing newer`): 0 writes, files deleted. Regressions clean: `./apply.sh --self-test` and `sh apply.sh --self-test` 47/47, leak-check clean (262 files), dry run 0 writes, counts 1/14/3/121/73/72.
