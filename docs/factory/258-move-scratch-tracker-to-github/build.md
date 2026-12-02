@@ -127,7 +127,7 @@ self-test: 25/25 PASS
 - **AC19 / R113** (`gen.mjs`): a folder whose markdown files all become issues is named by its milestone. R113 now says "Tickets: the issues in the milestone "Meeting notes settings overview"". A recheck over `migration/` and `docs/wiki/` finds 0 `.scratch/` refs to a non-`keep` row.
 - **C189** (`gen/done-D.tsv`): the evidence is now `#227 (closed #194, #197); f71f291 (closed #192); 0287cb2 (closed #196)`, the PR and commits that closed the four children #189's own comment names. `evidenceOk` ignores a trailing note in parentheses.
 
-Counts: create-open 51 (was 54), create-closed 70 (was 67), merge 48, wiki 36, drop 18, keep 12; GitHub closes: close 2, stays open 29. Real dry run (read-only `gh`): 1 label, 14 milestones, 3 `issue edit --milestone` (#250, #251, #252), 121 creates, 70 comments, 69 closes, 0 write calls, exit 0. It would delete 217 files in main, 217 in this job's worktree and 187 in `myna.trial-beta-26`.
+Counts: create-open 51 (was 54), create-closed 70 (was 67), merge 48, wiki 36, drop 18, keep 12; GitHub closes: close 2, stays open 29. Real dry run (read-only `gh`): 1 label, 14 milestones, 3 `issue edit --milestone` (#250, #251, #252), 121 creates, 73 comments, 72 closes (corrected in round 3: the 70 and 69 first written here came from a dry run before Q21 added three create-closed rows), 0 write calls, exit 0. It would delete 217 files in main, 217 in this job's worktree and 187 in `myna.trial-beta-26`.
 
 ### Oath (author witness)
 
@@ -231,4 +231,90 @@ The other 21 lines (AC30 to AC34, the other AC32 cases) pass as in round 1.
 
 </details>
 
-**apply.sh dry run** (pass, read-only `gh`, about 10 s): exit 0, `dry run done: 0 write call(s)`. Planned: label create 1, milestone create 14, issue edit 3, issue create 121, issue comment 70, issue close 69. Would delete 621 files across three checkouts.
+**apply.sh dry run** (pass, read-only `gh`, about 10 s): exit 0, `dry run done: 0 write call(s)`. Planned: label create 1, milestone create 14, issue edit 3, issue create 121, issue comment 73, issue close 72 (corrected in round 3). Would delete 621 files across three checkouts.
+
+## Round 3
+
+**Gate skipped: no code changed.** Only `apply.sh` changed this round. It fixes the two blocking charges of trial 2, C-corr2-1 and C-corr2-2 (C-corr-1 closes with C-corr2-1), and corrects Round 2's counts above.
+
+### What changed
+
+- **C-corr2-1** (`apply.sh` `lock()`): a stale lock is taken over by renaming it to `lock.stale.<pid>`, then removed.
+  - Only one run's rename succeeds. The loser gets ENOENT and retries the normal rename into place.
+  - If the renamed folder's pid isn't the dead one, a live lock replaced the stale one in between. The run puts it back and retries.
+  - The refusal now ends "If no apply is running, delete `<lock>` and re-run."
+  - The `shortcut:` comment is gone.
+  - `APPLY_TEST_LOCK_DELAY_MS` (self-test only) widens the gap between the pid check and the takeover.
+- **C-corr2-2** (`apply.sh` preflight): `comments` and the marker scan are read before the re-check. Then:
+  - A close row whose issue is CLOSED or carries its close marker is not re-checked.
+  - A merge twin whose merge-marker comment exists is not re-checked.
+  - A `nothing newer` twin is not re-checked once any create marker exists. Those rows never get a comment, so a create marker is the only proof that an earlier run passed the full check before its first write. Without this, 47 of the 48 twins could still block a Q22 re-run. This goes one step beyond the judge's wording, to meet its stated aim: Q22's "re-running clears it with no GitHub write".
+  - A parent with a `Part of` child already created gets no `issue edit --milestone`. The edit runs before the creates, so a created child proves it was done.
+  - A first apply (no markers) is checked in full as in round 2.
+- `build.md` Round 2: 73 comments and 72 closes (were 70 and 69).
+
+### Oath (author witness)
+
+1. **Architecture.**
+   - Only `apply.sh` changed. `lock()` runs first in `--apply`: it renames `lock.<pid>` into `<main>/.scratch/factory/258/lock`. When the lock is held by a dead pid, it renames that lock to `lock.stale.<pid>`, checks the pid inside, removes it and retries.
+   - Preflight order is now: auth, repo, the issue list, all comments and the markers, then the re-check (scoped to unapplied rows), then `before.json`, labels and milestones.
+   - State: GitHub markers, plus the lock folder while a run is live.
+2. **Why this approach.**
+   - `rename` of a directory is atomic on one filesystem, and the judge named it. `mkdir` with an `O_EXCL`-style pid file would still need a separate takeover step.
+   - Keying "already applied" on GitHub markers keeps one source of truth, the same one the creates use. `before.json` is local and could be missing or stale.
+3. **Assumptions.**
+   - `rename(2)` of a directory onto an existing non-empty directory fails on APFS, which the self-test shows. If it didn't, two runs could both rename into place.
+   - Any create marker means an earlier run passed the whole re-check. That is true because no write happens before the check passes. If a marker was ever made by hand, the `nothing newer` twins would go unchecked.
+   - A dead pid isn't reused by an unrelated process between the check and the takeover. If it is, the run refuses with the new "delete the lock" hint instead of taking over.
+4. **Races and failure.**
+   - Two runs, one stale lock: one wins the rename and the other finds a live lock and exits 2 (self-test, 30 rounds, half with the second takeover delayed). On round 2's code the delayed rounds let both runs past the lock 15/15 times.
+   - With three or more runs, the "put it back" rename could briefly leave no lock. Not tested.
+   - SIGKILL during the takeover leaves `lock.stale.<pid>` behind. It is harmless, ignored and never deleted by apply.
+   - A Q22 re-run after a later twin edit, a retitled closed issue or a hand-moved #250 now makes 0 writes, exits 0 and deletes (self-test).
+5. **Proof.**
+   - `./apply.sh --self-test` → `self-test: 44/44 PASS`.
+   - The same 4 new checks with round 2's lock and re-check → `40/44 FAIL`: the 4 new ones, plus round 2's concurrent-run check, which now also expects the hint.
+   - `./apply.sh` dry run → exit 0, `0 write call(s)`; 1 label, 14 milestones, 3 `issue edit`, 121 creates, 73 comments, 72 closes.
+   - `./leak-check.sh` → `leak-check: clean (260 files)`.
+6. **Blast radius.** Only `apply.sh` changed. A re-run now skips rows an earlier run handled, and its writes on a re-run can only be the not-yet-done creates, comments and closes. Nothing else reads `apply.sh`.
+7. **Not tested.**
+   - Real GitHub (forbidden before approval).
+   - Three or more simultaneous runs.
+   - A stale lock on a filesystem other than APFS.
+
+### Gate
+
+gate skipped: no code changed. Test counts before and after: not run (no app code changed). Script self-test: 41 → 44 checks, all pass.
+
+**apply.sh --self-test** (pass)
+
+<details><summary>output (the checks this round added or changed)</summary>
+
+```
+PASS C-corr-1 a concurrent run is refused with exit 2 before any gh call
+PASS C-corr-1 SIGTERM stops the run and releases the lock
+PASS C-corr-1 a crash (SIGKILL) leaves a stale lock
+PASS C-corr-1 re-run after a crash takes the stale lock, completes, no duplicate, lock released
+PASS C-corr2-1 stale lock, two runs at once, 30 times: exactly one past the lock every time, half of them with the second run's takeover delayed (30/30)
+PASS C-corr2-2 re-run after apply, #250 moved by hand: no write, no issue edit, it stays moved
+PASS C-corr2-2 re-run after apply, with twin bodies edited and a closed issue retitled: exit 0, 0 writes, files deleted
+self-test: 44/44 PASS
+```
+
+Round 2's four C-corr-2 first-run seeds (close title changed; twin title changed, body changed, gone) still pass: exit 2, no write, every file kept.
+
+Against round 2's `lock()` and re-check (red):
+
+```
+FAIL C-corr-1 a concurrent run is refused with exit 2 before any gh call
+FAIL C-corr2-1 stale lock, two runs at once, 30 times: exactly one past the lock every time, half of them with the second run's takeover delayed (15/30)
+FAIL C-corr2-2 re-run after apply, #250 moved by hand: no write, no issue edit, it stays moved
+FAIL C-corr2-2 re-run after apply, with twin bodies edited and a closed issue retitled: exit 0, 0 writes, files deleted
+self-test: 40/44 FAIL
+```
+
+</details>
+
+**leak-check.sh** (pass, under 1 s): `leak-check: clean (260 files)`.
+
+**apply.sh dry run** (pass, read-only `gh`): exit 0, `dry run done: 0 write call(s)`. Planned: label create 1, milestone create 14, issue edit 3, issue create 121, issue comment 73, issue close 72.

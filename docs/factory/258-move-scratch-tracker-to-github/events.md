@@ -42,3 +42,4 @@
 2026-12-02 22:54 trial: retrial ruled; C-corr2-1 and C-corr2-2 guilty (correctness, blocking); C-corr-2 and C-corr-3 cleared; P1 hit; build round 3 (last) started
 2026-12-02 23:04 builder: round 3 started; self-test cases for C-corr2-1 and C-corr2-2 run against round 2's apply.sh: tests red (4 failing; the delayed-takeover race let both runs past the lock in 15/15 rounds)
 2026-12-02 23:07 builder: atomic stale-lock takeover and re-check scoped to unapplied rows: tests green (self-test 44/44); dry run 0 writes; leak check clean
+2026-12-02 23:08 builder: round 3 done; gate skipped: no code changed; self-test 44/44; leak check clean; dry run 0 writes; build.md Round 3 written, Round 2 counts corrected
