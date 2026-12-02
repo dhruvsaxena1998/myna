@@ -20,3 +20,6 @@ playwright-report
 # signing keys (story 14), never commit
 .secrets/
 mise.local.toml
+
+# Factory dashboard build
+factory/dashboard/dist/

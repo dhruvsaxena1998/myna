@@ -13,7 +13,8 @@
     "tauri": "tauri",
     "test:ui": "playwright test",
     "test:extension": "node --test tests/extension/*.node-test.mjs",
-    "test:unit": "node --test tests/*.node-test.mjs"
+    "test:unit": "node --test tests/*.node-test.mjs",
+    "factory:dash": "pnpm --dir factory/dashboard start"
   },
   "license": "MIT",
   "dependencies": {
