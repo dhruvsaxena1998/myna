@@ -37,20 +37,12 @@ for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) 
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 function lock() {
   fs.mkdirSync(STATE_DIR, { recursive: true });
-  const pidIn = d => { try { return +fs.readFileSync(path.join(d, 'pid'), 'utf8'); } catch { return null; } };
-  for (let i = 0; i < 5; i++) {
-    const t = `${LOCK}.${process.pid}`; fs.mkdirSync(t, { recursive: true }); fs.writeFileSync(path.join(t, 'pid'), String(process.pid));
-    try { fs.renameSync(t, LOCK); held = true; return; } catch { fs.rmSync(t, { recursive: true, force: true }); } // rename fails while LOCK exists
-    const pid = pidIn(LOCK); if (pid === null) continue; // released meanwhile: try again
-    if (alive(pid)) { console.error(`another apply is running (pid ${pid}); stopped before any call. If no apply is running, delete ${LOCK} and re-run.`); process.exit(2); }
-    if (process.env.APPLY_TEST_LOCK_DELAY_MS) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, +process.env.APPLY_TEST_LOCK_DELAY_MS); // self-test only: widens the race window
-    // Take the stale lock over atomically: one run's rename wins, the others get ENOENT and try again.
-    const s = `${LOCK}.stale.${process.pid}`;
-    try { fs.renameSync(LOCK, s); } catch { continue; }
-    if (pidIn(s) !== pid) { try { fs.renameSync(s, LOCK); } catch {} continue; } // a live lock replaced the stale one meanwhile: put it back
-    fs.rmSync(s, { recursive: true, force: true }); console.log(`stale lock from pid ${pid} (not running) removed`);
-  }
-  console.error(`could not take ${LOCK}`); process.exit(2);
+  const t = `${LOCK}.${process.pid}`; fs.mkdirSync(t, { recursive: true }); fs.writeFileSync(path.join(t, 'pid'), String(process.pid));
+  try { fs.renameSync(t, LOCK); held = true; return; } catch { fs.rmSync(t, { recursive: true, force: true }); } // rename fails while LOCK exists
+  // Never taken over automatically (Q24): a lock left by a crash is deleted by the owner.
+  let pid = null; try { pid = +fs.readFileSync(path.join(LOCK, 'pid'), 'utf8'); } catch {}
+  const who = pid && alive(pid) ? `another apply is running (pid ${pid})` : `a lock is left by a run that is not running${pid ? ` (pid ${pid})` : ''}`;
+  console.error(`${who}; stopped before any call. If no apply is running, delete ${LOCK} and re-run.`); process.exit(2);
 }
 if (APPLY) lock(); // before the first read, so no run acts on a list another run is changing
 
@@ -109,9 +101,8 @@ const hasComment = (n, mk) => comments.some(c => c.n === n && c.b.includes(mk));
 // ---------- re-check live state against the table (P1), before any write ----------
 const twins = Object.fromEntries(fs.readFileSync(path.join(PACK, 'migration/twins.sha256'), 'utf8').split('\n').filter(Boolean).map(l => { const [h, n] = l.split('  '); return [+n.slice(1), h]; }));
 // A row an earlier run already acted on is not checked again, so a Q22 re-run is never blocked by later edits (C-corr2-2).
-// An earlier run passed this whole check before its first write; any create marker on GitHub proves one ran, which is
-// the only proof a `nothing newer` twin can have (it gets no comment).
-const ranBefore = Object.keys(num).length > 0;
+// A `nothing newer` twin gets no comment, so its only proof is a complete earlier apply: every create row has its marker.
+const ranBefore = creates.every(r => num[r.Row]); // a complete earlier apply (Q25)
 const bad = [];
 for (const r of closes) { const n = +r.Issue.slice(1), i = byNum[n]; if (i && (i.state === 'CLOSED' || hasComment(n, marker(r.Row, true)))) continue; if (!i) bad.push(`${r.Row}: #${n} is gone`); else if (i.title !== r.Title) bad.push(`${r.Row}: #${n} is now titled ${JSON.stringify(i.title)}, the table says ${JSON.stringify(r.Title)}`); }
 for (const r of files.filter(r => r.Action === 'merge')) { const n = +r.Target.slice(1), i = byNum[n]; if (/migration\//.test(r.Text) ? hasComment(n, marker(r.Row)) : ranBefore) continue; if (!i) bad.push(`${r.Row}: twin #${n} is gone`); else if (twinHash(i) !== twins[n]) bad.push(`${r.Row}: twin #${n}'s title or body changed since the table was built`); }
@@ -366,20 +357,24 @@ console.error('stub: unknown call '+a.join(' '));process.exit(9);
   o = bg(`kill -KILL $p; wait $p; echo "a=$?"`);
   ok('C-corr-1 a crash (SIGKILL) leaves a stale lock', /a=137/.test(o) && fs.existsSync(lockDir));
   r = run(pk, '--apply');
-  ok('C-corr-1 re-run after a crash takes the stale lock, completes, no duplicate, lock released', r.code === 0 && /stale lock/.test(r.out) && noDup() && !fs.existsSync(lockDir));
+  ok('C-r3-1 re-run after a crash: exit 2 with the delete hint, no gh call, lock kept (Q24: no automatic takeover)', r.code === 2 && /If no apply is running, delete .*lock and re-run/.test(r.out) && r.calls.length === 0 && fs.existsSync(lockDir));
+  fs.rmSync(lockDir, { recursive: true, force: true }); // what the owner does by hand
+  r = run(pk, '--apply');
+  ok('C-r3-1 after the lock is deleted: completes, every create made once, no duplicate, lock released', r.code === 0 && noDup() && !fs.existsSync(lockDir));
   // C-corr-5: a wiki source whose target is not on origin is left, listed, and the exit is non-zero
   reset(); pk = fresh(); r = run(pk, '--apply', '', { APPLY_REPO_DIR: main, APPLY_BRANCH: 'no-such-branch' });
   ok('C-corr-5 wiki source left: exit 1, listed in the summary', r.code === 1 && exists(main, sample.wiki) && new RegExp('wiki target not on origin yet, left in place:\\n(  .*\\n)*  main: \\.scratch/' + sample.wiki.replace(/\./g, '\\.')).test(r.out));
-  // C-corr2-1: a dead-pid lock and two runs started together, 30 times: exactly one gets past the lock each time
-  const dead = spawnSync('true').pid; let onePast = 0;
-  for (let k = 0; k < 30; k++) {
-    pk = fresh(); fs.mkdirSync(lockDir, { recursive: true }); fs.writeFileSync(path.join(lockDir, 'pid'), String(dead)); fs.writeFileSync(log, '');
-    // odd rounds: run b checks the stale pid, then waits until run a has taken the lock over, before b takes it over too
-    const [da, db] = k % 2 ? ['100', '600'] : ['', ''];
-    spawnSync('sh', ['-c', `APPLY_TEST_LOCK_DELAY_MS=${da} "$SELF" --apply >"$T/a.out" 2>&1 & a=$!; APPLY_TEST_LOCK_DELAY_MS=${db} "$SELF" --apply >"$T/b.out" 2>&1 & b=$!; sleep 2; kill -TERM $a $b 2>/dev/null; wait $a; wait $b`], { encoding: 'utf8', env: envFor(pk, '', { APPLY_PAUSE_MS: '5000' }) });
-    if (callsOf(log).filter(c => c.a[0] === 'auth').length === 1) onePast++;
-  }
-  ok(`C-corr2-1 stale lock, two runs at once, 30 times: exactly one past the lock every time, half of them with the second run's takeover delayed (${onePast}/30)`, onePast === 30 && !fs.existsSync(lockDir));
+  // C-corr2-1: two runs started together, 30 times: exactly one gets past the lock each time
+  const two = () => spawnSync('sh', ['-c', `"$SELF" --apply >"$T/a.out" 2>&1 & a=$!; "$SELF" --apply >"$T/b.out" 2>&1 & b=$!; sleep 1.5; kill -TERM $a $b 2>/dev/null; wait $a; wait $b`], { encoding: 'utf8', env: envFor(pk, '', { APPLY_PAUSE_MS: '5000' }) });
+  const past = () => callsOf(log).filter(c => c.a[0] === 'auth').length;
+  let onePast = 0;
+  for (let k = 0; k < 30; k++) { pk = fresh(); fs.writeFileSync(log, ''); two(); if (past() === 1) onePast++; }
+  ok(`C-corr2-1 two runs at once, 30 times: exactly one past the lock every time (${onePast}/30), lock released`, onePast === 30 && !fs.existsSync(lockDir));
+  // C-r3-1: a lock left by a dead pid stops both of two runs started together; neither takes it over
+  const dead = spawnSync('true').pid;
+  pk = fresh(); fs.mkdirSync(lockDir, { recursive: true }); fs.writeFileSync(path.join(lockDir, 'pid'), String(dead)); fs.writeFileSync(log, ''); two();
+  ok('C-r3-1 dead-pid lock, two runs at once: neither gets past it, both say how to clear it', past() === 0 && ['a.out', 'b.out'].every(f => /If no apply is running, delete .*lock and re-run/.test(fs.readFileSync(path.join(tmp, f), 'utf8'))) && fs.existsSync(lockDir));
+  fs.rmSync(lockDir, { recursive: true, force: true });
   // C-corr2-2: after a completed apply, later edits never block a Q22 re-run, and it makes no write
   reset(); pk = fresh(); r = run(pk, '--apply'); const firstCode = r.code;
   const textTwin = +rowsAll.find(x => x.Action === 'merge' && /migration\//.test(x.Text)).Target.slice(1);
@@ -387,10 +382,17 @@ console.error('stub: unknown call '+a.join(' '));process.exit(9);
   edit(at => { at(250).milestone = 'Somewhere else'; });
   r = run(pk, '--apply');
   ok('C-corr2-2 re-run after apply, #250 moved by hand: no write, no issue edit, it stays moved', firstCode === 0 && r.code === 0 && r.calls.every(c => !c.w) && JSON.parse(fs.readFileSync(stateFile, 'utf8')).issues.find(i => i.number === 250).milestone === 'Somewhere else');
-  edit(at => { at(twinNum).body = 'edited after apply'; at(textTwin).body = 'edited after apply'; at(closeNum).title = 'retitled after it was closed'; });
+  const nnTwin = +rowsAll.find(x => x.Action === 'merge' && x.Text === 'nothing newer').Target.slice(1);
+  edit(at => { at(nnTwin).body = 'edited after apply'; at(twinNum).body = 'edited after apply'; at(textTwin).body = 'edited after apply'; at(closeNum).title = 'retitled after it was closed'; });
   mk(main); // the scratch files come back, as when an old worktree is pruned
   r = run(pk, '--apply');
   ok('C-corr2-2 re-run after apply, with twin bodies edited and a closed issue retitled: exit 0, 0 writes, files deleted', r.code === 0 && r.calls.every(c => !c.w) && ['create', 'closed', 'merge', 'wiki', 'drop'].every(k => !exists(main, sample[k])));
+  // C-r3-2: a first run that crashed after some creates does not switch off the `nothing newer` twin check
+  reset(); pk = fresh(); r = run(pk, '--apply', 'create:3');
+  const partial = r.code === 2 && JSON.parse(fs.readFileSync(stateFile, 'utf8')).issues.filter(i => /scratch-migration/.test(i.body)).length === 2;
+  { const st2 = JSON.parse(fs.readFileSync(stateFile, 'utf8')); st2.issues = st2.issues.filter(i => i.number !== nnTwin); fs.writeFileSync(stateFile, JSON.stringify(st2)); }
+  r = run(pk, '--apply');
+  ok('C-r3-2 crashed first run (2 creates), then a nothing-newer twin deleted: re-run exits 2 before any write, every file kept', partial && r.code === 2 && r.calls.every(c => !c.w) && new RegExp(`twin #${nnTwin} is gone`).test(r.out) && allThere());
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(results.join('\n'));
   const pass = results.every(l => l.startsWith('PASS'));
