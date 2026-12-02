@@ -90,3 +90,19 @@ Leads (round 2):
 1. build.md's Round 2 summary says 70 comments and 69 closes; the real dry run shows 73 comments and 72 closes (70 create-closed + 2 close, plus the one merge comment). Wording only; the self-test counts are right.
 2. A SIGKILL leaves one `apply258-<pid>-*.md` body file in $TMPDIR (no handler can run); harmless, public text.
 3. The stale-lock takeover race and the revert of a hand-moved #250 milestone are reported as charges in the trial record.
+
+## Round 3 (retrial of `3066c7a..HEAD`; Evidence, independent stub runs in mktemp throwaways)
+
+Proved: 38 of 40 (unchanged). Waiting: AC36, AC37.
+
+| AC | Round 3 check | Result |
+|---|---|---|
+| AC16, AC17, AC22 | `leak-check.sh`: clean (261 files) | pass |
+| AC31-AC35 | `./apply.sh --self-test` and `sh apply.sh --self-test`: 44/44 PASS each; no `apply258-*` left in $TMPDIR | pass |
+| AC30 | `./apply.sh` dry run (read-only gh): exit 0, 0 write calls; 1 label, 14 milestone POSTs, 3 issue edit, 121 create, 73 comment, 72 close | pass |
+| AC40 | stale lock, 2 runs, 50 times with random delays and staggered starts: exactly one past the lock 50/50; 3 runs 50/50; first-apply guards (close title, twin title, twin body, twin gone, text twin gone) exit 2, 0 writes, files kept; re-runs after a completed apply (edited twin body, retitled closed issue, #250 moved, twins gone): 0 writes, 0 edits, files deleted | pass, with C-r3 charges in the trial record |
+| AC36, AC37 | need a real apply | waiting |
+
+Leads (round 3):
+1. The put-back in `lock()` leaves `LOCK` absent for a moment; with a widened window (stub) 4 of 5 rounds with 3 runs plus a late fourth let two runs past the lock. Not reachable in the 3-run natural runs.
+2. The `nothing newer` extension skips the twin check once any create marker exists, including after a crashed first run. Deletes happen; `before.json` still holds the twin text.

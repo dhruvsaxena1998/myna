@@ -22,7 +22,7 @@ Format, at most 3 lines each:
 
 ### P1: A one-shot script that writes to an external system acts on state captured earlier, with no lock and no re-check before it writes or deletes
 - detect: a create, close or comment loop keyed on numbers from a table or from a preflight list, with no lock file and no check of live title or body; or a local delete justified by remote content that is never re-read
-- paths: docs/factory/**/apply.sh, scripts/** | hits: 2 | last: 2026-12-02
+- paths: docs/factory/**/apply.sh, scripts/** | hits: 4 | last: 2026-12-02
 
 ### P2: Text published to GitHub carries a bare `#NNN` that means another repo's issue
 - detect: `#[0-9]+` in an issue or comment body near an upstream project's name, instead of `owner/repo#N` or a URL

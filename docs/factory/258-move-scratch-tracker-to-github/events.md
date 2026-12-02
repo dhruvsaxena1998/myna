@@ -43,3 +43,6 @@
 2026-12-02 23:04 builder: round 3 started; self-test cases for C-corr2-1 and C-corr2-2 run against round 2's apply.sh: tests red (4 failing; the delayed-takeover race let both runs past the lock in 15/15 rounds)
 2026-12-02 23:07 builder: atomic stale-lock takeover and re-check scoped to unapplied rows: tests green (self-test 44/44); dry run 0 writes; leak check clean
 2026-12-02 23:08 builder: round 3 done; gate skipped: no code changed; self-test 44/44; leak check clean; dry run 0 writes; build.md Round 3 written, Round 2 counts corrected
+2026-12-02 23:09 trial: second retrial (trial 3) started on round 3
+2026-12-02 23:20 trial: trial 3, C-corr2-1 and C-corr2-2 hold; 2 new leads (put-back race needing 4 runs; extension after a crashed first run); judge started
+2026-12-02 23:21 trial: trial 3 ruled; C-corr2-1, C-corr2-2 cleared; C-r3-1, C-r3-2 guilty (blocking), rounds exhausted: to the owner
