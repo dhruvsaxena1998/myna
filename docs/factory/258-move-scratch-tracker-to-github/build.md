@@ -318,3 +318,59 @@ self-test: 40/44 FAIL
 **leak-check.sh** (pass, under 1 s): `leak-check: clean (260 files)`.
 
 **apply.sh dry run** (pass, read-only `gh`): exit 0, `dry run done: 0 write call(s)`. Planned: label create 1, milestone create 14, issue edit 3, issue create 121, issue comment 73, issue close 72.
+
+## Round 4
+
+An extra round approved by the owner (Q26). **Gate skipped: no code changed.** Only `apply.sh` changed. It makes the two fixes ruled in trial 3, nothing else.
+
+### What changed
+
+- **C-r3-1 / Q24** (`apply.sh` `lock()`): there is no automatic takeover any more. When the lock can't be taken, apply exits 2 before any call. The message ends "If no apply is running, delete `<lock>` and re-run." This holds whether the lock's pid is alive, dead or unreadable. The round-3 takeover, its put-back and the `APPLY_TEST_LOCK_DELAY_MS` hook are removed; nothing else used the hook. Round 3's description of the takeover in this file is superseded. `AGENTS.md` already tells the owner to re-run apply, so it gets no new line, and no other doc described the takeover.
+- **C-r3-2 / Q25** (`apply.sh`): `const ranBefore = creates.every(r => num[r.Row]);`. A `nothing newer` twin's check is skipped only after a complete apply. A crashed first run is checked in full on its re-run.
+
+### Oath (author witness, short)
+
+1. **Architecture.** `lock()` renames `lock.<pid>` into place or exits 2. The re-check skips a `nothing newer` twin only when every create row has its marker on GitHub.
+2. **Why this approach.** The owner chose a manual delete (Q24) over a takeover mutex. A crash costs one `rm -r` of the lock folder, and no race is left in apply's lock code.
+3. **Assumptions.** A dead pid in the lock really is a crash. If the owner deletes the lock while an apply is running, two runs can overlap. The message says "if no apply is running" for that reason.
+4. **Races and failure.**
+   - Two runs started together: one gets past the lock, the other exits 2 (30/30).
+   - A dead-pid lock stops every run until it is deleted.
+   - A crashed first run with some creates, followed by a deleted `nothing newer` twin: the re-run exits 2 before any write.
+5. **Proof.** The commands below. The 3 new checks failed before the code change (`44/47 FAIL`).
+6. **Blast radius.** `apply.sh` only.
+7. **Not tested.** Real GitHub (forbidden before approval).
+
+### Gate
+
+gate skipped: no code changed. Test counts before and after: not run (no app code changed). Script self-test: 44 → 47 checks, all pass.
+
+**apply.sh --self-test** (pass)
+
+<details><summary>output (checks added or changed this round)</summary>
+
+```
+PASS C-r3-1 re-run after a crash: exit 2 with the delete hint, no gh call, lock kept (Q24: no automatic takeover)
+PASS C-r3-1 after the lock is deleted: completes, every create made once, no duplicate, lock released
+PASS C-corr2-1 two runs at once, 30 times: exactly one past the lock every time (30/30), lock released
+PASS C-r3-1 dead-pid lock, two runs at once: neither gets past it, both say how to clear it
+PASS C-corr2-2 re-run after apply, #250 moved by hand: no write, no issue edit, it stays moved
+PASS C-corr2-2 re-run after apply, with twin bodies edited and a closed issue retitled: exit 0, 0 writes, files deleted
+PASS C-r3-2 crashed first run (2 creates), then a nothing-newer twin deleted: re-run exits 2 before any write, every file kept
+self-test: 47/47 PASS
+```
+
+Before the code change (red):
+
+```
+FAIL C-r3-1 re-run after a crash: exit 2 with the delete hint, no gh call, lock kept (Q24: no automatic takeover)
+FAIL C-r3-1 dead-pid lock, two runs at once: neither gets past it, both say how to clear it
+FAIL C-r3-2 crashed first run (2 creates), then a nothing-newer twin deleted: re-run exits 2 before any write, every file kept
+self-test: 44/47 FAIL
+```
+
+</details>
+
+**leak-check.sh** (pass): `leak-check: clean (261 files)`.
+
+**apply.sh dry run** (pass, read-only `gh`): exit 0, `dry run done: 0 write call(s)`. Planned: label create 1, milestone create 14, issue edit 3, issue create 121, issue comment 73, issue close 72.
