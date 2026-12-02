@@ -10,3 +10,4 @@
 2026-12-02 21:20 foreman: enrich passed, issue #258 marked ready-for-agent, routing build
 2026-12-02 21:21 router: builder=opus, prosecutor=sonnet, judge=opus
 2026-12-02 21:21 foreman: build round 1 started
+2026-12-02 21:25 builder: round 1 started; leak-check.sh written, self-test pass
