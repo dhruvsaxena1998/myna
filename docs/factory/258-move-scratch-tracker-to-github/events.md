@@ -39,3 +39,4 @@
 2026-12-02 22:38 trial: correctness (retrial) filed 2 correctness charges (stale-lock race, permanent re-check) and 1 quality; experiments sent to Evidence
 2026-12-02 22:52 trial: Evidence (retrial): C-corr-1..3 hold; C-corr2-1 confirmed 1/50, C-corr2-2 confirmed; verify 38/40, 0 fail; rebuttal requested
 2026-12-02 22:53 trial: retrial rebuttals in (4 conceded, C-corr2-3 rebutted); judge started
+2026-12-02 22:54 trial: retrial ruled; C-corr2-1 and C-corr2-2 guilty (correctness, blocking); C-corr-2 and C-corr-3 cleared; P1 hit; build round 3 (last) started

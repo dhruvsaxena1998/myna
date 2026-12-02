@@ -82,3 +82,30 @@ Non-blocking note: the lock message should say how to clear the lock.
 - C-ev2-1: no rebuttal. It is the same defect as C-corr2-1 (stale-lock takeover at `apply.sh:43-46`), confirmed in 1 of 50 trials.
 - C-ev2-2: no rebuttal. The loop `if (byNum[n].milestone?.title !== m) await w([... 'issue','edit' ...])` runs on every run, so a re-run reverts a hand-moved #250, #251 or #252. That contradicts the Q22 line I added to `AGENTS.md` ("makes no GitHub write").
 - Verify lead (70/69 vs 73/72): build.md Round 2 took those counts from a dry run before the Q21 change; Q21 turned three rows into `create-closed`, adding 3 comments and 3 closes. build.md is wrong, no rebuttal.
+
+## 6. Ruling (judge agent, opus; verbatim)
+
+The judge checked the citations in the worktree: `apply.sh:38-49`, `:101-109`, `:126-128`, `gen/gen.mjs:340-346`, `migration.md:519` and its "To create" table, Q22 (`questions.md:78-79`), `AGENTS.md:24`.
+
+### C-corr2-1: the stale-lock takeover has a race, and two runs can both hold the lock (merged with C-ev2-1)
+ruling: guilty | class: correctness | blocking: yes | escalate: no
+reason: The takeover is three separate steps: `apply.sh:43` reads the pid, `:44` checks `alive(pid)`, and `:46` runs `fs.rmSync(LOCK)`. A second run's `rmSync` can delete the lock the first run has just renamed into place. Evidence's experiment reproduced it: in 1 of 50 runs with a dead-pid lock and two simultaneous `--apply` runs, both got past the lock. Each would then create all 121 issues, and apply never deletes an issue, so the duplicates would be permanent. The builder doesn't dispute it, and its own `shortcut:` comment at `:45` names the race. C-ev2-1 is the same defect at the same lines, so I merged it here. The secondary point is also confirmed (3/3 runs): when the pid has been reused by an unrelated live process, every run exits 2, and the message at `:44` doesn't say how to clear the lock.
+fix: Take the stale lock over atomically with `renameSync(LOCK, LOCK + '.stale.' + pid)`. Only one run's rename succeeds; the other gets ENOENT and retries the normal mkdir/rename. Remove the renamed folder afterwards. Add "delete <LOCK> if no apply is running" to the exit-2 message.
+
+### C-corr2-2: the live re-check runs on every run, so a Q22 re-run can be blocked or can write to GitHub (merged with C-ev2-2)
+ruling: guilty | class: correctness | blocking: yes | escalate: no
+reason: Lines `apply.sh:101-109` check twin hashes and close titles on every run, and they come before `comments` is read at `:115`. Lines `:126-128` re-apply `msEdits` whenever the live milestone differs from the target. Evidence's stub showed both: after a twin's body changed, the re-run exited 2 with 0 writes, so the cleanup re-run was blocked; after #250 was moved to another milestone, the re-run called `issue edit 250 --milestone "Meetings for your agents (MCP)"`. The owner accepted Q22 (`questions.md:79`, `AGENTS.md:24`) as "re-running clears it with no GitHub write", and both results contradict it. C-ev2-2 is the `msEdits` half of this defect, so I merged it here. This is not a spec change. The fix makes the code match Q22 as written. The weaker option in C-ev2-2, rewording the Q22 line instead, would change behaviour the owner accepted, so it is rejected.
+fix: Move the `comments` read above the re-check. Skip the hash check for a twin whose merge-marker comment already exists. Skip the title check for a close row that is already CLOSED or has its close marker. Skip the `msEdits` edit for a parent whose `Part of` children already exist (that proves a previous run).
+
+### C-corr2-3: the wiki links for stories 02, 06, 08, 09, 11, 12, 13, 15 and 17 will still say "no milestone yet" after apply
+ruling: acquitted | class: quality | blocking: no | escalate: no
+reason: The "To create" table in `migration.md` has no milestone named `NN · …`; I read its 14 milestone rows. So no story milestone exists for these stories before or after apply, and the wording at `gen/gen.mjs:346` stays true. The owner accepted this as the Q20 choice, recorded at `migration.md:519`.
+
+### Trial-1 blocking charges
+- **C-corr-1: still open (narrowed).** Evidence showed the lock works on every normal path: runs 2 s apart, runs started at the same instant, SIGTERM, and a SIGKILL followed by one re-run all ended with 0 duplicates and the lock released. The duplicate outcome this charge was about is still reachable through the stale-lock takeover race, now tracked as C-corr2-1; this charge closes when C-corr2-1 does.
+- **C-corr-2: cleared.** Five seeded experiments on the first apply (#189 retitled, #240 gone, twin #172 changed, #172 absent, parent #250 absent) each exited 2 with 0 writes, 187/187 files kept, and the row named. The re-check is now too broad and blocks re-runs: a new defect, ruled guilty as C-corr2-2.
+- **C-corr-3: cleared.** 27 distinct bare refs in `migration/R*.md`, every one resolves in this repo. The six Hex refs are full `anomalyco/hex/issues/N` URLs, each resolves, titles match.
+
+## 7. Verdict
+
+Blocking: C-corr2-1 and C-corr2-2 (guilty correctness); C-corr-1 stays open through C-corr2-1. Nothing to the owner: neither needs a spec change, neither is security or compatibility. Both go to the builder for round 3, the last; anything still open after it goes to the owner. Precedent hit: **P1** (C-corr2-1): hits 2. Remark: build.md Round 2's 70 comments and 69 closes should read 73 and 72 (Q21's three create-closed rows); non-blocking.
