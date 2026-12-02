@@ -1,6 +1,6 @@
 # Tracker: local markdown (`.scratch/`)
 
-Issues are markdown files, as in `docs/agents/issue-tracker.md`: `.scratch/<feature>/issues/<NN>-<slug>.md`, with a `Status:` line near the top holding a triage role from `docs/agents/triage-labels.md`.
+Issues are markdown files: one folder per feature, `.scratch/<feature>/issues/<NN>-<slug>.md`, numbered from `01`, with a `Status:` line near the top holding a triage role from `docs/agents/triage-labels.md`. A feature's spec is `.scratch/<feature>/spec.md`. Comments go at the bottom of the file under `## Comments`.
 
 | Operation | How |
 |---|---|

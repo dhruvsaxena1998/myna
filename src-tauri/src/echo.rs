@@ -1,5 +1,5 @@
 //! Echo: "Me" lines that are the call coming back through the Mac's speakers into the mic, told from the user's own.
-//! The audio decides first; when it can't, the words do. Spec: `.scratch/echo-bleed/spec.md`.
+//! The audio decides first; when it can't, the words do. Spec: the parent issue of the GitHub milestone "Echo bleed".
 
 use crate::runtime::RATE;
 

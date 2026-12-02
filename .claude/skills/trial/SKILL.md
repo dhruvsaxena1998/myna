@@ -13,9 +13,9 @@ Roles:
 - **Author witness:** the session that wrote the change, if it's this one. It knows the real reasoning, and it's biased.
 - **Fresh witness, prosecutors, judge:** each a new Agent-tool agent, never `fork` (a fork inherits the author's context and with it the author's story). Brief each one with only the files this skill names.
 
-**Target:** the argument (a PR number, a commit range, or a `.scratch/` ticket path). With no argument, the target is `$(git merge-base main HEAD)..HEAD` plus uncommitted changes and untracked files (`git ls-files -o --exclude-standard`). If there's a linked spec or issue in `.scratch/`, it's evidence of intent: what was promised, against what was delivered.
+**Target:** the argument (a PR number, a commit range, or an issue number). With no argument, the target is `$(git merge-base main HEAD)..HEAD` plus uncommitted changes and untracked files (`git ls-files -o --exclude-standard`). If there's a linked spec or issue (on GitHub, or a factory pack in `docs/factory/`), it's evidence of intent: what was promised, against what was delivered.
 
-**Record:** `.scratch/trials/YYYY-MM-DD-<slug>.md`. This path is gitignored, so use it for every trial, including `myna/` and `local-ai/` work, which are committed. Use the slug of the ticket if there is one, otherwise the branch, otherwise the subject of the last commit. Every step below appends its section to the record. Exhibits (screenshots) go in `.scratch/trials/YYYY-MM-DD-<slug>/exhibits/`.
+**Record:** `.scratch/trials/YYYY-MM-DD-<slug>.md`. This path is gitignored, so use it for every trial. Use the slug of the ticket if there is one, otherwise the branch, otherwise the subject of the last commit. Every step below appends its section to the record. Exhibits (screenshots) go in `.scratch/trials/YYYY-MM-DD-<slug>/exhibits/`.
 
 ## 1. Tier
 
@@ -74,7 +74,7 @@ Each charge gets one of **guilty**, **unproven** or **acquitted**, under the rul
 
 Then:
 
-- **Architecture debt** outside the change's scope goes to the issue tracker (`docs/agents/issue-tracker.md`) as a `.scratch/<feature>/issues/NN-<slug>.md` with `Status: needs-triage` (`.scratch/architecture/` for ad-hoc work). Link it from the record.
+- **Architecture debt** outside the change's scope goes to the issue tracker (`docs/agents/issue-tracker.md`) as a GitHub issue labelled `needs-triage`, in the feature's milestone (`Architecture follow-ups` for ad-hoc work). Link it from the record.
 - **Precedents:** a pattern that recurs, or is likely to, becomes a proposed precedent, which the user approves under the rules in [precedents.md](precedents.md). Increase the hit count and the last-hit date of every precedent a guilty charge applied. Then apply the file's archive and promote rules.
 
 Done when: every charge has a ruling, every piece of architecture debt is filed, and the precedents are updated or proposed.
