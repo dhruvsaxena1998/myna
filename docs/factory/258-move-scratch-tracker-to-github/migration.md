@@ -1,4 +1,4 @@
-Built: 2026-12-02 16:10 UTC
+Built: 2026-12-02 16:55 UTC
 
 # Migration table: #258
 
@@ -148,7 +148,7 @@ Counts: merge 48, create-closed 67, create-open 54, wiki 36, keep 12, drop 18; G
 | R136 | myna/handoffs/04-dictation-ticket-3.md | drop |  |  |  |  |  | handoff note (Q6, Q12); tracked, so the PR removes it with `git rm` and git history keeps it |
 | R137 | myna/handoffs/04-dictation-ticket-7-llm-cleanup.md | drop |  |  |  |  |  | handoff note (Q6, Q12); tracked, so the PR removes it with `git rm` and git history keeps it |
 | R138 | paste-last/issues/01-copy-last-dictation-from-the-menu-bar.md | create-open | Copy the last dictation from the menu bar | Paste last dictation | wayfinder:task |  | [migration/R138.md](migration/R138.md) | Status: resolved; verdict open (built in 27ebb4f, menu not checked in the running app); Status: resolved, so no triage label; left: real-app check by the owner; references rewritten: 1 |
-| R139 | paste-last/map.md | create-open | Paste last dictation and copy recent ones | Paste last dictation | wayfinder:map |  | [migration/R139.md](migration/R139.md) | left: Paste last dictation hotkey and Copy recent submenu; references rewritten: 1 |
+| R139 | paste-last/map.md | create-open | Paste last dictation and copy recent ones | Paste last dictation | wayfinder:map |  | [migration/R139.md](migration/R139.md) | left: Paste last dictation hotkey and Copy recent submenu; references rewritten: 2 |
 | R140 | paste-meeting-since/map.md | create-open | Paste what was said since my last press | 05 · Meetings | wayfinder:map |  | [migration/R140.md](migration/R140.md) | left: spec and build the paste-since-last-press hotkey; needs live meeting text; references rewritten: 1 |
 | R141 | paste-or-copy/map.md | create-open | Paste or copy: where dictated text goes | 04 · Dictation | wayfinder:map |  | [migration/R141.md](migration/R141.md) | left: decide and build a copy-only choice and clipboard restore behaviour; references rewritten: 1 |
 | R142 | pause-media/map.md | create-open | Pause media while dictating (experimental) | 04 · Dictation | wayfinder:map |  | [migration/R142.md](migration/R142.md) | left: research a playback control path, then spec and build the switch |
@@ -212,12 +212,12 @@ Counts: merge 48, create-closed 67, create-open 54, wiki 36, keep 12, drop 18; G
 | R200 | shortcuts/issues/04-meeting-key-choices-once.md | merge |  | #184 |  |  | nothing newer | matches twin body |
 | R201 | shortcuts/spec.md | merge |  | #180 |  |  | nothing newer | only a GitHub milestone header line differs |
 | R202 | shots/ | keep |  |  |  |  |  | screenshots |
-| R203 | smart-spacing/map.md | create-open | Smart spacing when pasting next to a word | 04 · Dictation | wayfinder:map |  | [migration/R203.md](migration/R203.md) | left: spec and build the leading space after a word |
+| R203 | smart-spacing/map.md | create-open | Smart spacing when pasting next to a word | 04 · Dictation | wayfinder:map |  | [migration/R203.md](migration/R203.md) | left: spec and build the leading space after a word; references rewritten: 1 |
 | R204 | speaker-editing/issues/01-rename-a-speaker.md | create-closed | 01: Rename a speaker once and the whole meeting follows | Speaker editing |  | #230; src-tauri/src/meeting.rs::rename_speaker | [migration/R204.md](migration/R204.md) | Status: done, so no triage label |
 | R205 | speaker-editing/issues/02-hear-a-speakers-clips.md | create-closed | 02: Hear a speaker's longest clips while renaming | Speaker editing |  | #230; src/lib/meetings.ts::clips | [migration/R205.md](migration/R205.md) | Status: done, so no triage label |
 | R206 | speaker-editing/issues/03-merge-split-speakers.md | create-closed | 03: Merge two speakers the diarizer split | Speaker editing |  | #230; src-tauri/src/meeting.rs::rename_speaker | [migration/R206.md](migration/R206.md) | Status: done, so no triage label |
 | R207 | speaker-editing/issues/04-remember-voices.md | create-open | 04: Remember a named voice and suggest it in later meetings | Speaker editing | needs-triage |  | [migration/R207.md](migration/R207.md) | left: per-speaker embeddings, a voice table and a suggest-confirm UI |
-| R208 | spoken-formatting/map.md | create-open | Spoken formatting and symbols | 04 · Dictation | wayfinder:map |  | [migration/R208.md](migration/R208.md) | left: decide word list and escaping, then add the rules; references rewritten: 2 |
+| R208 | spoken-formatting/map.md | create-open | Spoken formatting and symbols | 04 · Dictation | wayfinder:map |  | [migration/R208.md](migration/R208.md) | left: decide word list and escaping, then add the rules; references rewritten: 4 |
 | R209 | stats-dashboard/issues/01-trace-contents.md | merge |  | #71 |  |  | nothing newer | answer already in twin comment (twin adds #81) |
 | R210 | stats-dashboard/issues/02-rule-edits.md | merge |  | #72 |  |  | nothing newer | scratch status open is older than closed twin |
 | R211 | stats-dashboard/issues/03-numbers-and-filters.md | merge |  | #73 |  |  | nothing newer | scratch status open is older than closed twin |
@@ -229,8 +229,8 @@ Counts: merge 48, create-closed 67, create-open 54, wiki 36, keep 12, drop 18; G
 | R217 | stt-catalog/issues/01-stt-model-candidates.md | create-closed | Which public STT models Myna could offer | Speech-to-text catalog | wayfinder:research | answer in body | [migration/R217.md](migration/R217.md) | Status: resolved, so no triage label; references rewritten: 1 |
 | R218 | stt-catalog/map.md | create-closed | Curated speech-to-text models | Speech-to-text catalog | wayfinder:map | #126; #127; #128 | [migration/R218.md](migration/R218.md) | references rewritten: 5 |
 | R219 | stt-catalog/research/01-stt-model-candidates.md | wiki |  | docs/wiki/research/stt-catalog/01-stt-model-candidates.md |  |  |  | research note (Q9); references rewritten: 1 |
-| R220 | subtitle-export/map.md | create-open | Export a meeting as subtitles (SRT / VTT) | 05 · Meetings | wayfinder:map |  | [migration/R220.md](migration/R220.md) | left: spec and build SRT and VTT meeting export |
-| R221 | transcribe-again/map.md | create-open | Keep the audio and transcribe again with another model | 04 · Dictation | wayfinder:map |  | [migration/R221.md](migration/R221.md) | left: keep dictation audio and add Transcribe again to Voice typing history (meetings have it) |
+| R220 | subtitle-export/map.md | create-open | Export a meeting as subtitles (SRT / VTT) | 05 · Meetings | wayfinder:map |  | [migration/R220.md](migration/R220.md) | left: spec and build SRT and VTT meeting export; references rewritten: 1 |
+| R221 | transcribe-again/map.md | create-open | Keep the audio and transcribe again with another model | 04 · Dictation | wayfinder:map |  | [migration/R221.md](migration/R221.md) | left: keep dictation audio and add Transcribe again to Voice typing history (meetings have it); references rewritten: 1 |
 | R222 | unslop-ui/settings-v2/ | keep |  |  |  |  |  | screenshots (non-markdown files only) |
 | R223 | unslop-ui/settings-v2/about/issue.md | merge |  | #197 |  |  | nothing newer | identical to twin |
 | R224 | unslop-ui/settings-v2/ai/issue.md | merge |  | #194 |  |  | nothing newer | identical to twin |

@@ -26,10 +26,13 @@ const ALL = [];
   }
 })('');
 ALL.sort();
-const issues = JSON.parse(sh('gh', ['issue', 'list', '-R', GH, '--state', 'all', '--limit', '500', '--json', 'number,title,state,createdAt']));
+const issues = JSON.parse(sh('gh', ['issue', 'list', '-R', GH, '--state', 'all', '--limit', '500', '--json', 'number,title,state,createdAt,body']));
 const titleOf = Object.fromEntries(issues.map(i => [i.number, i.title]));
 const milestones = JSON.parse(sh('gh', ['api', `repos/${GH}/milestones?state=all&per_page=100`])).map(m => m.title);
 const labelsGH = JSON.parse(sh('gh', ['label', 'list', '-R', GH, '--limit', '500', '--json', 'name'])).map(l => l.name);
+// Every number that resolves in this repo (issues and PRs share one sequence); a bare #N must be one of them (P2).
+const known = new Set([...issues.map(i => i.number), ...JSON.parse(sh('gh', ['pr', 'list', '-R', GH, '--state', 'all', '--limit', '1000', '--json', 'number'])).map(p => p.number)]);
+const UPSTREAM = { Hex: 'https://github.com/anomalyco/hex/issues/' }; // a #N on a line naming one of these is that project's
 const merged = new Set(JSON.parse(sh('gh', ['pr', 'list', '-R', GH, '--state', 'merged', '--limit', '500', '--json', 'number'])).map(p => p.number));
 const BUILT = new Date();
 
@@ -259,8 +262,14 @@ function rewrite(text, from, mode, self) {
     }
     return m;
   });
+  // P2: on a line naming an upstream project, a #N that is not this repo's is that project's issue: write its URL
+  if (mode === 'issue') text = text.split('\n').map(l => {
+    const up = Object.keys(UPSTREAM).find(k => new RegExp(`\\b${k}\\b`).test(l));
+    return up ? l.replace(BARE, (m, n) => known.has(+n) ? m : (log.links++, UPSTREAM[up] + n)) : l;
+  }).join('\n');
   return { text, log };
 }
+const BARE = /(?<![\w\/&#-])#(\d+)\b/g; // a GitHub autolink to this repo's issue N
 
 // ---------- leak removal (classes 1-4) ----------
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
@@ -300,6 +309,13 @@ for (const r of rows) {
     const ln = logNote(log, sc.log); if (ln) r.notes = [r.notes, ln].filter(Boolean).join('; ');
   } else if (r.action === 'merge') r.text = 'nothing newer';
 }
+// P2: every bare #N in a text sent to GitHub resolves in this repo, and none sits on a line naming an upstream project
+for (const f of fs.readdirSync(MIG).filter(f => f.endsWith('.md'))) fs.readFileSync(path.join(MIG, f), 'utf8').split('\n').forEach((l, i) => {
+  for (const [, n] of l.matchAll(BARE)) if (!known.has(+n) || Object.keys(UPSTREAM).some(k => new RegExp(`\\b${k}\\b`).test(l))) problems.push(`${f}:${i + 1} bare #${n} is not this repo's issue (P2)`);
+});
+// Each merge twin's title and body as read now; apply stops if either changed before it writes (P1)
+const twinHash = i => crypto.createHash('sha256').update(`${i.title}\n${i.body}`).digest('hex');
+fs.writeFileSync(path.join(MIG, 'twins.sha256'), [...new Set(rows.filter(r => r.action === 'merge').map(r => r.twin))].sort((a, b) => a - b).map(n => `${twinHash(issues.find(i => i.number === n))}  #${n}`).join('\n') + '\n');
 
 // ---------- wiki: copy untracked research notes, fix links in every page, scrub ----------
 const WIKI = path.join(REPO, 'docs/wiki');

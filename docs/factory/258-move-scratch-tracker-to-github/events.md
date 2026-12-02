@@ -30,3 +30,5 @@
 2026-12-02 22:10 trial: judge ruled; blocking C-corr-1, C-corr-2, C-corr-3 (correctness); C-arch-1 and C-arch-3 escalated to owner (spec-change)
 2026-12-02 22:11 user: ruled on escalations Q20-Q23 (wiki status links, twin milestone edit, re-run rule documented, precedents P1 P2 approved)
 2026-12-02 22:12 foreman: spec amended (AC35, AC38-AC40, out of scope), precedents P1 P2 added; build round 2 started
+2026-12-02 22:22 builder: round 2 started; apply.sh self-test extended for C-corr-1, C-corr-2, C-corr-4, C-corr-5, C-corr-6, C-compat-3, AC39: tests red (18 failing)
+2026-12-02 22:25 builder: apply.sh lock, live re-check, milestone edits, body-file cleanup, every-checkout .impeccable, wiki-left exit: tests green (self-test 41/41)
