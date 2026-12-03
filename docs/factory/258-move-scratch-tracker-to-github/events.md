@@ -53,3 +53,10 @@
 2026-12-03 00:15 trial: short check (trial 4) on round 4 started
 2026-12-03 00:24 trial: short check passed, no blocking charges; waiting for the owner to approve the migration table (waiting: apply)
 2026-12-03 00:26 user: approved the migration table as is (Q27); prototype and screenshot keep rows to be deleted after apply (Q28)
+2026-12-03 00:26 foreman: apply.sh --apply started (log: the main checkout's .scratch/factory/258/apply.log)
+2026-12-03 02:01 foreman: apply stopped on a network timeout at the comment on #338 (exit 2, nothing deleted); re-run started
+2026-12-03 04:47 foreman: apply stopped again on a network timeout at the close of #376 (exit 2, nothing deleted); third run started
+2026-12-03 06:12 foreman: apply done after 3 runs (2 network timeouts, each stopped before deleting): 121 issues (#259-#379), 14 milestones, 3 milestone edits, 73 comments, 72 closes; 217 files deleted in main, 217 in the job worktree, 187 in myna.trial-beta-26
+2026-12-03 06:12 foreman: AC36 checked: 121/121 rows match state, marker, milestone and labels; #189 and #240 closed; #250-#252 in their milestones
+2026-12-03 06:12 foreman: Q28 done: 7 prototype and screenshot folders deleted in every checkout
+2026-12-03 06:12 foreman: architecture debt C-arch-4 filed: https://github.com/dhruvsaxena1998/myna/issues/380
