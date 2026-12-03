@@ -1,10 +1,14 @@
 ## Open
 
+## Answered
+
 ### Q12: Rows that `config.md` doesn't have
 
 Q7 settles a local row whose name matches a `config.md` row: it replaces that row. It doesn't settle two other cases in the Models and Gate tables. First, a local row whose name matches no `config.md` row (a new gate check, say): is it added, or not read? Second, should the local file be able to drop a gate check that `config.md` has, and how would it say so?
 
 The spec is written for the smaller answer: an unmatched row is not read, and no row can be dropped. Recommended instead: an unmatched Gate row is added after `config.md`'s rows, an unmatched Models row is not read, and no row can be dropped (a check can be made trivial by replacing its command).
+
+Answer: an unmatched Gate row is added after `config.md`'s rows; an unmatched Models row is not read; no row can be dropped (a check can be replaced with a different command). (user)
 
 ### Q13: A Models row changed while a job runs
 
@@ -12,13 +16,15 @@ The router writes a job's models into `state.md` twice: at intake (spec, enrich,
 
 The spec is written for the smaller answer: no. A pin applies when the router runs, and a model already in `state.md` stays. Switching would also let a later local edit undo a `--model` flag, since `state.md` doesn't record which models came from a flag.
 
+Answer: no. A pin applies when the router runs, and a model already in `state.md` stays. (user)
+
 ### Q14: Saying that a local row changed the gate
 
 The gate's output is the PR's evidence (ADR 0004), and reviewers read it as the team's gate from `config.md`. With a local Gate row, a job's gate can differ from that. Should `build.md` and the PR body say which checks ran with a local row?
 
 The spec is written without it. Recommended: yes, one line in the round's gate results in `build.md`, naming the checks only (`gate rows from config.local.md: Rust tests`), which the PR body carries with the gate results.
 
-## Answered
+Answer: yes. One line in the round's gate results in `build.md`, naming the checks only (`gate rows from config.local.md: Rust tests`), which the PR body carries with the gate results. (user)
 
 ### Q4: Order of precedence
 
