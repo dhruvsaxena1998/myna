@@ -2,3 +2,6 @@
 2026-12-03 17:55 router: spec fable, enrich fable, research sonnet
 2026-12-03 18:02 foreman: interview started
 2026-12-03 18:04 user: answered Q1-Q4, interview over
+2026-12-03 18:16 spec: pack written (15 criteria), 2 open questions (Q5, Q6)
+2026-12-03 18:09 foreman: asked Q5, Q6
+2026-12-03 18:14 user: answered Q5, Q6
