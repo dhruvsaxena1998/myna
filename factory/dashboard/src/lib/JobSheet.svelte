@@ -11,6 +11,7 @@
   let error = $state("");
   let current = $state("");
   let shownJob: Job["id"] | null = null;
+  let request = 0; // only the newest request's answer is used
   // The owner's open/folded choice per fold id; kept across live updates, cleared when another job opens.
   const opened = new Map<string, boolean>();
 
@@ -26,14 +27,15 @@
       error = "";
       current = "";
     }
+    const n = ++request;
     api.view(j.id).then(
       (r) => {
-        if (shownJob !== j.id) return;
+        if (n !== request) return;
         tabs = r.tabs;
         error = "";
         if (!r.tabs.some((t) => t.key === current)) current = r.tabs[0]?.key ?? "";
       },
-      (e) => shownJob === j.id && ((error = String(e.message ?? e)), (tabs = null)),
+      (e) => n === request && (error = String(e.message ?? e)), // a failed refresh keeps the view shown (Q15)
     );
   });
   const tab = $derived(tabs?.find((t) => t.key === current));
@@ -74,9 +76,10 @@
       </Sheet.Header>
       <div class="px-4 pb-6">
         {#if error}
-          <p class="text-sm text-destructive">Couldn't load the pack: {error}</p>
-        {:else if !tabs}
-          <p class="text-sm text-muted-foreground">Loading the pack…</p>
+          <p class="mb-2 text-sm text-destructive">Couldn't load the pack: {error}</p>
+        {/if}
+        {#if !tabs}
+          {#if !error}<p class="text-sm text-muted-foreground">Loading the pack…</p>{/if}
         {:else if !tabs.length}
           <p class="text-sm text-muted-foreground">Nothing in this pack yet.</p>
         {:else}
@@ -92,7 +95,7 @@
                       <nav class="sticky top-0 self-start text-xs">
                         {#each t.nav as n (n.id)}
                           <button
-                            class="block w-full truncate py-0.5 text-left hover:text-foreground {n.depth ? 'pl-3 text-muted-foreground' : 'font-medium'}"
+                            class="block w-full truncate py-1 text-left hover:text-foreground {n.depth ? 'pl-3 text-muted-foreground' : 'font-medium'}"
                             title={n.title}
                             onclick={() => go(n.id)}>{n.title}</button
                           >
@@ -100,10 +103,12 @@
                       </nav>
                     {/if}
                     <div class="min-w-0 space-y-3">
-                      <div class="flex justify-end gap-1">
-                        <Button variant="outline" size="xs" onclick={() => setAll(t.key, true)}>Expand all</Button>
-                        <Button variant="outline" size="xs" onclick={() => setAll(t.key, false)}>Collapse all</Button>
-                      </div>
+                      {#if t.html.includes("data-fold")}
+                        <div class="flex justify-end gap-1">
+                          <Button variant="outline" size="xs" onclick={() => setAll(t.key, true)}>Expand all</Button>
+                          <Button variant="outline" size="xs" onclick={() => setAll(t.key, false)}>Collapse all</Button>
+                        </div>
+                      {/if}
                       <!-- Rendered by markdown-it with html: false, so raw HTML in the pack is escaped. -->
                       <div class="md" use:folds={t.html}>{@html t.html}</div>
                     </div>
