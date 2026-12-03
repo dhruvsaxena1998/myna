@@ -26,6 +26,9 @@ Free text in the chat that answers a job's open questions counts as answers: you
 ## Every step
 
 - **State:** after each step, update `.scratch/factory/<id>/state.md` (stage, `waiting`, `heartbeat`, and whatever else changed).
+- **Sessions and steps** (`state.md`, read by *Usage*):
+  - At intake, at the start of every `/factory <id>` and `/factory approve <id>`, and before the first `state.md` write of a session that acts on a job through free-text answers, read `echo $CLAUDE_CODE_SESSION_ID` in a Bash call and append it to the job's `sessions` unless it's already listed.
+  - In the same `state.md` write that sets `stage` to a new value (`done` and `abandoned` included) or starts a new build round, append one entry to `steps`: `{ stage: <stage>, round: <n>, start: <date +%Y-%m-%dT%H:%M:%S> }`, with `round` on `build` and `review` entries only. A stage visited again gets a new entry. Never edit or remove an earlier entry.
 - **Events:** append the milestone to the pack's `events.md`, and tell each subagent to do the same for its own.
 - **Commit and push** the pack on the job branch after each step (`git -C <worktree> add docs/factory && git commit && git push -u origin <branch>`). The pushed branch is what keeps the pack safe across machines and sessions.
 - **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`.
@@ -69,11 +72,32 @@ After an agent returns, decide what to do from its receipt alone. Open a file it
 - **Read it:** `/factory <id>` and `/factory approve <id>` read the job's handoff, with `state.md` and the pack, before anything else they do for the job, and treat it as the record of what the user said in chat about the job. With no handoff, continue from the pack and `state.md` alone.
 - **After a compaction or `/clear`:** a `SessionStart` hook (`.claude/hooks/factory-resume.sh`) lists the active jobs, starting with the line `Factory jobs in progress. …`, each with the paths of its `state.md`, pack and handoff. If this session is the foreman of a listed job, read that job's `state.md`, pack and handoff before your next action on it. After `/clear` the session is no job's foreman until the user types `/factory <id>`.
 
+## Usage
+
+The dashboard server also receives Claude Code's OpenTelemetry records and serves each job's usage (time, tokens, cost, agents per step) at `/api/jobs/<id>/analytics`. To turn it on, add this `env` block to `.claude/settings.local.json` in the main checkout, once per machine, then restart any open Claude Code session in this repo:
+
+```json
+"env": {
+  "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+  "OTEL_LOGS_EXPORTER": "otlp",
+  "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
+  "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318",
+  "OTEL_LOG_TOOL_DETAILS": "1"
+}
+```
+
+- The endpoint says `127.0.0.1`, not `localhost`: the receiver (`otlp_port` in `config.md`) listens on IPv4 only.
+- Never commit the block: `.claude/settings.json` has no `env`.
+- The records are kept raw, as received, in `.scratch/factory/otel/<session>.jsonl` in the main checkout. They stay on this machine and are never committed or copied into worktrees. `OTEL_LOG_TOOL_DETAILS=1` is needed for agent names, and it also stores tool inputs (commands, file paths), so treat the files as private.
+- A record is received only while the dashboard runs (`pnpm factory:dash`; *Every step* starts it). Records sent while it is down are lost.
+- `agent_id` and `parent_agent_id`, which place an agent in its step, need Claude Code 2.1.310 or later.
+- A job is measured from its `state.md` `sessions` and `steps` (*Every step*). A job without them reports `measured: false`.
+
 ## 1. Intake
 
 1. Resolve the issue (tracker *Read* or *Create*). The job id is the issue id. If it's `wontfix`, stop and say so. If it has any label starting with `wayfinder:` (`wayfinder:map` or a decision ticket: `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling`, `wayfinder:task`), stop whatever its other labels or state, and tell the user it's a wayfinder map or decision ticket to resolve with `/wayfinder`. On either stop, write nothing to the tracker (no label, no comment).
 2. Create the worktree: `wt switch --create factory/<id>-<slug> --base main --no-cd -y`, then read its path from `wt list --format=json`. Never the Agent tool's `isolation: worktree`.
-3. Write `state.md` (stage `spec`) and the pack skeleton (`spec.md` frontmatter, empty `questions.md`, `events.md`). Tracker *Start*.
+3. Write `state.md` (stage `spec`, `sessions`, and the first `steps` entry, `spec`: *Every step*) and the pack skeleton (`spec.md` frontmatter, empty `questions.md`, `events.md`). Tracker *Start*.
 4. **Route:** start `factory-router` with the issue text, `config.md`, the job's `state.md` path, the pack path and the current local time (`date +%Y-%m-%dT%H:%M:%S`). It writes its picks for `spec`, `enrich` and `research` into `state.md` `models` itself. Then apply the user's `--model` flags over them.
 
 Done when: the worktree exists, `state.md` says `spec`, the issue is marked started, and the models are recorded.
@@ -145,7 +169,7 @@ On `approve`, or straight from step 6 for an auto-merge tier:
 2. `gh pr merge <pr> --squash --delete-branch`. Check it merged with `gh pr view <pr> --json state`.
 3. **Check `main`:** jobs merged one after another can break `main` together even when each passed alone. In the job's worktree (its build cache is warm): `git fetch origin && git checkout --detach origin/main`, then run the gate. If it fails, create a `needs-triage` issue (tracker *Create*) naming this PR and the PRs merged since this branch was cut, with the failing output, and write `.scratch/factory/main.md` with `broken: true`, the issue link and the time. If it passes and `main.md` says broken, set `broken: false`.
 4. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
-5. `state.md` stage `done`, `waiting: null`, and delete the handoff (*Handoff*). Tracker *Close* for the scratch tracker.
+5. `state.md` stage `done` with its `steps` entry (*Every step*), `waiting: null`, and delete the handoff (*Handoff*). Tracker *Close* for the scratch tracker.
 6. **Suggest the next job:** end your report with `/factory <next>`, where `<next>` is the lowest-numbered open issue in this job's milestone (tracker *Backlog*) labelled `ready-for-agent`, not `in-factory`, not the milestone's parent issue (its spec or map), and with every issue under its *Blocked by* closed. Name its title beside it. If the milestone has none, say so and suggest the oldest such issue from the whole backlog, or nothing if there is none.
 
 Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, and the next job is suggested.
@@ -156,4 +180,4 @@ A job whose output is data, docs or issues (for example, a migration) still runs
 
 ## Abandoning
 
-When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, delete the handoff (*Handoff*), `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.
+When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned` with its `steps` entry (*Every step*), delete the handoff (*Handoff*), `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.

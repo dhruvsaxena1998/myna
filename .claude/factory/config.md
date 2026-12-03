@@ -12,6 +12,7 @@ tracker: github   # github | scratch; instructions in .claude/skills/factory/tra
 
 ```yaml
 port: 4317
+otlp_port: 4318   # the OTLP receiver for usage records (factory SKILL.md, Usage); 127.0.0.1 only
 ```
 
 ## Models

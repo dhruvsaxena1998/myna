@@ -14,6 +14,6 @@ We chose a skill plus subagents over a Workflow script or background `claude -p`
 - **No terminal or tool dependency.** Every role is a subagent or a background process; nothing needs a particular terminal. A refused permission is reported and asked for, never worked around.
 - **Models per stage** come from `config.md`, a Haiku router may change them per job, and the user's `--model` flag beats both.
 - **Each round is limited** (3 enrich cycles, 3 build rounds); after that the job waits for the user instead of looping.
-- **The dashboard is read-only** except for starting a job from the backlog, which opens Terminal.app running `claude "/factory <issue>"`, or copies the command. Agents move cards by writing files; the board never sends commands to a running job.
+- **The dashboard is read-only** except for two things: starting a job from the backlog, which opens Terminal.app running `claude "/factory <issue>"`, or copies the command; and storing the usage records Claude Code sends its OTLP receiver under `.scratch/factory/otel/` (#405). It writes no job file. Agents move cards by writing files; the board never sends commands to a running job.
 - **Skills it needs are vendored** in `.claude/skills/` with a `SOURCE.md` each, so nothing has to be installed on the user's machine.
 - A job only runs while its foreman session is open. `/factory <id>` resumes it; the dashboard marks a job stalled after 30 minutes without a heartbeat.

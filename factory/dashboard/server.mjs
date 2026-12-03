@@ -1,5 +1,6 @@
 // Factory dashboard server: reads job files (.claude/skills/factory/format.md) and serves the board.
-// Read-only, except POST /api/start, which opens Terminal.app running `claude "/factory <issue>"`.
+// Read-only, except POST /api/start, which opens Terminal.app running `claude "/factory <issue>"`, and the OTLP
+// receiver on its own port, which stores the usage records Claude Code sends under .scratch/factory/otel/ (#405).
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,7 +28,7 @@ export function frontmatter(text) {
 export function readConfig(root) {
   const text = fs.readFileSync(path.join(root, ".claude/factory/config.md"), "utf8");
   const val = (key, dflt) => new RegExp(`^${key}:\\s*([\\w-]+)`, "m").exec(text)?.[1] ?? dflt;
-  return { port: Number(val("port", 4317)), tracker: val("tracker", "github"), stallMinutes: Number(val("stall_minutes", 30)) };
+  return { port: Number(val("port", 4317)), otlpPort: Number(val("otlp_port", 4318)), tracker: val("tracker", "github"), stallMinutes: Number(val("stall_minutes", 30)) };
 }
 
 export function column(state) {
@@ -59,7 +60,8 @@ function packDir(root, s) {
   return inTree && fs.existsSync(inTree) ? inTree : path.join(root, rel);
 }
 
-export function loadJobs(root, stallMinutes = 30, now = Date.now()) {
+/** Every job's state.md, abandoned ones too (analytics' shared_with needs them; loadJobs drops them). */
+function readStates(root) {
   const base = path.join(root, ".scratch/factory");
   if (!fs.existsSync(base)) return [];
   return fs
@@ -68,6 +70,13 @@ export function loadJobs(root, stallMinutes = 30, now = Date.now()) {
     .map((d) => {
       const s = frontmatter(read(path.join(base, d.name, "state.md")));
       s.id ??= d.name;
+      return s;
+    });
+}
+
+export function loadJobs(root, stallMinutes = 30, now = Date.now()) {
+  return readStates(root)
+    .map((s) => {
       const pack = packDir(root, s);
       const beat = s.heartbeat ? Date.parse(s.heartbeat) : NaN;
       return {
@@ -231,9 +240,171 @@ function startJob(root, id) {
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json" };
 
-export function start() {
-  const root = mainRoot();
+/** An OTLP attribute's value from `[{ key, value: { stringValue | intValue | doubleValue | boolValue } }]`. */
+export function attr(list, key) {
+  const v = Array.isArray(list) ? list.find((a) => a?.key === key)?.value : undefined;
+  return v ? (v.stringValue ?? v.intValue ?? v.doubleValue ?? v.boolValue) : undefined;
+}
+
+const arr = (x) => (Array.isArray(x) ? x : []);
+
+/** Append each log record of an OTLP/JSON body, as received, to `<dir>/<session>.jsonl` (or `_unknown.jsonl`). */
+export function storeLogs(dir, body) {
+  const out = new Map();
+  for (const rl of arr(body?.resourceLogs))
+    for (const sl of arr(rl?.scopeLogs))
+      for (const record of arr(sl?.logRecords)) {
+        const resource = rl.resource?.attributes ?? [];
+        const s = String(attr(record?.attributes, "session.id") ?? attr(resource, "session.id") ?? "");
+        const name = /^[\w-]+$/.test(s) ? s : "_unknown"; // the id becomes a file name only when it can't leave dir
+        out.set(name, (out.get(name) ?? "") + JSON.stringify({ resource, record }) + "\n");
+      }
+  if (out.size) fs.mkdirSync(dir, { recursive: true });
+  for (const [name, text] of out) fs.appendFileSync(path.join(dir, `${name}.jsonl`), text); // one write per file and batch
+}
+
+const END = new Set(["done", "abandoned"]);
+const KINDS = [["input", "input_tokens"], ["output", "output_tokens"], ["cache_read", "cache_read_tokens"], ["cache_creation", "cache_creation_tokens"]];
+
+/** A job's window in ms: first `steps` start (in) to its done/abandoned start (out), or `now` while running. */
+function jobWindow(s, now) {
+  const steps = arr(s.steps);
+  if (!steps.length) return null;
+  const end = steps.find((x) => END.has(x?.stage));
+  return { from: Date.parse(steps[0].start), to: end ? Date.parse(end.start) : now }; // start has no offset: local time
+}
+
+/** The job's records inside its window, oldest first. A line that doesn't parse (cut short by a crash) is skipped. */
+function jobRecords(root, s, win) {
+  const out = [];
+  for (const id of new Set(arr(s.sessions).map(String))) {
+    if (!/^[\w-]+$/.test(id)) continue;
+    for (const line of read(path.join(root, ".scratch/factory/otel", `${id}.jsonl`)).split("\n")) {
+      let A;
+      try {
+        A = JSON.parse(line).record.attributes;
+      } catch {
+        continue;
+      }
+      const t = Date.parse(attr(A, "event.timestamp"));
+      if (t >= win.from && t < win.to) out.push({ t, A, event: attr(A, "event.name"), agent: attr(A, "agent_id"), parent: attr(A, "parent_agent_id") });
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/** Tokens and cost of request records; null when there are none, or for a field none carries (not measured is never 0). */
+function sums(reqs) {
+  if (!reqs.length) return { tokens: null, cost_usd: null };
+  const total = (key) => (reqs.some((r) => attr(r.A, key) !== undefined) ? reqs.reduce((n, r) => n + (Number(attr(r.A, key)) || 0), 0) : null);
+  const tokens = Object.fromEntries(KINDS.map(([k, key]) => [k, total(key)]));
+  const kinds = Object.values(tokens);
+  tokens.total = kinds.every((n) => n === null) ? null : kinds.reduce((a, n) => a + n, 0); // a null kind adds 0
+  return { tokens, cost_usd: total("cost_usd") };
+}
+const models = (reqs) => [...new Set(reqs.map((r) => attr(r.A, "model")).filter(Boolean))].join(", ") || null;
+
+/** `GET /api/jobs/<id>/analytics`: a job's usage from its state.md `sessions` and `steps` and the stored records (#405). */
+export function analytics(root, id, now = Date.now()) {
+  const states = readStates(root);
+  const s = states.find((x) => String(x.id) === String(id)) ?? {};
+  const win = jobWindow(s, now);
+  const recs = win ? jobRecords(root, s, win) : [];
+  const reqs = recs.filter((r) => r.event === "api_request");
+
+  // An agent's parent is the parent_agent_id of its earliest record with one; its group is everything under its top agent.
+  const parent = new Map();
+  for (const r of recs) if (r.agent && r.parent && !parent.has(r.agent)) parent.set(r.agent, r.parent);
+  const top = (a) => {
+    for (const seen = new Set(); parent.has(a) && !seen.has(a); a = parent.get(a)) seen.add(a);
+    return a;
+  };
+  const entries = win ? arr(s.steps) : [];
+  const starts = entries.map((e) => Date.parse(e.start));
+  const groupStep = new Map(); // top agent -> index of the entry whose span holds the group's earliest record
+  for (const r of recs) if (r.agent && !groupStep.has(top(r.agent))) groupStep.set(top(r.agent), starts.findLastIndex((st) => st <= r.t));
+  const firstSeen = [...new Set(recs.map((r) => r.agent).filter(Boolean))];
+
+  const steps = entries.flatMap((e, i) => {
+    if (END.has(e?.stage)) return [];
+    const mine = reqs.filter((r) => r.agent && groupStep.get(top(r.agent)) === i);
+    const ids = firstSeen.filter((a) => mine.some((r) => r.agent === a));
+    const agent_rows = ids.map((a) => {
+      const own = mine.filter((r) => r.agent === a);
+      const done = recs.find((r) => r.agent === a && r.event === "subagent_completed" && attr(r.A, "agent_type"));
+      return { id: a, parent: parent.get(a) ?? null, name: own.map((r) => attr(r.A, "agent.name")).find(Boolean) ?? (done ? attr(done.A, "agent_type") : null), model: models(own), ...sums(own) };
+    });
+    const end = i + 1 < starts.length ? starts[i + 1] : now;
+    const { tokens, cost_usd } = sums(mine);
+    return [{ stage: e.stage, round: e.round ?? null, start: e.start, run_ms: end - starts[i], agents: ids.length || null, tokens, cost_usd, agent_rows }];
+  });
+
+  const fore = reqs.filter((r) => !r.agent);
+  const mySessions = new Set(arr(s.sessions).map(String));
+  const shared_with = win
+    ? states
+        .filter((o) => String(o.id) !== String(id) && arr(o.sessions).some((x) => mySessions.has(String(x))))
+        .filter((o) => {
+          const w = jobWindow(o, now);
+          return w && w.from < win.to && win.from < w.to;
+        })
+        .map((o) => String(o.id))
+    : [];
+  const measured = reqs.length > 0;
+  return {
+    measured,
+    wall_ms: win ? win.to - win.from : null,
+    ...sums(reqs),
+    subagents: measured ? new Set(reqs.map((r) => r.agent).filter(Boolean)).size : null,
+    foreman: fore.length ? { model: models(fore), ...sums(fore) } : null,
+    steps,
+    shared_with,
+  };
+}
+
+/**
+ * DNS rebinding makes a web page same-origin with a localhost port, past any content-type or custom-header check,
+ * so both listeners serve only requests addressed to 127.0.0.1 or localhost at their own port (AC40, precedent P3).
+ */
+const hostOk = (req, server) => [`127.0.0.1:${server.address().port}`, `localhost:${server.address().port}`].includes(req.headers.host);
+
+/** The receiver: `POST /v1/logs`, OTLP/HTTP JSON only. Never returns a stored record. */
+function receive(dir) {
+  return function (req, res) {
+    const reply = (code, body) => (res.writeHead(code, { "content-type": "application/json" }), res.end(JSON.stringify(body)));
+    if (!hostOk(req, this)) return reply(403, { error: "forbidden host" });
+    if (req.method !== "POST" || new URL(req.url, "http://localhost").pathname !== "/v1/logs") return reply(404, { error: "not found" });
+    // application/json from another origin needs a CORS preflight, which this server never answers, so web pages can't write.
+    if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) return reply(415, { error: "content-type must be application/json" });
+    let data = "";
+    req.setEncoding("utf8");
+    req.on("data", (c) => (data += c));
+    req.on("end", () => {
+      let body;
+      try {
+        body = JSON.parse(data);
+      } catch {
+        return reply(400, { error: "body is not JSON" });
+      }
+      try {
+        storeLogs(dir, body);
+      } catch (e) {
+        console.error("factory dashboard:", e); // never in the reply: e.message can hold the home path (AC41)
+        return reply(500, { error: "could not store the records" });
+      }
+      reply(200, {});
+    });
+  };
+}
+
+/**
+ * Serve the board on `port` and the OTLP receiver on `otlpPort` (both from config.md by default; 0 lets the OS pick).
+ * Resolves once both have tried to listen, with the two servers and a `close()` that stops everything.
+ */
+export async function start({ root = mainRoot(), port, otlpPort } = {}) {
   const cfg = readConfig(path.resolve(HERE, "../..")); // committed config: this checkout's copy, not main's
+  port ??= cfg.port;
+  otlpPort ??= cfg.otlpPort;
   const dist = path.join(HERE, "dist");
   const clients = new Set();
   let backlogCache = { at: 0, data: null };
@@ -259,6 +430,7 @@ export function start() {
   const json = (res, code, body) => (res.writeHead(code, { "content-type": "application/json" }), res.end(JSON.stringify(body)));
 
   const server = http.createServer(async (req, res) => {
+    if (!hostOk(req, server)) return json(res, 403, { error: "forbidden host" });
     const url = new URL(req.url, "http://localhost");
     const p = url.pathname;
     try {
@@ -272,6 +444,11 @@ export function start() {
       if (m) {
         const job = loadJobs(root, cfg.stallMinutes).find((j) => String(j.id) === m[1]);
         return job ? json(res, 200, packView(job.pack)) : json(res, 404, { error: "no such job" });
+      }
+      m = /^\/api\/jobs\/([\w-]+)\/analytics$/.exec(p);
+      if (m) {
+        const job = loadJobs(root, cfg.stallMinutes).find((j) => String(j.id) === m[1]);
+        return job ? json(res, 200, analytics(root, m[1])) : json(res, 404, { error: "no such job" });
       }
       m = /^\/api\/jobs\/([\w-]+)\/file$/.exec(p);
       if (m) {
@@ -302,12 +479,30 @@ export function start() {
       const file = (p !== "/" && safeJoin(dist, p.slice(1))) || path.join(dist, "index.html");
       const target = fs.existsSync(file) ? file : path.join(dist, "index.html");
       res.writeHead(200, { "content-type": TYPES[path.extname(target)] ?? "application/octet-stream" });
-      fs.createReadStream(target).pipe(res);
+      fs.createReadStream(target).on("error", () => res.end()).pipe(res); // no build yet: end instead of hanging
     } catch (e) {
-      json(res, 500, { error: String(e.message ?? e) });
+      console.error("factory dashboard:", e);
+      json(res, 500, { error: "internal error" }); // never e.message: it can hold the home path (P3)
     }
   });
-  server.listen(cfg.port, "127.0.0.1", () => console.log(`factory dashboard: http://localhost:${cfg.port}`));
+  const receiver = http.createServer(receive(path.join(root, ".scratch/factory/otel")));
+  const close = async () => {
+    clearTimeout(timer);
+    for (const w of watchers.values()) w.close();
+    for (const res of clients) res.end();
+    await Promise.all([server, receiver].filter((s) => s.listening).map((s) => new Promise((r) => (s.close(r), s.closeAllConnections()))));
+  };
+  await new Promise((r) => server.listen(port, "127.0.0.1", r));
+  console.log(`factory dashboard: http://localhost:${server.address().port}`);
+  await new Promise((r) => {
+    receiver.once("listening", r);
+    receiver.once("error", (e) => {
+      console.log(e.code === "EADDRINUSE" ? `factory dashboard: OTLP port ${otlpPort} is in use, usage is not being recorded` : `factory dashboard: OTLP receiver failed on port ${otlpPort} (${e.message}), usage is not being recorded`);
+      r();
+    });
+    receiver.listen(otlpPort, "127.0.0.1");
+  });
+  return { server, receiver, close };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();
