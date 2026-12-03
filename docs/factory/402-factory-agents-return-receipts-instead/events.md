@@ -9,3 +9,10 @@
 2026-12-03 17:36 router: builder opus, prosecutor sonnet, judge opus
 2026-12-03 17:36 foreman: stage build, round 1
 2026-12-03 17:38 builder: gate skipped: no code changed
+2026-12-03 17:38 foreman: stage review, trial round 1
+2026-12-03 17:38 trial: tier low (architecture, security, evidence)
+2026-12-03 18:05 trial: verify 25/25
+2026-12-03 17:39 trial: testimony in, 6 leads
+2026-12-03 17:40 trial: phase one, 6 charges (C1-C4, S1-S2)
+2026-12-03 17:41 trial: experiments run (C1 proved, C4 no break seen, S1 refused once, S2 proved by reading)
+2026-12-03 17:42 trial: C1 guilty (correctness), C3 guilty (quality), S2 guilty (security, spec-change), C2 S1 unproven, C4 acquitted
