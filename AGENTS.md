@@ -16,6 +16,11 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 Product docs, the stories, decisions in progress and research notes live in `docs/wiki/` (index: `docs/wiki/README.md`).
 
+### Writing
+
+- Write text for people with `.claude/skills/writing-for-humans/SKILL.md`. That text is `README.md`, PR bodies, release notes, wiki pages, GitHub issues, factory pack files, commit messages, ADRs and `GLOSSARY.md`.
+- Write a document that an agent reads with `.claude/skills/writing-for-agents/SKILL.md`. That document is a skill, `AGENTS.md`, `CLAUDE.md` or an agent definition.
+
 ### Worktrees
 
 - Manage worktrees only with worktrunk: `wt switch --create <branch> -y`. Its `pre-start` hook (`.config/wt.toml`) runs `scripts/worktree-setup.sh`, which trusts `mise.toml` and sets up the gitignored local files from the main checkout. Don't use plain `git worktree add`. These are the copy rules, written only here:
