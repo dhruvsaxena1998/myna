@@ -42,3 +42,19 @@ Answer: `blocked`, so `fail` keeps meaning "the gate didn't pass". (user)
 `format.md` lists `questions.md` as written by the foreman only. With enrich writing its own questions (Q3), should this job also change that row to "foreman, factory-spec, factory-enrich", or leave `format.md` to #408?
 
 Answer: change the one row here, so the contract stays true now. (user)
+
+### Q9: Spec didn't yet reflect Q7 and Q8
+Answer: Added Behaviour 6's `status: blocked` / `needs: user decision (build.md Round <n>)` for a spec-changing fix, AC23, and the `blocked` branch of AC19 (`waiting: spec-change`, the existing state for spec questions). Added Behaviour 9 and AC25 for `format.md`'s `questions.md` row, and named the change in `context.md` and *Expected risk* (still low). (enrich)
+
+### Q10: Where the builder's rebase-conflict note goes once "Reply with" is gone
+Step 6.1 sends the job back to review when resolving a conflict changed code beyond the merge, and the builder used to say so in its reply.
+
+Answer: It goes in `build.md`, and onto the receipt as `next: review again: <files>`, which is what Q5 defines `next` for (the foreman must act differently). AC24 covers it. (enrich)
+
+### Q11: AC22 conflicted with step 5, which is out of scope
+Step 5 has the foreman keep `state.md` `reviews` and `verify` up to date from `/trial`, which #409 owns.
+
+Answer: AC22 now names the five agents this job covers and leaves step 5's `/trial` bookkeeping as it is. (enrich)
+
+### Q12: The router's second run must not drop the first run's picks, and needs the pack path
+Answer: AC8 now says the router keeps `models` entries for stages it wasn't asked about; AC15 gives it the pack path so it can append to `events.md`. AC10 numbers enrich's new questions after the highest existing `Q<n>`. (enrich)
