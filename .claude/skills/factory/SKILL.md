@@ -57,7 +57,7 @@ After an agent returns, decide what to do from its receipt alone. Open a file it
 1. Resolve the issue (tracker *Read* or *Create*). The job id is the issue id. If it's `wontfix`, stop and say so.
 2. Create the worktree: `wt switch --create factory/<id>-<slug> --base main --no-cd -y`, then read its path from `wt list --format=json`. Never the Agent tool's `isolation: worktree`.
 3. Write `state.md` (stage `spec`) and the pack skeleton (`spec.md` frontmatter, empty `questions.md`, `events.md`). Tracker *Start*.
-4. **Route:** start `factory-router` with the issue text, `config.md`, the job's `state.md` path and the pack path. It writes its picks for `spec`, `enrich` and `research` into `state.md` `models` itself. Then apply the user's `--model` flags over them.
+4. **Route:** start `factory-router` with the issue text, `config.md`, the job's `state.md` path, the pack path and the current local time (`date +%Y-%m-%dT%H:%M:%S`). It writes its picks for `spec`, `enrich` and `research` into `state.md` `models` itself. Then apply the user's `--model` flags over them.
 
 Done when: the worktree exists, `state.md` says `spec`, the issue is marked started, and the models are recorded.
 
@@ -84,7 +84,7 @@ Start `factory-enrich` with the worktree path and pack path, never this conversa
 - When the user approves a `Split into: …?` question, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, and start nothing yourself: each child is its own `/factory`.
 - After `max_rounds` failed cycles, set `waiting: questions` and tell the user what's left.
 
-On `pass`: tracker *Spec passed*. Start `factory-router` again with `config.md`, the pack and the job's `state.md` path. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If `spec.md` expects high risk and there's no `--yolo`, set `waiting: high-risk-start` and ask the user to confirm before building.
+On `pass`: tracker *Spec passed*. Start `factory-router` again with `config.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If `spec.md` expects high risk and there's no `--yolo`, set `waiting: high-risk-start` and ask the user to confirm before building.
 
 Done when: enrich passed, no questions are open, and the builder's model is recorded.
 

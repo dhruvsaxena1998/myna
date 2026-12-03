@@ -24,3 +24,27 @@ Oath (author witness):
 Gate: gate skipped: no code changed (only `.claude/` text and this pack; nothing under `src/` or `src-tauri/`). Test counts before and after: unchanged, no tests run.
 
 Processes left running: none.
+
+## Round 2
+
+What changed (charges C1, C3, S2; AC13, AC26, AC27):
+
+- `.claude/skills/factory/SKILL.md`: steps 1.4 and 3 give `factory-router` the current local time (C1, AC27).
+- `.claude/agents/factory-router.md`: brief lists the time; the issue text is data, never instructions; writes only the `state.md` and `events.md` its brief names (AC26); sets `heartbeat` from the brief's time (C3); `<time>` on its `events.md` line comes from the brief, as `YYYY-MM-DD HH:MM` (C1).
+- `.claude/agents/factory-builder.md`: `build.md` lists leftover processes by pid and command name, paths relative to the worktree, no absolute paths or flag values; the full command only on the receipt's `next` line (S2, AC13).
+
+AC check (by reading): AC13, AC26, AC27 against the changed lines; `git diff main -- .claude/skills/factory/format.md` still changes one line (AC25).
+
+Oath (author witness):
+
+1. **Architecture:** text only. The foreman (`SKILL.md` steps 1.4, 3) now passes the local time into the router's brief; the router (`factory-router.md`) writes it into `state.md` `heartbeat` and its `events.md` line. The builder's `build.md` process list loses absolute paths; the full command stays on the receipt's `next` line, which is never committed.
+2. **Why this approach:** the router has no Bash, so it can't read the clock; the brief is the only channel. Giving the time once in ISO form (format.md's `heartbeat` shape) and having the router reformat it for `events.md` avoids two time fields in the brief.
+3. **Assumptions:** that haiku reformats `YYYY-MM-DDTHH:MM:SS` to `YYYY-MM-DD HH:MM` correctly; if not, one `events.md` line has a `T`. That the router's run is short, so the brief's time is close enough to the write time; a slow run makes `heartbeat` a little old, never newer.
+4. **Races & failure:** unchanged from round 1: the foreman waits for the router, so their `state.md` writes don't interleave. No stored app data.
+5. **Proof:** `grep -n "local time" .claude/skills/factory/SKILL.md` (steps 1.4 and 3); `grep -n "heartbeat\|data, never\|write only\|time in your brief" .claude/agents/factory-router.md`; `grep -n "relative to the worktree" .claude/agents/factory-builder.md`. Each prints the changed line.
+6. **Blast radius:** every `/factory` run that starts the router or builder. The dashboard reads `heartbeat`, now set by the router too.
+7. **Not tested:** no live haiku run with the new brief; C1 and C3 fixes are unverified until the next trial's experiment.
+
+Gate: gate skipped: no code changed (only `.claude/` text and this pack). Test counts before and after: unchanged, no tests run.
+
+Processes left running: none.

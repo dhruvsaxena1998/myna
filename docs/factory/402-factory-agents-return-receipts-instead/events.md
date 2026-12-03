@@ -18,3 +18,4 @@
 2026-12-03 17:42 trial: C1 guilty (correctness), C3 guilty (quality), S2 guilty (security, spec-change), C2 S1 unproven, C4 acquitted
 2026-12-03 17:45 user: ruled on S2 (build.md without local paths) and S1 (guard line); spec AC13 changed, AC26-27 added
 2026-12-03 17:45 foreman: stage build, round 2
+2026-12-03 17:46 builder: round 2, gate skipped: no code changed

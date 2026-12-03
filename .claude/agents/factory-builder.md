@@ -23,7 +23,7 @@ Write `## Round <n>` in the pack's `build.md`:
 - what changed, one line per file or group
 - the oath from `.claude/skills/trial/oath.md`, answered from what you really did: you are the author witness
 - the gate: one line per check (pass or fail, duration), the last ~20 lines of each check's output in a collapsed block, and the test counts before and after
-- every process you left running, in full (pid and command)
+- every process you left running, by pid and command name, paths relative to the worktree, no absolute paths or flag values (the full command goes only on the receipt's `next` line)
 
 Commit in small steps on the branch with clear messages, and push. Append milestones to `events.md` (`tests red (n failing)`, `tests green`, `gate pass`, `gate fail: <check>`).
 
