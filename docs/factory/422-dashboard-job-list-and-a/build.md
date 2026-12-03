@@ -77,3 +77,80 @@ dist/assets/index-4j8QyIm0.js                              241.90 kB │ gzip: 7
 ### Left running
 
 None. The throwaway fixture server on port 4399 was stopped.
+
+## Round 2
+
+Fixes trial 1's blocking charges C1 to C7, C8/C18, C11, C20 (as ruled in Q6), C22, C23, C24, and the non-blocking C12, C13, C14, C17, C19, C25. Left: C9 (#425), C10 (Q7, #423), C15 (optional, AC14 met), C16 (unproven).
+
+### What changed
+
+- `factory/dashboard/pack.test.mjs`: eight tests, one per charge: C1 (three failing rows at most; `3/5` → `2 waiting`, `5/5` → `Every criterion proved`, `6/5` is not; `3/5x` → `—` / `No matrix yet`), C2 (`## Behavior` starts open), C3 (an `Answer:` mid-paragraph is not the answer), C4 (non-round build sections keep file order), C5 (1150 words → `5 min` on Full record), C6 (`### C1: withdrawn` parsed), C7 (`[after apply]` chip), C8/C18 (`issue: [unclosed` renders without the link).
+- `factory/dashboard/server.test.mjs`: C22 (`loadJobs` drops an unknown stage with null `waiting`, keeps a waiting one); C23 and C24 over HTTP (`/api/jobs` `lastEvent` is the newest event; `/view` for a job with `verify: 3/5` gives Evidence `3/5`).
+- `factory/dashboard/pack.mjs`: C8/C18: the `issue` read is in a `try`, so frontmatter YAML that doesn't parse drops only the issue link.
+- `factory/dashboard/src/lib/list.ts`, `list.test.mjs`, `JobSheet.svelte`: C6: the charge row's ruling chip colour moves to `rulingChip` (withdrawn, acquitted, dismissed green) and is tested.
+- `factory/dashboard/src/lib/Backlog.svelte`: C20 (a): the Backlog closes right after `dragstart` (`setTimeout`, since closing inside `dragstart` removes the source and cancels the drag), so the drop reaches *In progress*.
+- `factory/dashboard/src/lib/Overview.svelte`: C20 (b): a refused clipboard write is caught; the Copy button reads `Couldn't copy` for 4s (`Copied` for 1.5s), no unhandled rejection. It shows the failure on the button the owner pressed, not in *Start*'s toast, which lives in `App.svelte`.
+- `factory/dashboard/src/lib/JobRow.svelte`: C11: `focus-visible:outline-none` replaced by an inset 2px `outline-ring` outline; Space opens the sheet too (default prevented). C14: `title=` on the title and the second line. C12: the age cell at full `text-muted-foreground`. C25: below a 640px list width the row drops the verify and age columns.
+- `factory/dashboard/src/App.svelte`: C25: the header's controls wrap; the section card is a `@container` for the row rule.
+- `factory/dashboard/src/lib/JobSheet.svelte`: C17: tab divider `aria-hidden` instead of `role="separator"`. C19: a tab the owner picks (trigger, Overview card, What-changes jump) resets the scroller to the top; a live update doesn't change `current`, so it keeps the scroll (AC26); the jump then scrolls to its anchor.
+- `factory/dashboard/src/app.css`: C12: `.md .hint`, `.md .empty-sec span` at full muted. C13: `.chip-red` text `red-700`, `.chip-amber` `amber-800` in light. C17: the 881px container rule moved after the base `.ov` rules, so it needs no `!important`.
+- No `README.md`, `GLOSSARY.md` or ADR change: no new feature, term or decision beyond Q6, which is in `spec.md` and `questions.md`.
+
+### Oath
+
+1. **Architecture:** Unchanged from round 1. `packView` (`pack.mjs`) now catches a frontmatter parse error around the `issue` read only. `rulingChip` joins `list.ts`, called by `JobSheet.svelte`. Backlog → `dragstart` sets `text/factory-issue` and schedules `open = false`; `App.svelte`'s *In progress* `ondrop` → `start(id)` → `POST /api/start?issue=<id>` as before. `JobSheet.svelte` gains `show(tab)` (sets `current`, `scrollTop = 0`) and an `onValueChange` reset on Tabs.Root. No new stored state.
+2. **Why this approach:** Backlog: closing in a `setTimeout` from `dragstart` rather than making the dialog non-modal (that would change the shared shadcn Dialog) or hiding it with `pointer-events-none` (more code). Closing synchronously inside `dragstart` was not tried; deferring is the documented safe way, and the run below shows the drop lands. Copy failure on the button, not a toast: Overview has no access to `App.svelte`'s toast and the button is where the owner looks. Narrow list: a container query on the card, not a window media query, so the rule follows the list's width.
+3. **Assumptions:** WebKit and Chromium keep a drag alive when its source node is removed after `dragstart` returned (seen in WebKit; Chromium not run). `onValueChange` fires only on a user tab change (bits-ui), not when `current` is set by code; if it also fired on a live update's fallback to Overview (a vanished tab), that reset is harmless. The contrast fixes were not re-measured with a tool; `red-700`, `amber-800` and full `muted-foreground` are the shades the trial named or darker.
+4. **Races & failure:** A drag cancelled with Escape closes the Backlog all the same (the close is scheduled at `dragstart`); the owner reopens it. Two quick Copy clicks: each schedules its own reset; the label settles to `Copy`. A spec with bad YAML: the view renders, only the issue link is gone. No Myna data is touched.
+5. **Proof:** `pnpm --dir factory/dashboard test` → `tests 69, pass 69, fail 0`. Each new test was red against the trial's one-line mutation (`slice(0, 4)`, `n >= m`, dropped `$`, `Behaviour` only, `includes("Answer:")`, reversed non-round sections, `/200`, no `withdrawn`, no `after apply`, `.filter(stage !== "abandoned")`, `events[0]`, `packView(job.pack)`) and green without it; the C8/C18 test and `list.test.mjs` (no `rulingChip`) were red before the fix. `pnpm --dir factory/dashboard check` → `0 ERRORS 0 WARNINGS`; `build` → `✓ built`. By hand, a throwaway root under `/tmp` with two `state.md` files (one this pack, one with no pack) served on port 4399, driven by Playwright WebKit with `/api/backlog` and `/api/start` stubbed: a mouse drag from the Backlog fired `dragstart`, `dragover`, `drop` on *In progress* with `999`, sent `POST /api/start?issue=999`, Backlog gone; a focused row has a 2px solid outline; Space opened the sheet; with `writeText` rejecting, Copy read `Couldn't copy` and the page logged no error; Spec scrolled to 1500 then Build → `scrollTop` 0; no `role=separator` in the tablist; at 600px `scrollWidth` 600 and the theme toggle on screen.
+6. **Blast radius:** `pack.mjs`'s `packView` (only `server.mjs` `/view` calls it); `Backlog.svelte`'s drag; `JobSheet.svelte` tab switches; list row grid and focus style; global `.chip-red`/`.chip-amber` text in light (every chip of those colours in the dashboard gets darker). Nothing outside `factory/dashboard/`.
+7. **Not tested:** Drag in Chromium or Safari proper (WebKit via Playwright only); the narrow layout in compact and relaxed densities (comfortable only); dark-mode contrast after the change; the drag from a real GitHub backlog (stubbed). No automated UI test exists for the dashboard; the checks above were a throwaway script, not committed.
+
+### Gate
+
+As round 1: the dashboard's three commands (Q1); the app checks are skipped, no app code changed.
+
+| Check | Result | Duration |
+|---|---|---|
+| `pnpm --dir factory/dashboard test` | pass | 1s |
+| `pnpm --dir factory/dashboard check` | pass | 1s |
+| `pnpm --dir factory/dashboard build` | pass | 2s |
+
+Tests: 58 before, 69 after (8 in `pack.test.mjs`, 2 in `server.test.mjs`, 1 in `list.test.mjs`).
+
+<details><summary>test</summary>
+
+```
+✔ AC1 (C22): loadJobs drops an unknown stage with null waiting, keeps a waiting one
+✔ AC9, AC31 (C23, C24): lastEvent is the newest event; /view uses the job's state
+ℹ tests 69
+ℹ suites 0
+ℹ pass 69
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+```
+</details>
+
+<details><summary>check</summary>
+
+```
+$ svelte-check --tsconfig ./tsconfig.json
+COMPLETED 657 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+</details>
+
+<details><summary>build</summary>
+
+```
+dist/assets/index-D3KALTSH.css                              73.90 kB │ gzip: 12.77 kB
+dist/assets/index-1Nq7f7LW.js                              242.34 kB │ gzip: 79.85 kB
+
+✓ built in 808ms
+```
+</details>
+
+### Left running
+
+None. The throwaway server on port 4399 was stopped.

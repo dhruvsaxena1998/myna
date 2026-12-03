@@ -24,3 +24,4 @@
 2026-12-03 21:58 foreman: build round 2 started (opus)
 2026-12-03 22:01 builder: tests red (2 failing: rulingChip missing, bad spec frontmatter 500)
 2026-12-03 22:01 builder: tests green (69)
+2026-12-03 22:09 builder: gate pass (dashboard test, check, build), tests 58 -> 69
