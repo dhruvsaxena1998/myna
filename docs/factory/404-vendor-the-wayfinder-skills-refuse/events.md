@@ -17,3 +17,4 @@
 2026-12-03 19:09 trial: testimony in, 7 leads
 2026-12-03 19:10 trial: round 1 verdict, no charges, tier low
 2026-12-03 19:10 foreman: stage pr (main unchanged, no rebase needed)
+2026-12-03 19:10 foreman: PR #419 opened, tier low, auto-merge
