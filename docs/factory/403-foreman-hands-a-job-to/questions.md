@@ -44,3 +44,48 @@ Answer: Record the answer and continue in this session. `/clear` is not a depend
 Recommendation (spec): (a). It removes the cause and adds no new rule for the foreman to follow. The spec's AC15 (only two skill files change) would then also allow those two files.
 
 Answer: (a). Exclude `factory/*/handoff.md` from both copies, in `scripts/worktree-setup.sh` and `.config/wt.toml`. AC15 allows those two files. (user)
+
+### Q8: Who deletes the handoff when the user skips `/clear`?
+
+The spec had only the receiving session delete it, and an explicit "continue" delete it at once.
+
+Answer: One rule, from Q5: the foreman deletes the handoff right after the first write to the job's `state.md` that follows the handoff being written, whether the session is a fresh one or the one that wrote it. Continuing in the same session needs no separate decline step. Behaviour 4, 6 and 8, and AC6, AC7, AC8, AC11 and AC14 now say so. (enrich)
+
+### Q9: How are the Q6 excludes specified and checked?
+
+Answer: Behaviour 13 and two new criteria: AC16 (`scripts/worktree-setup.sh` copies `state.md` and not `handoff.md`) and AC17 (the `pre-remove` command in `.config/wt.toml` does the same on the way back, keeping `--update` and `--exclude node_modules`). AC15 allows those two files. (enrich)
+
+### Q10: Do the two worktree files change the expected risk?
+
+Answer: No, still low. `.claude/skills/trial/risk.md` names `scripts/release.sh` under *Permissions & signing*, not these files, and what they copy is factory state under `.scratch/`, not user data. *Expected risk* now says so. (enrich)
+
+### Q7: Does the foreman still stop at a bare stage change?
+
+Q3 gave the job a `waiting: handoff` value "so the job sits in Needs you until the fresh session picks it up", and the spec's Behaviour 3 has the foreman stop at a stage change when the trigger holds. Q5 then said the handoff is an offer and "the foreman never stops work only to wait for `/clear`". A stop at a stage change with no other wait is exactly that. In a session that ran the interview, the trigger holds at every later stage change, so Behaviour 3 would stop the job at each one. Options:
+
+- (a) No handoff at a bare stage change. The foreman writes and offers one only when the job stops on a real wait (`questions`, `verify`, `spec-change`, `approve`, …). `waiting: handoff` is not added, so Q3 is withdrawn. Behaviour 3 and 9, AC5, AC12 and AC13 go.
+- (b) Write the handoff at a stage change, say so in one line, and keep working. `waiting` stays `null` and `waiting: handoff` is not added. The handoff is deleted by this session's next `state.md` write, a few minutes into the next stage, so the offer is short-lived.
+- (c) Keep the stop as Q3 and Behaviour 3 have it: `waiting: handoff`, and the user types "continue" to skip. This is the one stop made only for the handoff, and it recurs at every stage change once the trigger holds.
+
+Recommendation (enrich): (a). It follows Q5 to the letter, a job still gets a handoff at every point where the user is away and may come back in a new session, and it adds no `waiting` value. (b) writes a file that is gone almost at once. (c) is what Q5 reads as ruling out.
+
+Answer: None of (a)-(c). The user's model: a handoff never makes anything wait. The foreman cannot run `/clear`, and a handoff that competes with Claude Code's auto-compact gives two ways of shrinking the context. Chosen design, "compact-safe" (user, after the foreman laid out three approaches):
+
+- Nothing waits on a handoff: no `waiting: handoff`, no stop, no request to run `/clear`. Auto-compact stays the only way the context shrinks.
+- At every stage boundary, and before stopping on any `waiting:` value, the foreman writes or refreshes `.scratch/factory/<id>/handoff.md` with only what the pack and `state.md` don't hold: decisions and preferences from chat, work half done. Local, never committed.
+- A Claude Code `SessionStart` hook that fires after a compaction and after `/clear` tells the session to re-read the job's `state.md`, pack and `handoff.md` before acting. `/factory <id>` in a fresh session reads them too.
+- Rejected: auto-restarting the foreman in a new Rex pane (more machinery, deferred in #400), and dropping the handoff.
+
+This supersedes Q1 (no trigger needed: the handoff is refreshed at every boundary), Q3 (withdrawn), Q4 and Q5 (nothing to decline), and the issue's criteria about asking for `/clear` and deleting the handoff after the first `state.md` change. Q2 and Q6 stand. (user)
+
+### Q11: When is the handoff deleted?
+
+Q7 supersedes the delete after the first `state.md` change and names no other time.
+
+Answer: When the job ends: in the step that sets `stage: done` or `stage: abandoned`. Until then it is only replaced at each boundary, so it is on disk whenever a compaction, a `/clear` or a new session needs it. A handoff left behind by a crash is harmless: the hook lists only active jobs. Spec Behaviour 4, AC4. (spec, asked by the foreman to decide; the user has not ruled on it)
+
+### Q12: How does the hook find the right job when several are active?
+
+A `SessionStart` hook is told the session id and how the session started, not which factory job the session was running.
+
+Answer: It doesn't pick. It lists every active job (stage `spec`, `enrich`, `build`, `review` or `pr`), one line each with the paths to its `state.md`, pack and handoff, and tells the session to read the files of the job it is foreman of. After a compaction the summary says which job that is; after `/clear` the session is no job's foreman until `/factory <id>`, which reads the files itself. Recording a session id per job was rejected: it is the `sessions` field that #400 gives to another ticket. Spec Behaviour 7 and 8, AC11-AC13. (spec, asked by the foreman to decide; the user has not ruled on it)

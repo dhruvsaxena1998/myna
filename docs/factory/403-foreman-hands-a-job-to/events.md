@@ -5,3 +5,7 @@
 2026-12-03 18:16 spec: pack written (15 criteria), 2 open questions (Q5, Q6)
 2026-12-03 18:09 foreman: asked Q5, Q6
 2026-12-03 18:14 user: answered Q5, Q6
+2026-12-03 18:21 enrich: fail (1 question)
+2026-12-03 18:19 foreman: asked Q7
+2026-12-03 18:31 user: answered Q7 (compact-safe handoff; supersedes Q1, Q3-Q5)
+2026-12-03 18:40 spec: pack rewritten for Q7, compact-safe handoff (19 criteria); answered Q11, Q12
