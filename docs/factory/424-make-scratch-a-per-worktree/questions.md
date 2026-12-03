@@ -65,3 +65,35 @@ Answer (user): the first reading. The job stops for approval of `migration.md` b
 Dry run by default, never overwrite, delete only on a matching SHA-256, refuse while the dashboard runs, one run at a time (lock), safe to re-run, `--self-test`.
 
 Answer (user): keep all of them.
+
+### Q13: Do steps 17 and 21 still treat Q10 and Q11 as open?
+
+Answer: no. Step 17 now has the two stops of Q11 (the `migration.md` approval before the PR opens, the no-job-mid-write confirmation after the merge) and AC36 checks their order in `events.md`. Step 21 changes the *Archive* line to count committed pack trials (Q10), AC40 checks it, and AC17 no longer allows `.scratch` in `precedents.md`. `context.md` says the same. (enrich)
+
+### Q14: What does worktree setup do with `[env]` when cmake isn't installed in mise?
+
+Today the script writes `mise.local.toml` only with a cmake pin, and pins only when the file is missing. With step 9 the file can exist without a pin, and a later run would say "already pinned".
+
+Answer: the `[env]` section is still copied, and the script pins cmake whenever the file has no `cmake` line (step 9, AC39). From the script's own "safe to re-run" rule. (enrich)
+
+### Q15: What does `apply.sh` do with `.DS_Store` and `node_modules/`?
+
+Step 12 leaves both out of `migration.md`, but step 16 made any file with no row an error, and `.scratch/myna/` holds a `.DS_Store`, so every run would have exited non-zero.
+
+Answer: a `.DS_Store` goes with a folder that holds nothing else; `node_modules/` is never touched; neither is named or changes the exit code (step 16, AC43, AC37). (enrich)
+
+### Q16: What happens when `apply.sh --apply` is killed partway?
+
+Answer: from Q12 ("safe to re-run") and job #258's Q24: a lock left by a killed run is not taken over, the user deletes it; the next run finishes the rest and loses no file; a `.jsonl` merge is not applied twice (step 16, AC41, AC42). (enrich)
+
+### Q17: In what order do the merge steps, the worktree removal and the move happen?
+
+Answer: `SKILL.md` steps 7.1 to 7.4 run as written before the second stop, so this job's worktree is removed before `apply.sh` runs and an old `pre-remove` copy-back can't put files back under `.scratch/factory/` after the move. A failed pull or a non-zero `apply.sh` leaves the job at `waiting: apply`. The handoff is deleted at its new path. AC37 reads stages before this job's `done` is written. (step 18; enrich)
+
+### Q18: Is AC5's climbing path the right one?
+
+Answer: no. The server serves `factory/dashboard/dist/`, so the path to the state folder is `/../../state/otel/…`, not `/../state/otel/…`. AC5 changed. (enrich)
+
+### Q19: Should the job be split?
+
+Answer: no. The four groups (state folder, worktree rules, migration table, `apply.sh`) depend on each other: `apply.sh` moves the state the first group reads and deletes by the third group's table, and the worktree rules and the usage setup rewrite the same `AGENTS.md` paragraph and the same script. Risk stays low, as job #258's did for the same kind of script. (enrich)

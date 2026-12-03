@@ -1,7 +1,7 @@
 # Context
 
 - [Issue #424](https://github.com/dhruvsaxena1998/myna/issues/424): the job. Its six goals and the note on the usage setup are the scope.
-- [`questions.md`](questions.md): the authority. Q1 to Q8 are the user's answers; Q9 is the foreman's list of what follows from them in the code. Q10 and Q11 are open.
+- [`questions.md`](questions.md): the authority. Q1 to Q8 are the user's answers; Q9 is the foreman's list of what follows from them in the code. Q10 to Q12 are the user's answers given after the spec was written. Q13 onwards are enrich's fixes.
 - [ADR 0004: Software factory](../../adr/0004-software-factory.md): says the tracker can be `.scratch/`, runtime state is in `.scratch/factory/<id>/state.md`, and usage records are under `.scratch/factory/otel/`. All three sentences change (step 21, AC22). Its rule that the pack is committed and state is local stays.
 - [`AGENTS.md`](../../../AGENTS.md):
   - *Worktrees*: today's copy list, the `pre-remove` copy-back sentence and the #258 `apply.sh` note. Becomes the single place for the copy rules (step 10, AC18).
@@ -26,7 +26,7 @@
 - [`scripts/worktree-setup.sh`](../../../scripts/worktree-setup.sh): copies ignored files under `.env.local`, `.impeccable` and `.scratch` with a `case` exclude; writes `mise.local.toml` with the cmake pin only when the file is missing, so the `[env]` copy has to work when the file already exists (AC14). It has no test today.
 - [`.config/wt.toml`](../../../.config/wt.toml): `pre-start` runs the setup script; `pre-remove` is the `rsync` copy-back that goes (AC15).
 - [`.gitignore`](../../../.gitignore): ignores `.scratch/`, `mise.local.toml` and `factory/dashboard/dist/`. `.impeccable/` is ignored only through the main checkout's `.git/info/exclude`, which linked worktrees share.
-- [`.claude/skills/trial/SKILL.md`](../../../.claude/skills/trial/SKILL.md) (line 18, the record path) and [`precedents.md`](../../../.claude/skills/trial/precedents.md): the *Archive* rule counts trials from `.scratch/trials/` (Q10). **P1** is a standing charge on `docs/factory/**/apply.sh`: a lock, and a re-check before each write or delete.
+- [`.claude/skills/trial/SKILL.md`](../../../.claude/skills/trial/SKILL.md) (line 18, the record path) and [`precedents.md`](../../../.claude/skills/trial/precedents.md): the *Archive* rule counts trials from `.scratch/trials/`, and changes to count committed pack trials (Q10, AC40). **P1** is a standing charge on `docs/factory/**/apply.sh`: a lock, and a re-check before each write or delete.
 - [`.claude/skills/release/SKILL.md`](../../../.claude/skills/release/SKILL.md): line 14's comment says `.scratch` edits are copied back.
 - [`.claude/skills/trial/risk.md`](../../../.claude/skills/trial/risk.md): no *High* or *Medium* row matches; tier low.
 - [Job #258's pack](../258-move-scratch-tracker-to-github/): the precedent for this kind of job. Its `spec.md` (*`apply.sh`*, *Public text and the leak check*) shows the dry run, `--apply`, `--self-test`, the lock and the hash file; `apply.sh` is a pattern to follow, and `leak-check.sh [path ...]` is run as it is (AC27). It was meant to remove `.scratch/local-ai/` and `.scratch/myna/`; worktree removals copied them back, so most of their files should already have twins in `docs/wiki/local-ai/` and `docs/wiki/product/`.
