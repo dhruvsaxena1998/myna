@@ -18,3 +18,6 @@
 2026-12-03 19:38 trial: round 1 opened, tier low (architecture, security, evidence)
 2026-12-03 19:40 trial: fresh witness in
 2026-12-03 19:41 trial: verify 39/39, C1 filed (evidence), 9 leads
+2026-12-03 19:42 trial: architecture filed C2-C4 (quality)
+2026-12-03 19:42 trial: security filed C10 (security), C11 (quality); evidence phase two started
+2026-12-03 19:44 trial: evidence phase two proved C2, C3, C10, C11; no rebuttals
