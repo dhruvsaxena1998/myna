@@ -1,7 +1,7 @@
 ---
 name: factory
 description: Software factory. Takes a feature request or issue through spec (interviewing the user), enrich-spec, build, /trial review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
-argument-hint: "<request | issue> [--model stage=model] [--yolo] | <id> | approve <id> | status"
+argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status"
 ---
 
 # Factory
@@ -19,7 +19,7 @@ Read first, every time: [format.md](format.md) (job files, which the dashboard r
 | `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
 | `/factory status` | One line per job from `.scratch/factory/*/state.md`: id, title, stage, waiting, risk, round. |
 
-Flags: `--model <stage>=<model>` (repeatable) beats the router. `--yolo` skips the interview and the high-risk stop before build.
+Flags: `--model <stage>=<model>` (repeatable) beats the router.
 
 Free text in the chat that answers a job's open questions counts as answers: you don't need a command.
 
@@ -71,7 +71,7 @@ After an agent returns, decide what to do from its receipt alone. Open a file it
 
 ## 1. Intake
 
-1. Resolve the issue (tracker *Read* or *Create*). The job id is the issue id. If it's `wontfix`, stop and say so.
+1. Resolve the issue (tracker *Read* or *Create*). The job id is the issue id. If it's `wontfix`, stop and say so. If it has any label starting with `wayfinder:` (`wayfinder:map` or a decision ticket: `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling`, `wayfinder:task`), stop whatever its other labels or state, and tell the user it's a wayfinder map or decision ticket to resolve with `/wayfinder`. On either stop, write nothing to the tracker (no label, no comment).
 2. Create the worktree: `wt switch --create factory/<id>-<slug> --base main --no-cd -y`, then read its path from `wt list --format=json`. Never the Agent tool's `isolation: worktree`.
 3. Write `state.md` (stage `spec`) and the pack skeleton (`spec.md` frontmatter, empty `questions.md`, `events.md`). Tracker *Start*.
 4. **Route:** start `factory-router` with the issue text, `config.md`, the job's `state.md` path, the pack path and the current local time (`date +%Y-%m-%dT%H:%M:%S`). It writes its picks for `spec`, `enrich` and `research` into `state.md` `models` itself. Then apply the user's `--model` flags over them.
@@ -87,8 +87,6 @@ Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touch
 - When a question needs facts from outside the repo, start a background research subagent (`general-purpose`, research model) with the [research](../research/SKILL.md) skill, writing to `research/<topic>.md`. Its brief asks it to return a receipt (*Receipts*). Don't wait for it unless the next question depends on it.
 - When a question is about how something should look or feel, build a throwaway prototype in the worktree with the [prototype](../prototype/SKILL.md) skill, show it, and keep only the screenshots (`exhibits/`) and `prototype.md`. Delete the prototype code before step 4.
 
-With `--yolo`, skip the interview: the spec agent works from the issue alone.
-
 Then start `factory-spec` with the worktree path, the pack path and the issue. It writes `spec.md` and `context.md`.
 
 Done when: the interview is over, `spec.md` and `context.md` exist, and every open question is under `## Open`.
@@ -101,7 +99,7 @@ Start `factory-enrich` with the worktree path and pack path, never this conversa
 - When the user approves a `Split into: …?` question, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, delete its handoff (*Handoff*), and start nothing yourself: each child is its own `/factory`.
 - After `max_rounds` failed cycles, set `waiting: questions` and tell the user what's left.
 
-On `pass`: tracker *Spec passed*. Start `factory-router` again with `config.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If `spec.md` expects high risk and there's no `--yolo`, set `waiting: high-risk-start` and ask the user to confirm before building.
+On `pass`: tracker *Spec passed*. Start `factory-router` again with `config.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If `spec.md` expects high risk, set `waiting: high-risk-start` and ask the user to confirm before building.
 
 Done when: enrich passed, no questions are open, and the builder's model is recorded.
 
