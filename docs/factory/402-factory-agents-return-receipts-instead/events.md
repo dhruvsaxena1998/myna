@@ -2,3 +2,4 @@
 2026-12-03 14:30 router: spec opus, enrich opus, research sonnet
 2026-12-03 14:30 foreman: interview started
 2026-12-03 14:33 user: answered Q1-Q6, interview over
+2026-12-03 14:34 spec: pack written (22 criteria)

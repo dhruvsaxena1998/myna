@@ -1,5 +1,15 @@
 ## Open
 
+### Q7: Builder status when a charge's fix would change the spec
+`factory-builder.md` tells the builder to stop and say so when fixing a charge would change the spec. Under receipts that is `needs: user decision (build.md Round <n>)`, but which `status`: `blocked` (it can't go on without the user, like a refused permission) or `fail`?
+
+Recommendation: `blocked`, so `fail` keeps meaning "the gate didn't pass".
+
+### Q8: Update format.md's questions.md writer
+`format.md` lists `questions.md` as written by the foreman only. With enrich writing its own questions (Q3), should this job also change that row to "foreman, factory-spec, factory-enrich", or leave `format.md` to #408?
+
+Recommendation: change the one row here, so the contract stays true now.
+
 ## Answered
 
 ### Q1: Which agents return receipts
