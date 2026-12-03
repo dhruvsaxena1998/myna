@@ -34,7 +34,7 @@
   <Dialog.Content class="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
     <Dialog.Header>
       <Dialog.Title>Backlog</Dialog.Title>
-      <Dialog.Description>Start opens Terminal with <code>claude "/factory &lt;issue&gt;"</code>. You can also drag an issue onto the Spec column.</Dialog.Description>
+      <Dialog.Description>Start opens Terminal with <code>claude "/factory &lt;issue&gt;"</code>. You can also drag an issue onto the In progress section.</Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-wrap items-center gap-2">
       <Input placeholder="Search issues" bind:value={query} class="max-w-xs" />
