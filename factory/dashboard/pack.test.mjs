@@ -438,3 +438,59 @@ test("AC54: the six packs render, with the approved pins", () => {
   assert.deepEqual(b258.map((x) => [x.head.slice(0, 7), x.open]), [["Round 4", true], ["Round 3", false], ["Round 2", false], ["Round 1", false]]);
   assert.equal(stand(packView(pack(258), {}), "verify").line, "AC36, AC37: waiting");
 });
+
+// ---- trial 1, round 2: the sub-claims no test pinned ----
+
+// C1 (AC31): three failing rows at most; n equals m, not n ≥ m; the count must be exactly two numbers.
+test("AC31 (C1): first three failing rows; equal counts only; a strict n/m", () => {
+  const ev = (verify, state) => stand(packView(fixturePack({ "verify.md": verify }), state), "verify");
+  const four = "| AC | R |\n|---|---|\n| AC1 | fail |\n| AC2 | fail |\n| AC3 | fail |\n| AC4 | fail |\n";
+  assert.equal(ev(four, {}).line, "AC1: fail · AC2: fail · AC3: fail");
+  const allPass = "| AC | R |\n|---|---|\n| AC1 | pass |\n";
+  assert.equal(ev(allPass, { verify: "3/5" }).line, "2 waiting");
+  assert.equal(ev(allPass, { verify: "5/5" }).line, "Every criterion proved");
+  assert.notEqual(ev(allPass, { verify: "6/5" }).line, "Every criterion proved");
+  assert.deepEqual([ev(allPass, { verify: "3/5x" }).value, ev(allPass, { verify: "3/5x" }).line], ["—", "No matrix yet"]);
+});
+
+// C2 (AC38): the American spelling starts open too.
+test("AC38 (C2): ## Behavior starts open", () => {
+  const f = folds(tab(packView(fixturePack({ "spec.md": "## Behavior\n\nx\n\n## Other\n\ny\n" }), {}), "spec").html);
+  assert.deepEqual(f.map((x) => [x.head, x.open]), [["Behavior", true], ["Other", false]]);
+});
+
+// C3 (AC39): the answer is the paragraph that starts with `Answer:`, not one that mentions it.
+test("AC39 (C3): an Answer: mid-paragraph is not the answer", () => {
+  const html = tab(packView(fixturePack({ "questions.md": "## Answered\n\n### Q1: x\n\nThe Answer: field is unclear.\n\nAnswer: the real one. (user)\n" }), {}), "questions").html;
+  assert.match(folds(html)[1].sum, /<b>Answer:<\/b> the real one\. \(user\)<\/span>/);
+});
+
+// C4 (AC41): sections that are not rounds keep their file order.
+test("AC41 (C4): non-round sections after the rounds, in file order", () => {
+  const view = packView(fixturePack({ "build.md": "## Round 1\n\na\n\n## Notes\n\nn\n\n## Appendix\n\np\n" }), {});
+  assert.deepEqual(tab(view, "build").nav.map((n) => n.title), ["Round 1", "Notes", "Appendix"]);
+});
+
+// C5 (AC43): the Full record's minutes are words / 230, rounded.
+test("AC43 (C5): Full record reading time", () => {
+  const text = Array.from({ length: 1150 }, () => "w").join(" ");
+  const card = tab(packView(fixturePack({ "trial-1.md": text, "trial-2.md": undefined, "trial-10.md": undefined }), {}), "trials").cards[0];
+  assert.equal(folds(card.html)[0].hint, "5 min");
+});
+
+// C6 (AC45): withdrawn is a ruling.
+test("AC45 (C6): ### C1: withdrawn is a charge with ruling withdrawn", () => {
+  assert.deepEqual(trialStatus("### C1: withdrawn\n", ["### C1: withdrawn\n"]).charges, [{ id: "C1", title: "", ruling: "withdrawn" }]);
+});
+
+// C7 (AC50): [after apply] is a check tag.
+test("AC50 (C7): [after apply] becomes a chip", () => {
+  assert.match(tab(packView(fixturePack({ "spec.md": "## Checks\n\n- **AC1** [after apply] thing\n" }), {}), "spec").html, /<span class="chip">after apply<\/span>/);
+});
+
+// C8, C18 (AC20): a spec frontmatter YAML can't parse costs only the issue link.
+test("AC20 (C8, C18): bad spec frontmatter renders without the issue link", () => {
+  const view = packView(fixturePack({ "spec.md": "---\nissue: [unclosed\n---\n## Problem\n\nx\n" }), {});
+  assert.equal(view.overview.issue, null);
+  assert.ok(tab(view, "spec"));
+});

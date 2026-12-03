@@ -505,3 +505,33 @@ test("receiver: a 500 holds no part of the root path", async (t) => {
     await s.close();
   }
 });
+
+// ---- #422 trial 1: loadJobs and the routes as the list and sheet read them ----
+
+// C22 (AC1): an unknown stage with nothing waiting is in no section, so loadJobs drops it.
+test("AC1 (C22): loadJobs drops an unknown stage with null waiting, keeps a waiting one", () => {
+  const root = tmpRoot();
+  for (const [id, stage, waiting] of [["1", "weird", "null"], ["2", "weird", "approve"], ["3", "build", "null"]]) {
+    fs.mkdirSync(path.join(root, ".scratch/factory", id), { recursive: true });
+    fs.writeFileSync(path.join(root, ".scratch/factory", id, "state.md"), `---\nid: ${id}\nslug: s\nstage: ${stage}\nwaiting: ${waiting}\n---\n`);
+  }
+  assert.deepEqual(loadJobs(root).map((j) => String(j.id)).sort(), ["2", "3"]);
+});
+
+// C23 (AC9), C24 (AC31): /api/jobs gives the newest event as lastEvent; /view reads the job's verify count.
+test("AC9, AC31 (C23, C24): lastEvent is the newest event; /view uses the job's state", async () => {
+  const root = tmpRoot();
+  fs.mkdirSync(path.join(root, ".scratch/factory/7"), { recursive: true });
+  fs.mkdirSync(path.join(root, "docs/factory/7-x"), { recursive: true });
+  fs.writeFileSync(path.join(root, ".scratch/factory/7/state.md"), "---\nid: 7\nslug: x\nstage: build\nwaiting: null\nverify: 3/5\n---\n");
+  fs.writeFileSync(path.join(root, "docs/factory/7-x/events.md"), "2026-12-01 09:00 spec: old\n2026-12-03 10:00 builder: new\n");
+  const s = await serve(root);
+  try {
+    const { jobs } = await (await fetch(`${s.dash}/api/jobs`)).json();
+    assert.deepEqual([jobs[0].lastEvent.actor, jobs[0].lastEvent.what], ["builder", "new"]);
+    const view = await (await fetch(`${s.dash}/api/jobs/7/view`)).json();
+    assert.equal(view.overview.stands.find((x) => x.key === "verify").value, "3/5");
+  } finally {
+    await s.close();
+  }
+});

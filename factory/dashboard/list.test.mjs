@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { column } from "./server.mjs";
-import { group, need, secondLine, stageBar, readStored } from "./src/lib/list.ts";
+import { group, need, secondLine, stageBar, readStored, rulingChip } from "./src/lib/list.ts";
 
 const job = (o) => ({ id: 1, slug: "s", title: "T", stage: "build", waiting: null, ...o });
 
@@ -92,4 +92,11 @@ test("readStored: bad remembered values fall back to the default", () => {
   assert.equal(readStored(get, "c", oneOf, "comfortable"), "comfortable");
   assert.equal(readStored(get, "missing", oneOf, "comfortable"), "comfortable");
   assert.equal(readStored(() => { throw new Error("denied"); }, "a", oneOf, "comfortable"), "comfortable");
+});
+
+// AC43, AC45 (trial 1, C6): a charge row's ruling chip: guilty red; acquitted, dismissed, withdrawn green; others amber.
+test("AC43 (C6): ruling chip colours", () => {
+  assert.equal(rulingChip("guilty"), "chip-red");
+  for (const r of ["acquitted", "dismissed", "withdrawn"]) assert.equal(rulingChip(r), "chip-green", r);
+  for (const r of ["unproven", "escalated"]) assert.equal(rulingChip(r), "chip-amber", r);
 });

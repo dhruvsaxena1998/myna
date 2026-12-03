@@ -324,7 +324,10 @@ export function packView(pack, state = {}) {
   const m = verify ? Number(verify[2]) : 0;
   const latest = trialFiles.length ? trialStatus(text[trialFiles.at(-1)], trialFiles.map((f) => text[f])) : null;
   const asked = rendered.questions ? (({ loose, sections }) => [...loose, ...sections.flatMap((s) => s.items)])(parse(text["questions.md"])).filter((p) => /^Q/.test(p.title)).length : 0;
-  const issue = has("spec.md") && frontmatter(text["spec.md"]).issue;
+  let issue = null;
+  try {
+    issue = has("spec.md") && frontmatter(text["spec.md"]).issue;
+  } catch {} // frontmatter YAML that doesn't parse costs only the issue link, not the sheet (trial 1, C18)
   const events = tab("timeline")?.events ?? [];
 
   const overview = {

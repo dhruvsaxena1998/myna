@@ -22,3 +22,5 @@
 2026-12-03 21:57 foreman: waiting on the owner's ruling for C20 and C10 (spec-change)
 2026-12-03 21:58 user: C20 ruled (close the Backlog on drag, Copy shows its failure; AC16, AC27 updated, Q6); C10 left to #423 (Q7)
 2026-12-03 21:58 foreman: build round 2 started (opus)
+2026-12-03 22:01 builder: tests red (2 failing: rulingChip missing, bad spec frontmatter 500)
+2026-12-03 22:01 builder: tests green (69)

@@ -20,6 +20,9 @@ export function need(waiting: string, id: Job["id"]) {
   return { phrase: ASK[waiting] ?? waiting, command: waiting === "approve" ? `/factory approve ${id}` : `/factory ${id}` };
 }
 
+/** A trial charge row's ruling chip (AC43). */
+export const rulingChip = (ruling: string) => (ruling === "guilty" ? "chip-red" : ["acquitted", "dismissed", "withdrawn"].includes(ruling) ? "chip-green" : "chip-amber");
+
 /** The list's sections; `Job.column` (server.mjs `column`) says which one a job is in. */
 export const SECTIONS = [
   { key: "needs-you", label: "Needs you" },

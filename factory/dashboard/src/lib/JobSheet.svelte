@@ -7,7 +7,7 @@
   import StageBar from "./StageBar.svelte";
   import Overview from "./Overview.svelte";
   import { api, stored, type Job, type PackView } from "./api";
-  import { readStored } from "./list";
+  import { readStored, rulingChip } from "./list";
 
   let { job, version, onclose }: { job: Job | null; version: number; onclose: () => void } = $props();
 
@@ -181,7 +181,7 @@
                                   <tr>
                                     <td>{ch.id}</td>
                                     <td>{ch.title}</td>
-                                    <td><span class="chip {ch.ruling === 'guilty' ? 'chip-red' : ['acquitted', 'dismissed', 'withdrawn'].includes(ch.ruling) ? 'chip-green' : 'chip-amber'}">{ch.ruling}</span></td>
+                                    <td><span class="chip {rulingChip(ch.ruling)}">{ch.ruling}</span></td>
                                   </tr>
                                 {/each}
                               </tbody>
