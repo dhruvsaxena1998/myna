@@ -1,3 +1,5 @@
 2026-12-03 20:21 foreman: job started from issue #421 (closes #389, #391), worktree made
 2026-12-03 20:22 router: spec opus, enrich opus, research sonnet
 2026-12-03 20:31 foreman: prototype recorded (prototype.md, 18 exhibits, branch prototype/421-dashboard-reading)
+2026-12-03 20:44 user: answered Q1-Q8 (one job with #408 and #414 folded in, keep stalled/review chips/drag, Done last 10, prototype fold rules, Overview shows Summary and What changes, trial verdict in trial-<n>.md)
+2026-12-03 20:45 foreman: interview over (11 questions, none open), spec agent started
