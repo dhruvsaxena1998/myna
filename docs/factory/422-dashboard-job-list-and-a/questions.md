@@ -27,3 +27,15 @@ Answer: every pin holds: #405 `trial-2.md` 0 blocking with `C20` and `C30` guilt
 ### Q5: Are the flagged cuts from #421 right, and is this one PR?
 
 Answer: yes to both. Each criterion was compared with #421's text: the only differences are the ones `context.md` lists. AC50 matches #421 Q15 (a). AC58's two inputs are the two spec fields this job's Overview reads. `format.md` holds no "`##` is always shown" sentence, so AC72 adds the fold rule and replaces nothing, and its range (AC37 to AC43, AC47) is every fold rule here; AC45 and AC46 are not fold rules. Size: 57 criteria in one PR is what the owner chose in #421 Q16, which named this child's criteria one by one, so no further split is proposed. Risk: no row above Low matches (the same reading as #401's), with ui and ux added for the `.svelte` files. (enrich)
+
+### Q6: How should the Backlog drag and a refused Copy behave? (trial 1, C20)
+
+Trial 1 found the drag from the Backlog never lands: the Backlog dialog's overlay covers *In progress* and takes the drop, so AC16 failed. Copy on the Overview banner did nothing visible when the clipboard write was refused.
+
+Answer: The Backlog closes as soon as a drag starts, so the drop lands on *In progress* in the list; Copy shows `Couldn't copy` the way *Start* shows its failure. AC16 and AC27 updated. (user)
+
+### Q7: Should the `Blocking:` miscount be fixed here? (trial 1, C10)
+
+A full stop inside the verdict's `Blocking:` list (`Blocking: C1 (see x.rs), C2.`) counts 1 where 2 are meant. That is AC45's literal rule. #423 plans a machine-readable `blocking` field in trial frontmatter.
+
+Answer: No. AC45 stays as written; the miscount is an accepted limit until #423 adds the field. (user)

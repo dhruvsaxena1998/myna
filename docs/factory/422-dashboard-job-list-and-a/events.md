@@ -20,3 +20,5 @@
 2026-12-03 21:54 trial: rebuttals in (fresh witness)
 2026-12-03 21:56 trial: verdict low; 13 blocking (C1-C7, C11, C18, C20, C22-C24); C20 and C10 to the user (spec-change)
 2026-12-03 21:57 foreman: waiting on the owner's ruling for C20 and C10 (spec-change)
+2026-12-03 21:58 user: C20 ruled (close the Backlog on drag, Copy shows its failure; AC16, AC27 updated, Q6); C10 left to #423 (Q7)
+2026-12-03 21:58 foreman: build round 2 started (opus)
