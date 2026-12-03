@@ -31,3 +31,4 @@
 2026-12-03 22:16 trial: retrial verdict: no blocking charges; C26/C30 and C28 to the owner (spec-change)
 2026-12-03 22:17 user: C26/C30 ruled (AC8 allows hiding verify and age below 640px, Q8); C28 not in this job (Q9)
 2026-12-03 22:19 builder: merged main (#424), gate pass (72 tests)
+2026-12-03 22:20 foreman: PR #427 opened; tier low, auto-merge
