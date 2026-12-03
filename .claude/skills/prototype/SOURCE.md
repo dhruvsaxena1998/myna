@@ -8,6 +8,7 @@ Vendored so the repo works without user-installed plugins.
 ## Local changes
 
 - Removed `agents/openai.yaml` (read by other agent tools; Claude Code ignores it).
+- `SKILL.md` step 6: added the last sentence, which deletes the prototype files from the working tree after the commit to the throwaway branch.
 
 To update: copy the new version over this folder, then reapply the changes above.
 
