@@ -60,3 +60,4 @@
 2026-12-03 06:12 foreman: AC36 checked: 121/121 rows match state, marker, milestone and labels; #189 and #240 closed; #250-#252 in their milestones
 2026-12-03 06:12 foreman: Q28 done: 7 prototype and screenshot folders deleted in every checkout
 2026-12-03 06:12 foreman: architecture debt C-arch-4 filed: https://github.com/dhruvsaxena1998/myna/issues/380
+2026-12-03 06:12 foreman: PR #381 opened (no rebase needed, main unmoved); waiting for /factory approve 258
