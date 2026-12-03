@@ -25,3 +25,6 @@
 2026-12-03 22:01 builder: tests red (2 failing: rulingChip missing, bad spec frontmatter 500)
 2026-12-03 22:01 builder: tests green (69)
 2026-12-03 22:09 builder: gate pass (dashboard test, check, build), tests 58 -> 69
+2026-12-03 22:09 foreman: build round 2 passed (tests 58 -> 69); review round 2 started
+2026-12-03 22:10 trial: retrial 2 started (evidence, ui, ux)
+2026-12-03 22:15 trial: retrial evidence: all 13 blocking charges fixed; verify 56/57; new quality charges C26-C30 (C26, C30 spec-change)
