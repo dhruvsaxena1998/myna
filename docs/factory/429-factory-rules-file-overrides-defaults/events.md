@@ -1,2 +1,6 @@
 2026-12-04 05:00 foreman: job started from free text, issue #429
 2026-12-04 05:00 router: spec fable, enrich fable, research sonnet
+2026-12-04 05:14 user: answered Q1, Q2, Q3, Q5 (local gitignored override of config.md)
+2026-12-04 05:15 user: answered Q4, Q6-Q10
+2026-12-04 05:16 user: answered Q11; interview over, design confirmed
+2026-12-04 05:20 spec: pack written (20 criteria)

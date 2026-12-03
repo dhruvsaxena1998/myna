@@ -4,3 +4,135 @@ title: Factory rules file that overrides the factory's defaults
 issue: https://github.com/dhruvsaxena1998/myna/issues/429
 created: 2026-12-04
 ---
+# Factory rules file that overrides the factory's defaults
+
+## Problem
+
+The factory's settings live in `.claude/factory/config.md`, which is committed and shared by everyone who works on the repo. A person who wants the factory to behave differently on their own machine (no automatic merge even at low risk, another model for a stage, a different gate command) has to edit that file, and the edit changes the factory for the whole team or sits as an uncommitted change. There is no place for one person's settings.
+
+The issue asked for a file of free-text rules that beats the skill and `config.md`. The interview narrowed that (`questions.md` Q1-Q3, Q5): the file is local, only the factory reads it, and it overrides what `config.md` holds, in `config.md`'s own format. It doesn't override the skill's other rules.
+
+## Behaviour
+
+The words used here: the **local config** is the file `.claude/factory/config.local.md` in the main checkout. The **merged config** is `config.md` with the local config applied by the rules in step 3. A **reader** is one of the four things that read `config.md` today: the foreman (`.claude/skills/factory/SKILL.md`), `factory-router`, `factory-builder` and the dashboard server.
+
+### The local config
+
+1. **The file.** A person creates `.claude/factory/config.local.md` in their main checkout by hand. Git ignores it, so it is never committed (Q1, Q6). Nothing creates it for them, and the factory works as today without it.
+2. **Its format.** The same sections and format as `config.md`, holding only what the person changes (Q5, Q6). For example:
+
+   ````markdown
+   ## Models
+
+   | Stage | Default | Allowed |
+   |---|---|---|
+   | builder | sonnet (effort high) | sonnet |
+
+   ## Gate
+
+   | Check | Command | Deadline |
+   |---|---|---|
+   | Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml -- --test-threads=4` | 20 min |
+
+   ## Merge
+
+   ```yaml
+   auto_merge: []
+   ```
+   ````
+
+3. **How it merges** (Q7).
+   - **Key by key.** A `key: value` line in the local config replaces the whole value of the same key in `config.md`. The keys are the ones `config.md` has: `tracker`, `port`, `otlp_port`, `auto_merge`, `merge`, `max_rounds`, `stall_minutes`. So `auto_merge: []` means the foreman merges no tier itself.
+   - **Row by row.** A row in the local config's *Models* or *Gate* table replaces the `config.md` row with the same first cell (the stage, or the check's name), all cells of it. The gate keeps `config.md`'s order.
+   - **Everything else stays.** A key or row the local config doesn't list is as `config.md` has it.
+   - **Only keys and rows are read.** Sentences in the local config change nothing. The sentences of `config.md` (the gate's order and deadlines rule, "a job that changes no code skips the gate") still apply.
+   - **No file, no change.** With no local config, or an empty one, the merged config is `config.md`.
+   - A local row whose first cell matches no `config.md` row is not read, and nothing drops a row (both open: Q12).
+4. **Where the rules are written.** `config.md` gains a section, `## Local overrides`, that holds steps 1-3 and step 5. It is the one place the merge rules are written. `SKILL.md`, the router's and the builder's definitions point to it and don't repeat them.
+5. **One copy, in the main checkout** (Q11). Every reader reads the main checkout's local config, also when it runs for a job in a worktree. `scripts/worktree-setup.sh` doesn't copy the file into a worktree, and a `config.local.md` inside a worktree is not read. Each reader reads the file when it runs: the foreman at the start of each command and before each gate run, the router and the builder each time they start, the dashboard server when it starts. So an edit applies from the next read, with one exception in step 8.
+
+### Models
+
+6. **The order** (Q4, Q8). For each stage, the first of these that names a model wins:
+   1. the user's `--model <stage>=<model>` flag;
+   2. the stage's row in the local config's *Models* table: its *Default* cell;
+   3. the router's pick from the *Allowed* column;
+   4. the *Default* in `config.md`.
+7. **A local row pins the stage.** The foreman gives `factory-router` the path of the main checkout's local config, beside `config.md`. For a stage that has a row in the local config, the router makes no pick: it writes the row's *Default* cell into `state.md` `models`, with the reason `pinned by config.local.md`. A cell written as `sonnet (effort high)` gives the effort too, as in `config.md`. The pinned model doesn't have to be in `config.md`'s *Allowed* column, because the local row replaces the whole row (Q3). For every other stage the router picks as today. The foreman then applies `--model` flags over the result, as today.
+8. **When a pin applies.** A pin applies when the router runs: at intake for `spec`, `enrich` and `research`, after enrich passes for `builder`, `prosecutor` and `judge`. A model already written to `state.md` stays when the local config changes later (open: Q13).
+9. **The router's own model.** A local `router` row sets the model the foreman starts `factory-router` on.
+
+### The gate and the other settings
+
+10. **The foreman** takes every setting it reads from `config.md` today from the merged config: the tracker, the dashboard's port for its health check, `auto_merge` at the end of step 6, `max_rounds`, and the gate it runs itself in steps 6 and 7.
+11. **The builder.** The foreman's brief to `factory-builder` gains the absolute path of the main checkout's local config (Q11). The builder reads `config.md` from its worktree as today, applies the local config's *Gate* rows, and runs that gate.
+12. **The dashboard server.** `readConfig` in `factory/dashboard/server.mjs` reads the four keys it reads today (`port`, `otlp_port`, `tracker`, `stall_minutes`). For each key it takes the local config's value when the local config has that key, else `config.md`'s, else the built-in default it has today. `start` reads `config.md` from its own checkout as today, and the local config from the main checkout (`root`). A `port` or `otlpPort` option passed to `start` still beats both files.
+13. **A changed `otlp_port`.** `SKILL.md` *Usage* says that a person who overrides `otlp_port` also changes the port in `OTEL_EXPORTER_OTLP_ENDPOINT` in their `mise.local.toml`.
+
+### Docs
+
+14. `AGENTS.md`: *Factory* names the local config in one line (local, gitignored, overrides `config.md` for one machine, rules in `config.md`). The copy rules in *Worktrees* list `.claude/factory/config.local.md` among the files that are not copied, read from the main checkout only.
+15. ADR 0004's *Models per stage* line names the local config and the order of step 6.
+16. `README.md` doesn't change. It describes the app and has no factory section.
+
+## Acceptance criteria
+
+AC1 and AC2 are checked with git and by running the script. AC3-AC8 are tests in `factory/dashboard/server.test.mjs`, run with `pnpm --dir factory/dashboard test`; each builds its folders in a temp directory. That command is not in `config.md`'s gate, so the builder runs it as well as the gate and records it in `build.md`. AC9-AC18 are checked by reading the changed files on the job branch. AC19 and AC20 are checked with `git diff` and `grep`.
+
+### The file is local
+
+- **AC1** On the job branch, `git check-ignore -q .claude/factory/config.local.md` exits 0, and `git ls-files .claude/factory/` lists only `.claude/factory/config.md`.
+- **AC2** Given a main checkout that holds `.claude/factory/config.local.md`: after `scripts/worktree-setup.sh` runs in a new worktree, the worktree has no `.claude/factory/config.local.md`. `scripts/worktree-setup.sh` is the same as on `main`.
+
+### The dashboard server (`factory/dashboard/server.mjs`)
+
+- **AC3** Given a folder whose `config.md` is `port: 5000` and that has no `config.local.md`: `readConfig` returns `port` 5000, `otlpPort` 4318, `tracker` `github` and `stallMinutes` 30, the same as on `main`.
+- **AC4** Given `config.md` with `port: 5000` and `otlp_port: 5001`, and a `config.local.md` holding `port: 6000   # mine` inside a `yaml` fence: `readConfig` returns `port` 6000 and `otlpPort` 5001.
+- **AC5** Given `config.md` with `tracker: github` and `stall_minutes: 30`, and a `config.local.md` with `tracker: other`, `otlp_port: 7001` and `stall_minutes: 5`: `readConfig` returns `tracker` `other`, `otlpPort` 7001 and `stallMinutes` 5.
+- **AC6** Given the `config.md` of AC3 and a `config.local.md` that is empty, or that holds only a sentence and a *Models* table: `readConfig` returns what AC3 does.
+- **AC7** Given a temp `root` that has no `config.md`, holds `.claude/factory/config.local.md` with `stall_minutes: 1`, and holds one job in `factory/state/` with `stage: build`, `waiting: null` and a `heartbeat` 5 minutes old: after `start({ root, port: 0, otlpPort: 0 })`, `GET /api/jobs` returns that job with `stalled` true. With the local config removed and the server started again, the same request returns it with `stalled` false. This shows `start` reads the local config from `root` and `config.md` from its own checkout.
+- **AC8** Every test that is in `server.test.mjs` on `main` still passes, unchanged.
+
+### The merge rules (`.claude/factory/config.md`)
+
+- **AC9** `config.md` has a section headed `## Local overrides`. It gives the path `.claude/factory/config.local.md`, and says the file is gitignored, optional, written by hand, read from the main checkout only and never copied into a worktree.
+- **AC10** The *Local overrides* section states the merge rules of Behaviour 3: a key replaces the whole value of the same key; a *Models* or *Gate* row replaces the whole `config.md` row with the same first cell; the gate keeps `config.md`'s order; what the local config doesn't list stays; only keys and rows are read; a missing or empty file changes nothing.
+- **AC11** `config.md`'s *Models* section gives the order of Behaviour 6 with its four sources, and says a row in the local config pins the stage so the router makes no pick for it.
+- **AC12** Every key, table row and value that `config.md` has on `main` is the same on the job branch.
+
+### The foreman (`.claude/skills/factory/SKILL.md`)
+
+- **AC13** The *Read first, every time* line names the main checkout's `.claude/factory/config.local.md`, read on top of `config.md` when it exists, and points to `config.md`'s *Local overrides* for the rules. `SKILL.md` says once that every setting the skill takes from `config.md` (it names `auto_merge`, `max_rounds`, the port and the gate) comes from the merged config. `SKILL.md` doesn't restate the merge rules.
+- **AC14** Step 1.4 (*Route*) and the routing paragraph of step 3 each list the local config's path among what the foreman gives `factory-router`, and still say the `--model` flags are applied over the router's result afterwards. `SKILL.md` says the foreman starts `factory-router` on the merged config's `router` model.
+- **AC15** Step 4 lists the absolute path of the main checkout's local config among what the foreman gives `factory-builder`.
+- **AC16** *Usage* says that overriding `otlp_port` in the local config needs the same port in `OTEL_EXPORTER_OTLP_ENDPOINT`.
+
+### The router and the builder (`.claude/agents/`)
+
+- **AC17** `factory-router.md` says its brief gives the local config's path, and that for a stage with a row in the local config's *Models* table it writes that row's *Default* model (and effort, when the cell names one) with the reason `pinned by config.local.md`, and makes no pick of its own. For a stage without a local row its instructions are the same as on `main`.
+- **AC18** `factory-builder.md` says the gate is `config.md`'s *Gate* with the *Gate* rows of the local config applied, read from the absolute path in its brief, and points to *Local overrides* for the rule.
+
+### Docs, and nothing else
+
+- **AC19** `AGENTS.md` *Factory* names the local config in one line, and the copy rules in *Worktrees* list `.claude/factory/config.local.md` as not copied. ADR 0004's *Models per stage* line names the local config between the `--model` flag and the router.
+- **AC20** The job's diff against `main` changes only `.gitignore`, `.claude/factory/config.md`, `.claude/skills/factory/SKILL.md`, `.claude/agents/factory-router.md`, `.claude/agents/factory-builder.md`, `factory/dashboard/server.mjs`, `factory/dashboard/server.test.mjs`, `AGENTS.md`, `docs/adr/0004-software-factory.md` and this pack. `grep -rn push_main` over those files, this pack left out, finds nothing.
+
+## Out of scope
+
+- A `push_main` setting, or any rule about pushing to `main` (Q9). The only push to `main` the factory makes is a finished job's pack from `/factory status <id>`. A follow-up issue can add it.
+- Free-text rules, and overriding anything the skill says that `config.md` doesn't hold (Q3, Q5). `CLAUDE.md` and `CLAUDE.local.md` are not read for factory rules (Q2).
+- A committed, shared override file (Q1).
+- Copying the local config into worktrees, or reading a worktree's copy (Q11).
+- Adding a row `config.md` doesn't have, and dropping one it has (Q12, open).
+- Changing a running job's recorded models when the local config changes (Q13, open).
+- Saying in `build.md` or the PR that a local row changed the gate (Q14, open).
+- Checking the local config for mistakes. A value a reader can't use behaves as the same value in `config.md` does today, and a key `config.md` doesn't have is not read.
+- A template or example file, a command that creates the local config, and showing the local config or its effect on the dashboard.
+- `factory-spec`, `factory-enrich`, `/trial`, the tracker files, `format.md` and the `SessionStart` hook: none reads `config.md`, and none changes.
+- App code: nothing under `src/`, `src-tauri/` or `extension/` changes.
+
+## Expected risk
+
+No row of `.claude/skills/trial/risk.md` matches, so the expected tier is low. The diff changes one function of the factory's local dashboard server and its test, one `.gitignore` line, and markdown that agents read (`config.md`, `SKILL.md`, two agent definitions, `AGENTS.md`, ADR 0004). The dashboard is not the app: no `#[tauri::command]`, no stored app data, nothing a build looks up. The local config is a new file, so no older build or older job reads it, and `config.md`'s own keys and rows don't change (AC12).
+
+One thing for the security prosecutor's general list, though no row names it: the local config's *Gate* rows hold commands that the foreman and the builder run. The file is gitignored and read from the main checkout only (Behaviour 5), so a branch, a PR or a builder working in a worktree can't supply one; only the person at the machine can.
