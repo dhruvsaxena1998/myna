@@ -15,7 +15,7 @@ A job's id is its issue's id: the GitHub issue number (`142`). The slug is the i
 | Usage records (local) | `factory/state/otel/<session>.jsonl` |
 | `main` health (local) | `factory/state/main.md` |
 
-The local files live in the factory state folder, `factory/state/` in the main checkout: gitignored, never committed, never copied into a worktree.
+The local files live in the factory state folder, `factory/state/` in the main checkout: gitignored and never committed (what worktree setup copies: `AGENTS.md`, *Worktrees*).
 
 ## Pack: `docs/factory/<id>-<slug>/`
 

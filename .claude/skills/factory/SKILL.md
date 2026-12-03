@@ -85,7 +85,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
 OTEL_LOG_TOOL_DETAILS = "1"
 ```
 
-Claude Code reads these variables from its environment when it starts, and mise puts them there for a `claude` started in the checkout. An `env` block in `.claude/settings.local.json` doesn't: tested with two `claude -p` runs (`docs/factory/424-make-scratch-a-per-worktree/questions.md`). Worktree setup copies the section into each new worktree, so a session started there is measured too (`AGENTS.md`, *Worktrees*).
+Claude Code reads these variables from its environment when it starts, and mise puts them there for a `claude` started in the checkout. An `env` block in `.claude/settings.local.json` doesn't: tested with two `claude -p` runs (`docs/factory/424-make-scratch-a-per-worktree/questions.md`). A session started in a worktree is measured too: see `AGENTS.md`, *Worktrees*, for what worktree setup copies.
 
 - The endpoint says `127.0.0.1`, not `localhost`: the receiver (`otlp_port` in `config.md`) listens on IPv4 only.
 - `mise.local.toml` is gitignored, so the section is never committed.
