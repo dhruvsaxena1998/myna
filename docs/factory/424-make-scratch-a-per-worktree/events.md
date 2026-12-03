@@ -2,3 +2,6 @@
 2026-12-03 21:23 router: spec fable, enrich fable, research sonnet
 2026-12-03 21:25 foreman: interview started; user answered Q1-Q4
 2026-12-03 21:27 user: answered Q5-Q8, interview over (9 questions, none open)
+2026-12-03 21:32 spec: pack written (38 criteria)
+2026-12-03 21:33 user: answered Q10, Q11, Q12
+2026-12-03 21:33 foreman: spec pass (38 criteria, expected tier low), stage enrich

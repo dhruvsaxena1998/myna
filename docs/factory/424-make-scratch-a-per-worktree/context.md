@@ -1,0 +1,35 @@
+# Context
+
+- [Issue #424](https://github.com/dhruvsaxena1998/myna/issues/424): the job. Its six goals and the note on the usage setup are the scope.
+- [`questions.md`](questions.md): the authority. Q1 to Q8 are the user's answers; Q9 is the foreman's list of what follows from them in the code. Q10 and Q11 are open.
+- [ADR 0004: Software factory](../../adr/0004-software-factory.md): says the tracker can be `.scratch/`, runtime state is in `.scratch/factory/<id>/state.md`, and usage records are under `.scratch/factory/otel/`. All three sentences change (step 21, AC22). Its rule that the pack is committed and state is local stays.
+- [`AGENTS.md`](../../../AGENTS.md):
+  - *Worktrees*: today's copy list, the `pre-remove` copy-back sentence and the #258 `apply.sh` note. Becomes the single place for the copy rules (step 10, AC18).
+  - *Review*: where hand-run trial records go (step 6, AC23).
+  - *Factory*: vendored skills change only as their `SOURCE.md` records, which is why `to-tickets` stays as it is.
+  - *Compatibility*: written for the app's stored data, which this job doesn't touch. `mise.local.toml` and the data folder path are not affected.
+  - *Tests*: run with a time limit; the dashboard and hook tests must end on their own.
+- [`GLOSSARY.md`](../../../GLOSSARY.md): app terms only; none applies. The factory's words (pack, job, foreman, main checkout) come from `format.md` and `SKILL.md`.
+- [`.claude/skills/factory/SKILL.md`](../../../.claude/skills/factory/SKILL.md): *Commands* (`/factory status`), *Every step* (State), *Handoff*, *Usage*, step 7.3 (`main.md`) and 7.5 (scratch tracker *Close*) name the old paths or the scratch tracker. *Jobs that change no code* is the rule behind `waiting: apply`. Read by agents: keep each path in one place and point to it.
+- [`.claude/skills/factory/format.md`](../../../.claude/skills/factory/format.md): the job files contract. The *Ids* table, the `issue:` comment and four headings name the old paths or the scratch tracker. Its rule "change a field's meaning only by adding a new one" is why no `state.md` field changes.
+- [`.claude/skills/factory/trackers/`](../../../.claude/skills/factory/trackers/): `scratch.md` is deleted (Q2); `github.md` line 17 names `.scratch/` in its public-text rule.
+- [`.claude/factory/config.md`](../../../.claude/factory/config.md): `tracker: github   # github | scratch` and `port: 4317`, which `apply.sh` reads for its health check. The gate table doesn't include `pnpm --dir factory/dashboard test`, so the builder runs that by hand; `pnpm test:unit` (in the gate) runs `tests/factory-resume.node-test.mjs`.
+- [`.claude/agents/factory-router.md`](../../../.claude/agents/factory-router.md): line 10 names the `state.md` path.
+- [`factory/dashboard/server.mjs`](../../../factory/dashboard/server.mjs):
+  - `mainRoot()` finds the main checkout, so the server reads the factory state folder even when run from a worktree.
+  - `.scratch/factory` appears in `readStates`, the analytics read of `otel/<id>.jsonl`, `rewatch` (which also creates the folder), the `main.md` read in `/api/jobs`, and the `receive(...)` call. The header comment names it too.
+  - `backlog(root, tracker)` has the `tracker === "scratch"` branch that reads `.scratch/*/issues/` (AC7).
+  - `ISSUE_ID` also accepts scratch-style ids; it stays (out of scope).
+  - `factory/state/` sits beside `factory/dashboard/`, whose `dist/` the server serves. AC5 checks that no route reaches the sibling folder.
+- [`factory/dashboard/server.test.mjs`](../../../factory/dashboard/server.test.mjs): fixtures under `.scratch/factory` (lines 73 to 77, 250, 393 to 397), the "nothing outside `otel/`" checks (305 to 307) and the "records are never served" check (624).
+- [`.claude/hooks/factory-resume.sh`](../../../.claude/hooks/factory-resume.sh) and [`tests/factory-resume.node-test.mjs`](../../../tests/factory-resume.node-test.mjs): the hook reads `$main/.scratch/factory/*/state.md` and exits 0 always; `.claude/settings.json` wires it and doesn't change. The test's fixtures include `main.md` and `design.md` in the state folder, which must not be listed as jobs.
+- [`scripts/worktree-setup.sh`](../../../scripts/worktree-setup.sh): copies ignored files under `.env.local`, `.impeccable` and `.scratch` with a `case` exclude; writes `mise.local.toml` with the cmake pin only when the file is missing, so the `[env]` copy has to work when the file already exists (AC14). It has no test today.
+- [`.config/wt.toml`](../../../.config/wt.toml): `pre-start` runs the setup script; `pre-remove` is the `rsync` copy-back that goes (AC15).
+- [`.gitignore`](../../../.gitignore): ignores `.scratch/`, `mise.local.toml` and `factory/dashboard/dist/`. `.impeccable/` is ignored only through the main checkout's `.git/info/exclude`, which linked worktrees share.
+- [`.claude/skills/trial/SKILL.md`](../../../.claude/skills/trial/SKILL.md) (line 18, the record path) and [`precedents.md`](../../../.claude/skills/trial/precedents.md): the *Archive* rule counts trials from `.scratch/trials/` (Q10). **P1** is a standing charge on `docs/factory/**/apply.sh`: a lock, and a re-check before each write or delete.
+- [`.claude/skills/release/SKILL.md`](../../../.claude/skills/release/SKILL.md): line 14's comment says `.scratch` edits are copied back.
+- [`.claude/skills/trial/risk.md`](../../../.claude/skills/trial/risk.md): no *High* or *Medium* row matches; tier low.
+- [Job #258's pack](../258-move-scratch-tracker-to-github/): the precedent for this kind of job. Its `spec.md` (*`apply.sh`*, *Public text and the leak check*) shows the dry run, `--apply`, `--self-test`, the lock and the hash file; `apply.sh` is a pattern to follow, and `leak-check.sh [path ...]` is run as it is (AC27). It was meant to remove `.scratch/local-ai/` and `.scratch/myna/`; worktree removals copied them back, so most of their files should already have twins in `docs/wiki/local-ai/` and `docs/wiki/product/`.
+- [`docs/wiki/README.md`](../../wiki/README.md): the wiki's index; each new page gets a line. `docs/wiki/factory/` doesn't exist yet.
+- The main checkout's `.scratch/` today (names only): `factory/` (job folders 258, 401 to 405, 421, 422, 424; `design.md`; `main.md`; `otel/`), `trials/`, `research/` (one note, from #393), `local-ai/` (`issues/`, `live/`, `map.md`), `myna/` (`handoffs/`, `prototype/`, `stories/`, `spec.md`), and the experiments `echo-bleed/`, `unslop-ui/`, `rules-cleanup/`, `meeting-settings-ux/`. This worktree has a copy of it, made by the old setup script; the builder reads the main checkout's, not the copy.
+- The main checkout's `mise.local.toml`: a `[tools]` cmake pin, then a comment line and an `[env]` section with the five variables of step 11.

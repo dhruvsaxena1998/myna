@@ -47,3 +47,21 @@ Answer (user): `state.md` and the OTel records stay (the board's Done column, pa
 ### Q9: What else falls out of these answers?
 
 Answer (foreman, from the code): with nothing durable in `.scratch/`, the `pre-remove` copy-back in `.config/wt.toml` goes away, and with it AGENTS.md's note about re-running #258's `apply.sh` after removing old worktrees. Every reader of `.scratch/factory` moves to `factory/state/`: the dashboard server (`readStates`, the OTel receiver, the watcher, the scratch-tracker backlog), `.claude/hooks/factory-resume.sh`, the factory skill, `format.md`, `trackers/github.md`, `factory-router.md`, the release skill's prune note, and the OTel setup docs (which also switch from `settings.local.json` to `mise.local.toml` `[env]`). The vendored `to-tickets` skill mentions `.scratch/` only for a local tracker and stays as is (AGENTS.md, vendored skills). The worktree copy rules are written once, in AGENTS.md *Worktrees*.
+
+### Q10: What does the precedents *Archive* rule count trials from?
+
+`.claude/skills/trial/precedents.md` archives a precedent that "hasn't matched in the last 20 trials" and says to count trials from the records in `.scratch/trials/`. With Q3 those records are tmp and per worktree, so the count can't rely on them. Options: count only the trial records committed in packs (`docs/factory/*/trial-*.md`); or leave the line and accept that hand-run trials are counted only while their records exist. Until answered the spec leaves the line as it is (step 21).
+
+Answer (user): count only the trial records committed in packs (`docs/factory/*/trial-*.md`).
+
+### Q11: When does the user approve the Q4 list?
+
+Files with a `wiki` row are committed under `docs/wiki/` on the job branch, so they are pushed, and at low tier merged, before a post-merge `waiting: apply` (Q7). Should the job stop for approval of `migration.md` before the PR opens (as #258 did), and then again after the merge only to confirm no job is mid-write and run `apply.sh`? Or is one stop after the merge enough, with the leak check and the trial guarding what gets committed? Until answered the spec takes the first reading (step 17).
+
+Answer (user): the first reading. The job stops for approval of `migration.md` before the PR opens (as #258 did), and again after the merge only to confirm no job is mid-write, then `apply.sh --apply` runs.
+
+### Q12: Does `apply.sh` keep the safety rules of step 16?
+
+Dry run by default, never overwrite, delete only on a matching SHA-256, refuse while the dashboard runs, one run at a time (lock), safe to re-run, `--self-test`.
+
+Answer (user): keep all of them.
