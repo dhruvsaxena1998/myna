@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import http from "node:http";
-import { column, parseEvents, safeJoin, loadJobs, frontmatter, packView, readConfig, start } from "./server.mjs";
+import { column, parseEvents, safeJoin, loadJobs, frontmatter, packView, readConfig, start, analytics } from "./server.mjs";
 
 const PACK_258 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/factory/258-move-scratch-tracker-to-github");
 
@@ -365,5 +365,233 @@ test("receiver: a taken port still serves the board and says usage is not record
   } finally {
     await s.close();
     blocker.close();
+  }
+});
+
+// ---- the analytics API, on the recorded fixture (AC28) and on hand-made records ----
+
+const FIXTURE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures/otel");
+const FIXTURE_SESSION = "d80562d5-816f-4698-94ec-cfae93512e44";
+const RELAY = "ac5da932f0071a41c"; // the fixture's custom agent, fixture-relay
+const NESTED = "afca9c061984b8f89"; // the general-purpose agent fixture-relay started
+/** `2026-12-03T14:01:40Z` as the local time with no offset that state.md uses. */
+const local = (iso) => {
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+const at = (sec) => local(`2026-12-03T14:01:${sec}Z`);
+/** A main checkout with the fixture's session file and one state.md per job: { id: { sessions, steps, stage } }. */
+function analyticsRoot(jobs, { fixture = true } = {}) {
+  const root = tmpRoot();
+  fs.mkdirSync(otelDir(root), { recursive: true });
+  if (fixture) fs.copyFileSync(path.join(FIXTURE_DIR, `${FIXTURE_SESSION}.jsonl`), path.join(otelDir(root), `${FIXTURE_SESSION}.jsonl`));
+  for (const [id, s] of Object.entries(jobs)) writeState(root, id, s);
+  return root;
+}
+function writeState(root, id, { sessions, steps, stage = "build" }) {
+  fs.mkdirSync(path.join(root, ".scratch/factory", id), { recursive: true });
+  const lines = [`id: ${id}`, `slug: job-${id}`, `stage: ${stage}`, "waiting: null"];
+  if (sessions) lines.push(`sessions: [${sessions.join(", ")}]`);
+  if (steps) lines.push("steps:", ...steps.map(([stage, start, round]) => `  - { stage: ${stage}, ${round ? `round: ${round}, ` : ""}start: ${start} }`));
+  fs.writeFileSync(path.join(root, ".scratch/factory", id, "state.md"), `---\n${lines.join("\n")}\n---\n`);
+}
+/** A stored request (or other) record line, shaped like the fixture's. */
+function rec({ session = "s1", t, event = "api_request", agent, parent, name, type, model = "m1", input = 0, output = 0, cr = 0, cc = 0, cost = 0 }) {
+  const A = [sv("session.id", session), sv("event.name", event), sv("event.timestamp", t)];
+  if (event === "api_request") A.push(sv("model", model), ...[["input_tokens", input], ["output_tokens", output], ["cache_read_tokens", cr], ["cache_creation_tokens", cc]].map(([key, v]) => ({ key, value: { intValue: v } })), { key: "cost_usd", value: { doubleValue: cost } });
+  if (name) A.push(sv("agent.name", name));
+  if (type) A.push(sv("agent_type", type));
+  if (agent) A.push(sv("agent_id", agent));
+  if (parent) A.push(sv("parent_agent_id", parent));
+  return JSON.stringify({ resource: [], record: { attributes: A } }) + "\n";
+}
+const tok = (input, output, cache_read, cache_creation) => ({ input, output, cache_read, cache_creation, total: input + output + cache_read + cache_creation });
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.000001, `${a} != ${b}`);
+const DONE = Date.parse("2026-12-03T14:01:44Z");
+
+// The fixture's job: spec, build r1, review r1, build r2, done.
+const FIXTURE_JOB = { sessions: [FIXTURE_SESSION], steps: [["spec", at("37")], ["build", at("40"), 1], ["review", at("41"), 1], ["build", at("42"), 2], ["done", at("44")]], stage: "done" };
+
+// AC11, AC12, AC13, AC15, AC17, AC19, AC20, AC21: the recorded session against a state.md.
+test("analytics on the fixture: foreman, steps, nested agents, totals", () => {
+  const a = analytics(analyticsRoot({ 7: FIXTURE_JOB }), "7");
+  assert.deepEqual(Object.keys(a).sort(), ["cost_usd", "foreman", "measured", "shared_with", "steps", "subagents", "tokens", "wall_ms"]);
+  assert.equal(a.measured, true);
+  assert.equal(a.wall_ms, 7000);
+  // AC15: the three main-session requests, one of them at 14:01:40.796 inside Build r1, are the foreman's.
+  assert.deepEqual(a.foreman.tokens, tok(6, 490, 54191, 12688));
+  near(a.foreman.cost_usd, 0.00332511);
+  assert.equal(a.foreman.model, "claude-haiku-5-5");
+  // AC13: one entry per step, done left out.
+  assert.deepEqual(a.steps.map((s) => [s.stage, s.round, s.start, s.run_ms]), [["spec", null, at("37"), 3000], ["build", 1, at("40"), 1000], ["review", 1, at("41"), 1000], ["build", 2, at("42"), 2000]]);
+  const [spec, build1, review1, build2] = a.steps;
+  // AC17, AC19: fixture-relay's request at 14:01:41.768 (after Review r1 started) stays in Build r1, with its nested agent.
+  assert.equal(build1.agents, 2);
+  assert.deepEqual(build1.agent_rows.map((r) => [r.id, r.parent, r.name, r.model]), [[RELAY, null, "fixture-relay", "claude-haiku-5-5"], [NESTED, RELAY, "general-purpose", "claude-haiku-5-5"]]);
+  assert.deepEqual(build1.agent_rows[0].tokens, tok(4, 200, 3058, 5665));
+  near(build1.agent_rows[0].cost_usd, 0.000839105);
+  assert.deepEqual(build1.agent_rows[1].tokens, tok(2, 4, 0, 13795));
+  assert.deepEqual(build1.tokens, tok(6, 204, 3058, 19460));
+  near(build1.cost_usd, 0.00256568);
+  // AC21: steps with no request record are null, never 0.
+  for (const s of [spec, review1, build2]) assert.deepEqual([s.tokens, s.cost_usd, s.agents, s.agent_rows], [null, null, null, []]);
+  // AC12, AC20: totals add up.
+  assert.deepEqual(a.tokens, tok(12, 694, 57249, 32148));
+  assert.equal(a.tokens.total, a.foreman.tokens.total + build1.tokens.total);
+  near(a.cost_usd, 0.00589079);
+  near(a.cost_usd, a.foreman.cost_usd + build1.cost_usd);
+  assert.equal(a.subagents, 2);
+  assert.deepEqual(a.shared_with, []);
+});
+
+// AC16: records of other sessions, and records outside the window, change nothing.
+test("analytics: only the job's sessions inside its window count", () => {
+  const root = analyticsRoot({ 7: { sessions: [FIXTURE_SESSION], steps: [["build", at("40"), 1], ["done", at("41")]], stage: "done" } });
+  fs.writeFileSync(path.join(otelDir(root), "other.jsonl"), rec({ session: "other", t: "2026-12-03T14:01:40.500Z", input: 1000, cost: 1 }) + rec({ session: "other", t: "2026-12-03T14:01:40.500Z", agent: "x", input: 1000, cost: 1 }));
+  const a = analytics(root, "7");
+  assert.deepEqual(a.foreman.tokens, tok(2, 225, 20319, 1112)); // only 14:01:40.796; 39.156 is before, 43.202 at/after done
+  assert.deepEqual(a.steps[0].agent_rows.map((r) => [r.id, r.tokens.total]), [[RELAY, 3172], [NESTED, 13801]]); // relay's 41.768 is after done
+  assert.equal(a.subagents, 2);
+  assert.equal(a.wall_ms, 1000);
+});
+
+// AC14: a running job is measured to the request time.
+test("analytics: a running job's window and last step end at the request time", () => {
+  const root = analyticsRoot({ 7: { sessions: [FIXTURE_SESSION], steps: [["spec", at("37")], ["build", at("40"), 1]] } });
+  const a = analytics(root, "7", DONE + 6000);
+  assert.equal(a.wall_ms, 13000);
+  assert.deepEqual(a.steps.map((s) => s.run_ms), [3000, 10000]);
+  assert.equal(a.foreman.tokens.total, 67375);
+});
+
+// AC18: A > B > C, with C's records in Review r1: all three in Build r1.
+test("analytics: nested agents join their root's step", () => {
+  const root = analyticsRoot({ 7: { sessions: ["s1"], steps: [["build", at("10"), 1], ["review", at("20"), 1], ["done", at("30")]], stage: "done" } }, { fixture: false });
+  const T = (s) => `2026-12-03T14:01:${s}Z`;
+  fs.writeFileSync(
+    path.join(otelDir(root), "s1.jsonl"),
+    rec({ t: T("11.000"), event: "tool_decision", agent: "A" }) + // A has no request record: no row, but it links B and C
+      rec({ t: T("12.000"), agent: "B", parent: "A", input: 5, cost: 0.5 }) +
+      rec({ t: T("21.000"), agent: "C", parent: "B", input: 7, cost: 0.25 }) +
+      rec({ t: T("22.000"), agent: "C", parent: "B", input: 1 }) +
+      rec({ t: T("23.000"), agent: "D", input: 3 }), // D's own root, first seen in Review r1
+  );
+  const [build, review] = analytics(root, "7").steps;
+  assert.deepEqual(build.agent_rows.map((r) => [r.id, r.parent, r.tokens.input]), [["B", "A", 5], ["C", "B", 8]]);
+  assert.equal(build.agents, 2);
+  near(build.cost_usd, 0.75);
+  assert.deepEqual(review.agent_rows.map((r) => r.id), ["D"]);
+  // With A's own request, A gets a row too, with parent null.
+  fs.appendFileSync(path.join(otelDir(root), "s1.jsonl"), rec({ t: T("11.500"), agent: "A", input: 1 }));
+  const b2 = analytics(root, "7").steps[0];
+  assert.deepEqual(b2.agent_rows.map((r) => [r.id, r.parent]), [["A", null], ["B", "A"], ["C", "B"]]);
+  assert.ok(b2.agents >= 3);
+});
+
+// AC19: name from agent.name, else subagent_completed's agent_type, else null; two models joined.
+test("analytics: agent names and models", () => {
+  const root = analyticsRoot({ 7: { sessions: ["s1"], steps: [["build", at("10"), 1], ["done", at("30")]], stage: "done" } }, { fixture: false });
+  const T = (s) => `2026-12-03T14:01:${s}Z`;
+  fs.writeFileSync(
+    path.join(otelDir(root), "s1.jsonl"),
+    rec({ t: T("11"), agent: "N", name: "named", model: "opus" }) +
+      rec({ t: T("12"), agent: "N", name: "named", model: "haiku" }) +
+      rec({ t: T("13"), agent: "N", name: "named", model: "opus" }) +
+      rec({ t: T("14"), agent: "T", model: "opus" }) +
+      rec({ t: T("15"), agent: "T", event: "subagent_completed", type: "typed" }) +
+      rec({ t: T("16"), agent: "Z", model: "opus" }),
+  );
+  const rows = analytics(root, "7").steps[0].agent_rows;
+  assert.deepEqual(rows.map((r) => [r.id, r.name, r.model]), [["N", "named", "opus, haiku"], ["T", "typed", "opus"], ["Z", null, "opus"]]);
+  assert.deepEqual(Object.keys(rows[0]).sort(), ["cost_usd", "id", "model", "name", "parent", "tokens"]);
+});
+
+// AC22: sessions and steps but no stored record: not measured, nulls not zeros.
+test("analytics: no records means measured false and nulls", () => {
+  const root = analyticsRoot({ 7: { sessions: ["nothing-here"], steps: [["spec", at("37")], ["build", at("40"), 1], ["done", at("44")]], stage: "done" } });
+  const a = analytics(root, "7");
+  assert.deepEqual([a.measured, a.tokens, a.cost_usd, a.subagents, a.foreman, a.wall_ms], [false, null, null, null, null, 7000]);
+  for (const s of a.steps) assert.deepEqual([s.tokens, s.cost_usd, s.agents, s.agent_rows, typeof s.run_ms], [null, null, null, [], "number"]);
+  assert.ok(!JSON.stringify(a).includes(":0"));
+});
+
+// AC23, AC9: #258's shape (neither field) still loads, and analytics says not measured.
+test("analytics: a state.md without sessions or steps", () => {
+  const root = analyticsRoot({ 7: {} });
+  assert.deepEqual(Object.keys(loadJobs(root)[0]).sort(), ["column", "events", "id", "pack", "slug", "stage", "stalled", "waiting"]);
+  assert.deepEqual(analytics(root, "7"), { measured: false, wall_ms: null, tokens: null, cost_usd: null, subagents: null, foreman: null, steps: [], shared_with: [] });
+});
+
+// AC9: the step 10 shape parses, with start kept as the local-time string.
+test("loadJobs reads sessions and steps as written", () => {
+  const root = analyticsRoot({ 7: FIXTURE_JOB }, { fixture: false });
+  const job = loadJobs(root)[0];
+  assert.deepEqual(job.sessions, [FIXTURE_SESSION]);
+  assert.deepEqual(job.steps[1], { stage: "build", round: 1, start: at("40") });
+});
+
+// AC24: jobs that share a session and overlap report each other, and both count the shared records in full.
+test("analytics: shared sessions with overlapping windows", () => {
+  const other = { sessions: ["x", FIXTURE_SESSION], steps: [["spec", at("42")], ["abandoned", at("50")]], stage: "abandoned" };
+  let root = analyticsRoot({ 7: FIXTURE_JOB, 8: other, 9: { sessions: ["x"], steps: [["spec", at("37")]] } });
+  assert.deepEqual(analytics(root, "7").shared_with, ["8"]);
+  assert.deepEqual(analytics(root, "8").shared_with, ["7", "9"]); // 9 shares only "x" with 8, so 7 does not list it
+  assert.deepEqual(analytics(root, "8").foreman.tokens.total, 2 + 156 + 21431 + 3698); // 14:01:43.202 counts in both
+  assert.equal(analytics(root, "7").foreman.tokens.total, 67375);
+  root = analyticsRoot({ 7: FIXTURE_JOB, 8: { ...other, steps: [["spec", at("44")], ["abandoned", at("50")]] } });
+  assert.deepEqual(analytics(root, "7").shared_with, []);
+  assert.deepEqual(analytics(root, "8").shared_with, []);
+});
+
+// AC34: a line cut short by a crash is skipped; the rest still counts.
+test("analytics: a cut-short last line is skipped", () => {
+  const root = analyticsRoot({ 7: FIXTURE_JOB });
+  const before = analytics(root, "7");
+  fs.appendFileSync(path.join(otelDir(root), `${FIXTURE_SESSION}.jsonl`), rec({ session: FIXTURE_SESSION, t: "2026-12-03T14:01:42Z", input: 99 }).slice(0, 60));
+  assert.deepEqual(analytics(root, "7"), before);
+});
+
+// AC36: the committed fixture holds no home path, user name or address but the placeholders.
+test("fixture: no personal data", () => {
+  for (const f of fs.readdirSync(FIXTURE_DIR)) {
+    const text = fs.readFileSync(path.join(FIXTURE_DIR, f), "utf8");
+    assert.deepEqual([...text.matchAll(/\/(?:Users|home)\/([^/"\\\s]*)/g)].map((m) => m[1]).filter((u) => u !== "user"), [], f);
+    assert.deepEqual([...text.matchAll(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/g)].map((m) => m[0]).filter((e) => e !== "user@example.com"), [], f);
+    assert.ok(!text.includes(os.userInfo().username) && !text.includes(os.homedir()), f);
+  }
+});
+
+/** The fixture's stored lines as one OTLP/JSON body, the way Claude Code posts them. */
+const fixtureBody = () => ({
+  resourceLogs: fs.readFileSync(path.join(FIXTURE_DIR, `${FIXTURE_SESSION}.jsonl`), "utf8").trim().split("\n").map((l) => {
+    const { resource, record } = JSON.parse(l);
+    return { resource: { attributes: resource }, scopeLogs: [{ scope: { name: "com.anthropic.claude_code.events" }, logRecords: [record] }] };
+  }),
+});
+
+// AC31, AC25, AC11: over HTTP, post the fixture, read analytics; no route returns a stored value.
+test("HTTP: post the fixture to the receiver, read the job's analytics", async () => {
+  const root = analyticsRoot({ 7: FIXTURE_JOB }, { fixture: false });
+  const s = await serve(root);
+  try {
+    const marked = fixtureBody();
+    const MARK = "MARKER-405-leak";
+    for (const rl of marked.resourceLogs)
+      for (const r of rl.scopeLogs[0].logRecords) for (const a of r.attributes) if (["tool_input", "tool_parameters", "user.email"].includes(a.key)) a.value = { stringValue: MARK };
+    const res = await postLogs(s.otlp, marked);
+    const replies = [await res.text()];
+    assert.equal(res.status, 200);
+    const a = await (await fetch(`${s.dash}/api/jobs/7/analytics`)).json();
+    assert.deepEqual(a.tokens, tok(12, 694, 57249, 32148));
+    near(a.cost_usd, 0.00589079);
+    assert.equal(a.subagents, 2);
+    assert.equal((await fetch(`${s.dash}/api/jobs/99/analytics`)).status, 404);
+    for (const p of ["/api/jobs", "/api/jobs/7/view", "/api/jobs/7/analytics", `/.scratch/factory/otel/${FIXTURE_SESSION}.jsonl`, `/api/jobs/7/file?name=../../.scratch/factory/otel/${FIXTURE_SESSION}.jsonl`]) replies.push(await (await fetch(s.dash + p)).text());
+    for (const p of ["/v1/logs", `/${FIXTURE_SESSION}.jsonl`]) replies.push(await (await fetch(s.otlp + p)).text());
+    assert.ok(fs.readFileSync(path.join(otelDir(root), `${FIXTURE_SESSION}.jsonl`), "utf8").includes(MARK)); // stored as received
+    for (const r of replies) assert.ok(!r.includes(MARK), r.slice(0, 200));
+  } finally {
+    await s.close();
   }
 });

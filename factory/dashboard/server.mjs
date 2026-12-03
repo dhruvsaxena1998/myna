@@ -255,6 +255,114 @@ export function storeLogs(dir, body) {
   for (const [name, text] of out) fs.appendFileSync(path.join(dir, `${name}.jsonl`), text); // one write per file and batch
 }
 
+const END = new Set(["done", "abandoned"]);
+const KINDS = [["input", "input_tokens"], ["output", "output_tokens"], ["cache_read", "cache_read_tokens"], ["cache_creation", "cache_creation_tokens"]];
+
+/** Every job's state.md, abandoned ones too (shared_with needs them; loadJobs drops them). */
+function allStates(root) {
+  const base = path.join(root, ".scratch/factory");
+  if (!fs.existsSync(base)) return [];
+  return fs
+    .readdirSync(base, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(base, d.name, "state.md")))
+    .map((d) => ({ id: d.name, ...frontmatter(read(path.join(base, d.name, "state.md"))) }));
+}
+
+/** A job's window in ms: first `steps` start (in) to its done/abandoned start (out), or `now` while running. */
+function jobWindow(s, now) {
+  const steps = arr(s.steps);
+  if (!steps.length) return null;
+  const end = steps.find((x) => END.has(x?.stage));
+  return { from: Date.parse(steps[0].start), to: end ? Date.parse(end.start) : now }; // start has no offset: local time
+}
+
+/** The job's records inside its window, oldest first. A line that doesn't parse (cut short by a crash) is skipped. */
+function jobRecords(root, s, win) {
+  const out = [];
+  for (const id of new Set(arr(s.sessions).map(String))) {
+    if (!/^[\w-]+$/.test(id)) continue;
+    for (const line of read(path.join(root, ".scratch/factory/otel", `${id}.jsonl`)).split("\n")) {
+      let A;
+      try {
+        A = JSON.parse(line).record.attributes;
+      } catch {
+        continue;
+      }
+      const t = Date.parse(attr(A, "event.timestamp"));
+      if (t >= win.from && t < win.to) out.push({ t, A, event: attr(A, "event.name"), agent: attr(A, "agent_id"), parent: attr(A, "parent_agent_id") });
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/** Tokens and cost of request records; null for both when there are none (not measured is never 0). */
+function sums(reqs) {
+  if (!reqs.length) return { tokens: null, cost_usd: null };
+  const total = (key) => reqs.reduce((n, r) => n + (Number(attr(r.A, key)) || 0), 0);
+  const tokens = Object.fromEntries(KINDS.map(([k, key]) => [k, total(key)]));
+  tokens.total = tokens.input + tokens.output + tokens.cache_read + tokens.cache_creation;
+  return { tokens, cost_usd: total("cost_usd") };
+}
+const models = (reqs) => [...new Set(reqs.map((r) => attr(r.A, "model")).filter(Boolean))].join(", ") || null;
+
+/** `GET /api/jobs/<id>/analytics`: a job's usage from its state.md `sessions` and `steps` and the stored records (#405). */
+export function analytics(root, id, now = Date.now()) {
+  const states = allStates(root);
+  const s = states.find((x) => String(x.id) === String(id)) ?? {};
+  const win = jobWindow(s, now);
+  const recs = win ? jobRecords(root, s, win) : [];
+  const reqs = recs.filter((r) => r.event === "api_request");
+
+  // An agent's parent is the parent_agent_id of its earliest record with one; its group is everything under its top agent.
+  const parent = new Map();
+  for (const r of recs) if (r.agent && r.parent && !parent.has(r.agent)) parent.set(r.agent, r.parent);
+  const top = (a) => {
+    for (const seen = new Set(); parent.has(a) && !seen.has(a); a = parent.get(a)) seen.add(a);
+    return a;
+  };
+  const entries = win ? arr(s.steps) : [];
+  const starts = entries.map((e) => Date.parse(e.start));
+  const groupStep = new Map(); // top agent -> index of the entry whose span holds the group's earliest record
+  for (const r of recs) if (r.agent && !groupStep.has(top(r.agent))) groupStep.set(top(r.agent), starts.findLastIndex((st) => st <= r.t));
+  const firstSeen = [...new Set(recs.map((r) => r.agent).filter(Boolean))];
+
+  const steps = entries.flatMap((e, i) => {
+    if (END.has(e?.stage)) return [];
+    const mine = reqs.filter((r) => r.agent && groupStep.get(top(r.agent)) === i);
+    const ids = firstSeen.filter((a) => mine.some((r) => r.agent === a));
+    const agent_rows = ids.map((a) => {
+      const own = mine.filter((r) => r.agent === a);
+      const done = recs.find((r) => r.agent === a && r.event === "subagent_completed" && attr(r.A, "agent_type"));
+      return { id: a, parent: parent.get(a) ?? null, name: own.map((r) => attr(r.A, "agent.name")).find(Boolean) ?? (done ? attr(done.A, "agent_type") : null), model: models(own), ...sums(own) };
+    });
+    const end = i + 1 < starts.length ? starts[i + 1] : now;
+    const { tokens, cost_usd } = sums(mine);
+    return [{ stage: e.stage, round: e.round ?? null, start: e.start, run_ms: end - starts[i], agents: ids.length || null, tokens, cost_usd, agent_rows }];
+  });
+
+  const fore = reqs.filter((r) => !r.agent);
+  const mySessions = new Set(arr(s.sessions).map(String));
+  const shared_with = win
+    ? states
+        .filter((o) => String(o.id) !== String(id) && arr(o.sessions).some((x) => mySessions.has(String(x))))
+        .filter((o) => {
+          const w = jobWindow(o, now);
+          return w && w.from < win.to && win.from < w.to;
+        })
+        .map((o) => String(o.id))
+    : [];
+  const measured = reqs.length > 0;
+  return {
+    measured,
+    wall_ms: win ? win.to - win.from : null,
+    ...sums(reqs),
+    subagents: measured ? new Set(reqs.map((r) => r.agent).filter(Boolean)).size : null,
+    foreman: fore.length ? { model: models(fore), ...sums(fore) } : null,
+    steps,
+    shared_with,
+  };
+}
+
 /** The receiver: `POST /v1/logs`, OTLP/HTTP JSON only. Never returns a stored record. */
 function receive(dir) {
   return (req, res) => {
@@ -329,6 +437,11 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
         const job = loadJobs(root, cfg.stallMinutes).find((j) => String(j.id) === m[1]);
         return job ? json(res, 200, packView(job.pack)) : json(res, 404, { error: "no such job" });
       }
+      m = /^\/api\/jobs\/([\w-]+)\/analytics$/.exec(p);
+      if (m) {
+        const job = loadJobs(root, cfg.stallMinutes).find((j) => String(j.id) === m[1]);
+        return job ? json(res, 200, analytics(root, m[1])) : json(res, 404, { error: "no such job" });
+      }
       m = /^\/api\/jobs\/([\w-]+)\/file$/.exec(p);
       if (m) {
         const job = loadJobs(root, cfg.stallMinutes).find((j) => String(j.id) === m[1]);
@@ -358,7 +471,7 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
       const file = (p !== "/" && safeJoin(dist, p.slice(1))) || path.join(dist, "index.html");
       const target = fs.existsSync(file) ? file : path.join(dist, "index.html");
       res.writeHead(200, { "content-type": TYPES[path.extname(target)] ?? "application/octet-stream" });
-      fs.createReadStream(target).pipe(res);
+      fs.createReadStream(target).on("error", () => res.end()).pipe(res); // no build yet: end instead of hanging
     } catch (e) {
       json(res, 500, { error: String(e.message ?? e) });
     }
