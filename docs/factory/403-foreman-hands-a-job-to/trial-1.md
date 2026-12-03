@@ -253,3 +253,7 @@ Rebutted by the spec. A shared helper script would be a new file, and AC19 (`spe
 - Blocking: C1, C2 (guilty security).
 - Escalated to the user: C1, C2 (spec-change: yes, because each fix tightens Behaviour 7's listing rule from Q14). The proposed fixes are above: match `worktree` against `git worktree list`, and require the folder name to equal `id`.
 - Architecture debt to file: C5 (one shared main-checkout helper for the hook, `worktree-setup.sh` and the dashboard's `mainRoot()`).
+
+## 7. Verdict
+
+Tier low. Blocking: C1, C2 (security, guilty), escalated as spec-change; the user approved both fixes (questions.md Q15, AC22, AC23) and they go to build round 2. C3, C4 acquitted. Architecture debt C5 filed as #417. No precedent proposed.
