@@ -16,3 +16,4 @@
 2026-12-03 21:55 user: approved migration.md as listed (deletions and the move still wait for the post-merge go-ahead)
 2026-12-03 21:55 foreman: stage review
 2026-12-03 21:55 trial: round 1 opened, tier low (architecture, security, evidence), precedents P1 and P3
+2026-12-03 22:01 trial: verify 40/43 proved, 3 waiting for after apply (AC36-AC38), no manual rows
