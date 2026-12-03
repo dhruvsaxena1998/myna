@@ -11,3 +11,19 @@ Answer: Yes, in full, for the criteria this child takes. No question is asked ag
 ### Q2: Are #421's acceptance criterion numbers kept?
 
 Answer: Yes. Each criterion keeps its #421 number (gaps where child B, #423, takes the rest), so #421's answers, screenshots and #423 can refer to them unchanged. A criterion this child takes only half of (AC29, AC30, AC31, AC38, AC39, AC40, AC72) keeps its number and says only the old-pack half. (foreman)
+
+### Q3: Do the criteria agree with each other, the prototype and today's code?
+
+Checked against `spec.md`, the prototype's `shell.html` and `factory/dashboard/`.
+
+Answer: seven wording fixes, no behaviour the owner hasn't already chosen. (1) AC1 said a job with an unknown stage is in no section, while its own *Needs you* rule, the prototype and today's `column` all put a waiting one in *Needs you*; the last sentence now excludes only an unknown stage with a null `waiting`, and AC10 says what its stage bar shows. (2) AC9 and AC11 gave the red phrase to any job with `waiting` set, so a done job with a leftover value would ask for something from the *Done* section while AC27 gives it no banner; both now say "in *Needs you* (AC1)". (3) AC7: today's notification fires for any `waiting` value; it now fires only for a job in *Needs you*, for the same reason. (4) AC25: the banner of AC27 comes from `state.md`, so it still shows above the empty-pack line. (5) AC29: a `## Problem` with no paragraph gives no block (the prototype's `problem()`); AC31: a `verify` that is not `<n>/<m>` counts as no count; AC2: a job without `stage_since` sorts last. (6) AC48 counted "the file's" `##` headings, which the multi-file Research tab doesn't have; it keeps today's entries and the rule counts them. (7) AC51 now lists every known difference between the screenshots and the criteria (bell, stalled marker, review chips, Exhibits tab, one Research tab, *Done* folded, the prototype badge and sample jobs). (enrich)
+
+### Q4: Do AC45's rules and AC54's pins hold on the six packs?
+
+AC54's pins were copied from #421 Q18 and not run again. Run here over all 14 trial files, #403's `questions.md`, #258's `build.md` and every `verify.md` and `spec.md` in `docs/factory/`.
+
+Answer: every pin holds: #405 `trial-2.md` 0 blocking with `C20` and `C30` guilty, #405 `trial-1.md` 2, #401 `trial-2.md` 1, #403 Q1 tagged `superseded · Q7` and Q13 not, #258's rounds 4, 3, 2, 1; all six specs have a `## Problem` paragraph; AC31 (b) lists only #258's `AC36, AC37: waiting` and nothing for the other five. #402's `trial-1.md` gives 1, the limit `context.md` records. Two things the rule needed to get there are now written into AC45: `no blocking` is matched ignoring case (every pack writes `No blocking charges`), and the verdict line is plain text, so `**Blocking:**` reads `Blocking:` and the 180-character cut of AC32 shows no `**`. (enrich)
+
+### Q5: Are the flagged cuts from #421 right, and is this one PR?
+
+Answer: yes to both. Each criterion was compared with #421's text: the only differences are the ones `context.md` lists. AC50 matches #421 Q15 (a). AC58's two inputs are the two spec fields this job's Overview reads. `format.md` holds no "`##` is always shown" sentence, so AC72 adds the fold rule and replaces nothing, and its range (AC37 to AC43, AC47) is every fold rule here; AC45 and AC46 are not fold rules. Size: 57 criteria in one PR is what the owner chose in #421 Q16, which named this child's criteria one by one, so no further split is proposed. Risk: no row above Low matches (the same reading as #401's), with ui and ux added for the `.svelte` files. (enrich)
