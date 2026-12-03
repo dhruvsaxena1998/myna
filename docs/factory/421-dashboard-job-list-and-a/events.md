@@ -5,3 +5,5 @@
 2026-12-03 20:28 foreman: interview over (11 questions, none open), spec agent started
 2026-12-03 20:29 router: spec fable, enrich fable, research opus
 2026-12-03 20:44 spec: pack written (78 criteria)
+2026-12-03 20:42 user: answered Q12-Q14 as recommended (#398 stage words, Must never happen open, drop row copy button, keep bell, chips in Comfortable and Relaxed)
+2026-12-03 20:42 foreman: stage enrich, enrich agent started

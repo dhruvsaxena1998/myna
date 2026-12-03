@@ -1,33 +1,5 @@
 ## Open
 
-### Q12: Which words go in an event line's `[<stage>]`?
-
-#398 fixed the line as `YYYY-MM-DD HH:MM [<stage>] <actor>: <text>` with the example `[trial]`, and its timeline has the lanes Spec, Enrich, Build, Trial, Waiting on owner, Apply. `state.md` names the stages `spec`, `enrich`, `build`, `review`, `pr`, `done`. Neither list is said to be the one the writers use. The dashboard keeps whatever word is there (AC52); only `format.md` and the writers depend on this (AC70).
-
-- (a) #398's lanes: `spec`, `enrich`, `build`, `trial`, `pr`, `apply`. A line written during the review stage says `[trial]`; waits on the owner are read from the `user` actor, not a stage.
-- (b) `state.md`'s `stage` when the line is written: `spec`, `enrich`, `build`, `review`, `pr`, `done`. One source for the foreman, but `[review]` instead of #398's `[trial]`, and no word for apply.
-
-Recommendation: (a), because #398 is the decision that added the field and #406 will draw its lanes from it. The spec is written with (a).
-
-### Q13: Is the spec's *Must never happen* section open or folded?
-
-Q6 says what answers "what is it and is it done" is open and detail is folded. The prototype had no new-format spec, so it only settled *Problem* and *Behaviour* (open) and *Acceptance criteria*, *Out of scope*, *Expected risk* (folded). The spec maps *Summary* and *What changes* to open and *Risk* to folded; *Must never happen* fits neither side clearly.
-
-- (a) Open: it is a short list and it is what the owner most needs to know before approving.
-- (b) Folded, with its item count or preview.
-
-Recommendation: (a). The spec is written with (a) (AC38).
-
-### Q14: Three things on today's card that Q3 didn't list
-
-Q3 kept the stalled marker, the review chips and drag to start, and dropped the footer. The approved row and header also leave out, or don't place, these:
-
-1. The **copy `/factory <id>` button** on every card. The prototype's row has none; the Overview banner has Copy for a waiting job. Drop it from rows, or keep it?
-2. The **notification bell** (browser notifications when a job starts waiting). The prototype's header has none, but it was a static page. Keep it, or drop it?
-3. The **review chips**: in which densities? Compact is "one line per row".
-
-Recommendation: drop the row's copy button (AC17), keep the bell (AC7), show the chips in Comfortable and Relaxed only (AC15). The spec is written that way.
-
 ## Answered
 
 ### Q1: One job or two?
@@ -91,3 +63,37 @@ Answer: The parser accepts both forms and keeps the stage when present; lines wi
 ### Q11: Are existing packs rewritten?
 
 Answer: No. Packs already in `docs/factory/` stay as written and render through the fallback parsing; only new jobs write the new format (#408: "Old packs still render as before"). (foreman, from #408)
+
+### Q12: Which words go in an event line's `[<stage>]`?
+
+#398 fixed the line as `YYYY-MM-DD HH:MM [<stage>] <actor>: <text>` with the example `[trial]`, and its timeline has the lanes Spec, Enrich, Build, Trial, Waiting on owner, Apply. `state.md` names the stages `spec`, `enrich`, `build`, `review`, `pr`, `done`. Neither list is said to be the one the writers use. The dashboard keeps whatever word is there (AC52); only `format.md` and the writers depend on this (AC70).
+
+- (a) #398's lanes: `spec`, `enrich`, `build`, `trial`, `pr`, `apply`. A line written during the review stage says `[trial]`; waits on the owner are read from the `user` actor, not a stage.
+- (b) `state.md`'s `stage` when the line is written: `spec`, `enrich`, `build`, `review`, `pr`, `done`. One source for the foreman, but `[review]` instead of #398's `[trial]`, and no word for apply.
+
+Recommendation: (a), because #398 is the decision that added the field and #406 will draw its lanes from it. The spec is written with (a).
+
+Answer: (a), #398's lanes: `spec`, `enrich`, `build`, `trial`, `pr`, `apply`. (user)
+
+### Q13: Is the spec's *Must never happen* section open or folded?
+
+Q6 says what answers "what is it and is it done" is open and detail is folded. The prototype had no new-format spec, so it only settled *Problem* and *Behaviour* (open) and *Acceptance criteria*, *Out of scope*, *Expected risk* (folded). The spec maps *Summary* and *What changes* to open and *Risk* to folded; *Must never happen* fits neither side clearly.
+
+- (a) Open: it is a short list and it is what the owner most needs to know before approving.
+- (b) Folded, with its item count or preview.
+
+Recommendation: (a). The spec is written with (a) (AC38).
+
+Answer: (a), open. (user)
+
+### Q14: Three things on today's card that Q3 didn't list
+
+Q3 kept the stalled marker, the review chips and drag to start, and dropped the footer. The approved row and header also leave out, or don't place, these:
+
+1. The **copy `/factory <id>` button** on every card. The prototype's row has none; the Overview banner has Copy for a waiting job. Drop it from rows, or keep it?
+2. The **notification bell** (browser notifications when a job starts waiting). The prototype's header has none, but it was a static page. Keep it, or drop it?
+3. The **review chips**: in which densities? Compact is "one line per row".
+
+Recommendation: drop the row's copy button (AC17), keep the bell (AC7), show the chips in Comfortable and Relaxed only (AC15). The spec is written that way.
+
+Answer: as recommended: drop the row's copy button, keep the bell, review chips in Comfortable and Relaxed only. (user)
