@@ -1,6 +1,52 @@
 ## Open
 
+### Q21: The check of `main` after a merge, with local gate rows
+
+After each merge the foreman runs the gate on `main` (step 7.3). When it fails, it files a `needs-triage` issue and writes `main.md` with `broken: true`, which the whole team sees. The spec has the foreman take that gate from the merged config (Behaviour 10). So a check that only one person's local config has, or a command they replaced, can fail and file an issue saying `main` is broken, when `config.md`'s gate would have passed. A local row that makes a check weaker can also hide a real break. Which gate should the check of `main` run?
+
+- **A. The merged gate, and the issue says so.** As the spec has it. When a check of that run came from a local row, the issue carries the same line as `build.md` (`gate rows from config.local.md: <checks>`). The person's replaced commands are the ones that work on their machine, and a reader of the issue can tell the gate differed.
+- **B. `config.md`'s gate only.** The check of `main` ignores local *Gate* rows. It says the same thing on every machine, but a person who replaced a command because the shared one fails on their machine gets a false break.
+- **C. The merged gate, with no note.** As the spec has it today.
+
+Recommended: A. It keeps one gate per machine, and follows Q14: wherever the gate's result is shown to others, it names the checks a local row changed.
+
 ## Answered
+
+### Q15: Checking AC2 without touching the real main checkout
+
+AC2 asked for a main checkout that holds a `config.local.md`, then a run of `scripts/worktree-setup.sh` in a new worktree. The only main checkout at hand is the one the factory runs this job from, and every reader would read a file written there. How should AC2 be checked?
+
+Answer: with `git diff --quiet main -- scripts/worktree-setup.sh` and a `grep` of the script for `config.local`. The script copies only the files it names, and AC1 shows git ignores the file. The spec now says no check of this job writes a local config into the real main checkout. (enrich)
+
+### Q16: `readConfig` and the tests already on `main`
+
+`start` reads `config.md` from its own checkout and the local config from `root`, so `readConfig` needs two folders. The test at `server.test.mjs` line 136 calls `readConfig(repo)` on the real repo and asserts ports 4317 and 4318. If one argument also read that folder's local config, the test would fail for a person whose main checkout has a local `port`. What does `readConfig` read when called with one argument?
+
+Answer: no local config. The folder that holds the local config is a second argument. Behaviour 13 says so, AC3-AC6 name the calls, and AC24 checks the one-argument call. (enrich)
+
+### Q17: Where the copy rule is written
+
+AC9 had `config.md` say the local config is never copied into a worktree. `AGENTS.md` *Worktrees* says its copy rules are "written only here". Which file states the rule?
+
+Answer: `AGENTS.md` *Worktrees* (AC19). `config.md`'s *Local overrides* points to it, as `format.md` and `SKILL.md` *Usage* do. Behaviour 4 and AC9 changed. (enrich)
+
+### Q18: Behaviour that no criterion checked
+
+Behaviour 5 has the foreman read the local config again before each gate run, and Behaviour 4 has *Local overrides* hold the `build.md` line of Behaviour 12. No criterion checked either. Which criteria cover them?
+
+Answer: AC13 now checks that `SKILL.md` says the foreman reads the local config again before each gate run. AC21 now checks that *Local overrides* names the `build.md` and PR line. (enrich)
+
+### Q19: A path to a file that doesn't exist
+
+The foreman gives the router and the builder the local config's path. Most machines have no such file. What do they do then?
+
+Answer: what Behaviour 3 already says for the merge: no file, no change. The router pins no stage and the builder runs `config.md`'s gate. Behaviours 7 and 11 and AC17 and AC18 now say so. (enrich)
+
+### Q20: A changed `port` while the dashboard runs
+
+The dashboard server reads the local config only when it starts (Behaviour 5), but the foreman checks the dashboard's health on the merged config's port at every command. What happens when a person changes `port` or `otlp_port` while the dashboard runs?
+
+Answer: the running dashboard keeps its ports, as it does today when `config.md` changes. The person stops it, and the foreman's next command starts it on the new port. Behaviour 5 and AC9 now say so. (enrich)
 
 ### Q12: Rows that `config.md` doesn't have
 
