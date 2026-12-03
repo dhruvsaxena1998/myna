@@ -10,3 +10,4 @@
 2026-12-03 21:19 foreman: build round 1 started (opus)
 2026-12-03 21:28 builder: tests red (2 failing: pack.test.mjs and list.test.mjs, modules missing)
 2026-12-03 21:28 builder: tests green (58)
+2026-12-03 21:35 builder: gate pass (dashboard test, check, build; app checks skipped per Q1), tests 43 -> 58
