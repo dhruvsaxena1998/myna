@@ -8,3 +8,5 @@
 2026-12-03 21:19 foreman: enrich passed (57 criteria, tier low)
 2026-12-03 21:19 router: builder opus, prosecutor sonnet, judge opus
 2026-12-03 21:19 foreman: build round 1 started (opus)
+2026-12-03 21:28 builder: tests red (2 failing: pack.test.mjs and list.test.mjs, modules missing)
+2026-12-03 21:28 builder: tests green (58)

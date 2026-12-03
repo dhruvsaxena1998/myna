@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "pnpm install --silent && vite build --logLevel warn && node server.mjs",
-    "test": "node --test server.test.mjs",
+    "test": "node --test server.test.mjs pack.test.mjs list.test.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {

@@ -1,4 +1,5 @@
-// Factory dashboard server: reads job files (.claude/skills/factory/format.md) and serves the board.
+// Factory dashboard server: reads job files (.claude/skills/factory/format.md) and serves the board. The pack view
+// renderer is pack.mjs (contract: CONTRACT.md).
 // Read-only, except POST /api/start, which opens Terminal.app running `claude "/factory <issue>"`, and the OTLP
 // receiver on its own port, which stores the usage records Claude Code sends under .scratch/factory/otel/ (#405).
 import http from "node:http";
@@ -6,23 +7,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, execFile } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import YAML from "yaml";
-import MarkdownIt from "markdown-it";
+import { packView, frontmatter, parseEvents } from "./pack.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const md = new MarkdownIt({ html: false, linkify: true });
-
-export const COLUMNS = ["needs-you", "spec", "enrich", "build", "review", "pr", "done"];
+const ACTIVE = ["spec", "enrich", "build", "review", "pr"];
 
 /** The main checkout: job state lives there even when the server runs from a worktree. */
 function mainRoot() {
   const out = execFileSync("git", ["worktree", "list", "--porcelain"], { cwd: HERE, encoding: "utf8" });
   return out.split("\n")[0].replace(/^worktree /, "");
-}
-
-export function frontmatter(text) {
-  const m = /^---\n([\s\S]*?)\n---/.exec(text);
-  return m ? YAML.parse(m[1]) ?? {} : {};
 }
 
 export function readConfig(root) {
@@ -31,18 +24,11 @@ export function readConfig(root) {
   return { port: Number(val("port", 4317)), otlpPort: Number(val("otlp_port", 4318)), tracker: val("tracker", "github"), stallMinutes: Number(val("stall_minutes", 30)) };
 }
 
+/** The list section a job is in (spec.md AC1 of #422): "needs-you", "in-progress", "done", or null (not shown). */
 export function column(state) {
-  if (state.waiting) return "needs-you";
-  return COLUMNS.includes(state.stage) ? state.stage : null; // abandoned and unknown stages are hidden
-}
-
-/** `YYYY-MM-DD HH:MM actor: text` lines; anything else is skipped. */
-export function parseEvents(text, job) {
-  return text
-    .split("\n")
-    .map((l) => /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) ([\w-]+): (.*)$/.exec(l))
-    .filter(Boolean)
-    .map(([, time, actor, what]) => ({ time, actor, what, job }));
+  if (state.waiting && state.stage !== "done" && state.stage !== "abandoned") return "needs-you";
+  if (state.stage === "done") return "done";
+  return !state.waiting && ACTIVE.includes(state.stage) ? "in-progress" : null; // abandoned and unknown stages are hidden
 }
 
 /** Resolve `name` inside `dir`, or null if it escapes it or isn't a plain relative path. */
@@ -88,126 +74,6 @@ export function loadJobs(root, stallMinutes = 30, now = Date.now()) {
       };
     })
     .filter((j) => j.column);
-}
-
-// The pack view (#401): one tab per pack file kind, in this order, then unknown top-level .md files, then Exhibits.
-const KNOWN = [
-  ["spec", "Spec", (f) => f === "spec.md"],
-  ["design", "Design", (f) => f === "design.md"],
-  ["questions", "Questions", (f) => f === "questions.md"],
-  ["context", "Context", (f) => f === "context.md"],
-  ["research", "Research", (f) => /^research\/[^/]+\.md$/.test(f)],
-  ["prototype", "Prototype", (f) => f === "prototype.md"],
-  ["verify", "Evidence", (f) => f === "verify.md"],
-  ["trials", "Trials", (f) => /^trial-\d+\.md$/.test(f)],
-  ["build", "Build", (f) => f === "build.md"],
-  ["timeline", "Timeline", (f) => f === "events.md"],
-];
-const TAGS = /\[(test|reading|screenshot|after apply)\]/g;
-const stripFront = (text) => text.replace(/^---\n(?:[\s\S]*?\n)?---(\n|$)/, "");
-const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
-const base = (f) => f.replace(/^.*\//, "").replace(/\.md$/, "");
-
-/** Check tags become chips, except inside code (markdown-it has already escaped any raw HTML). */
-const chips = (html) => html.split(/(<pre[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>)/).map((part, i) => (i % 2 ? part : part.replace(TAGS, '<span class="chip">$1</span>'))).join("");
-
-/**
- * One file as foldable html: `##` sections shown (`## Round <n>` folds, the highest n open), `###` items fold
- * (open under `## Open` when `openItems`). Text before the first `##`, `#` headings included, shows as written.
- * Pushes the file's `##` headings to `nav` at `depth`; `ids` makes ids unique within the tab.
- */
-function renderFile(text, { prefix, nav, depth, ids, openItems = false }) {
-  const env = {};
-  const tokens = md.parse(stripFront(text), env);
-  const parts = [{ level: 0, body: [] }];
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (t.type === "heading_open" && t.level === 0 && (t.tag === "h2" || t.tag === "h3")) {
-      const inline = tokens[i + 1];
-      const title = inline.children.filter((c) => c.type === "text" || c.type === "code_inline").map((c) => c.content).join("");
-      parts.push({ level: t.tag === "h2" ? 2 : 3, title, head: md.renderer.renderInline(inline.children, md.options, env), body: [] });
-      i += 2;
-    } else parts.at(-1).body.push(t);
-  }
-  const html = (p) => md.renderer.render(p.body, md.options, env);
-  const uid = (s) => {
-    let id = `${prefix}-${slug(s) || "x"}`;
-    for (let n = 2; ids.has(id); n++) id = `${prefix}-${slug(s) || "x"}-${n}`;
-    return ids.add(id), id;
-  };
-  const roundN = (p) => (p.level === 2 ? Number(/^Round (\d+)/.exec(p.title)?.[1] ?? NaN) : NaN);
-  const lastRound = Math.max(...parts.map(roundN).filter((n) => !Number.isNaN(n)));
-  let out = html(parts[0]);
-  let section = null; // the closing tag of the open `##` wrapper
-  let current = null; // the `##` part that `###` items sit under
-  const close = () => section && ((out += section), (section = null));
-  for (const p of parts.slice(1)) {
-    if (p.level === 2) {
-      close();
-      const id = uid(p.title);
-      nav.push({ id, title: p.title, depth });
-      const n = roundN(p);
-      out += Number.isNaN(n) ? `<section id="${id}"><h2>${p.head}</h2>${html(p)}` : `<details id="${id}" data-fold${n === lastRound ? " open" : ""}><summary><h2>${p.head}</h2></summary>${html(p)}`;
-      section = Number.isNaN(n) ? "</section>" : "</details>";
-      current = { title: p.title, open: openItems && p.title.trim() === "Open" };
-    } else {
-      const body = html(p);
-      const who = /(?:<p>|\n)Answer:(?:(?!<\/p>)[\s\S])*\((user|enrich)\)<\/p>/.exec(body)?.[1];
-      out += `<details id="${uid(`${current?.title ?? ""}-${p.title}`)}" data-fold${current?.open ? " open" : ""}><summary><h3>${p.head}${who ? ` <span class="chip">${who}</span>` : ""}</h3></summary>${body}</details>`;
-    }
-  }
-  close();
-  return out;
-}
-
-/** The job sheet's tabs for a pack folder (#401). A missing folder or one with no content gives no tabs. */
-export function packView(pack) {
-  if (!fs.existsSync(pack)) return { tabs: [] };
-  const list = (sub) => (fs.existsSync(path.join(pack, sub)) ? fs.readdirSync(path.join(pack, sub)).map((f) => (sub ? `${sub}/${f}` : f)) : []);
-  const byName = (a, b) => a.localeCompare(b, "en", { numeric: true });
-  const mdFiles = [...list(""), ...list("research")].filter((f) => f.endsWith(".md") && fs.statSync(path.join(pack, f), { throwIfNoEntry: false })?.isFile()).sort(byName);
-  const text = Object.fromEntries(mdFiles.map((f) => [f, read(path.join(pack, f))]));
-  const has = (f) => stripFront(text[f]).trim() !== "";
-  const groups = [
-    ...KNOWN.map(([key, label, match]) => ({ key, label, files: mdFiles.filter(match) })),
-    ...mdFiles.filter((f) => !f.includes("/") && !KNOWN.some(([, , match]) => match(f))).map((f) => ({ key: f, label: base(f), files: [f] })),
-  ];
-  const tabs = [];
-  for (const g of groups) {
-    const files = g.files.filter(has);
-    if (!files.length) continue;
-    if (g.key === "timeline") {
-      tabs.push({ key: g.key, label: g.label, events: parseEvents(text[files[0]], null) });
-      continue;
-    }
-    const nav = [];
-    const ids = new Set();
-    const prefix = `pv-${slug(g.key)}`;
-    let html;
-    if (g.key === "trials" || g.key === "research") {
-      html = files
-        .map((f, i) => {
-          const id = `${prefix}-${slug(base(f))}`;
-          const name = md.utils.escapeHtml(base(f)); // file names skip markdown-it, so escape them here
-          nav.push({ id, title: base(f), depth: 0 });
-          const inner = renderFile(text[f], { prefix: id, nav, depth: 1, ids });
-          return g.key === "trials"
-            ? `<details id="${id}" data-fold${i === files.length - 1 ? " open" : ""}><summary><h2>${name}</h2></summary>${inner}</details>`
-            : `<section id="${id}"><h2>${name}</h2>${inner}</section>`;
-        })
-        .join("");
-    } else html = renderFile(text[files[0]], { prefix, nav, depth: 0, ids, openItems: g.key === "questions" });
-    let label = g.label;
-    if (g.key === "questions") {
-      const open = /^## Open[ \t]*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(stripFront(text[files[0]]))?.[1] ?? "";
-      label += ` (${(open.match(/^### /gm) ?? []).length})`;
-    }
-    // Only packView writes a raw "<details": markdown-it (html: false) escapes any "<" from pack text.
-    tabs.push({ key: g.key, label, html: chips(html), nav, foldable: html.includes("<details ") });
-  }
-  const images = list("exhibits").filter((f) => f.endsWith(".png")).sort(byName);
-  if (images.length) tabs.push({ key: "exhibits", label: `Exhibits (${images.length})`, images });
-  return { tabs };
 }
 
 function backlog(root, tracker) {
@@ -438,12 +304,12 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
       if (p === "/api/jobs") {
         const jobs = loadJobs(root, cfg.stallMinutes);
         const main = frontmatter(read(path.join(root, ".scratch/factory/main.md")));
-        return json(res, 200, { jobs: jobs.map(({ events, ...j }) => ({ ...j, lastEvent: events.at(-1) ?? null })), feed: jobs.flatMap((j) => j.events).sort((a, b) => b.time.localeCompare(a.time)).slice(0, 30), main });
+        return json(res, 200, { jobs: jobs.map(({ events, ...j }) => ({ ...j, lastEvent: events.at(-1) ?? null })), main });
       }
       let m = /^\/api\/jobs\/([\w-]+)\/view$/.exec(p);
       if (m) {
         const job = loadJobs(root, cfg.stallMinutes).find((j) => String(j.id) === m[1]);
-        return job ? json(res, 200, packView(job.pack)) : json(res, 404, { error: "no such job" });
+        return job ? json(res, 200, packView(job.pack, job)) : json(res, 404, { error: "no such job" });
       }
       m = /^\/api\/jobs\/([\w-]+)\/analytics$/.exec(p);
       if (m) {
