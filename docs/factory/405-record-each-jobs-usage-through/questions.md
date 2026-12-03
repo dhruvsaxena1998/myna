@@ -73,3 +73,33 @@ The fixture is committed to a public repo, and with `OTEL_LOG_TOOL_DETAILS=1` a 
 Answer (user): the builder records it with a short scripted `claude -p` run in a throwaway folder against the receiver, then replaces home paths, email, user name and prompt and tool text with placeholders before committing. The trial checks the committed fixture for leaks.
 
 Q7–Q11: confirmed by the user as written.
+
+### Q14: Does the spec reflect Q12 and Q13?
+
+It still listed the worktree copies as out of scope and open, and AC28 didn't say how the fixture is recorded.
+
+Answer: folded in (enrich). Q12 is *Behaviour* steps 23 to 25 and AC37, AC38. Q13 is AC28, AC29, AC35 and AC36: recorded with a scripted `claude -p` run in a throwaway folder against a receiver from this branch that stores into a temporary folder, redacted before the first `git add`, with a test and the trial both checking for leaks. Because that run has no `factory-builder` agent, AC19 now names the fixture's own custom agent.
+
+### Q15: The receiver makes the dashboard write files. ADR 0004 says it is read-only.
+
+ADR 0004: "The dashboard is read-only except for starting a job from the backlog."
+
+Answer: the spec now says it changes this on purpose and amends the sentence (step 26, AC39) (enrich, from #393 and Q2, where the user chose the dashboard server as the receiver and `.scratch/factory/otel/` as the store). The dashboard still writes no job file and sends nothing to a running job.
+
+### Q16: What happens to a line cut short by a crash, and to a body with no records?
+
+Answer: each line is written whole, the analytics reader skips a line that doesn't parse and counts the rest (step 13, AC34), and a valid body with no log record gets `200` and stores nothing (step 3, AC33) (enrich, from Q2: keep what was received, never fail the export).
+
+### Q17: Which agents get a row, and which parent counts?
+
+AC20 makes `subagents` equal the sum of the steps' `agents`, but step 16 counted every agent in a step, with or without request records. `parent_agent_id` can also differ between an agent's records (it is the agent that spawned or last resumed it).
+
+Answer: an agent is counted and gets a row only when it has a request record that counts for the job; its parent is the `parent_agent_id` of its earliest record that has one (steps 15 and 16) (enrich, from AC20 and the export's docs).
+
+### Q18: Smaller wording fixes
+
+Answer (enrich): a record's session is read from the record, or else its resource (context.md, OTLP note). `application/json; charset=utf-8` is accepted (AC1). A session that answers a job's questions in free text also appends its id to `sessions` (step 9, AC10; `SKILL.md` *Commands* lets free text act on a job). `wall_ms` ends at a `done` or `abandoned` entry (AC14, from step 13). The cost sum in AC12 allows 0.000001 of rounding. AC25 names the routes and a marker string to check.
+
+### Q19: Is the tier still low now that the change touches the worktree scripts and commits recorded data?
+
+Answer: yes, low (enrich, from `risk.md`). No row matches `scripts/worktree-setup.sh`, `.config/wt.toml`, ADR 0004 or a committed fixture: *User data loss* names the app's data and nothing is deleted, and *Permissions & signing* names `scripts/release.sh` only. Security sits on the low roster, and its brief in *Expected risk* now names the fixture, including every commit on the pushed branch (AC35).
