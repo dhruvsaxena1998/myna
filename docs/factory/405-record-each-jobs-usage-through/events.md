@@ -7,3 +7,6 @@
 2026-12-03 19:22 user: answered Q12, Q13; confirmed Q7-Q11
 2026-12-03 19:22 foreman: stage enrich
 2026-12-03 19:24 enrich: pass
+2026-12-03 19:40 router: builder opus, prosecutor sonnet, judge opus
+2026-12-03 19:26 user: answered Q20 (PR waits for approve whatever the tier)
+2026-12-03 19:26 foreman: enrich passed, stage build, round 1

@@ -103,3 +103,9 @@ Answer (enrich): a record's session is read from the record, or else its resourc
 ### Q19: Is the tier still low now that the change touches the worktree scripts and commits recorded data?
 
 Answer: yes, low (enrich, from `risk.md`). No row matches `scripts/worktree-setup.sh`, `.config/wt.toml`, ADR 0004 or a committed fixture: *User data loss* names the app's data and nothing is deleted, and *Permissions & signing* names `scripts/release.sh` only. Security sits on the low roster, and its brief in *Expected risk* now names the fixture, including every commit on the pushed branch (AC35).
+
+### Q20: Does the PR merge itself at low tier?
+
+The PR commits a redacted recording of a real Claude Code session and amends ADR 0004.
+
+Answer (user): no. Whatever tier the trial sets, the PR waits for the owner's review of the fixture and `/factory approve 405`, like the factory's other steps that publish and can't be undone.
