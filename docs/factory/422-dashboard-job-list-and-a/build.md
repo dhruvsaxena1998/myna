@@ -154,3 +154,14 @@ dist/assets/index-1Nq7f7LW.js                              242.34 kB │ gzip: 7
 ### Left running
 
 None. The throwaway server on port 4399 was stopped.
+
+## Merge with main
+
+`git merge origin/main` (not a rebase) to take #424 (31dfdd6: factory state moves from `.scratch/factory/` to `factory/state/`, the scratch tracker branch of `backlog` goes). `format.md` merged cleanly. Two files conflicted:
+
+- `factory/dashboard/server.mjs`: kept this job's `ACTIVE` and its move of `packView`, `md` and `COLUMNS` into `pack.mjs`; added #424's `STATE` constant; took #424's `export function backlog(root)` (no scratch branch); `/api/jobs` reads `main.md` from `STATE` and keeps this job's response (no `feed`). The rest of #424's `STATE` paths (`readStates`, otel, `rewatch`, receiver) merged cleanly.
+- `factory/dashboard/server.test.mjs`: this job's imports (`parseEvents`, `frontmatter` from `pack.mjs`) plus #424's `backlog`; kept this job's trial-1 tests (C22, C23, C24) with their fixtures moved to `factory/state/`, and #424's three state-folder and backlog tests after them.
+
+No behaviour changed beyond the two sides; no resolution needed new code.
+
+Gate: `pnpm --dir factory/dashboard test` pass (1s), `tests 69 -> 72, pass 72, fail 0`; `check` pass (2s), `0 ERRORS 0 WARNINGS`; `build` pass (1s), `✓ built`.
