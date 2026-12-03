@@ -117,6 +117,21 @@ Rules for writing and reading it: [SKILL.md](SKILL.md#handoff), *Handoff*.
 
 Written after each merge's check of `main` (factory step 7). Frontmatter: `broken: true | false`, `issue: <link>`, `checked: <time>`. The dashboard shows a red banner while `broken` is true.
 
+### How the dashboard folds a pack
+
+The job sheet shows each pack file with its `##` sections and `###` entries as folds. What starts open, per file:
+
+| File | Starts open | Starts folded |
+|---|---|---|
+| `spec.md` | `## Problem`, `## Behaviour` (or `Behavior`); every `###` | every other `##` |
+| `questions.md` | `## Open`, `## Answered`; every `###` under `## Open` | every other `###`, showing `Answer:` and its first 220 characters |
+| `build.md` | the first `##` shown (`## Round <n>` sections highest first, then the others in file order); in a round, a `###` starting `What changed` | every other `##` and `###` |
+| `verify.md` | the first `##` shown, ordered as `build.md` | every other `##`; every `###` |
+| `trial-<n>.md` | (one card per trial; its *Full record* folded) inside it, every `##` containing `verdict`, shown first | every other `##`; every `###` |
+| any other file | every `##` and `###` | nothing |
+
+Text before the first `##` shows first, as written. A `##` with no content shows `None` and doesn't fold. A `##` heading shows `<n> items` when it has `###` entries, else the first 70 characters of its text while folded; a folded `###` shows the first 160 characters of its first paragraph.
+
 ## Columns
 
-A job is in the dashboard's **Needs you** column whenever `waiting` is not null. A review is `fail` when it filed a blocking charge that was ruled guilty.
+A job is in the dashboard's **Needs you** section of the list whenever `waiting` is not null and `stage` is neither `done` nor `abandoned`. A review is `fail` when it filed a blocking charge that was ruled guilty.

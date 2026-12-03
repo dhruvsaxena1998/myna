@@ -128,22 +128,88 @@
 	}
 }
 
-/* Rendered pack markdown (markdown-it output). */
-.md { @apply space-y-3 text-sm leading-relaxed; }
-.md h1 { @apply text-lg font-semibold; }
-.md h2 { @apply pt-2 text-base font-semibold; }
-.md h3 { @apply font-medium; }
-.md ul { @apply list-disc space-y-1 pl-5; }
-.md ol { @apply list-decimal space-y-1 pl-5; }
-.md a { @apply text-primary underline underline-offset-4; }
-.md code { @apply rounded bg-muted px-1 font-mono text-xs; }
-.md pre { @apply overflow-x-auto rounded-md bg-muted p-3 text-xs; }
-.md pre code { @apply bg-transparent p-0; }
-.md table { @apply w-full border-collapse text-xs; }
-.md th, .md td { @apply border px-2 py-1 text-left align-top; }
-.md blockquote { @apply border-l-2 pl-3 text-muted-foreground; }
-.md details > summary { @apply cursor-pointer; }
-.md details > summary > h2, .md details > summary > h3 { @apply inline; }
-.md details[data-fold] { @apply space-y-3; }
-.md details > summary ~ * { @apply pl-4; }
-.md .chip { @apply rounded-full bg-muted px-2 py-0.5 font-mono text-[0.7rem] font-normal whitespace-nowrap text-muted-foreground; }
+/* Chips: pack view markup (factory/dashboard/CONTRACT.md) and the Svelte side share them. */
+.chip { @apply inline-flex items-center rounded-[5px] bg-muted px-1.5 py-0.5 text-[11.5px] leading-none font-medium whitespace-nowrap text-foreground/75; }
+.chip-red { @apply bg-red-500/12 text-red-700 dark:text-red-400; }
+.chip-green { @apply bg-emerald-500/12 text-emerald-700 dark:text-emerald-400; }
+.chip-amber { @apply bg-amber-500/15 text-amber-800 dark:text-amber-400; }
+.chip-blue { @apply bg-blue-500/12 text-blue-700 dark:text-blue-400; }
+
+/* Rendered pack markdown (markup: factory/dashboard/CONTRACT.md). */
+.md { @apply text-[15px] leading-[1.72] text-foreground/85; }
+.md p, .md ul, .md ol, .md blockquote, .md pre { @apply mb-3.5; }
+.md ul { @apply list-disc pl-5.5; }
+.md ol { @apply list-decimal pl-5.5; }
+.md li { @apply my-1; }
+.md li::marker { @apply text-muted-foreground/60; }
+.md strong { @apply font-semibold text-foreground; }
+.md a { @apply text-blue-600 underline-offset-4 hover:underline dark:text-blue-400; }
+.md code { @apply rounded bg-muted px-1 py-px font-mono text-[13px] text-foreground; }
+.md pre { @apply overflow-x-auto rounded-lg bg-muted px-3.5 py-3; }
+.md pre code { @apply bg-transparent p-0 text-[12.5px]; }
+.md table { @apply mt-1.5 mb-4.5 block max-w-full overflow-x-auto border-collapse font-sans text-[13px] leading-normal; }
+.md th { @apply border-b py-1.5 pr-3 text-left text-xs font-semibold text-muted-foreground; }
+.md td { @apply border-b border-border/50 py-1.5 pr-3 align-top; }
+.md blockquote { @apply border-l-[3px] pl-3.5 text-muted-foreground; }
+.md .label { @apply mt-5 mb-2 text-[11.5px] font-semibold tracking-wider text-muted-foreground/70 uppercase; }
+.md h4 { @apply mt-4 mb-1 text-sm font-semibold text-foreground; }
+.md details > summary { @apply cursor-pointer list-none; }
+.md details > summary::-webkit-details-marker { display: none; }
+.md details > summary::before { content: ""; @apply relative -top-0.5 size-1.5 flex-none -rotate-45 border-r-[1.5px] border-b-[1.5px] border-muted-foreground/60 transition-transform; }
+.md details[open] > summary::before { @apply rotate-45; }
+.md details.s, .md details.record, .md .empty-sec { @apply border-t py-1; }
+.md details.s:first-child, .md .empty-sec:first-child { @apply border-t-0; }
+.md details.s > summary, .md details.record > summary { @apply flex items-baseline gap-2.5 pt-3.5 pb-2.5; }
+.md details.s > summary h2, .md .empty-sec h2, .md h2.file { @apply m-0 text-[17px] leading-snug font-semibold text-foreground; }
+.md details.record > summary h2 { @apply m-0 text-[13.5px] font-semibold text-foreground; }
+.md .hint { @apply ml-auto text-[12.5px] whitespace-nowrap text-muted-foreground; }
+.md details[open] > summary .pv-s { display: none; }
+.md .empty-sec { @apply flex items-baseline gap-3 pt-3.5 pb-2.5 pl-4; }
+.md .empty-sec span { @apply text-[13px] text-muted-foreground; }
+.md h2.file { @apply mt-6 mb-2; }
+.md details.i { @apply mb-2 rounded-lg border bg-card; }
+.md details.i[open] { @apply border-muted-foreground/40; }
+.md details.i > summary { @apply flex items-baseline gap-2.5 px-3.5 py-2.5; }
+.md details.i > summary .item { @apply min-w-0 flex-1; }
+.md details.i > summary h3 { @apply m-0 text-sm leading-normal font-semibold text-foreground; }
+.md .pv { @apply mt-0.5 block text-[13px] leading-normal font-normal text-muted-foreground; }
+.md .pv.answer b { @apply font-semibold text-foreground; }
+.md details[open] > summary .pv { display: none; }
+.md details.i > .in { @apply pt-0.5 pr-4 pb-1 pl-7.5 text-[14.5px]; }
+
+/* Overview (src/lib/Overview.svelte). Two columns once the sheet's content area is wider than 880px. */
+.ov { @apply grid items-start gap-x-12 px-9 pt-7 pb-16; grid-template-columns: minmax(0, 1fr); }
+.ov > .ask, .ov > p { grid-column: 1 / -1; }
+.ov .ask { @apply mb-6 flex items-center gap-3.5 rounded-lg border border-destructive/35 bg-destructive/8 px-4 py-3.5; }
+.ov h3 { @apply mt-7 mb-2.5 text-[11.5px] font-semibold tracking-wider text-muted-foreground uppercase; }
+.ov-l > h3:first-child, .ov-r > h3:first-child { @apply mt-0; }
+.ov .lead { @apply text-base leading-[1.7] text-foreground/80; }
+.ov .lead p { @apply mb-2.5; }
+.ov .lead code { @apply rounded bg-muted px-1 font-mono text-[0.82em]; }
+.ov .changes li { @apply relative py-1.5 pl-5.5 text-[14.5px]; }
+.ov .changes li::before { content: ""; @apply absolute top-[15px] left-1 size-1.5 rounded-[2px] bg-blue-600 dark:bg-blue-400; }
+.ov .evs { @apply text-[13px]; }
+.ov .evs > div { @apply grid grid-cols-[92px_70px_1fr] gap-2.5 border-t border-border/50 py-1.5; }
+.ov .evs > div:first-child { @apply border-t-0; }
+.ov .status { @apply grid grid-cols-3 gap-px overflow-hidden rounded-lg border bg-border; }
+.ov .status > button { @apply bg-card px-4 py-3.5 text-left enabled:hover:bg-muted/50 disabled:cursor-default; }
+.ov .status small { @apply mb-1 block text-xs text-muted-foreground; }
+.ov .status b { @apply text-[17px] font-semibold; }
+.ov .status p { @apply mt-1.5 line-clamp-3 text-[12.5px] leading-snug text-muted-foreground; }
+.ov .more { @apply grid grid-cols-2 gap-2; }
+.ov .more > button { @apply rounded-lg border px-3.5 py-2.5 text-left hover:border-muted-foreground/50 hover:bg-muted/50; }
+.ov .more b { @apply block text-[13.5px] font-semibold; }
+.ov .more span { @apply text-[12.5px] text-muted-foreground; }
+/* After the base .ov rules, so it overrides them by source order. */
+@container (min-width: 881px) {
+  .ov { grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); }
+  .ov-r { @apply sticky top-0; }
+  .ov .status, .ov .more { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Trial cards (src/lib/JobSheet.svelte). */
+.tcard { @apply mb-3 rounded-lg border px-4.5 py-4; }
+.charges { @apply w-full border-collapse text-[13.5px]; }
+.charges td { @apply border-t border-border/50 py-1.5 pr-2.5 align-top; }
+.charges td:first-child { @apply w-14 font-mono text-xs text-muted-foreground; }
+.charges td:last-child { @apply w-24 text-right; }

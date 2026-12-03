@@ -34,7 +34,7 @@
   <Dialog.Content class="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
     <Dialog.Header>
       <Dialog.Title>Backlog</Dialog.Title>
-      <Dialog.Description>Start opens Terminal with <code>claude "/factory &lt;issue&gt;"</code>. You can also drag an issue onto the Spec column.</Dialog.Description>
+      <Dialog.Description>Start opens Terminal with <code>claude "/factory &lt;issue&gt;"</code>. You can also drag an issue onto the In progress section.</Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-wrap items-center gap-2">
       <Input placeholder="Search issues" bind:value={query} class="max-w-xs" />
@@ -52,7 +52,10 @@
             class="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm"
             draggable={!job}
             role="listitem"
-            ondragstart={(e) => e.dataTransfer?.setData("text/factory-issue", issue.id)}
+            ondragstart={(e) => {
+              e.dataTransfer?.setData("text/factory-issue", issue.id);
+              setTimeout(() => (open = false)); // the modal's overlay would take the drop (AC16, Q6); closing inside dragstart cancels the drag
+            }}
           >
             <span class="font-mono text-xs text-muted-foreground">#{issue.id}</span>
             <span class="truncate">{issue.title}</span>
