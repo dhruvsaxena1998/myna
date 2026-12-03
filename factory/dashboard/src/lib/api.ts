@@ -22,7 +22,7 @@ export type Job = {
 };
 export type Issue = { id: string; title: string; group: string; labels: string[] };
 /** One job-sheet tab (server.mjs packView): rendered markdown with its sidebar, the timeline, or the exhibits. */
-export type PackTab = { key: string; label: string; html?: string; nav?: { id: string; title: string; depth: number }[]; events?: Event[]; images?: string[] };
+export type PackTab = { key: string; label: string; html?: string; nav?: { id: string; title: string; depth: number }[]; foldable?: boolean; events?: Event[]; images?: string[] };
 
 const get = async <T>(url: string): Promise<T> => {
   const res = await fetch(url);

@@ -233,3 +233,12 @@ test("packView: a dangling symlink is skipped", () => {
   fs.symlinkSync(path.join(dir, "no-such-file"), path.join(dir, "dangling.md"));
   assert.equal(labels(packView(dir))[0], "Spec");
 });
+
+// AC14, Q14 (trial 2, X3): a tab is foldable only when it has a fold, not when its text mentions the attribute.
+test("packView: foldable flag per tab", () => {
+  const view = packView(fixturePack({ "zeta.md": "## Notes\n\nThe data-fold attribute, also as `data-fold` and `<details data-fold>`.\n" }));
+  assert.equal(tab(view, "zeta.md").foldable, false);
+  assert.equal(tab(view, "spec").foldable, false);
+  assert.equal(tab(view, "build").foldable, true);
+  assert.equal(tab(view, "trials").foldable, true);
+});

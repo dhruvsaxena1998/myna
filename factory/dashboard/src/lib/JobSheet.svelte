@@ -75,9 +75,9 @@
         <Sheet.Description>{job.stage}{job.waiting ? ` · waiting: ${job.waiting}` : ""}{job.risk ? ` · ${job.risk} risk` : ""}</Sheet.Description>
       </Sheet.Header>
       <div class="px-4 pb-6">
-        {#if error}
-          <p class="mb-2 text-sm text-destructive">Couldn't load the pack: {error}</p>
-        {/if}
+        <p class="text-sm text-destructive {error ? 'mb-2' : ''}" role="status" aria-live="polite">
+          {#if error}{tabs ? `Couldn't refresh the pack (${error}). Showing the last copy; it retries on the next file change.` : `Couldn't load the pack: ${error}`}{/if}
+        </p>
         {#if !tabs}
           {#if !error}<p class="text-sm text-muted-foreground">Loading the pack…</p>{/if}
         {:else if !tabs.length}
@@ -103,7 +103,7 @@
                       </nav>
                     {/if}
                     <div class="min-w-0 space-y-3">
-                      {#if t.html.includes("data-fold")}
+                      {#if t.foldable}
                         <div class="flex justify-end gap-1">
                           <Button variant="outline" size="xs" onclick={() => setAll(t.key, true)}>Expand all</Button>
                           <Button variant="outline" size="xs" onclick={() => setAll(t.key, false)}>Collapse all</Button>

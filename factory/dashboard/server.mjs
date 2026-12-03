@@ -193,7 +193,8 @@ export function packView(pack) {
       const open = /^## Open[ \t]*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(stripFront(text[files[0]]))?.[1] ?? "";
       label += ` (${(open.match(/^### /gm) ?? []).length})`;
     }
-    tabs.push({ key: g.key, label, html: chips(html), nav });
+    // Only packView writes a raw "<details": markdown-it (html: false) escapes any "<" from pack text.
+    tabs.push({ key: g.key, label, html: chips(html), nav, foldable: html.includes("<details ") });
   }
   const images = list("exhibits").filter((f) => f.endsWith(".png")).sort(byName);
   if (images.length) tabs.push({ key: "exhibits", label: `Exhibits (${images.length})`, images });
