@@ -12,3 +12,8 @@
 2026-12-03 19:07 builder: tests green (23 AC checks)
 2026-12-03 19:07 builder: gate skipped: no code changed
 2026-12-03 19:08 foreman: build round 1 passed (gate skipped: no code changed), stage review
+2026-12-03 19:08 trial: round 1 opened, tier low (architecture, security, evidence)
+2026-12-03 19:09 trial: verify 15/15 proved
+2026-12-03 19:09 trial: testimony in, 7 leads
+2026-12-03 19:10 trial: round 1 verdict, no charges, tier low
+2026-12-03 19:10 foreman: stage pr (main unchanged, no rebase needed)
