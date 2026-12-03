@@ -3,7 +3,7 @@
 ## Decisions
 
 - [Issue #421](https://github.com/dhruvsaxena1998/myna/issues/421): the job; it folds in the four issues below.
-- [`questions.md`](questions.md): Q1 to Q11 are the owner's answers and the spec's authority; Q12 to Q14 are open.
+- [`questions.md`](questions.md): Q1 to Q14 are the owner's and the foreman's answers and the spec's authority; the entries marked `(enrich)` are fixes made from the code and the existing packs.
 - [`prototype.md`](prototype.md) and [`exhibits/`](exhibits/): the approved design. The screenshots are what AC51 is checked against.
 - Branch `prototype/421-dashboard-reading`, `prototype/shell.html` (`git show origin/prototype/421-dashboard-reading:prototype/shell.html`): the source of the exact rules (`ASK`, `RULES`, `verdict`, `verifyFails`, the resize limits, the 880px breakpoint). A reference for behaviour, not code to copy: it parses in the browser, and this job parses in the renderer module.
 - [Issue #389](https://github.com/dhruvsaxena1998/myna/issues/389): wider, resizable sheet (AC18, AC19).

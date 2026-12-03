@@ -1,5 +1,27 @@
 ## Open
 
+### Q15: Which text gets the pass, fail, guilty, acquitted and waiting chips?
+
+AC50 turns those whole words into coloured chips in every table cell and every `###` and `####` heading, on every tab, as the prototype did. The prototype never rendered a new-format spec. AC63 puts every acceptance criterion in a table cell, so a criterion such as "the three commands pass" or "a `waiting` row until apply has run" would get a green or amber chip in the middle of its sentence, on the Spec tab of every new job. A question title or a context table that uses one of the words gets the same.
+
+- (a) Chips only on the Evidence and Trials tabs (result cells, charge and ruling headings). Spec, Questions, Build, Context and every other tab show the words as plain text. The approved Trials and Evidence looks are unchanged.
+- (b) Chips on every tab, but only in a table cell or heading that starts or ends with the word (`pass`, `pass (after apply)`, `C20: guilty`), never in the middle of a sentence.
+- (c) As AC50 says now: every table cell and `###`/`####` heading on every tab.
+
+Recommendation: (a). It is one rule a test can pin, and the words are results only in those two files.
+
+### Q16: Split into: the dashboard on today's packs, then the pack format written and read?
+
+Q1 chose one job so that the writer and the reader of each new field land together. The spec that came out has 78 criteria, about twice the largest job so far (#405, 41), in three areas: the list, the sheet with its renderer, and the pack format with its eight writer files. One builder, one trial (about 45 tests to bite-check, about 30 screens in dark and light) and one PR carry all of it, and at low tier that PR merges itself. The criteria do fall into two groups in which every new field still has its writer and its reader in the same job:
+
+- **Child A, "Dashboard: job list and a reading-first job sheet, on today's packs"** (closes #389, #391, #414): AC1 to AC28, AC32 to AC37, AC41 to AC43, AC45 to AC51, AC54, AC55, AC58 to AC61; the old-pack half of AC29, AC30, AC31, AC38, AC39 and AC40; from AC72, the new fold rule and the *Columns* wording. This is the approved prototype exactly, checked against `exhibits/`. It reads no field that does not exist today.
+- **Child B, "Pack format: answer-first files, written and read"** (closes #408; blocked by A): AC44, AC52, AC53, AC56, AC57, AC62 to AC71, AC73 to AC78; the new-field half of AC29, AC30, AC31, AC38, AC39 and AC40; from AC72, the add-only sentence. `format.md`, the writers and the dashboard's read of every new field, with the fixture pack, in one PR, so no name can drift between two changes.
+
+- (a) Split as above. B waits for A and adds its reads to A's renderer module.
+- (b) Keep one job, as Q1 decided. The spec is buildable as written; expect a long trial and a real chance of a second or third build round.
+
+Recommendation: (a). It keeps Q1's reason (each field's writer and reader in one change) and gives two PRs a reviewer can read, the first of them checkable against the screenshots alone.
+
 ## Answered
 
 ### Q1: One job or two?
@@ -97,3 +119,29 @@ Q3 kept the stalled marker, the review chips and drag to start, and dropped the 
 Recommendation: drop the row's copy button (AC17), keep the bell (AC7), show the chips in Comfortable and Relaxed only (AC15). The spec is written that way.
 
 Answer: as recommended: drop the row's copy button, keep the bell, review chips in Comfortable and Relaxed only. (user)
+
+### Q17: What does a trial show before it has a verdict?
+
+The trial record is appended step by step, and the dashboard is live, so during every review stage the latest trial file has no verdict yet. By AC45 as written its blocking count fell through to "the number of guilty charges", which is 0, so the Overview showed a green `clear` chip and the card `no blocking charges` for a trial still running.
+
+Answer: a trial with neither a frontmatter `blocking` list nor a heading containing `verdict` has no verdict yet: its blocking count is unknown, and the card and the Overview show an amber `in progress` chip (the Overview with `No verdict yet`) instead of a green one (AC32, AC43, AC45). Every trial in `docs/factory/` has a verdict, so no approved screenshot changes. (enrich)
+
+### Q18: Do the old-pack guesses give the right values on the six existing packs?
+
+Checked by running AC40's and AC45's rules over every trial and question file in `docs/factory/`.
+
+Answer: three were wrong or loose, and are tightened. (1) #401's `trial-2.md` says `Blocking: X3 (guilty correctness, AC14)`; counting every id-shaped word gave 2, so a counted id must now be a charge id, one with a `<id>: …` heading in the job's trials, which gives 1 (AC45, pinned in AC54). (2) #403's Q13 says "Q8 is superseded by Q7 and Q11" inside its answer and would have been tagged superseded itself; the old-pack rule now needs a paragraph that starts with `Superseded by Q<n>`, which keeps the chip on every question the approved screenshot shows it on (AC40, pinned in AC54). (3) AC45 now says what an `<id>` is, that the last ruling heading wins for an id, and that `Tier **low**` and `Tier: low` both match. One known limit stays: #402's `trial-1.md` writes `Blocking: C1 (…); S2 (…)`, and the rule stops at the `;`, so that card says 1 blocking where the record means 2. Stopping at the `.` instead breaks #258's `trial-2.md`. It is an older trial of a merged job. (enrich)
+
+### Q19: What do `proved` and `failing` in `verify.md` count?
+
+AC68 defined `proved` as "rows with result `pass` / all rows, newest round". Retrial matrices in the existing packs group and split criteria (#405 round 2 has the rows `AC1-AC15, AC17-AC29, AC31-AC39` and `AC40 board`), so rows would give 5/5 where `state.md` `verify` says 41/41, and AC31's `m − n − failing` sum needs criteria.
+
+Answer: `proved` is acceptance criteria proved as of the newest round over the spec's criteria, the same value as `state.md` `verify` (`format.md`: "acceptance criteria proved / total"); `failing` is the ids of the criteria whose result is fail as of the newest round. Manual checklists stay below each round's matrix, as `format.md` says today (AC68). (enrich)
+
+### Q20: Which writer lines did the criteria miss?
+
+Answer: (1) `factory-spec.md` and `factory-enrich.md` each hold a literal event line (`<time> spec: pack written …`, `<time> enrich: pass`) that AC73 and AC74 did not mention, so they now carry `[spec]` and `[enrich]`. (2) AC70 listed the six stage words but not which one a line gets: it is the job's `state.md` `stage` when the line is written, `review` written as `trial`, and `apply` for an approved apply step, from Q12's answer (a). (3) A job in flight when this merges has a spec with *Expected risk*, so the foreman and enrich read that section when there is no *Risk* (AC74, AC76). (4) SKILL.md step 2 says `factory-spec` writes `spec.md` and `context.md`; it now names `design.md` too (AC76). (enrich)
+
+### Q21: Wording and check fixes
+
+Answer: (1) AC55 was tagged `[test]`, but a test that diffs against `main` passes trivially once merged; it is `[reading]` with the `git diff` command named. (2) AC58 asked that no Overview value hold a raw `<script`, which a plain-text value shown as text rightly does; the contract now marks each field HTML or text, the test covers the HTML fields, and `{@html}` is used only on those. (3) AC31 (b) applies only when the last table has a non-pass row; otherwise an all-pass old pack showed an empty line instead of `Every criterion proved`. (4) A remembered fold, density or width that is missing, unreadable or unknown counts as none (the prototype's `JSON.parse` of a bad value would stop the page). (5) AC18: 520px wins in a window narrower than 568px, as the prototype's CSS does. (6) AC43: the tier chip is lower case (the screenshot shows `low tier` and `Low tier` side by side), and the full record's first sections are the ones whose heading contains `verdict` (`## 7. Verdict` in old packs). (7) AC7 places the bell; AC16 is checked with `/api/start` stubbed; AC20's PR link needs an `http(s)` URL like the issue link; AC57 treats a `tier` outside the three words as absent. (8) The "pending Q<n>" sentence in the spec and "Q12 to Q14 are open" in `context.md` were stale. (enrich)
