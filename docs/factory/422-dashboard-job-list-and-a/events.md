@@ -3,3 +3,4 @@
 2026-12-03 21:05 foreman: interview carried over from #421 (Q1, Q2 recorded)
 2026-12-03 21:08 spec: pack written (57 criteria)
 2026-12-03 21:08 foreman: spec pass (57 criteria, expected tier low); enrich held until the owner restarts the session
+2026-12-03 21:14 foreman: enrich started (fable)
