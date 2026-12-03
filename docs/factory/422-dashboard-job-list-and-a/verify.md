@@ -1,6 +1,6 @@
 # Verify: #422 acceptance matrix (trial phase zero)
 
-Courtroom: `myna.trial-422-dashboard-job-list-and-a`. Round 2 (target 0c62ef3): 56 of 57 criteria proved, 1 partial (AC8, E2), 0 failing, 0 manual beyond the two checks below. Round 1 baseline: `pnpm --dir factory/dashboard test` 58/58 pass, `check` 0 errors 0 warnings, `build` ok.
+Courtroom: `myna.trial-422-dashboard-job-list-and-a`. Round 2 (target 0c62ef3): 56 of 57 criteria proved, 1 partial (AC8, E2); after the owner's Q8 ruling AC8 passes: 57 of 57, 0 failing, 0 manual beyond the two checks below. Round 1 baseline: `pnpm --dir factory/dashboard test` 58/58 pass, `check` 0 errors 0 warnings, `build` ok.
 
 Bite = ran ~120 one-line mutations of `src/lib/list.ts`, `pack.mjs` and `server.mjs` in the courtroom, each against `list.test.mjs`, `pack.test.mjs`, `server.test.mjs`; each restored (`git status` clean). Mutations that stayed green are named in the Result column as gaps.
 
@@ -15,7 +15,7 @@ Exhibits: built dashboard (WebKit; Chromium 156 only for the AC16 drag) served o
 | AC5 | `list.test.mjs` AC5, AC6; `built-list-done-open-*` | 14 done: 10 rows plus `Show all 14`, then 14; cut `>10` to `>11`, `>9`, slice 10 to 11 → red | pass |
 | AC6 | `list.test.mjs` AC5, AC6; exhibit | dropped case-fold, dropped `!query` → red; filter `old` shows 11 Done, no Show all, fold unchanged | pass |
 | AC7 | `built-list-*`; notification run | header order Factory, counts, filter, density, Backlog, bell, theme; with stubbed `Notification` granted: 5 fired, none for done #601 (leftover `waiting`); bell shown only when not granted. Real permission prompt: manual 1 | pass |
-| AC8 | `built-list-firstvisit-*`; `built-list-{560,600,640}px-*-light.png` | `#id`, title, second line, stage bar and label, risk chip, verify, age; Enter, Space and click open the sheet. Below a 640px list width (window about 672px and narrower) the verify and age cells are hidden (round 2, C25), which AC8 does not allow; the title is 184px at 640, 144px at 600, 104px at 560 | partial: E2 |
+| AC8 | `built-list-firstvisit-*`; `built-list-{560,600,640}px-*-light.png` | `#id`, title, second line, stage bar and label, risk chip, verify, age; Enter, Space and click open the sheet. Below a 640px list width (window about 672px and narrower) the verify and age cells are hidden (round 2, C25), which AC8 allows since Q8 (both stay on the Overview); the title is 184px at 640, 144px at 600, 104px at 560 | pass |
 | AC9 | `list.test.mjs` AC9, AC27; `server.test.mjs` "AC9, AC31 (C23, C24)" | mutated separator, actor prefix, phrase table → red; `events.at(-1)` → `events[0]` → red; restored → green | pass |
 | AC10 | `list.test.mjs` AC10 | `k<=i`, label `build r`, `done` for `merged` → red | pass |
 | AC11 | `built-list-compact-*` | one line, phrase beside title in red, no event, no chips | pass |
