@@ -17,3 +17,9 @@
 2026-12-03 21:55 foreman: stage review
 2026-12-03 21:55 trial: round 1 opened, tier low (architecture, security, evidence), precedents P1 and P3
 2026-12-03 22:01 trial: verify 40/43 proved, 3 waiting for after apply (AC36-AC38), no manual rows
+2026-12-03 22:04 trial: security filed C20 (quality, P1)
+2026-12-03 22:05 trial: architecture filed C1, C2, C4, C5 (quality) and C3 (architecture-debt); experiments for C4, C5, C20 running
+2026-12-03 22:05 trial: experiments C4 proven, C5 not reproduced, C20 confirmed (port only)
+2026-12-03 22:07 trial: C4 guilty (correctness), C1 guilty (quality); C2, C3, C5, C20 acquitted
+2026-12-03 22:07 trial: round 1 verdict, 1 blocking charge (C4)
+2026-12-03 22:07 foreman: stage build, round 2
