@@ -9,11 +9,10 @@
   const ask = $derived(job.column === "needs-you" ? need(job.waiting ?? "", job.id) : null);
   const askLine = $derived(job.waiting === "questions" && overview.open.length ? overview.open.join(" · ") : "The job is paused until you act.");
   const has = (key: string) => tabs.some((t) => t.key === key);
-  let copied = $state(false);
+  let copied = $state<"" | "Copied" | "Couldn't copy">("");
   async function copy() {
-    await navigator.clipboard.writeText(ask!.command);
-    copied = true;
-    setTimeout(() => (copied = false), 1500);
+    copied = await navigator.clipboard.writeText(ask!.command).then(() => "Copied" as const, () => "Couldn't copy" as const); // AC27, Q6
+    setTimeout(() => (copied = ""), copied === "Copied" ? 1500 : 4000);
   }
 </script>
 
@@ -25,7 +24,7 @@
         <span class="text-[13px] text-foreground/80">{askLine}</span>
       </div>
       <code class="rounded-md border bg-card px-2 py-1 font-mono text-[12.5px]">{ask.command}</code>
-      <Button size="sm" onclick={copy}>{copied ? "Copied" : "Copy"}</Button>
+      <Button size="sm" onclick={copy}>{copied || "Copy"}</Button>
     </div>
   {/if}
   {#if overview.empty}
@@ -51,7 +50,7 @@
         <h3>Latest</h3>
         <div class="evs">
           {#each overview.latest as e}
-            <div><span class="font-mono text-xs text-muted-foreground/70">{e.when}</span><span class="font-medium text-foreground/80">{e.actor}</span><span>{e.what}</span></div>
+            <div><span class="font-mono text-xs text-muted-foreground">{e.when}</span><span class="font-medium text-foreground/80">{e.actor}</span><span>{e.what}</span></div>
           {/each}
           {#if has("timeline")}
             <div><span></span><span></span><button class="text-left text-blue-600 hover:underline dark:text-blue-400" onclick={() => ontab("timeline")}>Full timeline →</button></div>

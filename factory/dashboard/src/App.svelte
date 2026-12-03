@@ -109,7 +109,7 @@
       <span><b class="font-semibold text-foreground">{counts["in-progress"]}</b> in progress</span>
       <span><b class="font-semibold text-foreground">{counts.done}</b> done</span>
     </div>
-    <div class="ml-auto flex items-center gap-2">
+    <div class="ml-auto flex flex-wrap items-center gap-2">
       <Input placeholder="Filter by id or title" bind:value={query} class="h-8 w-60" />
       <div class="flex overflow-hidden rounded-md border text-[12.5px]" role="group" aria-label="Density">
         {#each DENSITIES as d, i}
@@ -160,7 +160,7 @@
               {s.label}<span class="rounded-full bg-muted px-1.5 text-[11.5px] font-medium text-muted-foreground">{n}</span>
             </button>
             {#if !folded[s.key]}
-              <div class="overflow-hidden rounded-lg border bg-card">
+              <div class="@container overflow-hidden rounded-lg border bg-card">
                 {#each list as job (job.id)}
                   <JobRow {job} {density} onopen={() => (openId = job.id)} />
                 {:else}

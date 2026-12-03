@@ -95,8 +95,13 @@
     for (let d = el?.parentElement?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  async function jump(tab: string, id: string) {
+  /** A tab the owner picks opens at its top; a live update keeps the scroll (AC26) since it doesn't change `current`. */
+  function show(tab: string) {
     current = tab;
+    if (scroller) scroller.scrollTop = 0;
+  }
+  async function jump(tab: string, id: string) {
+    show(tab);
     await tick();
     go(id);
   }
@@ -144,10 +149,10 @@
         {#if !view}
           {#if !error}<p class="px-9 pt-4 text-sm text-muted-foreground">Loading the pack…</p>{/if}
         {:else}
-          <Tabs.Root bind:value={current} class="flex min-h-0 flex-1 flex-col gap-0">
+          <Tabs.Root bind:value={current} onValueChange={() => scroller && (scroller.scrollTop = 0)} class="flex min-h-0 flex-1 flex-col gap-0">
             <Tabs.List class="h-auto w-full justify-start gap-0.5 overflow-x-auto rounded-none border-b bg-transparent px-9 pt-3 pb-0">
               {#each tabs as t, i (t.key)}
-                {#if i === firstMore && i > 0}<span class="mx-1.5 h-4 w-px flex-none bg-muted-foreground/35" role="separator"></span>{/if}
+                {#if i === firstMore && i > 0}<span class="mx-1.5 h-4 w-px flex-none bg-muted-foreground/35" aria-hidden="true"></span>{/if}
                 <Tabs.Trigger
                   value={t.key}
                   class="-mb-px flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent px-3 pt-2 pb-2.5 text-[13.5px] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-foreground dark:data-[state=active]:bg-transparent"
@@ -160,7 +165,7 @@
               {#each tabs as t (t.key)}
                 <Tabs.Content value={t.key} data-tab={t.key}>
                   {#if t.key === "overview"}
-                    <Overview {job} overview={view.overview} {tabs} ontab={(k) => (current = k)} onjump={(id) => jump("spec", id)} />
+                    <Overview {job} overview={view.overview} {tabs} ontab={show} onjump={(id) => jump("spec", id)} />
                   {:else if t.cards}
                     <div class="px-9 pt-7 pb-16">
                       {#each t.cards as c (c.n)}
