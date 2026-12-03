@@ -4,7 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { column, parseEvents, safeJoin, loadJobs, frontmatter, packView } from "./server.mjs";
+import http from "node:http";
+import { column, parseEvents, safeJoin, loadJobs, frontmatter, packView, readConfig, start } from "./server.mjs";
 
 const PACK_258 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/factory/258-move-scratch-tracker-to-github");
 
@@ -241,4 +242,128 @@ test("packView: foldable flag per tab", () => {
   assert.equal(tab(view, "spec").foldable, false);
   assert.equal(tab(view, "build").foldable, true);
   assert.equal(tab(view, "trials").foldable, true);
+});
+
+// ---- #405: the OTLP receiver and the analytics API ----
+
+const tmpRoot = () => fs.mkdtempSync(path.join(os.tmpdir(), "factory-otel-"));
+const otelDir = (root) => path.join(root, ".scratch/factory/otel");
+/** Every file under `otel/` with its text, so a test can say "nothing changed". */
+const otelFiles = (root) => (fs.existsSync(otelDir(root)) ? Object.fromEntries(fs.readdirSync(otelDir(root)).map((f) => [f, fs.readFileSync(path.join(otelDir(root), f), "utf8")])) : {});
+const sv = (key, v) => ({ key, value: { stringValue: v } });
+/** An OTLP/JSON body: one resourceLogs entry per [resourceAttributes, records]. */
+const otlp = (...entries) => ({ resourceLogs: entries.map(([attributes, logRecords]) => ({ resource: { attributes }, scopeLogs: [{ scope: { name: "com.anthropic.claude_code.events" }, logRecords }] })) });
+
+/** Start the dashboard and receiver on ports the OS picks, with `root` as the main checkout. */
+async function serve(root, opts = {}) {
+  const s = await start({ root, port: 0, otlpPort: 0, ...opts });
+  const at = (srv) => `http://127.0.0.1:${srv.address().port}`;
+  return { ...s, dash: at(s.server), otlp: s.receiver.listening ? at(s.receiver) : null };
+}
+const postLogs = (base, body, type = "application/json", p = "/v1/logs") => fetch(base + p, { method: "POST", headers: { "content-type": type }, body: typeof body === "string" ? body : JSON.stringify(body) });
+
+// AC1, AC2, AC3: 200 {} for json (charset too); one file per session, one line per record, appended.
+test("receiver: stores each record as one line in its session's file, appending", async () => {
+  const root = tmpRoot();
+  const s = await serve(root);
+  try {
+    const r1 = { attributes: [sv("session.id", "sess-a"), sv("event.name", "api_request")], body: { stringValue: "claude_code.api_request" } };
+    const r2 = { attributes: [sv("event.name", "user_prompt")] }; // session only on the resource
+    const r3 = { attributes: [sv("session.id", "sess_b2")] };
+    const body = otlp([[sv("service.name", "claude-code")], [r1]], [[sv("session.id", "sess-a")], [r2]], [[], [r3]]);
+    let res = await postLogs(s.otlp, body);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), {});
+    const files = otelFiles(root);
+    assert.deepEqual(Object.keys(files).sort(), ["sess-a.jsonl", "sess_b2.jsonl"]);
+    const lines = files["sess-a.jsonl"].split("\n");
+    assert.equal(lines.pop(), "");
+    assert.deepEqual(lines.map((l) => JSON.parse(l)), [
+      { resource: [sv("service.name", "claude-code")], record: r1 },
+      { resource: [sv("session.id", "sess-a")], record: r2 },
+    ]);
+    res = await postLogs(s.otlp, otlp([[], [r1]]), "application/json; charset=utf-8");
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), {});
+    const after = fs.readFileSync(path.join(otelDir(root), "sess-a.jsonl"), "utf8");
+    assert.ok(after.startsWith(files["sess-a.jsonl"]));
+    assert.deepEqual(JSON.parse(after.trim().split("\n")[2]), { resource: [], record: r1 });
+  } finally {
+    await s.close();
+  }
+});
+
+// AC4: a missing or unsafe session id goes to _unknown.jsonl, nothing outside otel/.
+test("receiver: missing or unsafe session ids go to _unknown.jsonl", async () => {
+  const root = tmpRoot();
+  const s = await serve(root);
+  try {
+    const res = await postLogs(s.otlp, otlp([[], [{ attributes: [sv("session.id", "../x")] }, { attributes: [] }, { attributes: [sv("session.id", "a/b")] }]]));
+    assert.equal(res.status, 200);
+    assert.deepEqual(Object.keys(otelFiles(root)), ["_unknown.jsonl"]);
+    assert.equal(otelFiles(root)["_unknown.jsonl"].trim().split("\n").length, 3);
+    assert.deepEqual(fs.readdirSync(path.join(root, ".scratch/factory")).sort(), ["otel"]);
+    assert.deepEqual(fs.readdirSync(path.join(root, ".scratch")), ["factory"]);
+    assert.ok(!fs.existsSync(path.join(root, ".scratch/factory/x.jsonl")));
+  } finally {
+    await s.close();
+  }
+});
+
+// AC5, AC33: wrong route 404, wrong type 415, bad JSON 400, empty bodies 200; none of them stores anything.
+test("receiver: refuses other routes, types and bad JSON; empty bodies store nothing", async () => {
+  const root = tmpRoot();
+  const s = await serve(root);
+  try {
+    const one = otlp([[], [{ attributes: [sv("session.id", "s1")] }]]);
+    assert.equal((await fetch(s.otlp + "/v1/logs")).status, 404);
+    assert.equal((await postLogs(s.otlp, one, "application/json", "/v1/metrics")).status, 404);
+    assert.equal((await postLogs(s.otlp, one, "text/plain")).status, 415);
+    assert.equal((await postLogs(s.otlp, "{not json")).status, 400);
+    for (const body of ["{}", '{"resourceLogs":[]}']) {
+      const res = await postLogs(s.otlp, body);
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), {});
+    }
+    assert.deepEqual(otelFiles(root), {});
+  } finally {
+    await s.close();
+  }
+});
+
+// AC6: 127.0.0.1 only, otlp_port from config.md or 4318.
+test("receiver: listens on 127.0.0.1 at otlp_port, 4318 by default", async () => {
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  assert.deepEqual([readConfig(repo).port, readConfig(repo).otlpPort], [4317, 4318]);
+  assert.match(fs.readFileSync(path.join(repo, ".claude/factory/config.md"), "utf8"), /^otlp_port: 4318\b/m);
+  const bare = tmpRoot();
+  fs.mkdirSync(path.join(bare, ".claude/factory"), { recursive: true });
+  fs.writeFileSync(path.join(bare, ".claude/factory/config.md"), "```yaml\nport: 5000\n```\n");
+  assert.equal(readConfig(bare).otlpPort, 4318);
+  fs.writeFileSync(path.join(bare, ".claude/factory/config.md"), "port: 5000\notlp_port: 5001\n");
+  assert.equal(readConfig(bare).otlpPort, 5001);
+  const s = await serve(tmpRoot());
+  try {
+    assert.equal(s.receiver.address().address, "127.0.0.1");
+  } finally {
+    await s.close();
+  }
+});
+
+// AC7: a taken OTLP port leaves the board up and prints one line.
+test("receiver: a taken port still serves the board and says usage is not recorded", async (t) => {
+  const blocker = http.createServer();
+  await new Promise((r) => blocker.listen(0, "127.0.0.1", r));
+  const taken = blocker.address().port;
+  const log = t.mock.method(console, "log", () => {});
+  const s = await serve(tmpRoot(), { otlpPort: taken });
+  try {
+    assert.equal((await fetch(s.dash + "/api/health")).status, 200);
+    const lines = log.mock.calls.map((c) => c.arguments.join(" ")).filter((l) => l.includes(String(taken)));
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /in use.*not being recorded/);
+  } finally {
+    await s.close();
+    blocker.close();
+  }
 });

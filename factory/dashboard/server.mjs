@@ -1,5 +1,6 @@
 // Factory dashboard server: reads job files (.claude/skills/factory/format.md) and serves the board.
-// Read-only, except POST /api/start, which opens Terminal.app running `claude "/factory <issue>"`.
+// Read-only, except POST /api/start, which opens Terminal.app running `claude "/factory <issue>"`, and the OTLP
+// receiver on its own port, which stores the usage records Claude Code sends under .scratch/factory/otel/ (#405).
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,7 +28,7 @@ export function frontmatter(text) {
 export function readConfig(root) {
   const text = fs.readFileSync(path.join(root, ".claude/factory/config.md"), "utf8");
   const val = (key, dflt) => new RegExp(`^${key}:\\s*([\\w-]+)`, "m").exec(text)?.[1] ?? dflt;
-  return { port: Number(val("port", 4317)), tracker: val("tracker", "github"), stallMinutes: Number(val("stall_minutes", 30)) };
+  return { port: Number(val("port", 4317)), otlpPort: Number(val("otlp_port", 4318)), tracker: val("tracker", "github"), stallMinutes: Number(val("stall_minutes", 30)) };
 }
 
 export function column(state) {
@@ -231,9 +232,64 @@ function startJob(root, id) {
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json" };
 
-export function start() {
-  const root = mainRoot();
+/** An OTLP attribute's value from `[{ key, value: { stringValue | intValue | doubleValue | boolValue } }]`. */
+export function attr(list, key) {
+  const v = Array.isArray(list) ? list.find((a) => a?.key === key)?.value : undefined;
+  return v ? (v.stringValue ?? v.intValue ?? v.doubleValue ?? v.boolValue) : undefined;
+}
+
+const arr = (x) => (Array.isArray(x) ? x : []);
+
+/** Append each log record of an OTLP/JSON body, as received, to `<dir>/<session>.jsonl` (or `_unknown.jsonl`). */
+export function storeLogs(dir, body) {
+  const out = new Map();
+  for (const rl of arr(body?.resourceLogs))
+    for (const sl of arr(rl?.scopeLogs))
+      for (const record of arr(sl?.logRecords)) {
+        const resource = rl.resource?.attributes ?? [];
+        const s = String(attr(record?.attributes, "session.id") ?? attr(resource, "session.id") ?? "");
+        const name = /^[\w-]+$/.test(s) ? s : "_unknown"; // the id becomes a file name only when it can't leave dir
+        out.set(name, (out.get(name) ?? "") + JSON.stringify({ resource, record }) + "\n");
+      }
+  if (out.size) fs.mkdirSync(dir, { recursive: true });
+  for (const [name, text] of out) fs.appendFileSync(path.join(dir, `${name}.jsonl`), text); // one write per file and batch
+}
+
+/** The receiver: `POST /v1/logs`, OTLP/HTTP JSON only. Never returns a stored record. */
+function receive(dir) {
+  return (req, res) => {
+    const reply = (code, body) => (res.writeHead(code, { "content-type": "application/json" }), res.end(JSON.stringify(body)));
+    if (req.method !== "POST" || new URL(req.url, "http://localhost").pathname !== "/v1/logs") return reply(404, { error: "not found" });
+    // application/json from another origin needs a CORS preflight, which this server never answers, so web pages can't write.
+    if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) return reply(415, { error: "content-type must be application/json" });
+    let data = "";
+    req.setEncoding("utf8");
+    req.on("data", (c) => (data += c));
+    req.on("end", () => {
+      let body;
+      try {
+        body = JSON.parse(data);
+      } catch {
+        return reply(400, { error: "body is not JSON" });
+      }
+      try {
+        storeLogs(dir, body);
+      } catch (e) {
+        return reply(500, { error: String(e.message ?? e) });
+      }
+      reply(200, {});
+    });
+  };
+}
+
+/**
+ * Serve the board on `port` and the OTLP receiver on `otlpPort` (both from config.md by default; 0 lets the OS pick).
+ * Resolves once both have tried to listen, with the two servers and a `close()` that stops everything.
+ */
+export async function start({ root = mainRoot(), port, otlpPort } = {}) {
   const cfg = readConfig(path.resolve(HERE, "../..")); // committed config: this checkout's copy, not main's
+  port ??= cfg.port;
+  otlpPort ??= cfg.otlpPort;
   const dist = path.join(HERE, "dist");
   const clients = new Set();
   let backlogCache = { at: 0, data: null };
@@ -307,7 +363,24 @@ export function start() {
       json(res, 500, { error: String(e.message ?? e) });
     }
   });
-  server.listen(cfg.port, "127.0.0.1", () => console.log(`factory dashboard: http://localhost:${cfg.port}`));
+  const receiver = http.createServer(receive(path.join(root, ".scratch/factory/otel")));
+  const close = async () => {
+    clearTimeout(timer);
+    for (const w of watchers.values()) w.close();
+    for (const res of clients) res.end();
+    await Promise.all([server, receiver].filter((s) => s.listening).map((s) => new Promise((r) => (s.close(r), s.closeAllConnections()))));
+  };
+  await new Promise((r) => server.listen(port, "127.0.0.1", r));
+  console.log(`factory dashboard: http://localhost:${server.address().port}`);
+  await new Promise((r) => {
+    receiver.once("listening", r);
+    receiver.once("error", (e) => {
+      console.log(e.code === "EADDRINUSE" ? `factory dashboard: OTLP port ${otlpPort} is in use, usage is not being recorded` : `factory dashboard: OTLP receiver failed on port ${otlpPort} (${e.message}), usage is not being recorded`);
+      r();
+    });
+    receiver.listen(otlpPort, "127.0.0.1");
+  });
+  return { server, receiver, close };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();
