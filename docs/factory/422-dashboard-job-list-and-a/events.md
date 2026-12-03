@@ -17,3 +17,4 @@
 2026-12-03 21:45 trial: verify 50/57 proved, 7 partial (C1-C7); 45 exhibits
 2026-12-03 21:48 trial: phase one done; C8-C21 filed (architecture 3, security 0, ui 7, ux 4)
 2026-12-03 21:53 trial: phase two done; C8/C18, C10, C11, C12, C13, C14, C19, C20 confirmed; C21 focus-return disproved; C22-C25 filed
+2026-12-03 21:54 trial: rebuttals in (fresh witness)

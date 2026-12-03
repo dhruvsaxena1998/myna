@@ -279,3 +279,33 @@ Left running: none of Evidence's. Seen and not Evidence's: the owner's dashboard
 ### Lead coverage
 
 L1 → C10. L2 no charge (events append-only by contract). L3 → C8, C18. L4 no charge (read-only tool, caught 500). L5 no charge (grepped: no importers left). L6 → C11–C14 and phase-zero notes. L7 → C19 (tab switch); live-update state kept (verified). L8 → C20(a). L9 no charge (AC7). L10 no charge (logic tested in `list.test.mjs`). L11 → C14, C25. L12 → C11, C21. L13 no charge (read path caught; write failure cosmetic).
+
+## 5. Rebuttal
+
+No live author (factory mode); the fresh witness rebuts, with evidence only.
+
+- C1: no rebuttal; no test for the `slice(0, 3)` cap, `n === m` or the `verify` regex shape (nearest, `pack.test.mjs:116`, only tries `verify: "lots"`).
+- C2: partial; `pack.test.mjs:136` exercises `## Behavior` for AC30 (What changes), but no test that a `## Behavior` section starts open; otherwise no rebuttal.
+- C3: no rebuttal; `pack.test.mjs:31-33` only has `Answer:` at the start of a paragraph.
+- C4: no rebuttal; no test with two non-round `##` sections in the Build tab.
+- C5: no rebuttal; no test pinning the Full record minutes.
+- C6: no rebuttal; no `withdrawn` ruling test in `pack.test.mjs`.
+- C7: no rebuttal; no `[after apply]` check in `pack.test.mjs`.
+- C8: no rebuttal; the experiment confirms `packView` throws on bad `spec.md` YAML where `b7f06b7` did not; `pack.mjs:327` has no guard.
+- C9: partly excused; the waiting phrases and commands are spec-mandated (spec.md "What a job needs from the owner", AC1, AC27), pinned by `list.test.mjs` "AC27, AC9"; no evidence against the duplication itself, so no rebuttal.
+- C10: no rebuttal; the experiment confirms the misparse; `build.md` oath 3 and `context.md` list it as an accepted limit on #402's `trial-1.md`.
+- C11: partial; AC8 requires only Enter (`JobRow.svelte:26`), so Space is outside the spec; no rebuttal on the tint-only focus cue.
+- C12: no rebuttal; measured.
+- C13: no rebuttal; measured (`chip-red` light 3.99).
+- C14: no rebuttal; measured (8px / 0px at 600px, no `title`).
+- C15: partial; AC14 asks only for "the text or tooltip `stalled`", which `JobRow.svelte:30` provides (tooltip and sr-only text); the 6px colour-only dot is unrebutted.
+- C16: partial; AC10 puts the stage name beside the bar, so the information is not colour-only; no contrast evidence on the segments themselves.
+- C17: no rebuttal.
+- C18: no rebuttal; same defect as C8 (message is "internal error"; the sheet recovers on the next SSE update).
+- C19: no rebuttal; `scrollTop` 668 carried from Spec to Build.
+- C20: no rebuttal; no `drop` with the modal overlay under the pointer; unhandled rejection in `Overview.svelte:14`, `copy()` has no catch.
+- C21: partial; the experiment shows focus returns to the row after Escape, refuting the focus-return claim; AC8 specifies only Enter; the focus cue and Space (C11) are unrebutted.
+- C22: no rebuttal; no test of `loadJobs` dropping sectionless jobs.
+- C23: no rebuttal; no test on `lastEvent`.
+- C24: no rebuttal; `pack.test.mjs` calls `packView` directly; no HTTP test passing `verify` state.
+- C25: no rebuttal; measured overflow at 600px. The spec's only width rule (AC18) is for the sheet; no list-width AC, so real but not a spec breach.
