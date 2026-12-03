@@ -1,6 +1,6 @@
 // Factory dashboard server: reads job files (.claude/skills/factory/format.md) and serves the board.
 // Read-only, except POST /api/start, which opens Terminal.app running `claude "/factory <issue>"`, and the OTLP
-// receiver on its own port, which stores the usage records Claude Code sends under .scratch/factory/otel/ (#405).
+// receiver on its own port, which stores the usage records Claude Code sends under factory/state/otel/ (#405).
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,6 +10,7 @@ import YAML from "yaml";
 import MarkdownIt from "markdown-it";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const STATE = "factory/state"; // the factory state folder, under the main checkout (format.md)
 const md = new MarkdownIt({ html: false, linkify: true });
 
 export const COLUMNS = ["needs-you", "spec", "enrich", "build", "review", "pr", "done"];
@@ -62,7 +63,7 @@ function packDir(root, s) {
 
 /** Every job's state.md, abandoned ones too (analytics' shared_with needs them; loadJobs drops them). */
 function readStates(root) {
-  const base = path.join(root, ".scratch/factory");
+  const base = path.join(root, STATE);
   if (!fs.existsSync(base)) return [];
   return fs
     .readdirSync(base, { withFileTypes: true })
@@ -210,21 +211,7 @@ export function packView(pack) {
   return { tabs };
 }
 
-function backlog(root, tracker) {
-  if (tracker === "scratch") {
-    const base = path.join(root, ".scratch");
-    return fs
-      .readdirSync(base, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && fs.existsSync(path.join(base, d.name, "issues")))
-      .flatMap((d) =>
-        fs.readdirSync(path.join(base, d.name, "issues")).filter((f) => /^\d+-.*\.md$/.test(f)).map((f) => {
-          const text = read(path.join(base, d.name, "issues", f));
-          const status = /^Status:\s*(\S+)/m.exec(text)?.[1] ?? "needs-triage";
-          return { id: `${d.name}-${f.slice(0, f.indexOf("-"))}`, title: /^#\s+(.*)$/m.exec(text)?.[1] ?? f, group: d.name, labels: [status] };
-        }),
-      )
-      .filter((i) => !["done", "wontfix"].includes(i.labels[0]));
-  }
+export function backlog(root) {
   const out = execFileSync("gh", ["issue", "list", "--state", "open", "--limit", "500", "--json", "number,title,labels,milestone,updatedAt"], { cwd: root, encoding: "utf8" });
   return JSON.parse(out).map((i) => ({ id: String(i.number), title: i.title, group: i.milestone?.title ?? "No milestone", labels: i.labels.map((l) => l.name), updatedAt: i.updatedAt }));
 }
@@ -279,7 +266,7 @@ function jobRecords(root, s, win) {
   const out = [];
   for (const id of new Set(arr(s.sessions).map(String))) {
     if (!/^[\w-]+$/.test(id)) continue;
-    for (const line of read(path.join(root, ".scratch/factory/otel", `${id}.jsonl`)).split("\n")) {
+    for (const line of read(path.join(root, STATE, "otel", `${id}.jsonl`)).split("\n")) {
       let A;
       try {
         A = JSON.parse(line).record.attributes;
@@ -420,8 +407,8 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
     }, 250);
   };
   function rewatch() {
-    fs.mkdirSync(path.join(root, ".scratch/factory"), { recursive: true });
-    const want = new Set([path.join(root, ".scratch/factory"), ...loadJobs(root).map((j) => j.pack).filter(fs.existsSync)]);
+    fs.mkdirSync(path.join(root, STATE), { recursive: true });
+    const want = new Set([path.join(root, STATE), ...loadJobs(root).map((j) => j.pack).filter(fs.existsSync)]);
     for (const [dir, w] of watchers) if (!want.has(dir)) (w.close(), watchers.delete(dir));
     for (const dir of want) if (!watchers.has(dir)) watchers.set(dir, fs.watch(dir, { recursive: true }, notify));
   }
@@ -437,7 +424,7 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
       if (p === "/api/health") return json(res, 200, { ok: true });
       if (p === "/api/jobs") {
         const jobs = loadJobs(root, cfg.stallMinutes);
-        const main = frontmatter(read(path.join(root, ".scratch/factory/main.md")));
+        const main = frontmatter(read(path.join(root, STATE, "main.md")));
         return json(res, 200, { jobs: jobs.map(({ events, ...j }) => ({ ...j, lastEvent: events.at(-1) ?? null })), feed: jobs.flatMap((j) => j.events).sort((a, b) => b.time.localeCompare(a.time)).slice(0, 30), main });
       }
       let m = /^\/api\/jobs\/([\w-]+)\/view$/.exec(p);
@@ -458,7 +445,7 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
         return res.writeHead(200, { "content-type": "image/png" }), fs.createReadStream(file).pipe(res);
       }
       if (p === "/api/backlog") {
-        if (!backlogCache.data || Date.now() - backlogCache.at > 60_000 || url.searchParams.has("refresh")) backlogCache = { at: Date.now(), data: backlog(root, cfg.tracker) };
+        if (!backlogCache.data || Date.now() - backlogCache.at > 60_000 || url.searchParams.has("refresh")) backlogCache = { at: Date.now(), data: backlog(root) };
         return json(res, 200, { tracker: cfg.tracker, issues: backlogCache.data });
       }
       if (p === "/api/start" && req.method === "POST") {
@@ -485,7 +472,7 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
       json(res, 500, { error: "internal error" }); // never e.message: it can hold the home path (P3)
     }
   });
-  const receiver = http.createServer(receive(path.join(root, ".scratch/factory/otel")));
+  const receiver = http.createServer(receive(path.join(root, STATE, "otel")));
   const close = async () => {
     clearTimeout(timer);
     for (const w of watchers.values()) w.close();

@@ -8,3 +8,4 @@
 2026-12-03 21:37 enrich: pass
 2026-12-03 21:45 router: builder opus, prosecutor sonnet, judge opus
 2026-12-03 21:37 foreman: enrich passed, stage build, round 1
+2026-12-03 21:39 builder: round 1 started; tests red (19 failing, dashboard state folder)
