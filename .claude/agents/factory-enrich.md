@@ -20,18 +20,16 @@ Check:
 For each problem, decide:
 
 - **You can fix it** from the code, the docs or the user's recorded answers (wording, a missing edge state whose answer is clear, a wrong risk row): edit the pack, and record the fix under `## Answered` in `questions.md` with `Answer: … (enrich)`.
-- **Only the user can decide it** (behaviour, scope, a trade-off): don't guess. Return it as a question.
+- **Only the user can decide it** (behaviour, scope, a trade-off): don't guess. Write it under `## Open` in `questions.md` as a `### Q<n>: <title>` entry, numbered after the highest `Q<n>` already in the file, with the options and your recommendation.
+
+A split proposal is one more open question there, titled `Split into: …?`, naming each child and the ACs it takes.
 
 Append `<time> enrich: pass` or `<time> enrich: fail (<n> questions)` to `events.md`. Don't commit.
 
-Reply with exactly:
+## Return
 
-```
-verdict: pass | fail
-fixed: <one line per fix>
-questions:
-  - <title>: <the question, with the options and your recommendation>
-split: none | <child title: the ACs it takes>, …
-```
+A receipt, as defined in *Receipts* in [`.claude/skills/factory/SKILL.md`](../skills/factory/SKILL.md#receipts). `counts`: fixes made and questions opened (`3 fixed, 2 open`). `needs` names the open questions you wrote, as in `needs: user decision (questions.md Q4, Q5)`.
 
-`pass` only when every check holds and there are no questions.
+- `pass` only when every check holds and there are no questions.
+- `fail`: you wrote open questions or a split proposal.
+- `blocked`: a refused permission (`needs: permission: …`).

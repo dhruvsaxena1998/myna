@@ -20,7 +20,7 @@ Committed. The lasting record of the job.
 |---|---|---|
 | `spec.md` | factory-spec, factory-enrich | Frontmatter (below), then *Problem*, *Behaviour*, *Acceptance criteria* (numbered `AC1`…, each testable), *Out of scope*, *Expected risk* (rows of `.claude/skills/trial/risk.md` it will touch) |
 | `context.md` | factory-spec | ADRs, `GLOSSARY.md` terms and code areas the job relies on, each with a link and one line on why |
-| `questions.md` | foreman | `## Open` then `## Answered`. Each question: `### Q<n>: <title>`, the question, `Answer:` and who answered (user or enrich) |
+| `questions.md` | foreman, factory-spec, factory-enrich | `## Open` then `## Answered`. Each question: `### Q<n>: <title>`, the question, `Answer:` and who answered (user or enrich) |
 | `research/*.md` | research subagent | One file per question researched |
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
 | `build.md` | factory-builder | Per round: `## Round <n>`, what changed, the oath answers (`.claude/skills/trial/oath.md`), the gate results |
