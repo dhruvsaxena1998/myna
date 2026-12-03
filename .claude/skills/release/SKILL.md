@@ -11,7 +11,7 @@ Background: `docs/RELEASING.md` and `scripts/release.sh`. Default to the next be
 
 ```sh
 git checkout main && git pull --ff-only && git status --porcelain --untracked-files=no
-wt list && wt step prune -y --foreground   # merged ones older than a day; .scratch edits are copied back first
+wt list && wt step prune -y --foreground   # merged ones older than a day
 ```
 
 Stop if the tree is dirty or `main` doesn't fast-forward. Report any worktree that is left with unmerged work; don't delete it. Prune also deletes merged branches that have no worktree.

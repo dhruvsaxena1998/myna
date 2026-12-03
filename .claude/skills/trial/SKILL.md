@@ -15,7 +15,7 @@ Roles:
 
 **Target:** the argument (a PR number, a commit range, or an issue number). With no argument, the target is `$(git merge-base main HEAD)..HEAD` plus uncommitted changes and untracked files (`git ls-files -o --exclude-standard`). If there's a linked spec or issue (on GitHub, or a factory pack in `docs/factory/`), it's evidence of intent: what was promised, against what was delivered.
 
-**Record:** `.scratch/trials/YYYY-MM-DD-<slug>.md`. This path is gitignored, so use it for every trial. Use the slug of the ticket if there is one, otherwise the branch, otherwise the subject of the last commit. Every step below appends its section to the record. Exhibits (screenshots) go in `.scratch/trials/YYYY-MM-DD-<slug>/exhibits/`.
+**Record:** `.scratch/trials/YYYY-MM-DD-<slug>.md` in the checkout that runs the trial. This path is gitignored and tmp (`AGENTS.md`, *Worktrees*). The PR body's tier and verdict are the lasting record; a factory job's trials are also committed in its pack. Use the slug of the ticket if there is one, otherwise the branch, otherwise the subject of the last commit. Every step below appends its section to the record. Exhibits (screenshots) go in `.scratch/trials/YYYY-MM-DD-<slug>/exhibits/`.
 
 ## 1. Tier
 
