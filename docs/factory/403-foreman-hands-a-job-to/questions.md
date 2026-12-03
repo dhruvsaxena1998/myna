@@ -115,3 +115,10 @@ Answer: Q8 is superseded by Q7 and Q11; Q9 and Q10 stand (notes under each, and 
 The spec kept the title out of the hook's output because it is the issue's text, but printed the slug, which is made from the title, and read values without saying how comments or quotes are handled.
 
 Answer: A value is read without a trailing ` # …` comment or surrounding quotes. A job is listed only when its `id`, `slug` and `waiting` are letters, digits, `-` and `_`, and its `worktree` starts with `/`; any other job is left out and the script still exits 0. Spec Behaviour 7, AC20, AC21. AC12 now tests for `; handoff` and not the bare word, and the AC17 check is tied to the script's copy step. (enrich)
+
+### Q15: Tighten the hook's listing rule after trial 1 (C1, C2)?
+
+Trial 1 found two guilty security charges: a `worktree` value that only starts with `/` (C1), and a folder name never compared to `id` (C2), each let free text from `.scratch/factory/` reach every session's context. Both fixes change Behaviour 7, which enrich set in Q14.
+
+Answer: Apply both. List a job only when its `worktree` is a path from `git worktree list --porcelain`, and its folder is named exactly its `id`. Each fix gets a test (AC22, AC23). (user)
+

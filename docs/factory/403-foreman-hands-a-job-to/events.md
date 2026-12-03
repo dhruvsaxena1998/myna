@@ -15,3 +15,12 @@
 2026-12-03 18:46 builder: tests red (8 failing)
 2026-12-03 18:46 builder: tests green
 2026-12-03 18:48 builder: gate pass (unit tests; app checks skipped, no app code)
+2026-12-03 18:55 foreman: review round 1 started
+2026-12-03 18:57 trial: tier low (no risk row matched); panel architecture, security, evidence
+2026-12-03 19:02 trial: testimony in, 9 leads
+2026-12-03 19:05 trial: verify 21/21
+2026-12-03 19:10 trial: 5 charges filed (security 2, architecture 3)
+2026-12-03 19:16 trial: experiments 4/4 proved; rebuttals in (4 rebutted, 1 none)
+2026-12-03 19:22 trial: C1, C2 guilty (security), escalated as spec-change; C3-C5 acquitted
+2026-12-03 19:26 user: approved C1, C2 fixes (Q15, AC22, AC23)
+2026-12-03 19:26 foreman: build round 2 started
