@@ -8,6 +8,7 @@ Vendored so the repo works without user-installed plugins.
 ## Local changes
 
 - Removed `agents/openai.yaml` (read by other agent tools; Claude Code ignores it).
+- Added one line below `## During the session` in `SKILL.md`: ``Write each `GLOSSARY.md` entry and each ADR with [`writing-for-humans`](../writing-for-humans/SKILL.md).``
 
 To update: copy the new version over this folder, then reapply the changes above.
 

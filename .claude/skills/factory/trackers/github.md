@@ -15,3 +15,5 @@ Issues live in this repo's GitHub Issues. Use `gh`. Triage roles are labels with
 | Backlog (dashboard) | `gh issue list --state open --limit 500 --json number,title,labels,milestone,updatedAt` |
 
 Issue bodies are public. Never paste local paths, secrets, or anything from local files (`.scratch/`, `factory/state/`) that the user hasn't seen in the issue text first.
+
+Write each issue body that *Create from free text* and *Split into child jobs* make with [`writing-for-humans`](../../writing-for-humans/SKILL.md).

@@ -8,6 +8,8 @@ Vendored so the repo works without user-installed plugins.
 ## Local changes
 
 - Removed `agents/openai.yaml` (read by other agent tools; Claude Code ignores it).
+- Added one line to *Sections* in `SKILL.md`: ``Write the words of the PR body with [`writing-for-humans`](../writing-for-humans/SKILL.md). The template above keeps its form.``
+- Changed three lines in `SKILL.md` to sentence case: `## Merge danger` and `**Blast radius:**` in the template, and the heading `### Merge danger` in *Sections*.
 
 To update: copy the new version over this folder, then reapply the changes above.
 

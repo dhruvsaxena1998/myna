@@ -43,9 +43,9 @@ git commit -qam "chore: release <V>" && git push -q origin main
 
 ## 5. Release notes
 
-Write them to a temp file from the commits since `$LAST`. Keep the house style of the last tag (`git tag -l --format='%(contents)' "$LAST"`):
+Write them to a temp file from the commits since `$LAST`, with [`writing-for-humans`](../writing-for-humans/SKILL.md). Take only the section layout from the last tag (`git tag -l --format='%(contents)' "$LAST"`). Use the bullet format below, also when the bullets of an earlier tag use a different format:
 - `## <Feature>` sections for the big items, then `## Smaller things`, then `## Fixes`.
-- Each bullet: `- **Short name:** what the user can now do, in plain words.` No ticket numbers, file names or internals.
+- Each bullet: `- **Short name.** What the user can now do, in plain words.` No ticket numbers, file names or internals.
 - Mention it when a feature sends data to a model, and where to turn it off.
 - Check every line against the code on `main`. Leave out anything reverted, unfinished, or behind a switch nobody can reach.
 
