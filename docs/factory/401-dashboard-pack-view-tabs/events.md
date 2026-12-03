@@ -12,3 +12,15 @@
 2026-12-03 13:40 builder: tests red (1 failing: packView missing)
 2026-12-03 13:52 builder: tests green (17 passing)
 2026-12-03 14:05 builder: gate pass (dashboard test 17/17, check 0 errors; app gate skipped per Q1)
+2026-12-03 13:41 foreman: build round 1 gate pass, trial round 1 started
+2026-12-03 13:41 trial: tier low (architecture, security, evidence, ui, ux)
+2026-12-03 13:42 trial: testimony done, 11 leads
+2026-12-03 13:47 trial: verify 23/24
+2026-12-03 13:48 trial: security filed 1 charge (S1)
+2026-12-03 13:48 trial: ux filed 2 charges (X1, X2, both spec-change)
+2026-12-03 13:48 trial: architecture 4 charges (A1-A4), ui 4 charges (U1-U4); evidence phase two started
+2026-12-03 13:52 trial: rebuttals in (6 conceded), judge started
+2026-12-03 13:52 trial: V1 guilty (correctness), S1 guilty (security), X1 X2 escalated (spec-change)
+2026-12-03 13:56 user: ruled X1/U2 (hide buttons when nothing folds) and X2 (keep view, show error line); spec updated (Q14, Q15)
+2026-12-03 13:56 trial: A4 filed as #414; round 1 verdict: 2 blocking (V1, S1)
+2026-12-03 13:56 foreman: build round 2 started

@@ -17,7 +17,7 @@ The dashboard's job sheet shows a fixed set of tabs (Spec, Research, Build, Tria
 4. A sidebar lists the current tab's `##` headings. In the Trials and Research tabs it lists each file, with that file's `##` headings indented under it. Clicking an entry scrolls to it.
 5. `##` sections are always shown. Each `###` item folds and starts folded; under `## Open` in the Questions tab they start open.
 6. Each `## Round <n>` section folds, and so does each trial file in the Trials tab. The latest round, and the latest trial, start open; the rest start folded.
-7. Each tab has Expand all and Collapse all buttons that open or fold every foldable part of that tab.
+7. Each tab with at least one foldable part has Expand all and Collapse all buttons that open or fold every foldable part of that tab. A tab with nothing to fold shows neither (Q14).
 8. The check tags `[test]`, `[reading]`, `[screenshot]` and `[after apply]` show as chips. An answered question shows a chip with who answered (user or enrich). The Questions tab's label shows how many questions are open.
 9. The Research tab holds every `research/*.md` file, each as its own `##`-level block named after the file, each listed in the sidebar with its `##` headings under it.
 10. The Timeline tab shows today's newest-first event list. Exhibits stays the last tab with today's screenshot grid.
@@ -34,7 +34,7 @@ Tabs and order
 - **AC5** An Exhibits tab appears as the last tab only when the pack has PNGs under `exhibits/`, and shows them in today's grid. No PNGs, no Exhibits tab.
 - **AC6** Opening a job shows its first tab.
 - **AC7** A job whose pack has no file with content, or whose pack folder doesn't exist yet, shows a short empty message instead of tabs.
-- **AC8** While the pack view loads, the sheet shows a loading line; if the request fails (job gone, server error), it shows the error text instead of tabs, not a blank sheet.
+- **AC8** While the pack view loads, the sheet shows a loading line; if the first request fails (job gone, server error), it shows the error text instead of tabs, not a blank sheet. If a live refresh fails while a view is shown, the view stays as it was and the error shows as a line above it until the next successful refresh (Q15).
 
 Structure
 
@@ -43,7 +43,7 @@ Structure
 - **AC11** Every `###` item, with everything under it down to the next `###` or `##`, is foldable and starts folded, except the items under `## Open` in the Questions tab, which start open.
 - **AC12** Every `##` heading that starts with `Round <n>`, including ones with a suffix such as #258's `## Round 2 (retrial of …)`, folds; only the one with the highest `n` in that file starts open. Content before the first `## Round` heading (#258's `verify.md` round 1) shows as ordinary sections.
 - **AC13** In the Trials tab each `trial-<n>.md` is one foldable part titled with the file name without `.md` (`trial-3`), ordered by `n` as a number (`trial-10` after `trial-9`); only the highest `n` starts open.
-- **AC14** Expand all opens, and Collapse all folds, every foldable part of the current tab and no other tab.
+- **AC14** Expand all opens, and Collapse all folds, every foldable part of the current tab and no other tab. The buttons appear only on tabs with at least one foldable part (Q14).
 - **AC15** The Research tab shows each `research/*.md` with content as one `##`-level block titled with the file name without `.md`, each listed in the sidebar, ordered by file name.
 
 Chips and badge

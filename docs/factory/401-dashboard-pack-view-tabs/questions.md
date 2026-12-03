@@ -61,3 +61,15 @@ Answer: one entry per file, with that file's `##` headings indented under it. Bo
 ### Q13: Spec updated for Q12
 
 Answer: Behaviour 4 and 9, AC9 and AC23 now say the Trials and Research sidebar lists one entry per file, titled as the file's block, with its `##` headings indented under it, and that clicking a file entry scrolls to its block. AC15 already lists each file in the sidebar. (enrich)
+
+### Q14: Expand all and Collapse all on tabs with nothing to fold (trial 1, X1 and U2)
+
+The buttons showed on every tab, and did nothing on tabs like #258's Context.
+
+Answer: show them only on tabs with at least one foldable part. Behaviour 7 and AC14 are updated. (user)
+
+### Q15: A failed live refresh (trial 1, X2)
+
+AC8 replaced the whole sheet with the error, even during a live refresh of a view you're reading.
+
+Answer: only the first load shows the error in place of the tabs. A failed live refresh keeps the current view and shows the error as a line above it until the next successful refresh. AC8 is updated. (user)
