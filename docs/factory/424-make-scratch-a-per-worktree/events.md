@@ -12,3 +12,4 @@
 2026-12-03 21:54 builder: tests green (unit 23, dashboard 46, apply.sh self-test 25)
 2026-12-03 21:54 builder: gate pass (app build, Rust tests, clippy skipped: no Rust or app code changed)
 2026-12-03 21:54 builder: migration.md and migration.sha256 written; waiting for the owner's approval before the PR
+2026-12-03 21:54 foreman: build round 1 passed; migration.md waits for the owner's approval (87 delete rows checked byte-identical to 62e9769^, 2 wiki files leak-scanned clean)
