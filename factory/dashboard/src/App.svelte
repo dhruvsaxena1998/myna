@@ -12,8 +12,8 @@
   import { api, stored, type Job } from "$lib/api";
   import { SECTIONS, group, readStored } from "$lib/list";
 
-  type Density = "compact" | "comfortable" | "relaxed";
-  const DENSITIES: Density[] = ["compact", "comfortable", "relaxed"];
+  type Density = "compact" | "detailed";
+  const DENSITIES: Density[] = ["compact", "detailed"];
   type Folds = Record<(typeof SECTIONS)[number]["key"], boolean>;
   const FOLDS: Folds = { "needs-you": false, "in-progress": false, done: true };
 
@@ -30,7 +30,7 @@
   let notify = $state(typeof Notification !== "undefined" && Notification.permission === "granted");
   let seenWaiting = new Set<string>();
   // Remembered in the browser; anything the dashboard doesn't write reads as the default.
-  let density = $state<Density>(readStored(stored.get, "factory.density", (v) => DENSITIES.find((d) => d === v), "comfortable"));
+  let density = $state<Density>(readStored(stored.get, "factory.density", (v) => DENSITIES.find((d) => d === v), "detailed")); // an older "comfortable" or "relaxed" reads as detailed
   let folded = $state<Folds>(
     readStored(
       stored.get,

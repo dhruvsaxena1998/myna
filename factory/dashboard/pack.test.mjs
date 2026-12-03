@@ -237,21 +237,33 @@ test("AC49: # headings", () => {
   assert.ok(!/<h1/.test(view.tabs.map((t) => t.html ?? "").join("")));
 });
 
-// AC39, AC40: questions.
-test("AC39, AC40: question folds, answer previews, who answered, superseded tags", () => {
-  const f = folds(tab(packView(fixturePack(), STATE), "questions").html);
-  assert.deepEqual(f.filter((x) => x.cls === "s").map((x) => [x.head, x.open]), [["Open", true], ["Answered", true]]);
-  const items = f.filter((x) => x.cls === "i");
-  assert.deepEqual(items.map((x) => [x.head, x.open]), [["Q1: first?", true], ["Q2: second?", true], ["Q3: third? enrich", false], ["Q4: fourth? user", false], ["Q5: fifth?", false], ["Q6: sixth? enrich", false]]);
-  const q = (n) => items.find((x) => x.head.startsWith(`Q${n}:`)).sum;
-  assert.match(q(3), /<span class="pv answer"><b>Answer:<\/b> yes\. \(enrich\)<\/span>/);
-  assert.match(q(4), /<span class="pv answer"><b>Answer:<\/b> no, keep it\. \(user\)<\/span>/);
-  assert.match(q(4), /<h3>Q4: fourth\? <span class="chip">user<\/span><\/h3>/);
-  assert.match(q(5), /<span class="chip chip-amber">superseded · Q7<\/span>/);
-  assert.ok(!q(6).includes("superseded ·"), "mid-answer is no tag");
-  assert.ok(!q(4).includes("superseded ·"));
-  const long = folds(tab(packView(fixturePack({ "questions.md": `## Answered\n\n### Q1: x\n\nAnswer: ${"z".repeat(300)}\n` }), {}), "questions").html)[1].sum;
-  assert.equal(/<b>Answer:<\/b> (z+)…/.exec(long)[1].length, 220);
+// AC39, AC40: questions. Each is a flat entry (title, full answer); anything else it says folds under Context.
+/** Every question entry: its heading html, answer html, and whether it has a Context fold. */
+const questions = (html) =>
+  [...html.matchAll(/<div id="([^"]+)" class="q"><h3>([\s\S]*?)<\/h3>([\s\S]*?)<\/div>(?=<div id="[^"]+" class="q">|<\/details>|$)/g)].map(([, id, head, body]) => ({
+    id,
+    head,
+    answer: /<p class="answer">([\s\S]*?)<\/p>/.exec(body)?.[1] ?? null,
+    context: body.includes(`<details id="${id}-context" class="ctx" data-fold>`),
+  }));
+test("AC39, AC40: question entries, full answers, who answered, superseded tags", () => {
+  const html = tab(packView(fixturePack(), STATE), "questions").html;
+  assert.deepEqual(folds(html).filter((x) => x.cls === "s").map((x) => [x.head, x.open]), [["Open", true], ["Answered", true]]);
+  const items = questions(html);
+  assert.deepEqual(items.map((x) => plain(x.head)), ["Q1: first?", "Q2: second?", "Q3: third? enrich", "Q4: fourth? user", "Q5: fifth? superseded · Q7", "Q6: sixth? enrich"]);
+  const q = (n) => items.find((x) => plain(x.head).startsWith(`Q${n}:`));
+  assert.equal(q(1).answer, null, "an open question shows its whole body, no answer line");
+  assert.equal(q(3).answer, "<b>Answer:</b> yes.");
+  assert.equal(q(4).answer, "<b>Answer:</b> no, keep it.");
+  assert.match(q(4).head, /Q4: fourth\? <span class="chip">user<\/span>/);
+  assert.match(q(5).head, /<span class="chip chip-amber">superseded · Q7<\/span>/);
+  assert.ok(!q(6).head.includes("superseded ·"), "mid-answer is no tag");
+  const long = questions(tab(packView(fixturePack({ "questions.md": `## Answered\n\n### Q1: x\n\nAnswer: ${"z".repeat(300)}\n` }), {}), "questions").html)[0];
+  assert.equal(long.answer, `<b>Answer:</b> ${"z".repeat(300)}`, "the answer is never cut");
+  assert.equal(long.context, false, "nothing but the answer: no Context fold");
+  const ctx = tab(packView(fixturePack({ "questions.md": "## Answered\n\n### Q1: x\n\nWhy it was asked.\n\nAnswer: y (user)\n" }), {}), "questions").html;
+  assert.equal(questions(ctx)[0].context, true);
+  assert.ok(ctx.includes("<p>Why it was asked.</p>") && ctx.split("Answer:").length === 2, "context folds; the answer shows once");
 });
 
 // AC41: build.
@@ -282,11 +294,11 @@ test("AC47: other tabs open everything; Research one section per file", () => {
   for (const t of view.tabs.filter((t) => t.nav)) for (const n of t.nav) assert.ok(t.html.includes(`id="${n.id}"`), `${t.key}: ${n.id}`);
 });
 
-// AC48 (the data behind it): nav lists ## headings in displayed order.
+// AC48 (the data behind it): nav lists ## headings in displayed order; spec adds its ### items under them.
 test("AC48: nav in displayed order", () => {
   const view = packView(fixturePack(), STATE);
   assert.deepEqual(tab(view, "build").nav.map((n) => n.title), ["Round 2 (retrial)", "Round 1", "Notes"]);
-  assert.deepEqual(tab(view, "spec").nav.map((n) => n.title), ["Problem", "Behaviour", "Acceptance criteria", "Out of scope", "Empty", "Expected risk"]);
+  assert.deepEqual(tab(view, "spec").nav.map((n) => n.title), ["Problem", "Behaviour", "The list", "The sheet", "Acceptance criteria", "Out of scope", "Empty", "Expected risk"]);
 });
 
 // AC43: trial cards.
@@ -307,10 +319,10 @@ test("AC43: trial cards, newest first", () => {
   assert.equal(latest.summary, null);
   const none = tab(packView(fixturePack({ "trial-1.md": "## Verdict\n\nAll good, none guilty.\n" }), STATE), "trials").cards.at(-1);
   assert.deepEqual([none.charges, none.summary], [[], null], "a trial with no charge shows neither");
-  // the full record: verdict sections first and open, everything else folded; reading time without the minimum
+  // the full record: file order, verdict sections open, everything else folded; reading time without the minimum
   const rec = folds(cards[2].html);
   assert.deepEqual([rec[0].head, rec[0].hint, rec[0].open], ["Full record", "0 min", false]);
-  assert.deepEqual(rec.slice(1).filter((x) => x.cls === "s").map((x) => [x.head, x.open]), [["7. Verdict", true], ["4. Charges", false], ["6. Rulings", false]]);
+  assert.deepEqual(rec.slice(1).filter((x) => x.cls === "s").map((x) => [x.head, x.open]), [["4. Charges", false], ["6. Rulings", false], ["7. Verdict", true]]);
   assert.ok(rec.slice(1).filter((x) => x.cls === "i").every((x) => !x.open));
   const acquitted = tab(packView(fixturePack({ "trial-10.md": undefined, "trial-2.md": "## Verdict\n\nNo blocking.\n\n### C1: acquitted\n\n### C2: acquitted\n" }), STATE), "trials").cards[0];
   assert.equal(acquitted.charges.length, 2);
@@ -431,9 +443,9 @@ test("AC54: the six packs render, with the approved pins", () => {
   assert.deepEqual(t405[0].charges.map((c) => [c.id, c.ruling, !!c.title]), [["C20", "guilty", true], ["C30", "guilty", true]]);
   assert.equal(t405[1].blocking, 2);
   assert.equal(tab(packView(pack(401), {}), "trials").cards.find((c) => c.n === 2).blocking, 1);
-  const q403 = folds(tab(packView(pack(403), {}), "questions").html).filter((x) => x.cls === "i");
-  assert.match(q403.find((x) => x.head.startsWith("Q1:")).sum, /superseded · Q7/);
-  assert.ok(!q403.find((x) => x.head.startsWith("Q13:")).sum.includes("superseded ·"));
+  const q403 = questions(tab(packView(pack(403), {}), "questions").html);
+  assert.match(q403.find((x) => plain(x.head).startsWith("Q1:")).head, /superseded · Q7/);
+  assert.ok(!q403.find((x) => plain(x.head).startsWith("Q13:")).head.includes("superseded ·"));
   const b258 = folds(tab(packView(pack(258), {}), "build").html).filter((x) => x.cls === "s");
   assert.deepEqual(b258.map((x) => [x.head.slice(0, 7), x.open]), [["Round 4", true], ["Round 3", false], ["Round 2", false], ["Round 1", false]]);
   assert.equal(stand(packView(pack(258), {}), "verify").line, "AC36, AC37: waiting");
@@ -462,7 +474,7 @@ test("AC38 (C2): ## Behavior starts open", () => {
 // C3 (AC39): the answer is the paragraph that starts with `Answer:`, not one that mentions it.
 test("AC39 (C3): an Answer: mid-paragraph is not the answer", () => {
   const html = tab(packView(fixturePack({ "questions.md": "## Answered\n\n### Q1: x\n\nThe Answer: field is unclear.\n\nAnswer: the real one. (user)\n" }), {}), "questions").html;
-  assert.match(folds(html)[1].sum, /<b>Answer:<\/b> the real one\. \(user\)<\/span>/);
+  assert.equal(questions(html)[0].answer, "<b>Answer:</b> the real one.");
 });
 
 // C4 (AC41): sections that are not rounds keep their file order.
@@ -472,6 +484,17 @@ test("AC41 (C4): non-round sections after the rounds, in file order", () => {
 });
 
 // C5 (AC43): the Full record's minutes are words / 230, rounded.
+test("questions show in Q number order, whatever the file order", () => {
+  const html = tab(packView(fixturePack({ "questions.md": "## Answered\n\n### Q10: c\n\nAnswer: c\n\n### Q2: b\n\nAnswer: b\n\n### Q1: a\n\nAnswer: a\n" }), {}), "questions").html;
+  assert.deepEqual(questions(html).map((x) => plain(x.head).match(/Q\d+/)[0]), ["Q1", "Q2", "Q10"]);
+});
+
+test("inline code naming a file is marked, other code isn't", () => {
+  const html = tab(packView(fixturePack({ "questions.md": "## Answered\n\n### Q1: x\n\nAnswer: `a/b.md`, `SKILL.md`, `docs/` and `pnpm check`, `45c3..HEAD`. (user)\n" }), {}), "questions").html;
+  assert.deepEqual([...html.matchAll(/<code class="file">([^<]*)<\/code>/g)].map((m) => m[1]), ["a/b.md", "SKILL.md", "docs/"]);
+  assert.match(html, /<code>pnpm check<\/code>/);
+});
+
 test("AC43 (C5): Full record reading time", () => {
   const text = Array.from({ length: 1150 }, () => "w").join(" ");
   const card = tab(packView(fixturePack({ "trial-1.md": text, "trial-2.md": undefined, "trial-10.md": undefined }), {}), "trials").cards[0];

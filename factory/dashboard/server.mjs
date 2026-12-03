@@ -331,7 +331,8 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
       // Static build, with index.html for anything else.
       const file = (p !== "/" && safeJoin(dist, p.slice(1))) || path.join(dist, "index.html");
       const target = fs.existsSync(file) ? file : path.join(dist, "index.html");
-      res.writeHead(200, { "content-type": TYPES[path.extname(target)] ?? "application/octet-stream" });
+      // index.html names the hashed assets of the current build, so the browser must revalidate it after a rebuild.
+      res.writeHead(200, { "content-type": TYPES[path.extname(target)] ?? "application/octet-stream", ...(target.endsWith("index.html") ? { "cache-control": "no-cache" } : {}) });
       fs.createReadStream(target).on("error", () => res.end()).pipe(res); // no build yet: end instead of hanging
     } catch (e) {
       console.error("factory dashboard:", e);

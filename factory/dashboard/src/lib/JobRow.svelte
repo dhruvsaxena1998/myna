@@ -3,7 +3,7 @@
   import { CHIPS, since, type Job } from "./api";
   import { secondLine } from "./list";
 
-  let { job, density, onopen }: { job: Job; density: "compact" | "comfortable" | "relaxed"; onopen: () => void } = $props();
+  let { job, density, onopen }: { job: Job; density: "compact" | "detailed"; onopen: () => void } = $props();
 
   const line = $derived(secondLine(job));
   const risk = { low: "", medium: "chip-amber", high: "chip-red" } as const;
@@ -14,7 +14,7 @@
     off: "opacity-40 line-through",
   };
   const compact = $derived(density === "compact");
-  const relaxed = $derived(density === "relaxed");
+  const relaxed = $derived(density === "detailed");
 </script>
 
 <div
@@ -48,7 +48,7 @@
     {/if}
     {#if relaxed}
       {@const chips = [
-        job.pr ? { t: `PR #${job.pr.split("/").pop()}`, c: "chip-blue" } : null,
+        job.pr ? { t: `PR #${String(job.pr).split("/").pop()}`, c: "chip-blue" } : null,
         job.round ? { t: `round ${job.round}`, c: "" } : null,
         job.open_questions ? { t: `${job.open_questions} open questions`, c: "chip-red" } : null,
         job.models?.spec ? { t: `spec: ${job.models.spec.model}`, c: "" } : null,

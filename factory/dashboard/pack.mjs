@@ -10,6 +10,9 @@ const esc = md.utils.escapeHtml;
 // A `#` heading that isn't the file's title renders as a small label (AC49).
 md.renderer.rules.heading_open = (t, i, o, env, self) => (t[i].tag === "h1" ? '<p class="label">' : self.renderToken(t, i, o));
 md.renderer.rules.heading_close = (t, i, o, env, self) => (t[i].tag === "h1" ? "</p>\n" : self.renderToken(t, i, o));
+// Inline code that names a file or folder (`a/b`, `x.md`) is underlined like a link.
+const FILE = /^[\w.~-]*(\/[\w.<>-]*)+$|^[\w.-]+\.[a-z][\w]{0,5}$|^[\w.-]+\/$/;
+md.renderer.rules.code_inline = (t, i) => `<code${FILE.test(t[i].content) ? ' class="file"' : ""}>${esc(t[i].content)}</code>`;
 
 export function frontmatter(text) {
   const m = /^---\n([\s\S]*?)\n---/.exec(text);
@@ -44,7 +47,7 @@ const TAGS = /\[(test|reading|screenshot|after apply)\]/g;
 const WORDS = /\b(pass(?:ed)?|fail(?:ed)?|guilty|acquitted|waiting)\b/gi;
 const tone = (w) => (/^(pass|acq)/i.test(w) ? "green" : /^(fail|guilty)/i.test(w) ? "red" : "amber");
 /** Replace in the text of `html` only: never inside a tag or in code. */
-const outsideCode = (html, re, f) => html.split(/(<pre[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>|<[^>]+>)/).map((part, i) => (i % 2 ? part : part.replace(re, f))).join("");
+const outsideCode = (html, re, f) => html.split(/(<pre[\s\S]*?<\/pre>|<code[ >][\s\S]*?<\/code>|<[^>]+>)/).map((part, i) => (i % 2 ? part : part.replace(re, f))).join("");
 /** Check tags become chips on every tab (AC50). */
 const tagChips = (html) => outsideCode(html, TAGS, (_, t) => `<span class="chip">${t}</span>`);
 /** Verdict words become coloured chips in table cells and ###/#### headings (AC50; Evidence and Trials only). */
@@ -81,11 +84,11 @@ const isVerdict = (s) => /verdict/i.test(s.title);
 /** What starts open, per file (AC37 to AC43, AC47). */
 const RULES = {
   default: { h2: () => true, h3: () => true },
-  spec: { h2: (s) => /^(Problem|Behaviou?r)$/.test(s.title), h3: () => true },
+  spec: { h2: (s) => /^(Problem|Behaviou?r)$/.test(s.title), h3: () => true, navItems: true },
   questions: { h2: () => true, h3: (t, sec) => sec === "Open", questions: true },
   build: { order: roundsFirst, h2: (s, i) => i === 0, h3: (t) => /^What changed/.test(t) },
   verify: { order: roundsFirst, h2: (s, i) => i === 0, h3: () => false },
-  trial: { order: (secs) => [...secs.filter(isVerdict), ...secs.filter((s) => !isVerdict(s))], h2: isVerdict, h3: () => false },
+  trial: { h2: isVerdict, h3: () => false },
 };
 
 /**
@@ -101,29 +104,39 @@ function renderFile(text, { prefix, nav, depth, ids, rules }) {
     for (let n = 2; ids.has(id); n++) id = `${prefix}-${slug(s) || "x"}-${n}`;
     return ids.add(id), id;
   };
+  /** Questions aren't folds: the title, the full answer, then a folded Context when the entry says more than its answer. */
+  const question = (p, sec) => {
+    const id = uid(`${sec}-${p.title}`);
+    const at = p.tokens.findIndex((t, i) => t.type === "inline" && p.tokens[i - 1]?.type === "paragraph_open" && /^Answer:/.test(textOf([t])));
+    const who = at >= 0 && /\((user|enrich)\)$/.exec(textOf([p.tokens[at]]))?.[1];
+    const sup = paragraphs(p.tokens).find((x) => /^superseded by Q\d+/i.test(x));
+    const chips = (who ? ` <span class="chip">${who}</span>` : "") + (sup ? ` <span class="chip chip-amber">superseded · ${/Q\d+/i.exec(sup)[0].toUpperCase()}</span>` : "");
+    const head = `<h3>${inline(p)}${chips}</h3>`;
+    if (at < 0) return { id, title: p.title, html: `<div id="${id}" class="q">${head}${render(p.tokens)}</div>` };
+    const answer = render(p.tokens.slice(at - 1, at + 2)).replace(/^<p>Answer:\s*/, '<p class="answer"><b>Answer:</b> ').replace(/\s*\((user|enrich)\)<\/p>/, "</p>"); // the chip says who
+    const rest = [...p.tokens.slice(0, at - 1), ...p.tokens.slice(at + 2)];
+    const ctx = rest.length ? `<details id="${id}-context" class="ctx" data-fold><summary>Context</summary>${render(rest)}</details>` : "";
+    return { id, title: p.title, html: `<div id="${id}" class="q">${head}${answer}${ctx}</div>` };
+  };
   const item = (p, sec) => {
+    if (rules.questions) return question(p, sec);
     const id = uid(`${sec}-${p.title}`);
     const paras = paragraphs(p.tokens);
-    const answer = rules.questions ? paras.find((x) => x.startsWith("Answer:")) : undefined;
-    const who = answer && /\((user|enrich)\)$/.exec(answer.trim())?.[1];
-    const sup = rules.questions ? paras.find((x) => /^superseded by Q\d+/i.test(x)) : undefined;
-    const pv = answer
-      ? `<span class="pv answer"><b>Answer:</b> ${esc(first(answer.replace(/^Answer:\s*/, ""), 220))}</span>`
-      : paras.length
-        ? `<span class="pv only-closed">${esc(first(paras[0], 160))}</span>`
-        : "";
-    const chip = sup ? `<span class="chip chip-amber">superseded · ${/Q\d+/i.exec(sup)[0].toUpperCase()}</span>` : "";
+    const pv = paras.length ? `<span class="pv only-closed">${esc(first(paras[0], 160))}</span>` : "";
     return {
       id,
       title: p.title,
-      html: `<details id="${id}" class="i" data-fold${rules.h3(p.title, sec) ? " open" : ""}><summary><div class="item"><h3>${inline(p)}${who ? ` <span class="chip">${who}</span>` : ""}</h3>${pv}</div>${chip}</summary><div class="in">${render(p.tokens)}</div></details>`,
+      html: `<details id="${id}" class="i" data-fold${rules.h3(p.title, sec) ? " open" : ""}><summary><div class="item"><h3>${inline(p)}</h3>${pv}</div></summary><div class="in">${render(p.tokens)}</div></details>`,
     };
   };
   let out = render(lead) + loose.map((p) => item(p, "").html).join("");
   const shown = (rules.order ?? ((s) => s))(sections).map((s, i) => {
     const id = uid(s.title);
     nav.push({ id, title: s.title, depth });
-    const items = s.items.map((p) => item(p, s.title));
+    const qn = (p) => Number(/^Q(\d+)/i.exec(p.title)?.[1] ?? Infinity);
+    // Agents don't always append questions in order; show them by number.
+    const items = (rules.questions ? s.items.toSorted((a, b) => qn(a) - qn(b)) : s.items).map((p) => item(p, s.title));
+    if (rules.navItems) for (const x of items) nav.push({ id: x.id, title: x.title, depth: depth + 1 });
     if (!s.tokens.length && !items.length) out += `<div class="empty-sec" id="${id}"><h2>${inline(s)}</h2><span>None</span></div>`;
     else {
       const hint = items.length ? `${items.length} item${items.length === 1 ? "" : "s"}` : `<span class="pv-s">${esc(first(textOf(s.tokens), 70))}</span>`;

@@ -132,13 +132,13 @@
     </div>
     {#if job}
       <div class="flex min-h-0 flex-1 flex-col">
-        <Sheet.Header class="gap-1 px-9 pt-5 pb-0">
+        <Sheet.Header class="gap-2 px-9 pt-8 pb-0">
           <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
             <span class="font-mono">#{job.id}</span>
             <StageBar {job} />
             {#if job.risk}<span class="chip {riskTone[job.risk]}">{job.risk} risk</span>{/if}
-            {#if prUrl}<a class="text-blue-600 hover:underline dark:text-blue-400" href={prUrl} target="_blank" rel="noreferrer">PR #{prUrl.split("/").pop()}</a>{/if}
-            {#if view?.overview.issue}<a class="text-blue-600 hover:underline dark:text-blue-400" href={view.overview.issue} target="_blank" rel="noreferrer">issue</a>{/if}
+            {#if prUrl}<a class="text-blue-600 underline underline-offset-4 dark:text-blue-400" href={prUrl} target="_blank" rel="noreferrer">PR #{prUrl.split("/").pop()}</a>{/if}
+            {#if view?.overview.issue}<a class="text-blue-600 underline underline-offset-4 dark:text-blue-400" href={view.overview.issue} target="_blank" rel="noreferrer">issue</a>{/if}
           </div>
           <Sheet.Title class="pr-10 text-[21px] leading-snug font-semibold">{job.title ?? job.slug}</Sheet.Title>
           <Sheet.Description class="sr-only">Job {job.id}, {job.stage}</Sheet.Description>
@@ -150,12 +150,12 @@
           {#if !error}<p class="px-9 pt-4 text-sm text-muted-foreground">Loading the pack…</p>{/if}
         {:else}
           <Tabs.Root bind:value={current} onValueChange={() => scroller && (scroller.scrollTop = 0)} class="flex min-h-0 flex-1 flex-col gap-0">
-            <Tabs.List class="h-auto w-full justify-start gap-0.5 overflow-x-auto rounded-none border-b bg-transparent px-9 pt-3 pb-0">
+            <Tabs.List class="h-auto group-data-horizontal/tabs:h-auto w-full items-end justify-start gap-6 overflow-x-auto overflow-y-hidden rounded-none border-b bg-transparent px-9 pt-6 pb-0">
               {#each tabs as t, i (t.key)}
-                {#if i === firstMore && i > 0}<span class="mx-1.5 h-4 w-px flex-none bg-muted-foreground/35" aria-hidden="true"></span>{/if}
+                {#if i === firstMore && i > 0}<span class="h-4 w-px flex-none bg-muted-foreground/35" aria-hidden="true"></span>{/if}
                 <Tabs.Trigger
                   value={t.key}
-                  class="-mb-px flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent px-3 pt-2 pb-2.5 text-[13.5px] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-foreground dark:data-[state=active]:bg-transparent"
+                  class="h-auto flex-none gap-1.5 rounded-none after:hidden border-0 border-b-2 border-transparent px-0 pt-2 pb-2.5 text-[13.5px] text-muted-foreground shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-foreground dark:data-[state=active]:bg-transparent"
                 >
                   {t.label}{#if t.count}<span class="rounded-full px-1.5 text-[11px] {t.countTone === 'red' ? 'bg-destructive text-white' : 'bg-muted text-muted-foreground'}">{t.count}</span>{/if}
                 </Tabs.Trigger>
@@ -201,20 +201,20 @@
                     </div>
                   {:else if t.html !== undefined}
                     {@const toc = (t.nav?.length ?? 0) > 2}
-                    <div class="grid gap-9 px-9 pt-7 pb-24 {toc ? 'grid-cols-[180px_minmax(0,1fr)]' : ''}">
+                    <div class="grid gap-9 px-9 pt-4 pb-24 {toc ? 'grid-cols-[180px_minmax(0,1fr)]' : ''}">
                       {#if toc}
                         <nav class="sticky top-4 max-h-[calc(100vh-14rem)] self-start overflow-y-auto pt-1 text-[12.5px]" aria-label="Contents">
+                          <div class="mb-4 flex gap-1.5">
+                            <Button variant="outline" size="xs" onclick={() => setAll(t.key, true)}>Open all</Button>
+                            <Button variant="outline" size="xs" onclick={() => setAll(t.key, false)}>Fold all</Button>
+                          </div>
                           {#each t.nav ?? [] as n (n.id)}
                             <button
-                              class="block w-full border-l-2 py-1 pl-3 text-left leading-snug text-muted-foreground hover:border-muted-foreground hover:text-foreground {n.depth ? 'pl-6' : ''}"
+                              class="block w-full border-l-2 py-1 pl-3 text-left leading-snug text-muted-foreground hover:border-muted-foreground hover:text-foreground {['', 'pl-6', 'pl-9 text-[12px]'][n.depth] ?? 'pl-9'}"
                               title={n.title}
                               onclick={() => go(n.id)}>{n.title}</button
                             >
                           {/each}
-                          <div class="mt-4 flex gap-1.5">
-                            <Button variant="outline" size="xs" onclick={() => setAll(t.key, true)}>Open all</Button>
-                            <Button variant="outline" size="xs" onclick={() => setAll(t.key, false)}>Fold all</Button>
-                          </div>
                         </nav>
                       {/if}
                       <!-- HTML field: markdown-it with raw HTML off (CONTRACT.md). -->
