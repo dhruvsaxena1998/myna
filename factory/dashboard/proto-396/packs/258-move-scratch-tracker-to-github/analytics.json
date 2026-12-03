@@ -1,0 +1,22 @@
+{
+  "_note": "PROTOTYPE stand-in for OTel data: the numbers each subagent reported in job #258 (retrospective). The foreman was not measured. Cost is not known without OTel.",
+  "wall": { "start": "2026-12-02T21:02", "end": "2026-12-03T06:30" },
+  "steps": [
+    { "step": "Routing", "group": "Spec", "min": 1, "agents": [{ "name": "factory-router ×2", "model": "haiku", "tokens": 42000 }] },
+    { "step": "Spec", "group": "Spec", "min": 5.5, "agents": [{ "name": "factory-spec", "model": "fable", "tokens": 72000 }] },
+    { "step": "Enrich", "group": "Spec", "min": 6.5, "agents": [{ "name": "factory-enrich", "model": "fable", "tokens": 98000 }] },
+    { "step": "Build round 1", "group": "Build", "min": 22, "agents": [{ "name": "factory-builder + rebuttal", "model": "opus", "tokens": 268000 }] },
+    { "step": "Build rounds 2–4", "group": "Build", "min": 44, "agents": [{ "name": "factory-builder (resumed) + rebuttals", "model": "opus", "tokens": 243000 }] },
+    { "step": "Trial 1", "group": "Review", "min": 30, "agents": [
+      { "name": "fresh witness", "model": "sonnet", "tokens": 58000 }, { "name": "Evidence: verify", "model": "sonnet", "tokens": 126000 },
+      { "name": "architecture", "model": "sonnet", "tokens": 56000 }, { "name": "compatibility", "model": "sonnet", "tokens": 59000 },
+      { "name": "security", "model": "sonnet", "tokens": 109000 }, { "name": "correctness", "model": "sonnet", "tokens": 94000 },
+      { "name": "Evidence: experiments", "model": "sonnet", "tokens": 88000 }, { "name": "judge", "model": "opus", "tokens": 65000 }] },
+    { "step": "Trial 2", "group": "Review", "min": 19, "agents": [
+      { "name": "Evidence", "model": "sonnet", "tokens": 106000 }, { "name": "correctness", "model": "sonnet", "tokens": 77000 }, { "name": "judge", "model": "opus", "tokens": 45000 }] },
+    { "step": "Trial 3", "group": "Review", "min": 12, "agents": [
+      { "name": "Evidence + correctness", "model": "sonnet", "tokens": 77000 }, { "name": "judge", "model": "opus", "tokens": 46000 }] },
+    { "step": "Trial 4", "group": "Review", "min": 9, "agents": [{ "name": "Evidence", "model": "sonnet", "tokens": 60000 }] },
+    { "step": "Foreman (whole job)", "group": "Foreman", "min": null, "agents": [{ "name": "foreman session", "model": "opus", "tokens": null }] }
+  ]
+}
