@@ -12,6 +12,7 @@ A job's id is its issue's id: the GitHub issue number (`142`), or for the scratc
 | Pack (committed) | `docs/factory/<id>-<slug>/` |
 | Runtime state (local) | `.scratch/factory/<id>/state.md` |
 | Handoff (local) | `.scratch/factory/<id>/handoff.md` |
+| Usage records (local) | `.scratch/factory/otel/<session>.jsonl` |
 
 ## Pack: `docs/factory/<id>-<slug>/`
 
@@ -80,7 +81,22 @@ reviews:                # prosecutor: off | running | pass | fail
   evidence: running
 stage_since: 2026-12-02T10:40:00
 heartbeat: 2026-12-02T10:51:12   # updated on every write; stalled after 30 min without one
+sessions: [0d6a…, 7c1e…]  # the foreman's session ids (CLAUDE_CODE_SESSION_ID), appended, never edited
+steps:                    # one entry per stage visit, appended, never edited; a step ends where the next one starts
+  - { stage: spec, start: 2026-12-02T09:13:04 }
+  - { stage: enrich, start: 2026-12-02T09:40:12 }
+  - { stage: build, round: 1, start: 2026-12-02T09:52:30 }
+  - { stage: review, round: 1, start: 2026-12-02T10:31:09 }
+  - { stage: build, round: 2, start: 2026-12-02T10:40:00 }
+  - { stage: pr, start: 2026-12-02T11:30:47 }
+  - { stage: done, start: 2026-12-02T11:42:15 }   # done or abandoned ends the job; it is not a step
 ```
+
+`sessions` and `steps` are optional (jobs from before #405 have neither) and written as *Every step* in [SKILL.md](SKILL.md#every-step) says. `start` is local time with seconds, like `stage_since`; `round` is on `build` and `review` entries only.
+
+## Usage records: `.scratch/factory/otel/<session>.jsonl`
+
+Local and gitignored, never committed, kept only in the main checkout (worktree setup and removal skip them). Written by the dashboard server's OTLP receiver ([SKILL.md](SKILL.md#usage), *Usage*): one line per OpenTelemetry log record Claude Code sent, `{"resource": [<resource attributes>], "record": <log record>}`, both exactly as received. Records with a missing or unsafe session id go to `_unknown.jsonl`. They include tool inputs, so nothing serves them; `/api/jobs/<id>/analytics` returns only numbers, ids, agent names and model names.
 
 ## Handoff: `.scratch/factory/<id>/handoff.md`
 
