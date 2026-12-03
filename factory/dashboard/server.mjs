@@ -60,7 +60,8 @@ function packDir(root, s) {
   return inTree && fs.existsSync(inTree) ? inTree : path.join(root, rel);
 }
 
-export function loadJobs(root, stallMinutes = 30, now = Date.now()) {
+/** Every job's state.md, abandoned ones too (analytics' shared_with needs them; loadJobs drops them). */
+function readStates(root) {
   const base = path.join(root, ".scratch/factory");
   if (!fs.existsSync(base)) return [];
   return fs
@@ -69,6 +70,13 @@ export function loadJobs(root, stallMinutes = 30, now = Date.now()) {
     .map((d) => {
       const s = frontmatter(read(path.join(base, d.name, "state.md")));
       s.id ??= d.name;
+      return s;
+    });
+}
+
+export function loadJobs(root, stallMinutes = 30, now = Date.now()) {
+  return readStates(root)
+    .map((s) => {
       const pack = packDir(root, s);
       const beat = s.heartbeat ? Date.parse(s.heartbeat) : NaN;
       return {
@@ -258,16 +266,6 @@ export function storeLogs(dir, body) {
 const END = new Set(["done", "abandoned"]);
 const KINDS = [["input", "input_tokens"], ["output", "output_tokens"], ["cache_read", "cache_read_tokens"], ["cache_creation", "cache_creation_tokens"]];
 
-/** Every job's state.md, abandoned ones too (shared_with needs them; loadJobs drops them). */
-function allStates(root) {
-  const base = path.join(root, ".scratch/factory");
-  if (!fs.existsSync(base)) return [];
-  return fs
-    .readdirSync(base, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && fs.existsSync(path.join(base, d.name, "state.md")))
-    .map((d) => ({ id: d.name, ...frontmatter(read(path.join(base, d.name, "state.md"))) }));
-}
-
 /** A job's window in ms: first `steps` start (in) to its done/abandoned start (out), or `now` while running. */
 function jobWindow(s, now) {
   const steps = arr(s.steps);
@@ -295,19 +293,20 @@ function jobRecords(root, s, win) {
   return out.sort((a, b) => a.t - b.t);
 }
 
-/** Tokens and cost of request records; null for both when there are none (not measured is never 0). */
+/** Tokens and cost of request records; null when there are none, or for a field none carries (not measured is never 0). */
 function sums(reqs) {
   if (!reqs.length) return { tokens: null, cost_usd: null };
-  const total = (key) => reqs.reduce((n, r) => n + (Number(attr(r.A, key)) || 0), 0);
+  const total = (key) => (reqs.some((r) => attr(r.A, key) !== undefined) ? reqs.reduce((n, r) => n + (Number(attr(r.A, key)) || 0), 0) : null);
   const tokens = Object.fromEntries(KINDS.map(([k, key]) => [k, total(key)]));
-  tokens.total = tokens.input + tokens.output + tokens.cache_read + tokens.cache_creation;
+  const kinds = Object.values(tokens);
+  tokens.total = kinds.every((n) => n === null) ? null : kinds.reduce((a, n) => a + n, 0); // a null kind adds 0
   return { tokens, cost_usd: total("cost_usd") };
 }
 const models = (reqs) => [...new Set(reqs.map((r) => attr(r.A, "model")).filter(Boolean))].join(", ") || null;
 
 /** `GET /api/jobs/<id>/analytics`: a job's usage from its state.md `sessions` and `steps` and the stored records (#405). */
 export function analytics(root, id, now = Date.now()) {
-  const states = allStates(root);
+  const states = readStates(root);
   const s = states.find((x) => String(x.id) === String(id)) ?? {};
   const win = jobWindow(s, now);
   const recs = win ? jobRecords(root, s, win) : [];
@@ -363,10 +362,17 @@ export function analytics(root, id, now = Date.now()) {
   };
 }
 
+/**
+ * DNS rebinding makes a web page same-origin with a localhost port, past any content-type or custom-header check,
+ * so both listeners serve only requests addressed to 127.0.0.1 or localhost at their own port (AC40, precedent P3).
+ */
+const hostOk = (req, server) => [`127.0.0.1:${server.address().port}`, `localhost:${server.address().port}`].includes(req.headers.host);
+
 /** The receiver: `POST /v1/logs`, OTLP/HTTP JSON only. Never returns a stored record. */
 function receive(dir) {
-  return (req, res) => {
+  return function (req, res) {
     const reply = (code, body) => (res.writeHead(code, { "content-type": "application/json" }), res.end(JSON.stringify(body)));
+    if (!hostOk(req, this)) return reply(403, { error: "forbidden host" });
     if (req.method !== "POST" || new URL(req.url, "http://localhost").pathname !== "/v1/logs") return reply(404, { error: "not found" });
     // application/json from another origin needs a CORS preflight, which this server never answers, so web pages can't write.
     if (!/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) return reply(415, { error: "content-type must be application/json" });
@@ -383,7 +389,8 @@ function receive(dir) {
       try {
         storeLogs(dir, body);
       } catch (e) {
-        return reply(500, { error: String(e.message ?? e) });
+        console.error("factory dashboard:", e); // never in the reply: e.message can hold the home path (AC41)
+        return reply(500, { error: "could not store the records" });
       }
       reply(200, {});
     });
@@ -423,6 +430,7 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
   const json = (res, code, body) => (res.writeHead(code, { "content-type": "application/json" }), res.end(JSON.stringify(body)));
 
   const server = http.createServer(async (req, res) => {
+    if (!hostOk(req, server)) return json(res, 403, { error: "forbidden host" });
     const url = new URL(req.url, "http://localhost");
     const p = url.pathname;
     try {
@@ -473,7 +481,8 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
       res.writeHead(200, { "content-type": TYPES[path.extname(target)] ?? "application/octet-stream" });
       fs.createReadStream(target).on("error", () => res.end()).pipe(res); // no build yet: end instead of hanging
     } catch (e) {
-      json(res, 500, { error: String(e.message ?? e) });
+      console.error("factory dashboard:", e);
+      json(res, 500, { error: "internal error" }); // never e.message: it can hold the home path (P3)
     }
   });
   const receiver = http.createServer(receive(path.join(root, ".scratch/factory/otel")));

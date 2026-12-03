@@ -24,3 +24,4 @@
 2026-12-03 19:50 trial: C1 guilty (correctness), C10 guilty (security), C3 C4 C11 guilty (quality), C2 acquitted
 2026-12-03 19:50 user: answered Q21 (Host check on both listeners: AC40, AC41), approved precedent P3
 2026-12-03 19:50 foreman: stage build, round 2
+2026-12-03 19:52 builder: round 2: tests red (4 failing)

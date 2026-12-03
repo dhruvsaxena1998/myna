@@ -6,5 +6,6 @@ import path from "node:path";
 export default defineConfig({
   plugins: [tailwindcss(), svelte()],
   resolve: { alias: { $lib: path.resolve("./src/lib") } },
-  server: { proxy: { "/api": "http://127.0.0.1:4317" } },
+  // changeOrigin: the board refuses any Host but its own (server.mjs, hostOk)
+  server: { proxy: { "/api": { target: "http://127.0.0.1:4317", changeOrigin: true } } },
 });

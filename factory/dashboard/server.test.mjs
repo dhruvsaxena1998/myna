@@ -399,7 +399,7 @@ function writeState(root, id, { sessions, steps, stage = "build" }) {
 /** A stored request (or other) record line, shaped like the fixture's. */
 function rec({ session = "s1", t, event = "api_request", agent, parent, name, type, model = "m1", input = 0, output = 0, cr = 0, cc = 0, cost = 0 }) {
   const A = [sv("session.id", session), sv("event.name", event), sv("event.timestamp", t)];
-  if (event === "api_request") A.push(sv("model", model), ...[["input_tokens", input], ["output_tokens", output], ["cache_read_tokens", cr], ["cache_creation_tokens", cc]].map(([key, v]) => ({ key, value: { intValue: v } })), { key: "cost_usd", value: { doubleValue: cost } });
+  if (event === "api_request") A.push(sv("model", model), ...[["input_tokens", input], ["output_tokens", output], ["cache_read_tokens", cr], ["cache_creation_tokens", cc]].map(([key, v]) => ({ key, value: { intValue: v } })), ...(cost === null ? [] : [{ key: "cost_usd", value: { doubleValue: cost } }])); // cost: null leaves it out
   if (name) A.push(sv("agent.name", name));
   if (type) A.push(sv("agent_type", type));
   if (agent) A.push(sv("agent_id", agent));
@@ -454,6 +454,29 @@ test("analytics: only the job's sessions inside its window count", () => {
   assert.deepEqual(a.steps[0].agent_rows.map((r) => [r.id, r.tokens.total]), [[RELAY, 3172], [NESTED, 13801]]); // relay's 41.768 is after done
   assert.equal(a.subagents, 2);
   assert.equal(a.wall_ms, 1000);
+});
+
+// AC16, AC30 (trial 1, C1): the window includes the first step's start and excludes the done start; a record at a step's start is that step's.
+test("analytics: records exactly on the window and step boundaries", () => {
+  const root = analyticsRoot({ 7: FIXTURE_JOB });
+  const T = (s) => `2026-12-03T14:01:${s}Z`;
+  fs.appendFileSync(
+    path.join(otelDir(root), `${FIXTURE_SESSION}.jsonl`),
+    rec({ session: FIXTURE_SESSION, t: T("37.000"), input: 1 }) + // first steps start: counts
+      rec({ session: FIXTURE_SESSION, t: T("44.000"), input: 1000 }) + // done start: doesn't count
+      rec({ session: FIXTURE_SESSION, t: T("42.000"), agent: "edge", input: 5 }), // Build r2's start: Build r2's
+  );
+  const a = analytics(root, "7");
+  assert.equal(a.foreman.tokens.total, 67375 + 1);
+  assert.deepEqual(a.steps.map((s) => s.agent_rows.map((r) => r.id)), [[], [RELAY, NESTED], [], ["edge"]]);
+});
+
+// trial 1, C3: a field no request record carries is null, not 0.
+test("analytics: a cost no request carries is null", () => {
+  const root = analyticsRoot({ 7: { sessions: ["s1"], steps: [["build", at("10"), 1], ["done", at("30")]], stage: "done" } }, { fixture: false });
+  fs.writeFileSync(path.join(otelDir(root), "s1.jsonl"), rec({ t: "2026-12-03T14:01:11Z", input: 5, cost: null }));
+  const a = analytics(root, "7");
+  assert.deepEqual([a.tokens.input, a.tokens.total, a.cost_usd, a.foreman.cost_usd], [5, 5, null, null]);
 });
 
 // AC14: a running job is measured to the request time.
@@ -559,8 +582,19 @@ test("fixture: no personal data", () => {
     assert.deepEqual([...text.matchAll(/\/(?:Users|home)\/([^/"\\\s]*)/g)].map((m) => m[1]).filter((u) => u !== "user"), [], f);
     assert.deepEqual([...text.matchAll(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/g)].map((m) => m[0]).filter((e) => e !== "user@example.com"), [], f);
     assert.ok(!text.includes(os.userInfo().username) && !text.includes(os.homedir()), f);
+    // trial 1, C11: by key. A string attribute keeps its value only for keys that say nothing about the user (build.md, Round 1).
+    for (const line of text.trim().split("\n")) {
+      const { resource, record } = JSON.parse(line);
+      for (const { key, value } of [...resource, ...record.attributes]) {
+        if (typeof value.stringValue !== "string" || KEPT.has(key)) continue;
+        assert.ok(["redacted", "user@example.com"].includes(value.stringValue), `${f}: ${key}=${value.stringValue}`);
+      }
+    }
   }
 });
+const KEPT = new Set(
+  "session.id agent_id parent_agent_id agent.name agent_type agent.source model final_model event.name event.timestamp query_source tool_name tool_source decision status success permission_mode source speed effort transport_type server_scope anthropic.provider prompt_length duration_ms tool_input_size_bytes tool_result_size_bytes host.arch os.type os.version terminal.type service.name service.version".split(" "),
+);
 
 /** The fixture's stored lines as one OTLP/JSON body, the way Claude Code posts them. */
 const fixtureBody = () => ({
@@ -591,6 +625,83 @@ test("HTTP: post the fixture to the receiver, read the job's analytics", async (
     for (const p of ["/v1/logs", `/${FIXTURE_SESSION}.jsonl`]) replies.push(await (await fetch(s.otlp + p)).text());
     assert.ok(fs.readFileSync(path.join(otelDir(root), `${FIXTURE_SESSION}.jsonl`), "utf8").includes(MARK)); // stored as received
     for (const r of replies) assert.ok(!r.includes(MARK), r.slice(0, 200));
+  } finally {
+    await s.close();
+  }
+});
+
+// ---- trial 1, C10, Q21: the Host check on both listeners, no raw error text ----
+
+/** A raw request with any Host header (fetch always sends the URL's). */
+function raw(base, p, { method = "GET", host, headers = {}, body } = {}) {
+  const u = new URL(base);
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: u.hostname, port: u.port, path: p, method, headers: { host: host ?? u.host, ...headers } }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => {
+        text += c;
+        if (res.headers["content-type"] === "text/event-stream") res.destroy(); // SSE never ends: the first chunk is enough
+      });
+      res.on("close", () => resolve({ status: res.statusCode, type: res.headers["content-type"], text }));
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+// AC40: the board answers 403 to a foreign Host, POST /api/start included; static files and SSE work on localhost and 127.0.0.1.
+test("board: Host must be 127.0.0.1 or localhost at its port", async (t) => {
+  const s = await serve(tmpRoot());
+  const port = s.server.address().port;
+  try {
+    for (const host of ["evil.example:" + port, "evil.example", `127.0.0.1:${port + 1}`, `localhost.evil.example:${port}`]) {
+      assert.equal((await raw(s.dash, "/api/health", { host })).status, 403, host);
+      assert.equal((await raw(s.dash, "/", { host })).status, 403, host);
+      const r = await raw(s.dash, "/api/start?issue=1", { method: "POST", host, headers: { "x-factory": "1" } });
+      assert.equal(r.status, 403, host);
+      assert.ok(!r.text.includes("opened"), r.text);
+    }
+    for (const host of [`127.0.0.1:${port}`, `localhost:${port}`]) {
+      assert.equal((await raw(s.dash, "/api/health", { host })).status, 200, host);
+      assert.equal((await raw(s.dash, "/", { host })).status, 200, host);
+      const sse = await raw(s.dash, "/api/events", { host });
+      assert.deepEqual([sse.status, sse.type], [200, "text/event-stream"], host);
+    }
+  } finally {
+    await s.close();
+  }
+});
+
+// AC40: the receiver answers 403 to a foreign Host and stores nothing.
+test("receiver: Host must be 127.0.0.1 or localhost at its port", async () => {
+  const root = tmpRoot();
+  const s = await serve(root);
+  const port = s.receiver.address().port;
+  const body = JSON.stringify(otlp([[], [{ attributes: [sv("session.id", "s1")] }]]));
+  const post = (host) => raw(s.otlp, "/v1/logs", { method: "POST", host, headers: { "content-type": "application/json" }, body });
+  try {
+    for (const host of [`evil.example:${port}`, `127.0.0.1:${port + 1}`]) assert.equal((await post(host)).status, 403, host);
+    assert.deepEqual(otelFiles(root), {});
+    for (const host of [`127.0.0.1:${port}`, `localhost:${port}`]) assert.equal((await post(host)).status, 200, host);
+    assert.equal(otelFiles(root)["s1.jsonl"].trim().split("\n").length, 2);
+  } finally {
+    await s.close();
+  }
+});
+
+// AC41: a store error answers a fixed 500; the detail, with its path, goes only to the log.
+test("receiver: a 500 holds no part of the root path", async (t) => {
+  const root = tmpRoot();
+  const logged = t.mock.method(console, "error", () => {});
+  const s = await serve(root);
+  try {
+    const res = await postLogs(s.otlp, otlp([[], [{ attributes: [sv("session.id", "a".repeat(300))] }]]));
+    const text = await res.text();
+    assert.equal(res.status, 500);
+    assert.deepEqual(JSON.parse(text), { error: "could not store the records" });
+    for (const part of root.split(path.sep).filter((x) => x.length > 3)) assert.ok(!text.includes(part), part);
+    assert.ok(logged.mock.calls.some((c) => c.arguments.join(" ").includes("ENAMETOOLONG")));
   } finally {
     await s.close();
   }
