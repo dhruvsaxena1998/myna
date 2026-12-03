@@ -131,8 +131,9 @@ On `approve`, or straight from step 6 for an auto-merge tier:
 3. **Check `main`:** jobs merged one after another can break `main` together even when each passed alone. In the job's worktree (its build cache is warm): `git fetch origin && git checkout --detach origin/main`, then run the gate. If it fails, create a `needs-triage` issue (tracker *Create*) naming this PR and the PRs merged since this branch was cut, with the failing output, and write `.scratch/factory/main.md` with `broken: true`, the issue link and the time. If it passes and `main.md` says broken, set `broken: false`.
 4. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
 5. `state.md` stage `done`, `waiting: null`. Tracker *Close* for the scratch tracker.
+6. **Suggest the next job:** end your report with `/factory <next>`, where `<next>` is the lowest-numbered open issue in this job's milestone (tracker *Backlog*) labelled `ready-for-agent`, not `in-factory`, not the milestone's parent issue (its spec or map), and with every issue under its *Blocked by* closed. Name its title beside it. If the milestone has none, say so and suggest the oldest such issue from the whole backlog, or nothing if there is none.
 
-Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, and the job is `done`.
+Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, and the next job is suggested.
 
 ## Jobs that change no code
 
@@ -140,4 +141,4 @@ A job whose output is data, docs or issues (for example, a migration) still runs
 
 ## Abandoning
 
-When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, `wt remove` the worktree. The branch and pack stay on the remote as the record.
+When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.
