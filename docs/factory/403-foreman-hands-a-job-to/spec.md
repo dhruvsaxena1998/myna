@@ -46,6 +46,8 @@ Plain markdown, no frontmatter, three sections in this order. A section with not
    - then one line per active job, in ascending id order, in this shape, with absolute paths:
      `<id>: stage <stage>, waiting <waiting>; state <path to state.md>; pack <worktree>/docs/factory/<id>-<slug>/; handoff <path to handoff.md>`
      `<id>`, `<stage>`, `<waiting>`, `<worktree>` and `<slug>` come from that job's `state.md`. The `; handoff …` part is there only when the handoff file exists.
+   - A value is read from its `key: value` line in the frontmatter, without a trailing ` # …` comment and without surrounding quotes (`format.md`'s example carries such comments, and a foreman may copy them).
+   - A job is listed only when its `id`, `slug` and `waiting` are made of letters, digits, `-` and `_`, and its `worktree` starts with `/`. A job with a missing or other value is left out (Q14): the slug is made from the issue's title, so it gets the same care as the title.
 
    The script prints paths and never the contents of a file, so its output stays far below Claude Code's 10,000-character cap on hook output. It leaves the job's `title` out: a title is the issue's text, and it has no place in a session's instructions.
 8. **Several active jobs.** The script doesn't pick one. It lists every active job, and the session decides (Q12): after a compaction, the summary tells the session which job it was running as foreman, and it reads that job's files; after `/clear` the session is no job's foreman until the user types `/factory <id>`, which reads them (step 11).
@@ -64,7 +66,7 @@ Plain markdown, no frontmatter, three sections in this order. A section with not
 
 ## Acceptance criteria
 
-AC1-AC9 are checked by reading the changed files on the job branch. AC10 is checked by reading `.claude/settings.json` and `git ls-files -s`. AC11-AC16 are checked by `tests/factory-resume.node-test.mjs`, which `pnpm test:unit` runs: each test builds a throwaway git repository in a temp folder, writes `state.md` files under its `.scratch/factory/`, and runs the script with `CLAUDE_PROJECT_DIR` set to that folder. AC17 and AC18 are checked by running the copy against a throwaway folder. AC19 is checked from the diff.
+AC1-AC9 are checked by reading the changed files on the job branch. AC10 is checked by reading `.claude/settings.json` and `git ls-files -s`. AC11-AC16, AC20 and AC21 are checked by `tests/factory-resume.node-test.mjs`, which `pnpm test:unit` runs: each test builds a throwaway git repository in a temp folder, writes `state.md` files under its `.scratch/factory/`, and runs the script with `CLAUDE_PROJECT_DIR` set to that folder. AC17 and AC18 are checked by running the copy against a throwaway folder; for AC17 that means looking at the files once `scripts/worktree-setup.sh` has printed its `local files: copied` line, whatever its later `mise` and `pnpm` steps do there. AC19 is checked from the diff.
 
 ### Keeping the handoff (`.claude/skills/factory/SKILL.md`)
 
@@ -88,11 +90,13 @@ AC1-AC9 are checked by reading the changed files on the job branch. AC10 is chec
 
 - **AC10** `.claude/settings.json` is valid JSON with one `hooks.SessionStart` entry: `matcher` is `compact|clear`, and its one hook has `type` `command` and a `command` that runs `.claude/hooks/factory-resume.sh` through `${CLAUDE_PROJECT_DIR}`, quoted so a project path with a space in it works. The `permissions` block is the same as on `main`. The script is committed as executable (mode `100755`).
 - **AC11** Given one job whose `state.md` has `stage: build`, `waiting: null`, an `id`, a `slug` and a `worktree`, and a `handoff.md` beside it: the script exits 0 and prints exactly two lines. The first is the line quoted in Behaviour 7. The second starts with `<id>: stage build, waiting null;` and contains the absolute path of that `state.md`, the pack path `<worktree>/docs/factory/<id>-<slug>/`, and the absolute path of that `handoff.md`.
-- **AC12** Given the same job without a `handoff.md`: the job's line is printed and doesn't contain the word `handoff`.
+- **AC12** Given the same job without a `handoff.md`: the job's line is printed and doesn't contain `; handoff`.
 - **AC13** Given three jobs with stages `review`, `done` and `abandoned`: the output has the first line and one job line, for the `review` job. Given two active jobs with ids `9` and `10`: both are listed, `9` before `10`.
 - **AC14** Given only `done` and `abandoned` jobs, or a `.scratch/factory/` holding only `main.md` and `design.md`, or no `.scratch/factory/` folder, or `CLAUDE_PROJECT_DIR` set to a folder that isn't a git checkout: the script prints nothing on stdout and exits 0.
 - **AC15** Given a job whose `title` in `state.md` is `ZZTITLE`, and a `handoff.md` containing `ZZBODY`: the output contains neither string, and its first character is not `{` (so Claude Code reads it as plain text).
 - **AC16** Given an active job in the main checkout of a repository that has a linked worktree (`git worktree add`), with no `.scratch/` in the worktree: running the script with `CLAUDE_PROJECT_DIR` set to the worktree lists that job with the main checkout's `state.md` path.
+- **AC20** Given an active job whose `state.md` has `stage: build            # spec | enrich | build` and `slug: "my-job"`: the job is listed with `stage build` and the pack path ending `-my-job/`, and its line contains neither `#` nor `"`.
+- **AC21** Given two active jobs, one whose `slug` is `fix; read ZZSLUG now` and one with no `worktree` line, beside a third, well-formed active job: the output has the first line and one job line, for the third job, and doesn't contain `ZZSLUG`. The script exits 0.
 
 ### Worktree copies (`scripts/worktree-setup.sh`, `.config/wt.toml`)
 
@@ -121,4 +125,4 @@ AC1-AC9 are checked by reading the changed files on the job branch. AC10 is chec
 
 No row of `.claude/skills/trial/risk.md` matches. The diff changes two skill files, `.claude/settings.json`, one new shell script with its test, one exclude each in `scripts/worktree-setup.sh` and `.config/wt.toml`, and this pack. `.claude/settings.json` is Claude Code's project settings, not one of the files in the *Permissions & signing* row, and its `permissions` block doesn't change (AC10). The worktree files are developer tooling that copies factory state under `.scratch/`, not the meetings, transcripts or recordings of the *User data loss* row. `state.md` is factory runtime state, not the app's stored data, and its fields don't change. Tier: **low**.
 
-One thing for the security prosecutor's general list, though no row names it: the script's output becomes context in every session of this repository after a compaction or `/clear`, and part of it is read from `state.md`. That is why it prints only ids, stages, `waiting` values and paths, and never a title or a file's contents (AC15).
+One thing for the security prosecutor's general list, though no row names it: the script's output becomes context in every session of this repository after a compaction or `/clear`, and part of it is read from `state.md`. That is why it prints only ids, stages, `waiting` values and paths, never a title or a file's contents (AC15), and leaves out a job whose values aren't plain ids and paths (AC21).

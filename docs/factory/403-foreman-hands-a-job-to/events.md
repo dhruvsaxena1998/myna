@@ -9,3 +9,4 @@
 2026-12-03 18:19 foreman: asked Q7
 2026-12-03 18:31 user: answered Q7 (compact-safe handoff; supersedes Q1, Q3-Q5)
 2026-12-03 18:40 spec: pack rewritten for Q7, compact-safe handoff (19 criteria); answered Q11, Q12
+2026-12-03 18:44 enrich: pass (5 fixed; hook claims checked against the docs)
