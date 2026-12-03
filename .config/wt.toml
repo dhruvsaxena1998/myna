@@ -1,4 +1,5 @@
 # worktrunk project config. Runs once when `wt switch --create` makes a worktree.
 pre-start = "scripts/worktree-setup.sh"
 # .scratch/ (factory state, trial records) is gitignored, so removing a worktree would lose edits made there.
-pre-remove = "rsync -a --update --exclude node_modules .scratch/ '{{ primary_worktree_path }}/.scratch/'"
+# A factory handoff is never copied back: it would undo a delete made in the main checkout.
+pre-remove = "rsync -a --update --exclude node_modules --exclude 'factory/*/handoff.md' .scratch/ '{{ primary_worktree_path }}/.scratch/'"

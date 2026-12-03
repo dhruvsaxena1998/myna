@@ -7,9 +7,11 @@ main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
 
 # Ignored local files only; cp -n never overwrites, so tracked files stay as they are.
 # .secrets (signing keys) is left out: only releases need it, run those from the main checkout.
+# A factory handoff stays in the main checkout: a copy here could bring a deleted one back on `wt remove`.
 n=0
 while IFS= read -r f; do
   [ -e "$f" ] && continue
+  case "$f" in .scratch/factory/*/handoff.md) continue ;; esac
   mkdir -p "$(dirname "$f")" && cp "$main/$f" "$f" && n=$((n+1))
 done < <(git -C "$main" -c core.quotepath=off ls-files --others --ignored --exclude-standard -- .env.local .impeccable .scratch)
 echo "local files: copied $n"
