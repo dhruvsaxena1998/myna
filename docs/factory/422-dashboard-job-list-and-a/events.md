@@ -29,3 +29,4 @@
 2026-12-03 22:10 trial: retrial 2 started (evidence, ui, ux)
 2026-12-03 22:15 trial: retrial evidence: all 13 blocking charges fixed; verify 56/57; new quality charges C26-C30 (C26, C30 spec-change)
 2026-12-03 22:16 trial: retrial verdict: no blocking charges; C26/C30 and C28 to the owner (spec-change)
+2026-12-03 22:17 user: C26/C30 ruled (AC8 allows hiding verify and age below 640px, Q8); C28 not in this job (Q9)

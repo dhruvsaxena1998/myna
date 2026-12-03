@@ -39,3 +39,15 @@ Answer: The Backlog closes as soon as a drag starts, so the drop lands on *In pr
 A full stop inside the verdict's `Blocking:` list (`Blocking: C1 (see x.rs), C2.`) counts 1 where 2 are meant. That is AC45's literal rule. #423 plans a machine-readable `blocking` field in trial frontmatter.
 
 Answer: No. AC45 stays as written; the miscount is an accepted limit until #423 adds the field. (user)
+
+### Q8: May a narrow list hide a row's verify and age? (trial 2, C26/C30)
+
+Round 2 stopped the list scrolling sideways at about 600px by hiding each row's `verify` value and age below a 640px list width. AC8 listed both on every row with no narrow-width exception.
+
+Answer: Yes. AC8 now allows hiding both below a 640px list width; they stay on the Overview. (user)
+
+### Q9: Should *In progress* highlight while an issue is dragged over it? (trial 2, C28)
+
+With the Backlog closing on drag (Q6), nothing marks *In progress* as the drop target during the drag.
+
+Answer: Not in this job. AC16 stays as is; a highlight can be a follow-up. (user)
