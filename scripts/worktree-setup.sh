@@ -17,7 +17,11 @@ mise trust -q mise.toml
 if grep -qs '^cmake *=' mise.local.toml; then echo "cmake: already pinned"
 else
   v=$(mise ls --installed --json cmake 2>/dev/null | grep -o '"version": *"[^"]*"' | tail -1 | sed 's/.*"\([^"]*\)"$/\1/')
-  if [ -n "$v" ]; then printf '[tools]\ncmake = "%s"\n' "$v" >> mise.local.toml; echo "cmake: pinned $v"
+  # TOML allows one [tools] table: a hand-made one gets the pin under its header.
+  if [ -n "$v" ] && grep -qs '^\[tools\]' mise.local.toml; then
+    awk -v pin="cmake = \"$v\"" '{ print } /^\[tools\]/ && !done { print pin; done = 1 }' mise.local.toml > mise.local.toml.tmp &&
+      mv mise.local.toml.tmp mise.local.toml && echo "cmake: pinned $v"
+  elif [ -n "$v" ]; then printf '[tools]\ncmake = "%s"\n' "$v" >> mise.local.toml; echo "cmake: pinned $v"
   else echo "cmake: not installed in mise, run: mise install cmake"; fi
 fi
 

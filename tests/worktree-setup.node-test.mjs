@@ -130,3 +130,14 @@ test("AC39: with no cmake in mise, [env] is still copied; a later run with cmake
   assert.equal(local(wt).match(/^cmake = /gm).length, 1);
   assert.deepEqual(s["[tools]"], ['cmake = "3.31.1"']);
 });
+
+test("trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header", () => {
+  const { wt } = checkout(MAIN_FILES);
+  put(join(wt, "mise.local.toml"), '[env]\nX = "1"\n\n[tools]\nnode = "lts"\n');
+  assert.equal(setup(wt).status, 0);
+  assert.equal(setup(wt).status, 0);
+  const text = local(wt);
+  assert.equal(text.match(/^\[tools\]/gm).length, 1, text);
+  assert.deepEqual(sections(text)["[tools]"], ['cmake = "3.31.1"', 'node = "lts"']);
+  assert.deepEqual(sections(text)["[env]"], ['X = "1"']);
+});
