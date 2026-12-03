@@ -9,3 +9,6 @@
 2026-12-03 21:45 router: builder opus, prosecutor sonnet, judge opus
 2026-12-03 21:37 foreman: enrich passed, stage build, round 1
 2026-12-03 21:39 builder: round 1 started; tests red (19 failing, dashboard state folder)
+2026-12-03 21:54 builder: tests green (unit 23, dashboard 46, apply.sh self-test 25)
+2026-12-03 21:54 builder: gate pass (app build, Rust tests, clippy skipped: no Rust or app code changed)
+2026-12-03 21:54 builder: migration.md and migration.sha256 written; waiting for the owner's approval before the PR
