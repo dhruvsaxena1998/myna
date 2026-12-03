@@ -4,3 +4,6 @@
 2026-12-03 13:22 foreman: interview over, spec agent started
 2026-12-03 13:24 spec: pack written (21 criteria)
 2026-12-03 13:24 foreman: spec written, enrich started
+2026-12-03 13:26 enrich: fail (1 question)
+2026-12-03 13:33 user: answered Q12 (sidebar: file, then its ## headings indented)
+2026-12-03 13:35 enrich: pass
