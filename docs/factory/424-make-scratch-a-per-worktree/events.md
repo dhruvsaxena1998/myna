@@ -13,3 +13,6 @@
 2026-12-03 21:54 builder: gate pass (app build, Rust tests, clippy skipped: no Rust or app code changed)
 2026-12-03 21:54 builder: migration.md and migration.sha256 written; waiting for the owner's approval before the PR
 2026-12-03 21:54 foreman: build round 1 passed; migration.md waits for the owner's approval (87 delete rows checked byte-identical to 62e9769^, 2 wiki files leak-scanned clean)
+2026-12-03 21:55 user: approved migration.md as listed (deletions and the move still wait for the post-merge go-ahead)
+2026-12-03 21:55 foreman: stage review
+2026-12-03 21:55 trial: round 1 opened, tier low (architecture, security, evidence), precedents P1 and P3
