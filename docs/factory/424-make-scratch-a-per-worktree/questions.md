@@ -1,0 +1,49 @@
+## Open
+
+## Answered
+
+Context from chat before the job: `.scratch/` was meant to be the repo's `/tmp`, but holds durable state (factory runtime state, OTel records, hand-run trials, research, the pre-#258 tracker folders), which is why worktree setup copies it in and `wt remove` copies it back. Telemetry turned out to need its variables in the environment at launch: `.claude/settings.local.json` `env` didn't export (tested with two `claude -p` runs); `mise.local.toml` `[env]` does, and the main checkout now uses it.
+
+### Q1: Where does the factory's local state live?
+
+Job `state.md`, handoffs, `main.md` and OTel usage records: gitignored, main checkout only.
+
+Answer (user): `factory/state/`, beside `factory/dashboard/`, gitignored. Visible, not a dot folder, so it reads as kept data.
+
+### Q2: What happens to the scratch tracker (`trackers/scratch.md`)?
+
+Answer (user): remove it. GitHub is the only tracker, so nothing durable is ever written to `.scratch/`.
+
+### Q3: Where do hand-run trial records go?
+
+Answer (user): tmp, per worktree: `/trial` by hand keeps writing `.scratch/trials/` in the checkout that runs it. The PR body (tier and verdict) is the lasting record. Factory trials stay committed in the pack.
+
+### Q4: What happens to main's other `.scratch/` content?
+
+The pre-#258 tracker folders (`local-ai/`, `myna/`), `factory/design.md`, `research/` (#393's OTel note, cited by #405's spec).
+
+Answer (user): keep the unique, drop the rest. The builder lists what isn't already in GitHub, `docs/wiki/` or ADR 0004; that moves to `docs/wiki/` (research to `docs/wiki/factory/`); the rest is deleted after the user approves the list. Experiments stay as tmp.
+
+### Q5: What happens to `.impeccable/`?
+
+It holds the design tool's detector ignore rules with reasons (`config.json`) plus cache, logs and review screenshots; hidden from git via `.git/info/exclude`, so it exists only on this machine.
+
+Answer (user): treat all of it as tmp. Worktree setup stops copying it; each checkout starts without it.
+
+### Q6: Do sessions started inside a worktree export usage?
+
+Answer (user): yes. `worktree-setup.sh` copies the main checkout's `mise.local.toml` `[env]` section into the worktree's `mise.local.toml`, so a `claude` started there is measured too.
+
+### Q7: How does existing state move from `.scratch/factory/` to `factory/state/`?
+
+Job #422 runs in another session and writes its `state.md` every few minutes.
+
+Answer (user): a one-time `apply.sh` in the pack, run right after the PR merges, as `waiting: apply`: the user confirms no other job is mid-write, then it moves the files and the dashboard restarts on the new path. No fallback to the old path in the code.
+
+### Q8: What local state of a done or abandoned job is kept?
+
+Answer (user): `state.md` and the OTel records stay (the board's Done column, past jobs' analytics). Handoffs are already deleted at done. Nothing is pruned automatically.
+
+### Q9: What else falls out of these answers?
+
+Answer (foreman, from the code): with nothing durable in `.scratch/`, the `pre-remove` copy-back in `.config/wt.toml` goes away, and with it AGENTS.md's note about re-running #258's `apply.sh` after removing old worktrees. Every reader of `.scratch/factory` moves to `factory/state/`: the dashboard server (`readStates`, the OTel receiver, the watcher, the scratch-tracker backlog), `.claude/hooks/factory-resume.sh`, the factory skill, `format.md`, `trackers/github.md`, `factory-router.md`, the release skill's prune note, and the OTel setup docs (which also switch from `settings.local.json` to `mise.local.toml` `[env]`). The vendored `to-tickets` skill mentions `.scratch/` only for a local tracker and stays as is (AGENTS.md, vendored skills). The worktree copy rules are written once, in AGENTS.md *Worktrees*.
