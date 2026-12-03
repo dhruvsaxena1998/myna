@@ -15,3 +15,9 @@ Answer (user): yes, refuse every `wayfinder:*` label, map included. Later ticket
 ### Q3: Does a refusal write anything to the tracker?
 
 Answer (user): no. Intake stops before the worktree, `state.md` or the `in-factory` label exist, and tells the owner in chat to resolve the issue with `/wayfinder` (a `wontfix` issue is refused the same way, as today).
+
+### Q4: Which paragraph does AC13 protect?
+
+AC13 said "the paragraph that starts `factory-spec`", but in `.claude/skills/factory/SKILL.md` section *2* that paragraph starts "Then start `factory-spec`".
+
+Answer: reworded AC13 to quote the paragraph's real opening, "Then start `factory-spec`". (enrich)

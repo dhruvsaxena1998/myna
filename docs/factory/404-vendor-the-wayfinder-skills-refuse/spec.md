@@ -45,7 +45,7 @@ Each is checked by reading the files or running the command given, from the work
 - **AC10**: `git grep -i yolo -- .claude` prints nothing.
 - **AC11**: The frontmatter line is exactly `argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status"`.
 - **AC12**: The `Flags:` line under *Commands* still says `--model <stage>=<model>` (repeatable) beats the router, and names no other flag.
-- **AC13**: Section *2. Spec: interview* has no sentence about skipping the interview. The paragraph that starts `factory-spec` is unchanged.
+- **AC13**: Section *2. Spec: interview* has no sentence about skipping the interview. The paragraph that starts "Then start `factory-spec`" (it says the spec agent writes `spec.md` and `context.md`) is unchanged.
 - **AC14**: Section *3. Enrich* says that if `spec.md` expects high risk, the foreman sets `waiting: high-risk-start` and asks the user to confirm before building, with no condition on a flag. The rest of that paragraph (tracker *Spec passed*, the second `factory-router` run, applying `--model` flags) is unchanged.
 
 **Records stay**
