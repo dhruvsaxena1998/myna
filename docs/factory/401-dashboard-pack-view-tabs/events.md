@@ -11,3 +11,4 @@
 2026-12-03 13:34 foreman: build round 1 started
 2026-12-03 13:40 builder: tests red (1 failing: packView missing)
 2026-12-03 13:52 builder: tests green (17 passing)
+2026-12-03 14:05 builder: gate pass (dashboard test 17/17, check 0 errors; app gate skipped per Q1)
