@@ -1,0 +1,5 @@
+2026-12-03 19:00 foreman: intake, worktree created
+2026-12-03 19:01 router: builder opus, prosecutor sonnet, judge opus
+2026-12-03 19:02 foreman: correction to the router line above: intake routing picked spec fable, enrich opus, research sonnet; builder, prosecutor and judge are not picked yet
+2026-12-03 19:03 foreman: interview started
+2026-12-03 19:05 user: answered Q1-Q3, interview over
