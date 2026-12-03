@@ -23,3 +23,6 @@
 2026-12-03 22:07 trial: C4 guilty (correctness), C1 guilty (quality); C2, C3, C5, C20 acquitted
 2026-12-03 22:07 trial: round 1 verdict, 1 blocking charge (C4)
 2026-12-03 22:07 foreman: stage build, round 2
+2026-12-03 22:08 builder: round 2 started; tests red (1 failing, trial-1 C4)
+2026-12-03 22:10 builder: tests green (unit 24, dashboard 46, apply.sh self-test 25, ui 406)
+2026-12-03 22:10 builder: gate pass (round 2; app build, Rust tests, clippy skipped: no Rust or app code changed)
