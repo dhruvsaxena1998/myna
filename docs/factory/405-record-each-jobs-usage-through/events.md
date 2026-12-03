@@ -29,3 +29,6 @@
 2026-12-03 19:53 builder: round 2: gate pass
 2026-12-03 19:54 foreman: build round 2 passed (dashboard tests 38 -> 43), stage review
 2026-12-03 19:54 trial: round 2 opened (retrial on C1, C10, AC40, AC41)
+2026-12-03 19:55 trial: verify 41/41, C1 and C10 cleared, C20 and C30 filed
+2026-12-03 19:56 trial: round 2 verdict, C1 and C10 cleared, C20 and C30 guilty (quality), no blocking charges
+2026-12-03 19:56 foreman: stage pr

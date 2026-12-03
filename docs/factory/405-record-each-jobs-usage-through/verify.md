@@ -54,3 +54,21 @@ No manual rows.
 
 - AC16 / AC14 boundaries: no test has a record exactly at the window's start or end, or at a step's start. Mutations `<` → `<=` on the window end, `>=` → `>` on the window start, and `<=` → `<` on a step span start all pass the suite.
 - AC15: "parent of the earliest record that has one" is not told apart from "latest": no fixture has an agent with two different parents.
+
+## Round 2
+
+Tests: `pnpm --dir factory/dashboard test` 43 pass, 0 fail; `pnpm --dir factory/dashboard check` 0 errors, 0 warnings. Round 1's matrix (AC1-AC39) stands: the round-2 diff touches `server.mjs` only in `readStates` (shared with `loadJobs`), `sums`, `hostOk`, and the two error replies, and every round 1 test still passes. Fresh mutations (each restored, `git status` clean):
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1-AC15, AC17-AC29, AC31-AC39 | as in Round 1 | suite rerun green (43/43) | pass |
+| AC16, AC30 | T `analytics: records exactly on the window and step boundaries` | `t >= win.from` to `t > win.from` red; `t < win.to` to `t <= win.to` red; `st <= r.t` to `st < r.t` red; restored green | pass |
+| AC40 board | T `board: Host must be 127.0.0.1 or localhost at its port` | removed the `hostOk` line in the board handler red; `.includes(host)` loosened to always true red; `localhost` entry dropped red | pass |
+| AC40 receiver | T `receiver: Host must be 127.0.0.1 or localhost at its port` | removed the `hostOk` line in `receive` red; loosened red; `localhost` dropped red | pass |
+| AC41 | T `receiver: a 500 holds no part of the root path` | reply changed to `String(e.message)` red; `console.error` removed red | pass |
+
+No manual rows.
+
+Live check (throwaway root, ports 0, no `claude`): foreign Host on `GET /api/health`, `POST /api/start` (board) and `POST /v1/logs` (receiver, also `127.0.0.1:<port+1>`) all `403 {"error":"forbidden host"}`; 300-character `session.id` gives `500 {"error":"could not store the records"}` with the path only in the server's stderr; `Host: 127.0.0.1:<port>` and `localhost:<port>` on the receiver both `200 {}`.
+
+Gap: the board's own generic 500 (`internal error`) has no test. Changing it back to `String(e.message)` leaves the suite green (AC41 names only the receiver).
