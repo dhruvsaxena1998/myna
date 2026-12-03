@@ -39,3 +39,8 @@
 2026-12-03 15:41 builder: tests red (1 failing)
 2026-12-03 15:42 builder: tests green (21 passing)
 2026-12-03 15:48 builder: gate pass (dashboard test 21/21, check 0 errors; app gate skipped per Q1)
+2026-12-03 14:05 trial: retrial 3 started (X3, U5, X4)
+2026-12-03 14:06 trial: panel no charges except U6 (quality, ux)
+2026-12-03 14:06 trial: verify 24/24 (round 3)
+2026-12-03 14:10 trial: round 3 verdict: no blocking charges (X3 closed, U6 unproven)
+2026-12-03 14:10 foreman: exhibits pruned to round 3 and proofs (user); stage pr

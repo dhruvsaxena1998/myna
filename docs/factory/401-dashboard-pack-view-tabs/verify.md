@@ -118,3 +118,40 @@ Done-checks: `pnpm --dir factory/dashboard test` 20/20 pass; `check` 654 files, 
 Also checked: A3 (a refresh answered 2.5 s late with stale data does not overwrite the newer one; Context ends with the newest marker), U3 (every sidebar button is 24 px high, was ~20).
 
 Exhibits: `job-sheet-r2-<state>-<theme>.png`, all round 1 states plus `s1-research`, `q14-x3`, `q14-build-buttons`, `q14-258-context`, `q15-refresh-failed`, `q15-first-load`.
+
+## Round 3
+
+Run in `myna.trial-401-pack-view` at b35854b (job branch head; new diff `f0a74c8`). Dashboard on port 4399 from `/tmp/fx401` (server.mjs and rebuilt dist copied in), WebKit via Playwright (`/tmp/pw/r3.mjs`, `/tmp/pw/r3b.mjs`, throwaway), dark and light. Port 4317 not touched. Fixture `x3.md` (prose, inline code and a `<details data-fold>` code span mentioning `data-fold`) added back.
+
+Done-checks: `pnpm --dir factory/dashboard test` 21/21 pass; `check` 654 files, 0 errors, 0 warnings. Bite: changing `foldable: html.includes("<details ")` to `html.includes("data-fold")` turns `packView: foldable flag per tab` red (20 pass, 1 fail); restored, 21/21.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1 | labels `Spec\|Design\|Questions (2)\|Context\|Research\|Prototype\|Evidence\|Trials\|Build\|Timeline\|alpha\|x3\|zeta\|Exhibits (1)` | browser, fixture 900 | pass |
+| AC2 | `alpha`, `x3`, `zeta` after Timeline; #258 `migration` | browser | pass |
+| AC3 | no `blank`/`dangling` tab; test `an empty frontmatter block gives no tab` | browser + tests | pass |
+| AC4 | #258 tabs: no gen/, apply.sh, tsv tabs | browser | pass |
+| AC5 | `Exhibits (1)` last with image; `exhibits/job-sheet-r3-exhibits-dark.png` | browser | pass |
+| AC6 | `Spec` active on open | browser | pass |
+| AC7 | job 901: "Nothing in this pack yet", no tabs; `job-sheet-r3-empty-*` | browser | pass |
+| AC8 | loading line; first-load 500: `Couldn't load the pack: boom` alone, 0 tabs, no loading line; refresh 500: 14 tabs and Build kept, one status line; cleared by next good refresh; `job-sheet-r3-first-load-error-*`, `-refresh-failed-*`, `-error-*`, `-loading-*` | browser, routed 500s | pass |
+| AC9 | Build nav opens Round 1 fold and scrolls; Research and Trials navs correct; no sidebar on Timeline | browser | pass |
+| AC10 | unchanged code; tests pass | 21/21 | pass |
+| AC11 | Questions Q1, Q2 open; Q3, Q4 folded | browser | pass |
+| AC12 | Build: Round 10 open, others folded | browser | pass |
+| AC13 | trials numeric order `trial-2, trial-9, trial-10` | browser + tests | pass |
+| AC14 | Expand all in Build leaves Trials folds unchanged; Collapse all folds all Trials. Buttons only on tabs with folds: x3, Context, Spec(900), Research, Timeline, zeta: none (X3 fixed); Build 4 folds, Trials 6, Questions 4, Evidence 2, Design 1: Expand/Collapse present. #258 Context, Timeline, migration: none; Spec, Questions, Evidence, Trials, Build: present. `job-sheet-r3-x3-no-buttons-*`, `-x3-build-buttons-*` | browser | pass |
+| AC15 | research nav `a-topic, Findings, b-topic, Summary, Sources` | browser | pass |
+| AC16 | chips test, reading, screenshot, after apply; code stays text | browser | pass |
+| AC17 | answered-by chips Q3 user, Q4 enrich | browser | pass |
+| AC18 | `Questions (2)` fixture, `Questions (0)` #258 | browser | pass |
+| AC19 | Timeline newest first | browser | pass |
+| AC20 | `<script>` in zeta shown as text, 0 img/script, 0 dialogs | browser | pass |
+| AC21 | appended round appeared without reopening | browser | pass |
+| AC22 | Build kept, folds kept, new Round 11 open; emptying build.md moves to Spec. Script label check off by one char again (`Round 2 ` vs `Round 2 (`); fold states match | browser | pass |
+| AC23 | 21 tests incl. `foldable flag per tab` | tests + bite | pass |
+| AC24 | test 21/21, check 0 errors | ran both | pass |
+
+Charges: X3 fixed (`x3` tab shows 0 buttons, tabs with folds show both). U5 fixed: status `<p role=status aria-live=polite>` present before, during and after the error. X4 fixed: refresh error reads "Couldn't refresh the pack (boom). Showing the last copy; it retries on the next file change."; first load still "Couldn't load the pack: boom", seen in the browser.
+
+Exhibits: `job-sheet-r3-<state>-<theme>.png`.
