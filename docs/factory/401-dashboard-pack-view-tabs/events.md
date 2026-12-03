@@ -44,3 +44,5 @@
 2026-12-03 14:06 trial: verify 24/24 (round 3)
 2026-12-03 14:10 trial: round 3 verdict: no blocking charges (X3 closed, U6 unproven)
 2026-12-03 14:10 foreman: exhibits pruned to round 3 and proofs (user); stage pr
+2026-12-03 14:11 foreman: PR #415 opened
+2026-12-03 14:11 foreman: low tier, auto-merge; gate pass on main 62e9769
