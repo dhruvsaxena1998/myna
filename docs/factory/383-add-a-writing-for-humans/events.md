@@ -12,3 +12,7 @@
 2026-12-03 22:37 builder: tests green
 2026-12-03 22:37 builder: gate skipped (no code changed), AC checks pass (19 of 19)
 2026-12-03 22:38 foreman: stage review, round 1
+2026-12-03 22:39 trial: verify 19/19
+2026-12-03 22:39 trial: tier low; testimonies in, 7 leads
+2026-12-03 22:40 trial: 3 charges filed (C1, C2 quality; C3 architecture-debt)
+2026-12-03 22:41 trial: C1 unproven, C2 guilty (quality), C3 acquitted; verdict no blocking charges, tier low
