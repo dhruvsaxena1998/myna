@@ -14,3 +14,5 @@
 2026-12-03 19:35 builder: tests red (10 failing)
 2026-12-03 19:36 builder: tests green
 2026-12-03 19:38 builder: gate pass
+2026-12-03 19:38 foreman: build round 1 passed (dashboard tests 21 -> 38), stage review
+2026-12-03 19:38 trial: round 1 opened, tier low (architecture, security, evidence)
