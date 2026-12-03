@@ -21,3 +21,6 @@
 2026-12-03 19:42 trial: architecture filed C2-C4 (quality)
 2026-12-03 19:42 trial: security filed C10 (security), C11 (quality); evidence phase two started
 2026-12-03 19:44 trial: evidence phase two proved C2, C3, C10, C11; no rebuttals
+2026-12-03 19:50 trial: C1 guilty (correctness), C10 guilty (security), C3 C4 C11 guilty (quality), C2 acquitted
+2026-12-03 19:50 user: answered Q21 (Host check on both listeners: AC40, AC41), approved precedent P3
+2026-12-03 19:50 foreman: stage build, round 2

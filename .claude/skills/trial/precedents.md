@@ -27,3 +27,7 @@ Format, at most 3 lines each:
 ### P2: Text published to GitHub carries a bare `#NNN` that means another repo's issue
 - detect: `#[0-9]+` in an issue or comment body near an upstream project's name, instead of `owner/repo#N` or a URL
 - paths: docs/factory/**/migration/**, **/*.md sent with gh | hits: 1 | last: 2026-12-02
+
+### P3: A localhost HTTP listener trusts any `Host` header, or puts raw error text in a response
+- detect: `http.createServer`/`listen` on 127.0.0.1 with no `Host` allow-list before acting on a request (DNS rebinding gets past content-type checks); a response body built from `e.message` or `String(e)`
+- paths: factory/dashboard/**, scripts/**, extension/** | hits: 1 | last: 2026-12-03

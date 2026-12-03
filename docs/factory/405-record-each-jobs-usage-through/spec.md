@@ -185,6 +185,11 @@ The words used here:
 - **AC38** Given a worktree holding `.scratch/factory/otel/a.jsonl` and a `.scratch/factory/<id>/state.md` newer than the main checkout's, after the `pre-remove` command of `.config/wt.toml` runs there, the main checkout has the newer `state.md` and its `.scratch/factory/otel/` is unchanged. The handoff exclude is still in the command.
 - **AC39** `docs/adr/0004-software-factory.md`'s read-only sentence names the second exception of step 26, and says the dashboard writes no job file.
 
+### Local listeners (trial 1, Q21)
+
+- **AC40** Both listeners, the board (`port`) and the receiver (`otlp_port`), answer 403 to any request whose `Host` header is not `127.0.0.1:<that port>` or `localhost:<that port>`, before reading the body or acting on it. `POST /api/start` with a foreign `Host` opens nothing. A test covers each listener.
+- **AC41** The receiver's 500 body is a fixed generic message; the error's detail (which can hold an absolute path) goes only to the server's log. A test posts a `session.id` too long for a file name and checks the body holds no part of the root path.
+
 ## Out of scope
 
 - The Analytics tab, its headline numbers, table, bars, colours and the "not measured" wording (#399, #400 stories 66 to 72). This job returns the data; a later #400 ticket shows it.

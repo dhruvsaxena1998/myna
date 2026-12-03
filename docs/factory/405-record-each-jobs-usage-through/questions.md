@@ -109,3 +109,9 @@ Answer: yes, low (enrich, from `risk.md`). No row matches `scripts/worktree-setu
 The PR commits a redacted recording of a real Claude Code session and amends ADR 0004.
 
 Answer (user): no. Whatever tier the trial sets, the PR waits for the owner's review of the fixture and `/factory approve 405`, like the factory's other steps that publish and can't be undone.
+
+### Q21: Does the Host check cover the existing board listener too?
+
+Trial 1 found (C10) that the new receiver accepts any `Host`, so a DNS-rebinding page can reach it; the board on the dashboard port has the same gap, and its `POST /api/start` opens Terminal running `claude`.
+
+Answer (user): yes, fix both listeners in round 2 with one shared check (spec change: AC40, AC41). Also add precedent P3 for localhost listeners.

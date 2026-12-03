@@ -104,3 +104,53 @@ No new charges. No process left running (foreman checked `ps`).
 ## 5. Rebuttal
 
 The author witness is `build.md` (factory mode); no builder is present to rebut. Every charge with an experiment was proved by Evidence's run, and C1 and C4 rest on mutations and code reading the builder's oath doesn't contest (its Q7 lists "very large bodies (no size limit, out of scope)" and "a session id over the file-name length limit (would answer 500)" as known gaps). No rebuttal for C1, C2, C3, C4, C10, C11.
+
+## 6. Ruling
+
+Judge (opus), verbatim:
+
+### C1: guilty
+- class: correctness
+- blocking: yes
+- reason: Three boundary mutations (window start `>=`→`>`, end `<`→`<=`, step start `<=`→`<`) leave all 38 tests green. The code is right at server.mjs:292 and :326, but AC30 requires every AC16 case to have a test that fails when the rule breaks. These tests don't, so AC30 is not met. Nobody rebutted it.
+- fix required: Add fixture records timed exactly at the first `steps` start (counts), exactly at the `done` start (doesn't count) and exactly at a later step's `start` (goes to that step). Confirm each of the three mutations now fails a test.
+
+### C2: acquitted
+- class: quality
+- blocking: no
+- reason: The experiment does show one `change` event per POST. But spec.md's Out of scope section (line 202) explicitly excludes "keeping the board's `change` event from firing when a batch is stored". It is an accepted limit, not a defect in this change.
+- fix required: none (optional follow-up ticket: skip `otel/` paths in `notify`)
+
+### C3: guilty
+- class: quality
+- blocking: no
+- reason: Evidence reproduced it. A request with tokens but no `cost_usd` gives `cost_usd: 0` from `sums` (server.mjs:301, `|| 0`). That goes against spec line 22 ("Not measured … is never written as `0`"), though the spec's rule 17 only defines "not measured" for the case with no request records. I kept it as quality.
+- fix required: optional: return `null` for a key that no request record carries.
+
+### C4: guilty
+- class: quality
+- blocking: no
+- reason: `allStates` (server.mjs:262) repeats `loadJobs`'s scan and `state.md` parse, and the analytics route runs both. They differ on purpose: `allStates` keeps abandoned jobs, which `shared_with` needs. Duplicated, but not wrong.
+- fix required: optional: share one scan helper and filter afterwards.
+
+### C10: guilty
+- class: security
+- blocking: yes
+- reason: Evidence proved it. A POST with `Host: evil.example:4318` is accepted, so a page that has rebound its domain to 127.0.0.1 gets past the content-type defence the code relies on (server.mjs:371-372). A long `session.id` returns a 500 whose body is the raw `e.message` with the absolute path (server.mjs:386). The body cap is out of scope (spec line 202), so I don't require it. Host checking and the error leak are not excluded.
+- fix required: Reject any request whose `Host` is not `127.0.0.1:<otlpPort>` or `localhost:<otlpPort>` with 403. Answer 500 with a generic message and log the detail on the server only. Add a test for each. Optional, still out of scope: a body cap and a cap on the number or size of files.
+
+### C11: guilty
+- class: quality
+- blocking: no
+- reason: Evidence ran the test's own regex and user/home checks on a modified fixture line: the planted UUIDs, `server_name` and `prompt` produced no violations. The committed fixture is clean today, so this is a weakness for future re-recordings, not a leak now.
+- fix required: optional: check by key, so the identity and free-text attributes must equal `redacted` or `user@example.com`.
+
+escalated: none
+
+Foreman: the board listener on `main` has the same `Host` gap, and its `POST /api/start` opens Terminal running `claude`. Shown to the user, who ruled (Q21) to fix both listeners in round 2: spec gains AC40 and AC41.
+
+Precedent proposed and approved by the user: P3 (localhost listeners: `Host` allow-list, no raw error text in responses), added to `precedents.md` in this branch. No architecture debt filed.
+
+## 7. Verdict
+
+**Tier low. Blocking: C1 (correctness), C10 (security).** Quality, not blocking: C3, C4, C11 (fix if cheap). No manual checks. Next: build round 2.
