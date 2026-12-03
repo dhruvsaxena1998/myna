@@ -309,3 +309,127 @@ No live author (factory mode); the fresh witness rebuts, with evidence only.
 - C23: no rebuttal; no test on `lastEvent`.
 - C24: no rebuttal; `pack.test.mjs` calls `packView` directly; no HTTP test passing `verify` state.
 - C25: no rebuttal; measured overflow at 600px. The spec's only width rule (AC18) is for the sheet; no list-width AC, so real but not a spec breach.
+
+## 6. Ruling
+
+Judge agent (opus), on the charge blocks, attached evidence and rebuttals only. Verbatim:
+
+C1: guilty
+- why: pack.mjs:338 (`fails.slice(0, 3)`, `n === m`) and :239 (`/^(\d+)\/(\d+)$/`) are as cited. The `slice(0, 4)`, `n >= m` and dropped-`$` mutations all pass, and the rebuttal confirms no test covers them (nearest is pack.test.mjs:116, `verify: "lots"`). AC31 is a `[test]` criterion.
+- next: add pack.test.mjs cases: four failing rows show three; `verify: "3/5"` gives `2 waiting` and `5/5` gives `Every criterion proved`; `verify: "3/5x"` gives `—` / `No matrix yet`.
+
+C2: guilty
+- why: pack.mjs:84 `/^(Problem|Behaviou?r)$/`. The `Behaviour`-only mutation passes. pack.test.mjs:136 uses `## Behavior` only for AC30, not for AC38's start-open rule.
+- next: add a test that a spec with `## Behavior` renders that section open.
+
+C3: guilty
+- why: pack.mjs:107 `paras.find((x) => x.startsWith("Answer:"))`. The `includes` mutation passes, and pack.test.mjs:31-33 only has `Answer:` at the start of a paragraph.
+- next: add a question where an earlier paragraph contains `Answer:` mid-text, and assert the later `Answer:` paragraph is the one taken.
+
+C4: guilty
+- why: pack.mjs:78 `roundsFirst` keeps the other sections in file order. Reversing them passes, and no test has two non-round `##` sections.
+- next: add a build.md test with two non-round `##` sections after the rounds and assert they stay in file order.
+
+C5: guilty
+- why: pack.mjs:269 `Math.round(words(text[f]) / 230)`. The `/200` mutation passes, and no test pins the Full record minutes (AC43, `[test]`).
+- next: add a trial file of known length (e.g. 690 words) and assert `3 min` in the Full record hint.
+
+C6: guilty
+- why: pack.mjs:138 `RULING` includes `withdrawn`. Removing it passes, and pack.test.mjs has no `withdrawn` test (AC45, `[test]`).
+- next: add a `### C1: withdrawn` heading test: the charge is parsed with ruling `withdrawn` and gets the green chip.
+
+C7: guilty
+- why: pack.mjs:43 `TAGS` includes `after apply`. The mutation passes, and no test has an `[after apply]` tag (AC50, `[test]`).
+- next: add a test that `[after apply]` outside code becomes a chip.
+
+C8: guilty
+- why: the experiment shows `packView` throws YAMLParseError on `issue: [unclosed`, `/view` answers 500 and the sheet has 0 tabs. On base b7f06b7 the same pack rendered. The cause is pack.mjs:327 calling an unguarded `YAML.parse` (:16).
+- next: same fix as C18.
+
+C9: guilty
+- why: server.mjs:13 `ACTIVE` and list.ts:5 `STAGES` hold the same five stages. list.ts:8-17 `ASK` repeats the waiting vocabulary, which the spec requires. The duplication is a fact; it causes no failure today.
+- next: optional. The server could send `stages` (or the precomputed bar and phrase) in `/api/jobs`.
+
+C10: guilty
+- why: the experiment confirms `Blocking: C1 (see src/x.rs), C2.` gives 1 (pack.mjs:176). That is the literal rule of AC45 ("up to the next `.` or `;`").
+- next: a machine-readable `blocking:` field in trial records, which #423 already owns (trial frontmatter `blocking`).
+- spec-change: yes
+
+C11: guilty
+- why: JobRow.svelte:21 sets `focus-visible:outline-none` and only `bg-muted/50`, the same as hover. The measured focused row shows `outline=none` and a 0.5-alpha tint, no ring, in both themes. Space does not open the sheet (:26 handles Enter only).
+- next: drop `focus-visible:outline-none` (or add a `focus-visible:ring`) so the row gets the house focus cue like the headings and density buttons. Optionally handle `" "` with `preventDefault` too.
+
+C12: guilty
+- why: measured contrast is below 4.5:1 in light (2.64 / 2.72 / 2.72) and in dark (3.83 / 4.01 / 4.01).
+- next: use full `text-muted-foreground` (no /70 or /60) for the age cell, the `.evs` time and `.hint`, then re-measure.
+
+C13: guilty
+- why: `.chip-red` measures 3.99 in light (#e7000b on #fee5e7, 11.5px).
+- next: use the 700 shade for `.chip-red` text in light. Also check `.chip-amber` light, which measured 4.28.
+
+C14: guilty
+- why: at 600px the title column measures 8px (comfortable) and 0px (compact). No `title` attribute at any width. JobRow.svelte:22 uses a fixed-column grid.
+- next: add `title=` to the truncated title and second line; narrow-window layout is covered by C25.
+
+C15: guilty
+- why: JobRow.svelte:30 is a `size-1.5 bg-amber-500` dot with `title="stalled"` on the 6px span, so the meaning is carried by colour alone. AC14 is met, so this is quality only.
+- next: optional. Show a `stalled` text chip or put the tooltip on a larger target.
+
+C16: unproven
+- why: StageBar.svelte:12 uses `bg-border` for off segments, but nothing measured them in dark mode. The charge has no evidence and no experiment.
+- next: measure the contrast of an off segment against the row background in dark mode.
+
+C17: guilty
+- why: app.css:185 has the `!important` override, and JobSheet.svelte:150 puts a `role="separator"` span among the tabs. Both are as described.
+- next: make the tab divider `aria-hidden` instead of `role="separator"`, and raise the container rule's specificity so it doesn't need `!important`.
+
+C18: guilty
+- why: the experiment shows that a bad `spec.md` frontmatter now gives a 500, and the sheet shows "Couldn't load the pack: internal error" with no tabs. On base the same pack rendered. The cause is the unguarded `frontmatter(text["spec.md"]).issue` at pack.mjs:327, a new regression that blocks every tab for the cost of one optional link. The sheet does recover on the next SSE update.
+- next: wrap the `issue` read at pack.mjs:327 in try/catch, falling back to no issue link, and add a pack.test.mjs case with `issue: [unclosed` asserting that the view renders without the link.
+
+C19: guilty
+- why: measured. Spec scrolled to 1464, then clicking Build gives `scrollTop` 668. JobSheet.svelte:103 `ontab` sets only `current`.
+- next: reset `scroller.scrollTop = 0` on a user tab change (not on a live update, AC26), unless the change targets an anchor.
+
+C20: guilty
+- why: (a) during a real drag the pointer is over `dialog-overlay`, no `drop` fires and no `/api/start` is sent, which breaks AC16 (Backlog.svelte:33 is a modal `Dialog.Root`). (b) When `writeText` rejects, Copy stays "Copy" and the page logs an unhandled `NotAllowedError` (Overview.svelte:14-17 has no catch).
+- next: close the Backlog dialog on `dragstart` (or make it non-modal) so the drop reaches *In progress*. Catch the `copy()` rejection and show the failure, as `start()`'s toast does.
+- spec-change: yes
+
+C21: acquitted
+- why: the evidence refutes the charge's distinctive claim. After Tab, Enter and Escape, `document.activeElement` is the same row, so focus does return. The remaining Space and focus-cue points are C11's, and AC8 asks only for Enter.
+- next: none (covered by C11)
+
+C22: guilty
+- why: server.mjs:76 `.filter((j) => j.column)`. The `stage !== "abandoned"` mutation passes 58/58, so AC1's "unknown stage, null waiting: no section" (`[test]`) is not tested through `loadJobs`.
+- next: add a server test where a pack with an unknown stage and null `waiting` is absent from `loadJobs`.
+
+C23: guilty
+- why: server.mjs:307 `events.at(-1)`. The `events[0]` mutation passes 58/58, and AC9's second line depends on it.
+- next: add a test that `/api/jobs` (or the mapping) gives `lastEvent` as the newest of several events.
+
+C24: guilty
+- why: server.mjs:312 `packView(job.pack, job)`. Dropping `job` passes 58/58, and the AC31 Evidence value would silently show `—`.
+- next: add an HTTP-level (or handler) test where `/view` for a job with `verify: "3/5"` returns Evidence `3/5`.
+
+C25: guilty
+- why: measured. At 600px `scrollWidth > innerWidth`, the Backlog button is clipped and the theme toggle is off-screen (exhibit built-list-600px-comfortable-light.png). No list-width AC exists, so this is quality.
+- next: let the header wrap and drop the verify/age columns of the row grid below a container width, then re-capture at 600px.
+
+Remarks
+- Blocking at low tier (guilty correctness): C1-C7, C11, C18, C20, C22, C23, C24. C20 also goes to the user (spec-change). C10 is non-blocking but routed to #423 (spec-change).
+- The C1-C7 and C22-C24 test gaps cover correct code; each needs only a test, with no code change.
+- C8 and C18 are one defect filed twice; one fix closes both.
+- C11 and C21 overlap; only C11 stands.
+- Not checked: I ran no tests or servers and relied on the attached measurements and mutation results as given.
+
+### Follow-ups
+
+- C10: #423 already owns the machine-readable `blocking` field (this spec, *Out of scope*: "`trial-<n>.md` frontmatter `tier`, `blocking`, `charges`"). No new issue.
+- C9 (architecture debt): filed as https://github.com/dhruvsaxena1998/myna/issues/425 (`needs-triage`, *Factory improvements*).
+- C17 (architecture debt in this change's own new code): left to the builder as a cheap non-blocking fix.
+- Precedents: none proposed (the guilty patterns are this change's own test gaps and one modal overlay; none recurs from earlier trials). P3 checked by architecture and security, no hit.
+
+## 7. Verdict
+
+Tier **low**. **Blocking (13):** C1, C2, C3, C4, C5, C6, C7, C11, C18 (with C8), C20, C22, C23, C24. **To the user (spec-change):** C20, C10. **Non-blocking, guilty:** C8 (with C18), C9, C10, C12, C13, C14, C15, C17, C19, C25. **Unproven:** C16. **Acquitted:** C21. Manual checks: none.
