@@ -4,3 +4,4 @@
 2026-12-03 20:27 user: answered Q1-Q8 (one job with #408 and #414 folded in, keep stalled/review chips/drag, Done last 10, prototype fold rules, Overview shows Summary and What changes, trial verdict in trial-<n>.md)
 2026-12-03 20:28 foreman: interview over (11 questions, none open), spec agent started
 2026-12-03 20:29 router: spec fable, enrich fable, research opus
+2026-12-03 20:44 spec: pack written (78 criteria)
