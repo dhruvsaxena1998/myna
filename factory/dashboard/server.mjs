@@ -95,7 +95,7 @@ const KNOWN = [
   ["timeline", "Timeline", (f) => f === "events.md"],
 ];
 const TAGS = /\[(test|reading|screenshot|after apply)\]/g;
-const stripFront = (text) => text.replace(/^---\n[\s\S]*?\n---(\n|$)/, "");
+const stripFront = (text) => text.replace(/^---\n(?:[\s\S]*?\n)?---(\n|$)/, "");
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 const base = (f) => f.replace(/^.*\//, "").replace(/\.md$/, "");
 
@@ -156,7 +156,7 @@ export function packView(pack) {
   if (!fs.existsSync(pack)) return { tabs: [] };
   const list = (sub) => (fs.existsSync(path.join(pack, sub)) ? fs.readdirSync(path.join(pack, sub)).map((f) => (sub ? `${sub}/${f}` : f)) : []);
   const byName = (a, b) => a.localeCompare(b, "en", { numeric: true });
-  const mdFiles = [...list(""), ...list("research")].filter((f) => f.endsWith(".md") && fs.statSync(path.join(pack, f)).isFile()).sort(byName);
+  const mdFiles = [...list(""), ...list("research")].filter((f) => f.endsWith(".md") && fs.statSync(path.join(pack, f), { throwIfNoEntry: false })?.isFile()).sort(byName);
   const text = Object.fromEntries(mdFiles.map((f) => [f, read(path.join(pack, f))]));
   const has = (f) => stripFront(text[f]).trim() !== "";
   const groups = [
@@ -179,11 +179,12 @@ export function packView(pack) {
       html = files
         .map((f, i) => {
           const id = `${prefix}-${slug(base(f))}`;
+          const name = md.utils.escapeHtml(base(f)); // file names skip markdown-it, so escape them here
           nav.push({ id, title: base(f), depth: 0 });
           const inner = renderFile(text[f], { prefix: id, nav, depth: 1, ids });
           return g.key === "trials"
-            ? `<details id="${id}" data-fold${i === files.length - 1 ? " open" : ""}><summary><h2>${base(f)}</h2></summary>${inner}</details>`
-            : `<section id="${id}"><h2>${base(f)}</h2>${inner}</section>`;
+            ? `<details id="${id}" data-fold${i === files.length - 1 ? " open" : ""}><summary><h2>${name}</h2></summary>${inner}</details>`
+            : `<section id="${id}"><h2>${name}</h2>${inner}</section>`;
         })
         .join("");
     } else html = renderFile(text[files[0]], { prefix, nav, depth: 0, ids, openItems: g.key === "questions" });

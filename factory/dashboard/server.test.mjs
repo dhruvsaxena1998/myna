@@ -213,3 +213,23 @@ test("packView: Timeline carries the parsed events", () => {
   const t = tab(packView(fixturePack()), "timeline");
   assert.deepEqual(t.events.map((e) => [e.time, e.actor, e.what]), [["2026-12-03 10:00", "foreman", "started"], ["2026-12-03 10:05", "builder", "tests green"]]);
 });
+
+// AC3 (trial 1, V1): an empty frontmatter block counts as frontmatter only.
+test("packView: an empty frontmatter block gives no tab", () => {
+  const view = packView(fixturePack({ "blank.md": "---\n---\n", "zeta.md": "---\n---" }));
+  assert.ok(!labels(view).includes("blank") && !labels(view).includes("zeta"));
+});
+
+// AC20 (trial 1, S1): file names that reach the html are escaped.
+test("packView: research file names are escaped", () => {
+  const html = tab(packView(fixturePack({ "research/<img src=x onerror=alert(1)>.md": "## H\n\nx\n" })), "research").html;
+  assert.ok(!html.includes("<img"));
+  assert.ok(html.includes("<h2>&lt;img src=x onerror=alert(1)&gt;</h2>"));
+});
+
+// AC8 (trial 1, A2): a file that vanishes or a broken symlink doesn't fail the whole view.
+test("packView: a dangling symlink is skipped", () => {
+  const dir = fixturePack();
+  fs.symlinkSync(path.join(dir, "no-such-file"), path.join(dir, "dangling.md"));
+  assert.equal(labels(packView(dir))[0], "Spec");
+});
