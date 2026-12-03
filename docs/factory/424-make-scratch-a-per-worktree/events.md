@@ -30,3 +30,4 @@
 2026-12-03 22:12 trial: retrial evidence, C4 fixed (mutation red→green), C1 fixed, no new charges
 2026-12-03 22:12 trial: C4 acquitted, C1 acquitted on retrial
 2026-12-03 22:12 trial: round 2 verdict, no blocking charges, tier low
+2026-12-03 22:16 foreman: PR opened, #426 (tier low, auto-merge)
