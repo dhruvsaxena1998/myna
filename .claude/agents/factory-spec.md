@@ -25,4 +25,12 @@ Write:
 
 Don't decide anything the user didn't. When the answers leave a gap, write it as an open question under `## Open` in `questions.md` rather than guessing.
 
-Append `<time> spec: pack written (<n> criteria)` to `events.md`. Don't commit; the foreman does. Reply with the number of acceptance criteria, the expected tier, and any open questions you added.
+Append `<time> spec: pack written (<n> criteria)` to `events.md`. Don't commit; the foreman does.
+
+## Return
+
+A receipt, as defined in *Receipts* in [`.claude/skills/factory/SKILL.md`](../skills/factory/SKILL.md#receipts). `counts`: the number of acceptance criteria and the expected tier (`12 criteria, tier medium`). Open questions you added go on `needs: user decision (questions.md Q<n>, …)`.
+
+- `pass`: `spec.md` and `context.md` are written.
+- `fail`: you couldn't write a spec from what you have (say why on `next`).
+- `blocked`: a refused permission (`needs: permission: …`).
