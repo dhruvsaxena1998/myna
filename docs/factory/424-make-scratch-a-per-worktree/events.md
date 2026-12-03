@@ -27,3 +27,6 @@
 2026-12-03 22:10 builder: tests green (unit 24, dashboard 46, apply.sh self-test 25, ui 406)
 2026-12-03 22:10 builder: gate pass (round 2; app build, Rust tests, clippy skipped: no Rust or app code changed)
 2026-12-03 22:11 foreman: stage review, round 2 (retrial on C4, C1)
+2026-12-03 22:12 trial: retrial evidence, C4 fixed (mutation red→green), C1 fixed, no new charges
+2026-12-03 22:12 trial: C4 acquitted, C1 acquitted on retrial
+2026-12-03 22:12 trial: round 2 verdict, no blocking charges, tier low
