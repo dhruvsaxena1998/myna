@@ -39,7 +39,7 @@ Words used here:
    - Frontmatter `name: writing-for-humans` and a `description` that names all nine kinds of human text, so the skill is reached for each one.
    - The sentence `Write in ASD-STE100.`, exactly.
    - An instruction to apply every rule in [`unslop.md`](unslop.md), with a link to it. Rule numbers are stable ids with gaps; cite a rule by its number.
-   - One statement on fixed formats: a format that another file fixes stays as that file gives it, and the rules apply to the words written inside it. The fixed formats are the `pr` template, the pack file fields and the `events.md` line in `format.md`, the release notes layout in `release` step 5, and a commit subject prefix such as `chore:`.
+   - One statement on fixed formats: a format that another file fixes stays as that file gives it, and the rules apply to the words written inside it. The fixed formats are the `pr` template (as step 6 leaves it), the pack file fields and the `events.md` line in `format.md`, the release notes layout in `release` step 5, and a commit subject prefix such as `chore:`.
    - No copy of any rule's text.
 
 ### The line in `writing-for-agents`
@@ -56,15 +56,15 @@ Words used here:
 
 One pointer per place. Each vendored skill's `SOURCE.md` records its pointer under *Local changes*, quoting the line (`AGENTS.md`, *Factory*).
 
-6. **PR bodies.** `.claude/skills/pr/SKILL.md` gains one pointer in *Sections*, beside "Skip all preambles and keep prose brief". The template stays as it is. `pr/SOURCE.md` records the change. The factory's PR step (factory `SKILL.md` step 6.2) already writes the body with the `pr` skill, so it reaches the rules through this pointer and gets no line of its own.
+6. **PR bodies.** `.claude/skills/pr/SKILL.md` gains one pointer in *Sections*, beside "Skip all preambles and keep prose brief". Three lines change to sentence case (Q5, rule 17): in the template, `## Merge Danger` becomes `## Merge danger` and `**Blast Radius:**` becomes `**Blast radius:**`; in *Sections*, `### Merge Danger` becomes `### Merge danger`. The rest of the template stays, with the `**Before:**`, `**After:**` and `**Door:**` labels. `pr/SOURCE.md` *Local changes* gains two bullets: one quotes the pointer, one names the three sentence case lines. The factory's PR step (factory `SKILL.md` step 6.2) already writes the body with the `pr` skill, so it reaches the rules through this pointer and gets no line of its own.
 7. **Release notes.** `.claude/skills/release/SKILL.md` step 5 changes in three ways:
    - It gains one pointer.
    - The bullet format becomes `- **Short name.** What the user can now do, in plain words.` (Q4). The rest of that bullet line (no ticket numbers, file names or internals) stays.
    - The sentence "Keep the house style of the last tag" is reworded so that it asks only for the last tag's section layout, and says the bullet format given in step 5 wins over the bullets of an earlier tag. Tags made before this job still use `**Short name:**`; a release made after it must not copy that.
 8. **GitHub issues.** `.claude/skills/factory/trackers/github.md` gains one pointer below the operations table, beside the "Issue bodies are public" paragraph. It names the *Create from free text* and *Split into child jobs* rows as the places where an issue body is written (Q3).
-9. **Factory pack files.** `.claude/skills/factory/format.md` gains one pointer in the *Pack* section, below the table of pack files. It says that the prose of every pack file follows `writing-for-humans`, and that the formats on that page (frontmatter, headings, `Answer:`, the `events.md` line) stay as written. No factory agent file under `.claude/agents/` and no other factory file gains a pointer; they already read `format.md`.
+9. **Factory pack files.** `.claude/skills/factory/format.md` gains one pointer in the *Pack* section, below the table of pack files. It says that the prose of every pack file follows `writing-for-humans`, and that the formats on that page (frontmatter, headings, `Answer:`, the `events.md` line) stay as written. No factory agent file under `.claude/agents/` and no other factory file gains a pointer. The foreman, `factory-spec` and `factory-enrich` read `format.md`. `factory-builder` and `/trial` don't read it; they reach the skill through the `AGENTS.md` map (step 11), which names factory pack files.
 10. **ADRs and `GLOSSARY.md`.** `.claude/skills/domain-modeling/SKILL.md` gains one pointer, in *During the session* or directly above it, that covers both the glossary and ADRs. `domain-modeling/SOURCE.md` records the change. `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` don't change.
-11. **`AGENTS.md`.** *Agent skills* gains a `### Writing` subsection of at most three lines. It is the map for all writing and the only pointer for commit messages, `README.md` and wiki pages:
+11. **`AGENTS.md`.** *Agent skills* gains a `### Writing` subsection with at most three non-blank lines below its heading. It is the map for all writing and the only pointer for commit messages, `README.md` and wiki pages:
     - Human text, with the nine kinds named, uses `.claude/skills/writing-for-humans/SKILL.md`.
     - A document an agent reads (a skill, `AGENTS.md`, `CLAUDE.md`, an agent definition) uses `.claude/skills/writing-for-agents/SKILL.md`.
 
@@ -87,17 +87,17 @@ Each one is checked in the worktree with `diff`, `grep` or `git diff main...HEAD
 - **AC6** No file in the repo other than `writing-for-humans/unslop.md` contains the text of a rule. Check: `grep -rn 'No AI vocabulary\|No vague attributions\|Sentence case headings' .claude AGENTS.md` matches only `unslop.md`.
 - **AC7** `writing-for-agents/SKILL.md` contains the line ``Write in ASD-STE100. Apply the rules in `../writing-for-humans/unslop.md`.`` exactly once, before `## Context pointers`. `git diff main...HEAD` for that file shows only added lines for it.
 - **AC8** `writing-for-agents/SOURCE.md` *Local changes* has a new bullet that quotes the line of AC7. The path `../writing-for-humans/unslop.md` resolves from `.claude/skills/writing-for-agents/`.
-- **AC9** `pr/SKILL.md` has exactly one link to `../writing-for-humans/SKILL.md`, in *Sections*. The template block (the first fenced block) is unchanged. `pr/SOURCE.md` *Local changes* records the pointer.
+- **AC9** `pr/SKILL.md` has exactly one link to `../writing-for-humans/SKILL.md`, in *Sections*. `git diff main...HEAD` for that file shows, apart from the pointer line, only three changed lines: `## Merge danger` and `**Blast radius:**` in the template block (the first fenced block) and the heading `### Merge danger`. `grep -c 'Merge Danger\|Blast Radius' .claude/skills/pr/SKILL.md` returns 0. `pr/SOURCE.md` *Local changes* records the pointer and the sentence case change.
 - **AC10** `release/SKILL.md` step 5 has exactly one link to `../writing-for-humans/SKILL.md` and the bullet format `- **Short name.** What the user can now do, in plain words.`. The string `**Short name:**` is no longer in the file.
 - **AC11** `release/SKILL.md` step 5 no longer says "Keep the house style of the last tag". The new sentence limits what is taken from the last tag to its section layout and says the step's bullet format wins. Steps 1 to 4 and 6 to 9 have no diff.
 - **AC12** `factory/trackers/github.md` has exactly one link to `writing-for-humans/SKILL.md`, outside the table, and that line names *Create from free text* and *Split into child jobs*. The table rows have no diff.
 - **AC13** `factory/format.md` has exactly one link to `writing-for-humans/SKILL.md`, in the *Pack* section. The line says the formats on the page stay. No table row, frontmatter block or `events.md` rule on the page has a diff.
 - **AC14** `domain-modeling/SKILL.md` has exactly one link to `../writing-for-humans/SKILL.md`, on a line that names both `GLOSSARY.md` and ADRs. `domain-modeling/SOURCE.md` *Local changes* records it. `ADR-FORMAT.md` and `GLOSSARY-FORMAT.md` have no diff.
-- **AC15** `AGENTS.md` has a `### Writing` subsection under *Agent skills*, at most three lines long. It names the nine kinds of human text with the path of `writing-for-humans/SKILL.md`, and documents for agents with the path of `writing-for-agents/SKILL.md`. No other part of `AGENTS.md` has a diff.
+- **AC15** `AGENTS.md` has a `### Writing` subsection under *Agent skills*, with at most three non-blank lines below the heading. It names the nine kinds of human text with the path of `writing-for-humans/SKILL.md`, and documents for agents with the path of `writing-for-agents/SKILL.md`. No other part of `AGENTS.md` has a diff.
 - **AC16** Every link and path that this job adds resolves to a file that exists in the worktree.
 - **AC17** `git diff --name-only main...HEAD` lists only: the three new files; `writing-for-agents/SKILL.md` and `SOURCE.md`; `pr/SKILL.md` and `SOURCE.md`; `domain-modeling/SKILL.md` and `SOURCE.md`; `release/SKILL.md`; `factory/trackers/github.md`; `factory/format.md`; `AGENTS.md`; and files in this job's pack. No file under `docs/wiki/`, `docs/adr/`, `README.md`, `GLOSSARY.md`, `src/`, `src-tauri/` or another job's pack is in the list.
 - **AC18** `build.md` says the gate was skipped and why (step 13).
-- **AC19** The new `writing-for-humans/SKILL.md` and every line this job adds to another file break none of the rules. Check by reading each added line against `unslop.md`; at the least, `git diff main...HEAD -- .claude AGENTS.md | grep '^+' | grep -n '—\|–'` returns only lines from `unslop.md` (rule 13).
+- **AC19** The new `writing-for-humans/SKILL.md` and every line this job adds to another file break none of the rules. Check by reading each added line against `unslop.md`; at the least, `git diff main...HEAD -- .claude AGENTS.md | grep '^+' | grep -n '—\|–'` returns no line (rule 13; upstream `unslop.md` has no such character at the sha of step 2).
 
 ## Out of scope
 
@@ -106,7 +106,8 @@ Each one is checked in the worktree with `diff`, `grep` or `git diff main...HEAD
 - Pointers in other vendored skills that write issues or docs (`to-tickets`, `to-spec`, `wayfinder`, `research`, `prototype`) and in `docs/agents/issue-tracker.md`. The `AGENTS.md` map covers them (Q3 names one place for issues).
 - A pointer in the factory agent files (`.claude/agents/factory-*.md`) or in factory `SKILL.md`.
 - A lint, hook or test that enforces the rules.
-- Any change to the pack file formats, the PR template or the dashboard.
+- Any change to the pack file formats or the dashboard.
+- Any change to the PR template other than the two sentence case lines of step 6 (Q5).
 - Text inside the app (`src/`, `src-tauri/`, `extension/`).
 
 ## Expected risk
