@@ -4,15 +4,18 @@ The contract between the foreman, the factory agents and the dashboard. Change a
 
 ## Ids
 
-A job's id is its issue's id: the GitHub issue number (`142`), or for the scratch tracker `<feature>-<NN>` (`settings-v2-03`). The slug is the issue title in kebab case, at most 5 words.
+A job's id is its issue's id: the GitHub issue number (`142`). The slug is the issue title in kebab case, at most 5 words.
 
 | Thing | Name |
 |---|---|
 | Branch and worktree | `factory/<id>-<slug>` |
 | Pack (committed) | `docs/factory/<id>-<slug>/` |
-| Runtime state (local) | `.scratch/factory/<id>/state.md` |
-| Handoff (local) | `.scratch/factory/<id>/handoff.md` |
-| Usage records (local) | `.scratch/factory/otel/<session>.jsonl` |
+| Runtime state (local) | `factory/state/<id>/state.md` |
+| Handoff (local) | `factory/state/<id>/handoff.md` |
+| Usage records (local) | `factory/state/otel/<session>.jsonl` |
+| `main` health (local) | `factory/state/main.md` |
+
+The local files live in the factory state folder, `factory/state/` in the main checkout: gitignored and never committed (what worktree setup copies: `AGENTS.md`, *Worktrees*).
 
 ## Pack: `docs/factory/<id>-<slug>/`
 
@@ -36,7 +39,7 @@ Committed. The lasting record of the job.
 ```yaml
 id: 142
 title: Dark mode for the pill
-issue: https://github.com/<owner>/<repo>/issues/142   # or the scratch file path
+issue: https://github.com/<owner>/<repo>/issues/142
 created: 2026-12-02
 ```
 
@@ -51,7 +54,7 @@ One line per milestone, appended, never edited:
 
 Format: `YYYY-MM-DD HH:MM <actor>: <what happened>`, local time. Actors: `foreman`, `router`, `spec`, `enrich`, `research`, `builder`, `trial`, `gate`, `user`. A milestone is a stage change, a verdict, a gate result, a question asked or answered, a model chosen, a PR opened or merged. Not every tool call.
 
-## Runtime state: `.scratch/factory/<id>/state.md`
+## Runtime state: `factory/state/<id>/state.md`
 
 Local and gitignored, because it changes often. Frontmatter only:
 
@@ -94,11 +97,11 @@ steps:                    # one entry per stage visit, appended, never edited; a
 
 `sessions` and `steps` are optional (jobs from before #405 have neither) and written as *Every step* in [SKILL.md](SKILL.md#every-step) says. `start` is local time with seconds, like `stage_since`; `round` is on `build` and `review` entries only.
 
-## Usage records: `.scratch/factory/otel/<session>.jsonl`
+## Usage records: `factory/state/otel/<session>.jsonl`
 
-Local and gitignored, never committed, kept only in the main checkout (worktree setup and removal skip them). Written by the dashboard server's OTLP receiver ([SKILL.md](SKILL.md#usage), *Usage*): one line per OpenTelemetry log record Claude Code sent, `{"resource": [<resource attributes>], "record": <log record>}`, both exactly as received. Records with a missing or unsafe session id go to `_unknown.jsonl`. They include tool inputs, so nothing serves them; `/api/jobs/<id>/analytics` returns only numbers, ids, agent names and model names.
+Local and gitignored, never committed, kept only in the main checkout. Written by the dashboard server's OTLP receiver ([SKILL.md](SKILL.md#usage), *Usage*): one line per OpenTelemetry log record Claude Code sent, `{"resource": [<resource attributes>], "record": <log record>}`, both exactly as received. Records with a missing or unsafe session id go to `_unknown.jsonl`. They include tool inputs, so nothing serves them; `/api/jobs/<id>/analytics` returns only numbers, ids, agent names and model names.
 
-## Handoff: `.scratch/factory/<id>/handoff.md`
+## Handoff: `factory/state/<id>/handoff.md`
 
 Local and gitignored, never committed. Written by the foreman at every boundary of an active job (a `stage` change, or a stop on a `waiting` value), replacing the whole file; deleted when the job is `done` or `abandoned`. It holds only what the pack, `state.md` and the issue don't. Plain markdown, no frontmatter, these three sections in this order, a section with nothing to say holding the single word `None.`:
 
@@ -110,7 +113,7 @@ Local and gitignored, never committed. Written by the foreman at every boundary 
 
 Rules for writing and reading it: [SKILL.md](SKILL.md#handoff), *Handoff*.
 
-## `main` health: `.scratch/factory/main.md`
+## `main` health: `factory/state/main.md`
 
 Written after each merge's check of `main` (factory step 7). Frontmatter: `broken: true | false`, `issue: <link>`, `checked: <time>`. The dashboard shows a red banner while `broken` is true.
 

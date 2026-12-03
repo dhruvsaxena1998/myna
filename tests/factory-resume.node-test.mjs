@@ -31,9 +31,9 @@ function repo() {
 // A `worktree` of WT stands for the repository's own main checkout, which `git worktree list` reports.
 const WT = "<root>";
 
-function job(root, dir, fields, handoff) {
+function job(root, dir, fields, handoff, base = "factory/state") {
   if (typeof fields === "object" && fields.worktree === WT) fields = { ...fields, worktree: root };
-  const folder = join(root, ".scratch/factory", dir);
+  const folder = join(root, base, dir);
   mkdirSync(folder, { recursive: true });
   const fm = typeof fields === "string" ? fields : Object.entries(fields).map(([k, v]) => `${k}: ${v}`).join("\n");
   writeFileSync(join(folder, "state.md"), `---\n${fm}\n---\n`);
@@ -99,9 +99,9 @@ test("AC14: no active job, no factory folder, or no git checkout prints nothing 
   job(ended, "1", active("1", { stage: "done" }));
   job(ended, "2", active("2", { stage: "abandoned" }));
   const notJobs = repo();
-  mkdirSync(join(notJobs, ".scratch/factory"), { recursive: true });
-  writeFileSync(join(notJobs, ".scratch/factory/main.md"), "---\nbroken: false\n---\n");
-  writeFileSync(join(notJobs, ".scratch/factory/design.md"), "# design\n");
+  mkdirSync(join(notJobs, "factory/state"), { recursive: true });
+  writeFileSync(join(notJobs, "factory/state/main.md"), "---\nbroken: false\n---\n");
+  writeFileSync(join(notJobs, "factory/state/design.md"), "# design\n");
   for (const dir of [ended, notJobs, repo(), tempDir()]) {
     const r = run(dir);
     assert.equal(r.status, 0, dir);
@@ -180,4 +180,22 @@ test("AC23: a job whose folder isn't named its id is left out", () => {
   assert.equal(r.lines.length, 2);
   assert.ok(r.lines[1].startsWith("8: "), r.lines[1]);
   assert.ok(!r.out.includes("ZZDIR"));
+});
+
+test("#424 AC8: state and handoff are read from factory/state/; a job only under .scratch/factory/ prints nothing", () => {
+  const root = repo();
+  const folder = job(root, "7", active("7"), "## Decisions made in chat\nNone.\n");
+  writeFileSync(join(root, "factory/state/main.md"), "---\nbroken: false\n---\n");
+  let r = run(root);
+  assert.equal(r.status, 0);
+  assert.equal(r.lines.length, 2);
+  assert.ok(r.lines[1].includes(`state ${join(root, "factory/state/7/state.md")}`), r.lines[1]);
+  assert.ok(r.lines[1].includes(`handoff ${join(folder, "handoff.md")}`), r.lines[1]);
+  assert.ok(!r.out.includes("main.md"), r.out);
+
+  const old = repo();
+  job(old, "7", active("7"), "## Decisions made in chat\nNone.\n", ".scratch/factory");
+  r = run(old);
+  assert.equal(r.status, 0);
+  assert.equal(r.out, "");
 });

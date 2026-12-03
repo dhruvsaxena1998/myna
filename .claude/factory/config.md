@@ -5,7 +5,7 @@ Everything about this project that the factory needs and can't read from `AGENTS
 ## Tracker
 
 ```yaml
-tracker: github   # github | scratch; instructions in .claude/skills/factory/trackers/<tracker>.md
+tracker: github   # github; instructions in .claude/skills/factory/trackers/<tracker>.md
 ```
 
 ## Dashboard

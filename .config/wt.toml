@@ -1,6 +1,2 @@
-# worktrunk project config. Runs once when `wt switch --create` makes a worktree.
+# worktrunk project config. Runs once when `wt switch --create` makes a worktree (AGENTS.md, Worktrees).
 pre-start = "scripts/worktree-setup.sh"
-# .scratch/ (factory state, trial records) is gitignored, so removing a worktree would lose edits made there.
-# A factory handoff is never copied back: it would undo a delete made in the main checkout.
-# Usage records (factory/otel/) are never copied back: they live only in the main checkout and hold tool inputs.
-pre-remove = "rsync -a --update --exclude node_modules --exclude 'factory/*/handoff.md' --exclude 'factory/otel/' .scratch/ '{{ primary_worktree_path }}/.scratch/'"

@@ -18,10 +18,14 @@ Product docs, the stories, decisions in progress and research notes live in `doc
 
 ### Worktrees
 
-- Manage worktrees only with worktrunk: `wt switch --create <branch> -y`. Its `pre-start` hook (`.config/wt.toml`) runs `scripts/worktree-setup.sh`: copies the gitignored local files (`.env.local`, `.scratch/` with factory state and trial records, `.impeccable/`), trusts `mise.toml`, pins cmake, runs `pnpm install`. Don't use plain `git worktree add`.
+- Manage worktrees only with worktrunk: `wt switch --create <branch> -y`. Its `pre-start` hook (`.config/wt.toml`) runs `scripts/worktree-setup.sh`, which trusts `mise.toml` and sets up the gitignored local files from the main checkout. Don't use plain `git worktree add`. These are the copy rules, written only here:
+  - `.env.local` is copied.
+  - The `[env]` section of `mise.local.toml` (the usage export, `.claude/skills/factory/SKILL.md` *Usage*) is copied, once.
+  - The cmake pin in `mise.local.toml` and `node_modules/` (`pnpm install`) are made fresh.
+  - `.scratch/`, `.impeccable/`, `factory/state/` (the factory's job state, main checkout only) and `.secrets/` (signing keys, releases only) are not copied.
+  - `.scratch/` and `.impeccable/` are tmp: each checkout makes its own when something writes there, nothing is copied back on `wt remove`, and they are lost with the worktree. Put nothing there that must last.
 - A worktree is done when its work is on `main` (PR merged, or ad-hoc commit pushed). Remove it in the same turn: `wt remove <branch> -y --reap --foreground` from the main checkout. `--reap` kills its leftover test runs, dev servers and watchers. Each worktree has its own `src-tauri/target/` (10+ GB), so a forgotten one fills the disk.
-- Before ending a session that used worktrees, and before every release: run `wt list`, then `wt step prune -y --foreground` to remove merged ones older than a day (the default `--min-age`; a younger one may be another session's fresh worktree). The `pre-remove` hook copies `.scratch/` edits back to main first. Report any worktree you leave behind, and why.
-- Removing or pruning a worktree cut before the scratch-tracker migration (#258) copies its old `.scratch/` tickets back to main. Run `docs/factory/258-move-scratch-tracker-to-github/apply.sh --apply` again afterwards: it deletes them and makes no GitHub write.
+- Before ending a session that used worktrees, and before every release: run `wt list`, then `wt step prune -y --foreground` to remove merged ones older than a day (the default `--min-age`; a younger one may be another session's fresh worktree). Report any worktree you leave behind, and why.
 - Work with no GitHub ticket (ad-hoc fixes): commit and push straight to `main`, no PR.
 
 ### Toolchain
@@ -40,7 +44,7 @@ Product docs, the stories, decisions in progress and research notes live in `doc
 
 - Review with the `/trial` skill (`.claude/skills/trial/SKILL.md`). It sets the risk tier from what the diff touches (`risk.md` there).
 - A high-risk change needs a trial with no blocking charges before it merges or is pushed to `main`. A medium-risk change should get one.
-- A PR body states the trial's tier and verdict, or that the change is low risk. A trial run by hand keeps its record in `.scratch/trials/` (local). A factory job's trials are committed with its pack (`docs/factory/<id>-<slug>/trial-<n>.md`).
+- A PR body states the trial's tier and verdict, or that the change is low risk. A trial run by hand keeps its record in `.scratch/trials/` of the checkout that ran it, which is tmp; the PR body is the lasting record. A factory job's trials are committed with its pack (`docs/factory/<id>-<slug>/trial-<n>.md`).
 
 ### Factory
 

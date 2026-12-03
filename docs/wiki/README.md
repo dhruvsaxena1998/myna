@@ -17,6 +17,11 @@ The product docs, decisions and research notes that used to live in the local ma
 - [local-ai/research/](local-ai/research/): the research behind those answers.
 - [local-ai/live/](local-ai/live/): harnesses and notes from live runs.
 
+## Factory
+
+- [factory/design.md](factory/design.md): the software factory's design as first agreed (2026-12-02); [ADR 0004](../adr/0004-software-factory.md) holds what lasted.
+- [factory/393-factory-analytics-tooling.md](factory/393-factory-analytics-tooling.md): which tool measures time, tokens, cost and agents per step (#393).
+
 ## Research
 
 - [research/hex/](research/hex/): how Hex (and Granola) do speed, accuracy, audio, output and call detection.

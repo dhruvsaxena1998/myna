@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import http from "node:http";
-import { safeJoin, loadJobs, readConfig, start, analytics } from "./server.mjs";
+import { safeJoin, loadJobs, readConfig, start, analytics, backlog } from "./server.mjs";
 import { parseEvents, frontmatter } from "./pack.mjs";
 
 test("parseEvents keeps only well-formed lines", () => {
@@ -24,11 +24,11 @@ test("safeJoin refuses escapes", () => {
 test("loadJobs reads state, prefers the worktree pack, flags stalls", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "factory-"));
   const wt = fs.mkdtempSync(path.join(os.tmpdir(), "factory-wt-"));
-  fs.mkdirSync(path.join(root, ".scratch/factory/7"), { recursive: true });
+  fs.mkdirSync(path.join(root, "factory/state/7"), { recursive: true });
   fs.mkdirSync(path.join(wt, "docs/factory/7-dark-mode"), { recursive: true });
   fs.writeFileSync(path.join(wt, "docs/factory/7-dark-mode/events.md"), "2026-12-02 10:42 builder: gate pass\n");
   fs.writeFileSync(
-    path.join(root, ".scratch/factory/7/state.md"),
+    path.join(root, "factory/state/7/state.md"),
     `---\nid: 7\nslug: dark-mode\nstage: build\nwaiting: null\nworktree: ${wt}\nheartbeat: 2026-12-02T10:00:00\n---\n`,
   );
   const [job] = loadJobs(root, 30, Date.parse("2026-12-02T10:20:00"));
@@ -46,7 +46,7 @@ test("frontmatter tolerates files without it", () => {
 // ---- #405: the OTLP receiver and the analytics API ----
 
 const tmpRoot = () => fs.mkdtempSync(path.join(os.tmpdir(), "factory-otel-"));
-const otelDir = (root) => path.join(root, ".scratch/factory/otel");
+const otelDir = (root) => path.join(root, "factory/state/otel");
 /** Every file under `otel/` with its text, so a test can say "nothing changed". */
 const otelFiles = (root) => (fs.existsSync(otelDir(root)) ? Object.fromEntries(fs.readdirSync(otelDir(root)).map((f) => [f, fs.readFileSync(path.join(otelDir(root), f), "utf8")])) : {});
 const sv = (key, v) => ({ key, value: { stringValue: v } });
@@ -101,9 +101,11 @@ test("receiver: missing or unsafe session ids go to _unknown.jsonl", async () =>
     assert.equal(res.status, 200);
     assert.deepEqual(Object.keys(otelFiles(root)), ["_unknown.jsonl"]);
     assert.equal(otelFiles(root)["_unknown.jsonl"].trim().split("\n").length, 3);
-    assert.deepEqual(fs.readdirSync(path.join(root, ".scratch/factory")).sort(), ["otel"]);
-    assert.deepEqual(fs.readdirSync(path.join(root, ".scratch")), ["factory"]);
-    assert.ok(!fs.existsSync(path.join(root, ".scratch/factory/x.jsonl")));
+    // #424 AC3: nothing outside factory/state/otel/, and no .scratch/ at all.
+    assert.deepEqual(fs.readdirSync(path.join(root, "factory/state")).sort(), ["otel"]);
+    assert.deepEqual(fs.readdirSync(path.join(root, "factory")), ["state"]);
+    assert.ok(!fs.existsSync(path.join(root, "factory/state/x.jsonl")));
+    assert.ok(!fs.existsSync(path.join(root, ".scratch")));
   } finally {
     await s.close();
   }
@@ -189,11 +191,11 @@ function analyticsRoot(jobs, { fixture = true } = {}) {
   return root;
 }
 function writeState(root, id, { sessions, steps, stage = "build" }) {
-  fs.mkdirSync(path.join(root, ".scratch/factory", id), { recursive: true });
+  fs.mkdirSync(path.join(root, "factory/state", id), { recursive: true });
   const lines = [`id: ${id}`, `slug: job-${id}`, `stage: ${stage}`, "waiting: null"];
   if (sessions) lines.push(`sessions: [${sessions.join(", ")}]`);
   if (steps) lines.push("steps:", ...steps.map(([stage, start, round]) => `  - { stage: ${stage}, ${round ? `round: ${round}, ` : ""}start: ${start} }`));
-  fs.writeFileSync(path.join(root, ".scratch/factory", id, "state.md"), `---\n${lines.join("\n")}\n---\n`);
+  fs.writeFileSync(path.join(root, "factory/state", id, "state.md"), `---\n${lines.join("\n")}\n---\n`);
 }
 /** A stored request (or other) record line, shaped like the fixture's. */
 function rec({ session = "s1", t, event = "api_request", agent, parent, name, type, model = "m1", input = 0, output = 0, cr = 0, cc = 0, cost = 0 }) {
@@ -420,7 +422,9 @@ test("HTTP: post the fixture to the receiver, read the job's analytics", async (
     near(a.cost_usd, 0.00589079);
     assert.equal(a.subagents, 2);
     assert.equal((await fetch(`${s.dash}/api/jobs/99/analytics`)).status, 404);
-    for (const p of ["/api/jobs", "/api/jobs/7/view", "/api/jobs/7/analytics", `/.scratch/factory/otel/${FIXTURE_SESSION}.jsonl`, `/api/jobs/7/file?name=../../.scratch/factory/otel/${FIXTURE_SESSION}.jsonl`]) replies.push(await (await fetch(s.dash + p)).text());
+    // #424 AC5: raw requests, because fetch would resolve the ../ segments before sending.
+    const file = `state/otel/${FIXTURE_SESSION}.jsonl`;
+    for (const p of ["/api/jobs", "/api/jobs/7/view", "/api/jobs/7/analytics", `/factory/${file}`, `/../../${file}`, `/api/jobs/7/file?name=../../../factory/${file}`]) replies.push((await raw(s.dash, p)).text);
     for (const p of ["/v1/logs", `/${FIXTURE_SESSION}.jsonl`]) replies.push(await (await fetch(s.otlp + p)).text());
     assert.ok(fs.readFileSync(path.join(otelDir(root), `${FIXTURE_SESSION}.jsonl`), "utf8").includes(MARK)); // stored as received
     for (const r of replies) assert.ok(!r.includes(MARK), r.slice(0, 200));
@@ -512,8 +516,8 @@ test("receiver: a 500 holds no part of the root path", async (t) => {
 test("AC1 (C22): loadJobs drops an unknown stage with null waiting, keeps a waiting one", () => {
   const root = tmpRoot();
   for (const [id, stage, waiting] of [["1", "weird", "null"], ["2", "weird", "approve"], ["3", "build", "null"]]) {
-    fs.mkdirSync(path.join(root, ".scratch/factory", id), { recursive: true });
-    fs.writeFileSync(path.join(root, ".scratch/factory", id, "state.md"), `---\nid: ${id}\nslug: s\nstage: ${stage}\nwaiting: ${waiting}\n---\n`);
+    fs.mkdirSync(path.join(root, "factory/state", id), { recursive: true });
+    fs.writeFileSync(path.join(root, "factory/state", id, "state.md"), `---\nid: ${id}\nslug: s\nstage: ${stage}\nwaiting: ${waiting}\n---\n`);
   }
   assert.deepEqual(loadJobs(root).map((j) => String(j.id)).sort(), ["2", "3"]);
 });
@@ -521,9 +525,9 @@ test("AC1 (C22): loadJobs drops an unknown stage with null waiting, keeps a wait
 // C23 (AC9), C24 (AC31): /api/jobs gives the newest event as lastEvent; /view reads the job's verify count.
 test("AC9, AC31 (C23, C24): lastEvent is the newest event; /view uses the job's state", async () => {
   const root = tmpRoot();
-  fs.mkdirSync(path.join(root, ".scratch/factory/7"), { recursive: true });
+  fs.mkdirSync(path.join(root, "factory/state/7"), { recursive: true });
   fs.mkdirSync(path.join(root, "docs/factory/7-x"), { recursive: true });
-  fs.writeFileSync(path.join(root, ".scratch/factory/7/state.md"), "---\nid: 7\nslug: x\nstage: build\nwaiting: null\nverify: 3/5\n---\n");
+  fs.writeFileSync(path.join(root, "factory/state/7/state.md"), "---\nid: 7\nslug: x\nstage: build\nwaiting: null\nverify: 3/5\n---\n");
   fs.writeFileSync(path.join(root, "docs/factory/7-x/events.md"), "2026-12-01 09:00 spec: old\n2026-12-03 10:00 builder: new\n");
   const s = await serve(root);
   try {
@@ -531,6 +535,74 @@ test("AC9, AC31 (C23, C24): lastEvent is the newest event; /view uses the job's 
     assert.deepEqual([jobs[0].lastEvent.actor, jobs[0].lastEvent.what], ["builder", "new"]);
     const view = await (await fetch(`${s.dash}/api/jobs/7/view`)).json();
     assert.equal(view.overview.stands.find((x) => x.key === "verify").value, "3/5");
+  } finally {
+    await s.close();
+  }
+});
+
+// ---- #424: job state lives in factory/state/ in the main checkout, never in .scratch/factory/ ----
+
+const stateMd = (id) => `---\nid: ${id}\nslug: job-${id}\nstage: build\nwaiting: null\n---\n`;
+const put = (root, rel, text) => (fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }), fs.writeFileSync(path.join(root, rel), text));
+
+// #424 AC1, AC2: jobs and main health are read from factory/state/ only; the old path is not read.
+test("state folder: /api/jobs reads factory/state/, not .scratch/factory/", async () => {
+  const fresh = tmpRoot();
+  put(fresh, "factory/state/7/state.md", stateMd(7));
+  put(fresh, "factory/state/main.md", "---\nbroken: true\n---\n");
+  const old = tmpRoot();
+  put(old, ".scratch/factory/7/state.md", stateMd(7));
+  put(old, ".scratch/factory/main.md", "---\nbroken: true\n---\n");
+  for (const [root, ids, broken] of [[fresh, ["7"], true], [old, [], undefined]]) {
+    const s = await serve(root);
+    try {
+      const body = await (await fetch(s.dash + "/api/jobs")).json();
+      assert.deepEqual(body.jobs.map((j) => String(j.id)), ids);
+      assert.equal(body.main.broken, broken);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+// #424 AC6: a root with neither folder gets factory/state/ and no .scratch/.
+test("state folder: starting on an empty root creates factory/state/ and no .scratch/", async () => {
+  const root = tmpRoot();
+  const s = await serve(root);
+  try {
+    assert.ok(fs.statSync(path.join(root, "factory/state")).isDirectory());
+    assert.ok(!fs.existsSync(path.join(root, ".scratch")));
+  } finally {
+    await s.close();
+  }
+});
+
+// #424 AC7: no scratch-tracker branch: `tracker: scratch` reads GitHub exactly like `tracker: github`.
+test("backlog: always reads GitHub through gh, whatever the tracker says", async (t) => {
+  const bin = tmpRoot();
+  const calls = path.join(bin, "calls");
+  fs.writeFileSync(path.join(bin, "gh"), `#!/bin/sh\necho "$*" >> "${calls}"\necho '[{"number":5,"title":"T","labels":[],"milestone":null,"updatedAt":"x"}]'\n`, { mode: 0o755 });
+  const PATH = process.env.PATH;
+  process.env.PATH = `${bin}:${PATH}`;
+  t.after(() => (process.env.PATH = PATH));
+  const root = tmpRoot();
+  put(root, ".scratch/feat/issues/01-a.md", "# A\n\nStatus: ready-for-agent\n");
+  const runs = [];
+  for (const tracker of ["scratch", "github"]) {
+    put(root, ".claude/factory/config.md", `tracker: ${tracker}\n`);
+    runs.push(backlog(root, readConfig(root).tracker));
+  }
+  assert.deepEqual(runs[0], runs[1]);
+  assert.deepEqual(runs[0].map((i) => i.id), ["5"]);
+  const lines = fs.readFileSync(calls, "utf8").trim().split("\n");
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0], lines[1]);
+  assert.match(lines[0], /^issue list /);
+  const s = await serve(root);
+  try {
+    const body = await (await fetch(s.dash + "/api/backlog")).json();
+    assert.deepEqual(Object.keys(body).sort(), ["issues", "tracker"]);
+    assert.deepEqual(body.issues.map((i) => i.id), ["5"]);
   } finally {
     await s.close();
   }

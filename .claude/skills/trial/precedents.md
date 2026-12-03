@@ -8,7 +8,7 @@ Rules for this file:
 - **Only the user approves new ones.** A trial proposes them in its record.
 - **Not a copy of `AGENTS.md`.** A rule already in `AGENTS.md`, a test or a lint is enforced there. A precedent holds what nothing enforces yet.
 - **Promote:** once a precedent can be a test, a lint or an `AGENTS.md` rule, make it one in a follow-up and delete it here.
-- **Archive:** a precedent that hasn't matched in the last 20 trials moves to `precedents-archive.md`, which isn't loaded. Count trials from the records in `.scratch/trials/`.
+- **Archive:** a precedent that hasn't matched in the last 20 trials moves to `precedents-archive.md`, which isn't loaded. Count trials from the records committed in factory packs (`docs/factory/*/trial-*.md`); hand-run trials are not counted.
 
 Format, at most 3 lines each:
 

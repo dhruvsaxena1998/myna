@@ -17,7 +17,7 @@ Read first, every time: [format.md](format.md) (job files, which the dashboard r
 | `/factory <request or issue>` | Start a job. Free text creates the issue first (tracker *Create*). |
 | `/factory <id>` | Continue the job: read its handoff when one exists (*Handoff*), then ask its open questions, resume a stalled stage, or retry a `rounds-exhausted` job with the user's notes. |
 | `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
-| `/factory status` | One line per job from `.scratch/factory/*/state.md`: id, title, stage, waiting, risk, round. |
+| `/factory status` | One line per job from `factory/state/*/state.md` in the main checkout: id, title, stage, waiting, risk, round. |
 
 Flags: `--model <stage>=<model>` (repeatable) beats the router.
 
@@ -25,7 +25,7 @@ Free text in the chat that answers a job's open questions counts as answers: you
 
 ## Every step
 
-- **State:** after each step, update `.scratch/factory/<id>/state.md` (stage, `waiting`, `heartbeat`, and whatever else changed).
+- **State:** after each step, update `factory/state/<id>/state.md` in the main checkout (stage, `waiting`, `heartbeat`, and whatever else changed).
 - **Sessions and steps** (`state.md`, read by *Usage*):
   - At intake, at the start of every `/factory <id>` and `/factory approve <id>`, and before the first `state.md` write of a session that acts on a job through free-text answers, read `echo $CLAUDE_CODE_SESSION_ID` in a Bash call and append it to the job's `sessions` unless it's already listed.
   - In the same `state.md` write that sets `stage` to a new value (`done` and `abandoned` included) or starts a new build round, append one entry to `steps`: `{ stage: <stage>, round: <n>, start: <date +%Y-%m-%dT%H:%M:%S> }`, with `round` on `build` and `review` entries only. A stage visited again gets a new entry. Never edit or remove an earlier entry.
@@ -57,38 +57,39 @@ After an agent returns, decide what to do from its receipt alone. Open a file it
 
 ## Handoff
 
-`.scratch/factory/<id>/handoff.md` keeps what lives only in this chat, so a session whose context shrank (auto-compact, `/clear`) or a new session can carry on the job.
+`factory/state/<id>/handoff.md` in the main checkout keeps what lives only in this chat, so a session whose context shrank (auto-compact, `/clear`) or a new session can carry on the job.
 
 - **When:** at every boundary of a job whose stage is not `done` or `abandoned`. A boundary is a change of `state.md` `stage`, or a stop on a `waiting` value. Write it after the step's usual `state.md` update, `events.md` line and pack commit and push, and before you start the next stage or stop. Replace the whole file each time.
-- **What:** only what the pack, `state.md` and the issue don't already hold. Three sections, in this order, each `None.` when empty (format in [format.md](format.md#handoff-scratchfactoryidhandoffmd)):
+- **What:** only what the pack, `state.md` and the issue don't already hold. Three sections, in this order, each `None.` when empty (format in [format.md](format.md#handoff-factorystateidhandoffmd)):
   - `## Decisions made in chat`: what the user decided in this session that no pack file records yet.
   - `## Preferences`: how the user wants this job run or reported.
   - `## Work half done`: anything started and not finished, with enough to finish or undo it (a subagent still running, prototype code not yet deleted, child issues partly created).
 
   A refresh drops whatever a pack file has recorded since the last one.
 - **Nothing waits on it:** writing it sets no `waiting` value. Carry on with the next stage as usual. Never restart a session, start another `claude` process, or open a terminal or pane for it: auto-compact is the only thing that shrinks the context.
-- **Local only:** it lives under `.scratch/`, which is gitignored, and is never committed. Never copy the file, or text from it, into the pack, a commit message, a PR body or an issue.
+- **Local only:** it lives in the factory state folder (`factory/state/`), which is gitignored, and is never committed. Never copy the file, or text from it, into the pack, a commit message, a PR body or an issue.
 - **Delete it** in the step that sets `stage: done` or `stage: abandoned`. Until then it is only replaced.
 - **Read it:** `/factory <id>` and `/factory approve <id>` read the job's handoff, with `state.md` and the pack, before anything else they do for the job, and treat it as the record of what the user said in chat about the job. With no handoff, continue from the pack and `state.md` alone.
 - **After a compaction or `/clear`:** a `SessionStart` hook (`.claude/hooks/factory-resume.sh`) lists the active jobs, starting with the line `Factory jobs in progress. …`, each with the paths of its `state.md`, pack and handoff. If this session is the foreman of a listed job, read that job's `state.md`, pack and handoff before your next action on it. After `/clear` the session is no job's foreman until the user types `/factory <id>`.
 
 ## Usage
 
-The dashboard server also receives Claude Code's OpenTelemetry records and serves each job's usage (time, tokens, cost, agents per step) at `/api/jobs/<id>/analytics`. To turn it on, add this `env` block to `.claude/settings.local.json` in the main checkout, once per machine, then restart any open Claude Code session in this repo:
+The dashboard server also receives Claude Code's OpenTelemetry records and serves each job's usage (time, tokens, cost, agents per step) at `/api/jobs/<id>/analytics`. To turn it on, add this section to `mise.local.toml` in the main checkout, once per machine, then restart any open Claude Code session in this repo:
 
-```json
-"env": {
-  "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
-  "OTEL_LOGS_EXPORTER": "otlp",
-  "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
-  "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318",
-  "OTEL_LOG_TOOL_DETAILS": "1"
-}
+```toml
+[env]
+CLAUDE_CODE_ENABLE_TELEMETRY = "1"
+OTEL_LOGS_EXPORTER = "otlp"
+OTEL_EXPORTER_OTLP_PROTOCOL = "http/json"
+OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
+OTEL_LOG_TOOL_DETAILS = "1"
 ```
 
+Claude Code reads these variables from its environment when it starts, and mise puts them there for a `claude` started in the checkout. An `env` block in `.claude/settings.local.json` doesn't: tested with two `claude -p` runs (`docs/factory/424-make-scratch-a-per-worktree/questions.md`). A session started in a worktree is measured too: see `AGENTS.md`, *Worktrees*, for what worktree setup copies.
+
 - The endpoint says `127.0.0.1`, not `localhost`: the receiver (`otlp_port` in `config.md`) listens on IPv4 only.
-- Never commit the block: `.claude/settings.json` has no `env`.
-- The records are kept raw, as received, in `.scratch/factory/otel/<session>.jsonl` in the main checkout. They stay on this machine and are never committed or copied into worktrees. `OTEL_LOG_TOOL_DETAILS=1` is needed for agent names, and it also stores tool inputs (commands, file paths), so treat the files as private.
+- `mise.local.toml` is gitignored, so the section is never committed.
+- The records are kept raw, as received, in `factory/state/otel/<session>.jsonl` in the main checkout. They stay on this machine and are never committed. `OTEL_LOG_TOOL_DETAILS=1` is needed for agent names, and it also stores tool inputs (commands, file paths), so treat the files as private.
 - A record is received only while the dashboard runs (`pnpm factory:dash`; *Every step* starts it). Records sent while it is down are lost.
 - `agent_id` and `parent_agent_id`, which place an agent in its step, need Claude Code 2.1.310 or later.
 - A job is measured from its `state.md` `sessions` and `steps` (*Every step*). A job without them reports `measured: false`.
@@ -167,9 +168,9 @@ On `approve`, or straight from step 6 for an auto-merge tier:
 
 1. Run the gate once more in the worktree (`main` may have moved: rebase first if it did).
 2. `gh pr merge <pr> --squash --delete-branch`. Check it merged with `gh pr view <pr> --json state`.
-3. **Check `main`:** jobs merged one after another can break `main` together even when each passed alone. In the job's worktree (its build cache is warm): `git fetch origin && git checkout --detach origin/main`, then run the gate. If it fails, create a `needs-triage` issue (tracker *Create*) naming this PR and the PRs merged since this branch was cut, with the failing output, and write `.scratch/factory/main.md` with `broken: true`, the issue link and the time. If it passes and `main.md` says broken, set `broken: false`.
+3. **Check `main`:** jobs merged one after another can break `main` together even when each passed alone. In the job's worktree (its build cache is warm): `git fetch origin && git checkout --detach origin/main`, then run the gate. If it fails, create a `needs-triage` issue (tracker *Create*) naming this PR and the PRs merged since this branch was cut, with the failing output, and write `factory/state/main.md` in the main checkout with `broken: true`, the issue link and the time. If it passes and `main.md` says broken, set `broken: false`.
 4. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
-5. `state.md` stage `done` with its `steps` entry (*Every step*), `waiting: null`, and delete the handoff (*Handoff*). Tracker *Close* for the scratch tracker.
+5. `state.md` stage `done` with its `steps` entry (*Every step*), `waiting: null`, and delete the handoff (*Handoff*).
 6. **Suggest the next job:** end your report with `/factory <next>`, where `<next>` is the lowest-numbered open issue in this job's milestone (tracker *Backlog*) labelled `ready-for-agent`, not `in-factory`, not the milestone's parent issue (its spec or map), and with every issue under its *Blocked by* closed. Name its title beside it. If the milestone has none, say so and suggest the oldest such issue from the whole backlog, or nothing if there is none.
 
 Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, and the next job is suggested.
