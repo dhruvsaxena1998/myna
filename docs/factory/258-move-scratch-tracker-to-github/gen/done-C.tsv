@@ -1,0 +1,32 @@
+rules-cleanup/map.md	done	#67; src-tauri/src/rules.rs::clean				
+rules-cleanup/issues/01-raw-model-output.md	done	answer in body				
+rules-cleanup/issues/02-model-biasing.md	done	answer in body				
+rules-cleanup/issues/03-filler-list.md	done	answer in body; #67; src-tauri/src/rules.rs::fillers				
+rules-cleanup/issues/04-repeats-and-stutters.md	done	answer in body; #67				
+rules-cleanup/issues/05-words-to-remember.md	done	answer in body; #67				
+rules-cleanup/issues/06-non-english.md	done	answer in body				
+rules-cleanup/issues/07-rules-switch.md	done	answer in body; #97				
+rules-cleanup/issues/08-final-rewrite.md	done	#59				
+rules-cleanup/issues/09-how-rules-work.md	done	answer in body; #67				
+rules-cleanup/issues/10-apple-speech.md	done	answer in body				
+rules-cleanup/issues/11-spoken-numbers.md	done	answer in body; #67				
+fast-dictation/map.md	open		warm model, pre-roll, faster engine and streaming maps all unbuilt		04 · Dictation	
+faster-engine/map.md	open		measure ggml on Metal against ONNX and decide; nothing built		03 · Models	
+hallucination-filters/map.md	open		decide prompt-echo, credits and silence-gate rules; nothing built		04 · Dictation	
+hotkey-reliability/map.md	open		reset fn pressed state when the tap is re-enabled; decide double-tap lock		04 · Dictation	
+live-chapters/map.md	open		spec and build live chapters; needs live meeting text first		16 · Summary	
+live-text/map.md	open		settle open questions, then build live dictation and meeting text		05 · Meetings	
+meeting-title/map.md	done	#233; src-tauri/src/title.rs::Prefs			05 · Meetings	
+mic-picker/map.md	open		spec and build a microphone row with a level meter		04 · Dictation	
+model-list/map.md	done	#140; src/lib/ModelList.svelte::fuzzy			03 · Models	
+paste-meeting-since/map.md	open		spec and build the paste-since-last-press hotkey; needs live meeting text		05 · Meetings	
+paste-or-copy/map.md	open		decide and build a copy-only choice and clipboard restore behaviour		04 · Dictation	
+pause-media/map.md	open		research a playback control path, then spec and build the switch		04 · Dictation	
+pre-roll/map.md	open		decide release tail and pre-roll lengths, then build		04 · Dictation	
+smart-spacing/map.md	open		spec and build the leading space after a word		04 · Dictation	
+spoken-formatting/map.md	open		decide word list and escaping, then add the rules		04 · Dictation	
+stream-while-held/map.md	open		decide streamed vs full pass, then build chunked transcription during the hold		04 · Dictation	
+subtitle-export/map.md	open		spec and build SRT and VTT meeting export		05 · Meetings	
+transcribe-again/map.md	open		keep dictation audio and add Transcribe again to Voice typing history (meetings have it)		04 · Dictation	
+warm-model/map.md	open		load at launch, warm-up pass and unload default; nothing built		04 · Dictation	
+stop-when-call-ends/map.md	done	#215; 5b9f8ee; src-tauri/src/calls.rs::Watcher			05 · Meetings	214

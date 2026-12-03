@@ -19,7 +19,7 @@ The app is in beta. Voice typing works today. Meeting notes are planned and not 
 
 ## Planned
 
-Not built yet. The stories are in [`.scratch/myna/stories/`](.scratch/myna/stories/README.md).
+Not built yet. The stories are in [`docs/wiki/product/stories/`](docs/wiki/product/stories/README.md); what's open is in the GitHub milestones and issues.
 
 - Meeting recording and notes, including mute-aware capture
 - Speakers and transcripts
@@ -72,7 +72,7 @@ design/       design tokens (tokens.css), a specimen page, a contrast check
 tests/        Playwright UI tests
 scripts/      release.sh and worktree-setup.sh
 models/       the speech and AI model catalogs
-.scratch/     the spec and stories (.scratch/myna/)
+docs/wiki/    the spec, stories and research notes (docs/wiki/product/)
 ```
 
 Terms are in [GLOSSARY.md](GLOSSARY.md). The design rules are in [DESIGN.md](DESIGN.md). Open [docs/index.html](docs/index.html) in a browser to click through the screens.

@@ -1,30 +1,33 @@
-# Issue tracker: Local Markdown
+# Issue tracker: GitHub Issues
 
-Issues and specs for this repo live as markdown files in `.scratch/`. `.scratch/myna/` (spec, stories, prototype) is committed; anything else under `.scratch/` stays local and gitignored.
+Issues and specs for this repo live in its GitHub Issues (`dhruvsaxena1998/myna`). Use `gh`. Issue bodies are public: never paste local paths, secrets or anything private.
+
+Product docs, decisions and research notes live in [`docs/wiki/`](../wiki/README.md); ADRs in `docs/adr/`.
 
 ## Conventions
 
-- One feature per directory: `.scratch/<feature-slug>/`
-- The spec is `.scratch/<feature-slug>/spec.md`
-- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
-- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
-- Comments and conversation history append to the bottom of the file under a `## Comments` heading
+- **A feature is a milestone.** Story features are titled `NN · Name`; others by their name (`Refactor: …`, `Stats for nerds`).
+- **Its spec or map is the milestone's parent issue.** Its body is the spec or map. When a feature has both, the spec is the parent and the map a closed child, `Part of` it. The parent is in its milestone.
+- **A ticket is an issue** in that milestone, its body starting `Part of #<parent>`. One issue per ticket, never a combined tickets issue.
+- **Status is a label**: a triage role from `triage-labels.md`. An issue closed as done carries no triage label.
+- **Comments are issue comments.**
+- Lists need `--limit 500`: `gh issue list` returns 30 by default.
 
 ## When a skill says "publish to the issue tracker"
 
-Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed).
+`gh issue create --title "<title>" --body-file <file> --milestone "<milestone>" --label <role>`. Create the milestone first when it's a new feature: `gh api repos/{owner}/{repo}/milestones -f title="<name>"`.
 
 ## When a skill says "fetch the relevant ticket"
 
-Read the file at the referenced path. The user will normally pass the path or the issue number directly.
+`gh issue view <n> --comments`. The user will normally pass the issue number.
 
 ## Wayfinding operations
 
-Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
+Used by `/wayfinder`. The **map** is an issue with one **child** issue per ticket, all in one milestone.
 
-- **Map**: `.scratch/<effort>/map.md` (the Notes / Decisions-so-far / Fog body).
-- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
-- **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
-- **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
-- **Claim**: set `Status: claimed` and save before any work.
-- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+- **Map**: `gh issue create --title "<effort>" --label wayfinder:map --milestone "<effort>" --body-file map.md` (the Notes / Decisions-so-far / Fog body).
+- **Child ticket**: `gh issue create --title "<question>" --label wayfinder:<research|prototype|grilling|task> --milestone "<effort>" --body "Part of #<map>…"`, with the question in the body.
+- **Blocking**: a `Blocked by: #<n>, #<n>` line at the top of the body. A ticket is unblocked when every issue it lists is closed.
+- **Frontier**: `gh issue list --milestone "<effort>" --state open --limit 500 --json number,title,body,assignees`; take the unblocked, unassigned ones, lowest number first.
+- **Claim**: `gh issue edit <n> --add-assignee @me` before any work.
+- **Resolve**: `gh issue comment <n> --body-file answer.md` (the answer under an `## Answer` heading), `gh issue close <n> --reason completed`, then `gh issue comment <map> --body "<gist> (#<n>)"` so the map's Decisions-so-far gains a context pointer.

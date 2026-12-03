@@ -1,4 +1,4 @@
-//! Meeting titles (.scratch/meeting-title): once a meeting is written up, the Title model (Fast unless picked)
+//! Meeting titles (GitHub milestone "05 · Meetings", "Name the meeting while it records"): once a meeting is written up, the Title model (Fast unless picked)
 //! names it from the start of its transcript. Only a meeting still called "Untitled meeting": a name the user typed always wins.
 
 use crate::ai::Backend;

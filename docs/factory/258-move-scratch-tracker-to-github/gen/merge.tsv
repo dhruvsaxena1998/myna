@@ -1,0 +1,52 @@
+addon-protocol/spec.md	171	nothing newer	only a GitHub milestone header line differs
+addon-protocol/issues/01-stop-tab-reaches-the-addon.md	172	nothing newer	matches twin body
+addon-protocol/issues/02-one-fixture-both-sides-check.md	173	nothing newer	matches twin body
+addon-protocol/issues/03-one-addon-event.md	174	nothing newer	matches twin body
+dictation-session/spec.md	63	nothing newer	only a GitHub header line differs
+dictation-session/issues/01-session-behind-one-port.md	64	nothing newer	same text, scratch status ready-for-agent is older than closed twin
+dictation-session/issues/02-what-user-sees-after-release.md	65	nothing newer	same text, scratch status older than closed twin
+dictation-session/issues/03-unload-timer-and-tap-limit.md	66	nothing newer	same text, scratch status older than closed twin
+meeting-session/spec.md	175	nothing newer	only a GitHub milestone header line differs
+meeting-session/issues/01-session-behind-one-port.md	176	nothing newer	matches twin body
+meeting-session/issues/02-clock-warning-and-write-up.md	177	nothing newer	matches twin body
+meeting-session/issues/03-addon-reports.md	178	nothing newer	matches twin body
+meeting-session/issues/04-mic-words-in-one-place.md	179	nothing newer	matches twin body
+setting-reader/spec.md	168	nothing newer	only title and milestone header lines differ
+setting-reader/issues/01-typed-readers-and-the-modules-no-sibling-touches.md	169	nothing newer	matches twin body
+setting-reader/issues/02-voice-meeting-and-addon-on-the-readers.md	170	nothing newer	matches twin body
+shortcuts/spec.md	180	nothing newer	only a GitHub milestone header line differs
+shortcuts/issues/01-voice-keys-behind-a-registrar.md	181	nothing newer	matches twin body
+shortcuts/issues/02-meeting-key-joins.md	182	nothing newer	matches twin body
+shortcuts/issues/03-one-key-one-action.md	183	nothing newer	matches twin body
+shortcuts/issues/04-meeting-key-choices-once.md	184	nothing newer	matches twin body
+sarvam-stt/spec.md	234	nothing newer	status and ticket-file list only, twin lists #235-#238
+sarvam-stt/issues/01-sarvam-provider.md	235	nothing newer	status and header lines only
+sarvam-stt/issues/02-sarvam-batch-client.md	236	nothing newer	status and header lines only
+sarvam-stt/issues/03-meetings-through-sarvam.md	237	nothing newer	status and header lines only
+sarvam-stt/issues/04-mode-language-keyterms.md	238	nothing newer	status and header lines only
+stats-dashboard/map.md	82	nothing newer	twin body and comment are newer (2026-11-05 change, #73 decision)
+stats-dashboard/issues/01-trace-contents.md	71	nothing newer	answer already in twin comment (twin adds #81)
+stats-dashboard/issues/02-rule-edits.md	72	nothing newer	scratch status open is older than closed twin
+stats-dashboard/issues/03-numbers-and-filters.md	73	nothing newer	scratch status open is older than closed twin
+stats-dashboard/issues/04-page-prototype.md	74	nothing newer	scratch status open is older than closed twin
+unslop-ui/spec.md	139	nothing newer	audit details already published in #129-#138, twin says all merged in #141
+unslop-ui/settings-v2/shared-issue.md	198	nothing newer	identical to twin
+unslop-ui/settings-v2/look/issue.md	190	nothing newer	identical to twin
+unslop-ui/settings-v2/dictation/issue.md	191	nothing newer	identical to twin
+unslop-ui/settings-v2/meetings/issue.md	192	nothing newer	identical to twin
+unslop-ui/settings-v2/models/issue.md	193	nothing newer	identical to twin
+unslop-ui/settings-v2/ai/issue.md	194	nothing newer	identical to twin
+unslop-ui/settings-v2/decide/issue.md	195	nothing newer	identical to twin
+unslop-ui/settings-v2/experimental/issue.md	196	nothing newer	identical to twin
+unslop-ui/settings-v2/about/issue.md	197	nothing newer	identical to twin
+meetings-mcp/spec.md	250	text	Changed while building (merged PR #253): FTS5 replaced by in-memory index, no migration
+markdown-to-folder/spec.md	251	nothing newer	only status and map.md link header lines differ
+ask-meeting/spec.md	252	nothing newer	header line links .scratch/myna/stories/17-chat.md and .scratch/local-ai/issues/24-chat-transcript-tools.md, not newer
+deepgram-stt/spec.md	243	nothing newer	ticket list already in twin as DG.1-DG.4
+auto-update/map.md	70	nothing newer	decisions already in #70 Decisions, ticket outcomes in #75-#80
+auto-update/issues/01-update-ui-prototype.md	none	none	prototype ticket never filed on GitHub
+auto-update/issues/02-updater-facts.md	none	none	research ticket never filed on GitHub, facts summarised in #70
+auto-update/issues/03-signing-keys.md	75	nothing newer	scratch only says it moved to #75, twin comment is further along
+auto-update/issues/04-slice-story-14.md	none	none	its output is #70 and #75-#80 themselves, no issue tracks the slicing
+auto-update/research/02-updater-facts.md	none	none	research note, no GitHub issue
+stop-when-call-ends/map.md	214	text	map status resolved by #214, not #239 (a later bug); dropped already-known research path .scratch/research/hex/05-call-detection.md
