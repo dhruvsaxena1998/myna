@@ -1,0 +1,4 @@
+2026-12-03 13:20 foreman: job started from issue #401, worktree made
+2026-12-03 13:21 router: spec=opus, enrich=opus, research=sonnet
+2026-12-03 13:22 user: answered Q1-Q4 (dashboard-only gate, keep Exhibits last, one Research tab, keep event list)
+2026-12-03 13:22 foreman: interview over, spec agent started
