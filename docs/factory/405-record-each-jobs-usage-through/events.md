@@ -27,3 +27,5 @@
 2026-12-03 19:52 builder: round 2: tests red (4 failing)
 2026-12-03 19:53 builder: round 2: tests green (43)
 2026-12-03 19:53 builder: round 2: gate pass
+2026-12-03 19:54 foreman: build round 2 passed (dashboard tests 38 -> 43), stage review
+2026-12-03 19:54 trial: round 2 opened (retrial on C1, C10, AC40, AC41)
