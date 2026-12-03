@@ -21,6 +21,8 @@ export type Job = {
   lastEvent: Event | null;
 };
 export type Issue = { id: string; title: string; group: string; labels: string[] };
+/** One job-sheet tab (server.mjs packView): rendered markdown with its sidebar, the timeline, or the exhibits. */
+export type PackTab = { key: string; label: string; html?: string; nav?: { id: string; title: string; depth: number }[]; events?: Event[]; images?: string[] };
 
 const get = async <T>(url: string): Promise<T> => {
   const res = await fetch(url);
@@ -30,8 +32,7 @@ const get = async <T>(url: string): Promise<T> => {
 
 export const api = {
   jobs: () => get<{ jobs: Job[]; feed: Event[]; main: { broken?: boolean; issue?: string } }>("/api/jobs"),
-  files: (id: Job["id"]) => get<{ files: string[]; events: Event[] }>(`/api/jobs/${id}/files`),
-  file: (id: Job["id"], name: string) => get<{ html: string }>(`/api/jobs/${id}/file?name=${encodeURIComponent(name)}`),
+  view: (id: Job["id"]) => get<{ tabs: PackTab[] }>(`/api/jobs/${id}/view`),
   image: (id: Job["id"], name: string) => `/api/jobs/${id}/file?name=${encodeURIComponent(name)}`,
   backlog: (refresh = false) => get<{ tracker: string; issues: Issue[] }>(`/api/backlog${refresh ? "?refresh" : ""}`),
   start: async (issue: string) => {

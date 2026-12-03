@@ -142,3 +142,8 @@
 .md table { @apply w-full border-collapse text-xs; }
 .md th, .md td { @apply border px-2 py-1 text-left align-top; }
 .md blockquote { @apply border-l-2 pl-3 text-muted-foreground; }
+.md details > summary { @apply cursor-pointer; }
+.md details > summary > h2, .md details > summary > h3 { @apply inline; }
+.md details[data-fold] { @apply space-y-3; }
+.md details > summary ~ * { @apply pl-4; }
+.md .chip { @apply rounded-full bg-muted px-2 py-0.5 font-mono text-[0.7rem] font-normal whitespace-nowrap text-muted-foreground; }
