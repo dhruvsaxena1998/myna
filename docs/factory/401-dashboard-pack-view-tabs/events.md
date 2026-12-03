@@ -2,3 +2,5 @@
 2026-12-03 13:21 router: spec=opus, enrich=opus, research=sonnet
 2026-12-03 13:22 user: answered Q1-Q4 (dashboard-only gate, keep Exhibits last, one Research tab, keep event list)
 2026-12-03 13:22 foreman: interview over, spec agent started
+2026-12-03 13:24 spec: pack written (21 criteria)
+2026-12-03 13:24 foreman: spec written, enrich started
