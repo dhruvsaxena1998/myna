@@ -16,3 +16,5 @@
 2026-12-03 19:38 builder: gate pass
 2026-12-03 19:38 foreman: build round 1 passed (dashboard tests 21 -> 38), stage review
 2026-12-03 19:38 trial: round 1 opened, tier low (architecture, security, evidence)
+2026-12-03 19:40 trial: fresh witness in
+2026-12-03 19:41 trial: verify 39/39, C1 filed (evidence), 9 leads
