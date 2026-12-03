@@ -24,3 +24,7 @@
 2026-12-03 13:56 user: ruled X1/U2 (hide buttons when nothing folds) and X2 (keep view, show error line); spec updated (Q14, Q15)
 2026-12-03 13:56 trial: A4 filed as #414; round 1 verdict: 2 blocking (V1, S1)
 2026-12-03 13:56 foreman: build round 2 started
+2026-12-03 15:10 builder: build round 2 started (trial 1: V1, S1; Q14, Q15)
+2026-12-03 15:12 builder: tests red (3 failing)
+2026-12-03 15:14 builder: tests green (20 passing)
+2026-12-03 15:22 builder: gate pass (dashboard test 20/20, check 0 errors; app gate skipped per Q1)

@@ -65,3 +65,75 @@ $ svelte-check --tsconfig ./tsconfig.json
 ```
 
 </details>
+
+## Round 2
+
+Fixes the blocking charges from trial 1 (V1, S1), the spec changes Q14 and Q15, and the cheap non-blocking guilty charges A2, A3 and U3. A1 is left as is: the client reads only `time`, `actor` and `what`. A4 is #414.
+
+### What changed
+
+- `factory/dashboard/server.mjs`:
+  - V1: `stripFront` now also strips an empty frontmatter block (`---\n---`).
+  - S1: research and trial file names go through `md.utils.escapeHtml` before reaching the html.
+  - A2: `fs.statSync(..., { throwIfNoEntry: false })?.isFile()`, so a dangling symlink or a file that has vanished is skipped instead of failing the view.
+- `factory/dashboard/server.test.mjs`: 3 new tests: empty frontmatter block (V1), `research/<img src=x onerror=alert(1)>.md` escaped (S1), dangling symlink skipped (A2).
+- `factory/dashboard/src/lib/JobSheet.svelte`:
+  - Q14: Expand all / Collapse all render only when the tab's html has a `data-fold` part.
+  - Q15: a failed request sets `error` without dropping `tabs`. The error line shows above the view and a good refresh clears it. With no view yet, the error shows alone.
+  - A3: a request counter, so only the newest answer is used. It replaces the `shownJob` check in the callbacks.
+  - U3: sidebar entries use `py-1`, which makes them 24 px tall.
+
+### Oath (author witness: the builder)
+
+1. **Architecture:** The data flow is unchanged from round 1. `packView` filters files with a stat that tolerates a missing file, strips frontmatter with the widened regex, and escapes file names in the trials and research wrappers. On the client, the view effect numbers each `api.view` call (`request`) and ignores any answer that isn't the newest. A rejection now sets only `error`. The template shows the error line whenever `error` is set, and shows tabs whenever `tabs` is non-null, so on a failed refresh both show (Q15).
+2. **Why this approach:** For escaping, I used markdown-it's own `escapeHtml`, already loaded, rather than a hand-written escape. For the stat, `throwIfNoEntry: false` is a one-argument change, where switching to `withFileTypes` would have meant reworking the listing. I chose a request counter over an effect-cleanup flag because it also covers the job switch, so the `shownJob` test in the callbacks went away. For Q14, a `data-fold` check on the html string beats a new server field, since the client already depends on that attribute (the contract #414 will write down).
+3. **Assumptions:** (a) Files named in the html are only the `trial-\d+` and `research/*.md` names. Tab labels and sidebar titles are Svelte text, which Svelte escapes. If a future tab type puts a file name into the html, it must escape it too. (b) Q14's check relies on `data-fold` appearing only on fold elements. That holds because markdown-it runs with `html: false`, so pack text can't add the attribute; escaped text renders as `data-fold` without a preceding `<details` tag, and the substring check would still match. So a pack whose prose literally contains the text `data-fold` would show the buttons on a tab with nothing to fold. That's harmless: the buttons would simply do nothing.
+4. **Races & failure:** A file deleted between `readdirSync` and `statSync` is now skipped. If it's deleted between `statSync` and `read`, `read`'s `existsSync` makes it empty, so it gets no tab. A failed refresh keeps the view (Q15). Out-of-order answers are ignored (A3). No stored data changes.
+5. **Proof:** `pnpm --dir factory/dashboard test`: 20 pass, 0 fail. `pnpm --dir factory/dashboard check`: 0 errors, 0 warnings. WebKit against a throwaway root (`/tmp/pv401`, port 4399, #258, since removed): Context tab Expand-all buttons `0`, Build `1` (Q14). Sidebar entry heights `[24]` (U3). With `/view` stubbed to 500 and `events.md` touched: `Couldn't load the pack: boom` shows, all 8 tabs stay, Build stays active. With the stub removed and the file touched again, the error is gone and Build is still active (Q15).
+6. **Blast radius:** Only `factory/dashboard`. `stripFront` is used only in `packView`, both for the content check and for rendering. `frontmatter()` (state files) is untouched.
+7. **Not tested:** There are no automated client tests, so A3's ordering was not exercised. Out-of-order answers are hard to force by hand. I didn't recheck the first-load error state (no view yet) in the browser this round. Its branch is the same `{#if error}` line with no tabs under it.
+
+### Gate
+
+The app gate in `.claude/factory/config.md` (Tauri build, cargo test, clippy, `pnpm check`, unit, extension and UI tests) was **skipped by the user's decision Q1**: this job touches only `factory/dashboard`. The gate run was:
+
+- `pnpm --dir factory/dashboard test`: **pass**, under 1 s (deadline 5 min)
+- `pnpm --dir factory/dashboard check`: **pass**, 2 s (deadline 5 min)
+
+Tests: 17 before, 20 after (20 pass, 0 fail).
+
+<details><summary>pnpm --dir factory/dashboard test (last lines)</summary>
+
+```
+✔ packView: sidebar lists ## only; # heading and preamble shown unfolded (16.805167ms)
+✔ packView: Trials and Research sidebar nest each file's ## headings (19.229292ms)
+✔ packView: trials fold, ordered numerically, highest open (20.3995ms)
+✔ packView: rounds fold with the latest open, verify.md's unheaded round 1 stays sections (14.467791ms)
+✔ packView: ### items fold, open only under ## Open in Questions (22.31925ms)
+✔ packView: answered-by chip from the Answer: paragraph (21.730666ms)
+✔ packView: chips outside code only, raw HTML escaped, frontmatter hidden (5.805333ms)
+✔ packView: Timeline carries the parsed events (4.876375ms)
+✔ packView: an empty frontmatter block gives no tab (5.010625ms)
+✔ packView: research file names are escaped (5.39425ms)
+✔ packView: a dangling symlink is skipped (4.917333ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 273.560708
+```
+
+</details>
+
+<details><summary>pnpm --dir factory/dashboard check (last lines)</summary>
+
+```
+$ svelte-check --tsconfig ./tsconfig.json
+1796286510131 START "/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.factory-401-dashboard-pack-view-tabs/factory/dashboard"
+1796286510134 COMPLETED 654 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
