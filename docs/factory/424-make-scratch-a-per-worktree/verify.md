@@ -41,9 +41,9 @@ Mutations (each restored; tree clean afterwards): `STATE` back to `.scratch/fact
 | AC33 | `--self-test` "AC33" (2) | no-clobber guard off: "AC33 both state.md files as they were" red | pass |
 | AC34 | `--self-test` "AC34" (3) | health check off: 2 red; lock off: 3 red | pass |
 | AC35 | `--self-test` "AC35" (2); `--self-test` leaves main untouched | main `status --short` and `.scratch/factory/` unchanged | pass |
-| AC36 | `events.md` has the `user:` approval of `migration.md` (21:55); the PR line, merge line, second `user:` line and the apply line come later | checked after merge and apply | waiting |
-| AC37 | `GET /api/jobs` against the dry run's job list, `.scratch/factory/` gone, leftovers named | checked after `apply.sh --apply`; the dry run lists 22 moves, 0 left | waiting |
-| AC38 | `factory/state/424/state.md` says `stage: done` | checked after apply and the foreman's write | waiting |
+| AC36 | `events.md` has the `user:` approval of `migration.md` (21:55); the PR line, merge line, second `user:` line and the apply line come later | checked after merge and apply (status, 2026-12-03): all five lines present in order; the merge line's time is corrected by a later line | pass |
+| AC37 | `GET /api/jobs` against the dry run's job list, `.scratch/factory/` gone, leftovers named | checked after `apply.sh --apply` (status, 2026-12-03): `.scratch/factory/` is gone, `factory/state/` holds the job folders, `/api/jobs` lists them; apply reported 0 left | pass |
+| AC38 | `factory/state/424/state.md` says `stage: done` | checked after apply and the foreman's write (status, 2026-12-03): says `stage: done` | pass |
 | AC39 | `worktree-setup.node-test.mjs` AC39 | cmake guard back to "file missing": red | pass |
 | AC40 | `precedents.md` Archive line counts from `docs/factory/*/trial-*.md`; `grep -c scratch` is 0 | read and grep | pass |
 | AC41 | `--self-test` "AC41" (3) | lock-handling mutation: red | pass |

@@ -1,7 +1,7 @@
 ---
 name: factory
 description: Software factory. Takes a feature request or issue through spec (interviewing the user), enrich-spec, build, /trial review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
-argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status"
+argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status [<id>]"
 ---
 
 # Factory
@@ -18,10 +18,21 @@ Read first, every time: [format.md](format.md) (job files, which the dashboard r
 | `/factory <id>` | Continue the job: read its handoff when one exists (*Handoff*), then ask its open questions, resume a stalled stage, or retry a `rounds-exhausted` job with the user's notes. |
 | `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
 | `/factory status` | One line per job from `factory/state/*/state.md` in the main checkout: id, title, stage, waiting, risk, round. |
+| `/factory status <id>` | Reconcile the job's files with what is true now (*Status of one job*), then show its line and what changed. |
 
 Flags: `--model <stage>=<model>` (repeatable) beats the router.
 
 Free text in the chat that answers a job's open questions counts as answers: you don't need a command.
+
+### Status of one job
+
+Read the job's `state.md`, pack and handoff. Then reconcile, so the files say what is true now:
+
+1. **`verify.md` rows marked `waiting`:** when the event a row waits for has happened (the merge, `apply.sh`, the `done` write), run that row's check now and set it to `pass` or `fail`, with how you checked it. A row whose event has not happened stays `waiting`. Recount `state.md` `verify`.
+2. **`state.md` against the world:** compare `stage`, `waiting`, `pr` and `worktree` with the PR (`gh pr view`), the worktree (`wt list`) and `events.md`. Correct a field that is only a record, such as `verify`. A field that would move the job forward, such as `stage`, stays as it is: report the mismatch and the command that resumes the job (`/factory <id>`).
+3. **Record:** append one `events.md` line naming each change (`foreman: status: AC37 waiting to pass`). Commit and push the pack: on the job branch while the job is active, or straight to `main` once the job is `done` or `abandoned`, because the pack is already on `main` then.
+
+Done when: every `waiting` row whose event has happened holds `pass` or `fail`, and the job's line and a list of the changes (or "no changes") are shown.
 
 ## Every step
 

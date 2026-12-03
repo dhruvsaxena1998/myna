@@ -36,3 +36,4 @@
 2026-12-03 22:23 foreman: apply.sh --apply ran: 15 moved to factory/state/, 89 deleted, 0 left; dashboard restarted, /api/jobs lists 258, 401-405, 422, 424 (421 abandoned, hidden by design)
 2026-12-03 22:23 foreman: stage done
 2026-12-03 22:23 foreman: correction: the merge line's time is wrong; #426 merged at 22:17
+2026-12-03 23:18 foreman: status: AC36, AC37, AC38 waiting to pass; verify 40/43 to 43/43
