@@ -14,3 +14,4 @@
 2026-12-03 18:47 foreman: build round 1 started
 2026-12-03 18:46 builder: tests red (8 failing)
 2026-12-03 18:46 builder: tests green
+2026-12-03 18:48 builder: gate pass (unit tests; app checks skipped, no app code)
