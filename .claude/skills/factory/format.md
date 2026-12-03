@@ -11,6 +11,7 @@ A job's id is its issue's id: the GitHub issue number (`142`), or for the scratc
 | Branch and worktree | `factory/<id>-<slug>` |
 | Pack (committed) | `docs/factory/<id>-<slug>/` |
 | Runtime state (local) | `.scratch/factory/<id>/state.md` |
+| Handoff (local) | `.scratch/factory/<id>/handoff.md` |
 
 ## Pack: `docs/factory/<id>-<slug>/`
 
@@ -80,6 +81,18 @@ reviews:                # prosecutor: off | running | pass | fail
 stage_since: 2026-12-02T10:40:00
 heartbeat: 2026-12-02T10:51:12   # updated on every write; stalled after 30 min without one
 ```
+
+## Handoff: `.scratch/factory/<id>/handoff.md`
+
+Local and gitignored, never committed. Written by the foreman at every boundary of an active job (a `stage` change, or a stop on a `waiting` value), replacing the whole file; deleted when the job is `done` or `abandoned`. It holds only what the pack, `state.md` and the issue don't. Plain markdown, no frontmatter, these three sections in this order, a section with nothing to say holding the single word `None.`:
+
+```markdown
+## Decisions made in chat
+## Preferences
+## Work half done
+```
+
+Rules for writing and reading it: [SKILL.md](SKILL.md#handoff), *Handoff*.
 
 ## `main` health: `.scratch/factory/main.md`
 

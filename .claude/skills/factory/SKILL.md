@@ -15,7 +15,7 @@ Read first, every time: [format.md](format.md) (job files, which the dashboard r
 | Command | Does |
 |---|---|
 | `/factory <request or issue>` | Start a job. Free text creates the issue first (tracker *Create*). |
-| `/factory <id>` | Continue the job: ask its open questions, resume a stalled stage, or retry a `rounds-exhausted` job with the user's notes. |
+| `/factory <id>` | Continue the job: read its handoff when one exists (*Handoff*), then ask its open questions, resume a stalled stage, or retry a `rounds-exhausted` job with the user's notes. |
 | `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
 | `/factory status` | One line per job from `.scratch/factory/*/state.md`: id, title, stage, waiting, risk, round. |
 
@@ -52,6 +52,23 @@ A receipt is at most these five lines, in this order.
 
 After an agent returns, decide what to do from its receipt alone. Open a file it names only when `needs` is not `none`, to show the user the question, split proposal or permission request. Steps that build something from the pack, such as step 6's PR body from `verify.md` and `build.md`, still read the pack's files.
 
+## Handoff
+
+`.scratch/factory/<id>/handoff.md` keeps what lives only in this chat, so a session whose context shrank (auto-compact, `/clear`) or a new session can carry on the job.
+
+- **When:** at every boundary of a job whose stage is not `done` or `abandoned`. A boundary is a change of `state.md` `stage`, or a stop on a `waiting` value. Write it after the step's usual `state.md` update, `events.md` line and pack commit and push, and before you start the next stage or stop. Replace the whole file each time.
+- **What:** only what the pack, `state.md` and the issue don't already hold. Three sections, in this order, each `None.` when empty (format in [format.md](format.md#handoff-scratchfactoryidhandoffmd)):
+  - `## Decisions made in chat`: what the user decided in this session that no pack file records yet.
+  - `## Preferences`: how the user wants this job run or reported.
+  - `## Work half done`: anything started and not finished, with enough to finish or undo it (a subagent still running, prototype code not yet deleted, child issues partly created).
+
+  A refresh drops whatever a pack file has recorded since the last one.
+- **Nothing waits on it:** writing it sets no `waiting` value. Carry on with the next stage as usual. Never restart a session, start another `claude` process, or open a terminal or pane for it: auto-compact is the only thing that shrinks the context.
+- **Local only:** it lives under `.scratch/`, which is gitignored, and is never committed. Never copy the file, or text from it, into the pack, a commit message, a PR body or an issue.
+- **Delete it** in the step that sets `stage: done` or `stage: abandoned`. Until then it is only replaced.
+- **Read it:** `/factory <id>` and `/factory approve <id>` read the job's handoff, with `state.md` and the pack, before anything else they do for the job, and treat it as the record of what the user said in chat about the job. With no handoff, continue from the pack and `state.md` alone.
+- **After a compaction or `/clear`:** a `SessionStart` hook (`.claude/hooks/factory-resume.sh`) lists the active jobs, starting with the line `Factory jobs in progress. …`, each with the paths of its `state.md`, pack and handoff. If this session is the foreman of a listed job, read that job's `state.md`, pack and handoff before your next action on it. After `/clear` the session is no job's foreman until the user types `/factory <id>`.
+
 ## 1. Intake
 
 1. Resolve the issue (tracker *Read* or *Create*). The job id is the issue id. If it's `wontfix`, stop and say so.
@@ -81,7 +98,7 @@ Done when: the interview is over, `spec.md` and `context.md` exist, and every op
 Start `factory-enrich` with the worktree path and pack path, never this conversation. It fixes what it can, writes the questions only the user can answer (a split proposal among them) under `## Open` in `questions.md` itself, and returns `pass` or `fail`.
 
 - When its receipt has `needs: user decision (…)`, read the named questions and ask them in chat. Once answered, run enrich again.
-- When the user approves a `Split into: …?` question, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, and start nothing yourself: each child is its own `/factory`.
+- When the user approves a `Split into: …?` question, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, delete its handoff (*Handoff*), and start nothing yourself: each child is its own `/factory`.
 - After `max_rounds` failed cycles, set `waiting: questions` and tell the user what's left.
 
 On `pass`: tracker *Spec passed*. Start `factory-router` again with `config.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If `spec.md` expects high risk and there's no `--yolo`, set `waiting: high-risk-start` and ask the user to confirm before building.
@@ -130,7 +147,7 @@ On `approve`, or straight from step 6 for an auto-merge tier:
 2. `gh pr merge <pr> --squash --delete-branch`. Check it merged with `gh pr view <pr> --json state`.
 3. **Check `main`:** jobs merged one after another can break `main` together even when each passed alone. In the job's worktree (its build cache is warm): `git fetch origin && git checkout --detach origin/main`, then run the gate. If it fails, create a `needs-triage` issue (tracker *Create*) naming this PR and the PRs merged since this branch was cut, with the failing output, and write `.scratch/factory/main.md` with `broken: true`, the issue link and the time. If it passes and `main.md` says broken, set `broken: false`.
 4. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
-5. `state.md` stage `done`, `waiting: null`. Tracker *Close* for the scratch tracker.
+5. `state.md` stage `done`, `waiting: null`, and delete the handoff (*Handoff*). Tracker *Close* for the scratch tracker.
 6. **Suggest the next job:** end your report with `/factory <next>`, where `<next>` is the lowest-numbered open issue in this job's milestone (tracker *Backlog*) labelled `ready-for-agent`, not `in-factory`, not the milestone's parent issue (its spec or map), and with every issue under its *Blocked by* closed. Name its title beside it. If the milestone has none, say so and suggest the oldest such issue from the whole backlog, or nothing if there is none.
 
 Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, and the next job is suggested.
@@ -141,4 +158,4 @@ A job whose output is data, docs or issues (for example, a migration) still runs
 
 ## Abandoning
 
-When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.
+When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, delete the handoff (*Handoff*), `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.
