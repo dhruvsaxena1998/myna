@@ -1,27 +1,5 @@
 ## Open
 
-### Q15: Which text gets the pass, fail, guilty, acquitted and waiting chips?
-
-AC50 turns those whole words into coloured chips in every table cell and every `###` and `####` heading, on every tab, as the prototype did. The prototype never rendered a new-format spec. AC63 puts every acceptance criterion in a table cell, so a criterion such as "the three commands pass" or "a `waiting` row until apply has run" would get a green or amber chip in the middle of its sentence, on the Spec tab of every new job. A question title or a context table that uses one of the words gets the same.
-
-- (a) Chips only on the Evidence and Trials tabs (result cells, charge and ruling headings). Spec, Questions, Build, Context and every other tab show the words as plain text. The approved Trials and Evidence looks are unchanged.
-- (b) Chips on every tab, but only in a table cell or heading that starts or ends with the word (`pass`, `pass (after apply)`, `C20: guilty`), never in the middle of a sentence.
-- (c) As AC50 says now: every table cell and `###`/`####` heading on every tab.
-
-Recommendation: (a). It is one rule a test can pin, and the words are results only in those two files.
-
-### Q16: Split into: the dashboard on today's packs, then the pack format written and read?
-
-Q1 chose one job so that the writer and the reader of each new field land together. The spec that came out has 78 criteria, about twice the largest job so far (#405, 41), in three areas: the list, the sheet with its renderer, and the pack format with its eight writer files. One builder, one trial (about 45 tests to bite-check, about 30 screens in dark and light) and one PR carry all of it, and at low tier that PR merges itself. The criteria do fall into two groups in which every new field still has its writer and its reader in the same job:
-
-- **Child A, "Dashboard: job list and a reading-first job sheet, on today's packs"** (closes #389, #391, #414): AC1 to AC28, AC32 to AC37, AC41 to AC43, AC45 to AC51, AC54, AC55, AC58 to AC61; the old-pack half of AC29, AC30, AC31, AC38, AC39 and AC40; from AC72, the new fold rule and the *Columns* wording. This is the approved prototype exactly, checked against `exhibits/`. It reads no field that does not exist today.
-- **Child B, "Pack format: answer-first files, written and read"** (closes #408; blocked by A): AC44, AC52, AC53, AC56, AC57, AC62 to AC71, AC73 to AC78; the new-field half of AC29, AC30, AC31, AC38, AC39 and AC40; from AC72, the add-only sentence. `format.md`, the writers and the dashboard's read of every new field, with the fixture pack, in one PR, so no name can drift between two changes.
-
-- (a) Split as above. B waits for A and adds its reads to A's renderer module.
-- (b) Keep one job, as Q1 decided. The spec is buildable as written; expect a long trial and a real chance of a second or third build round.
-
-Recommendation: (a). It keeps Q1's reason (each field's writer and reader in one change) and gives two PRs a reviewer can read, the first of them checkable against the screenshots alone.
-
 ## Answered
 
 ### Q1: One job or two?
@@ -145,3 +123,29 @@ Answer: (1) `factory-spec.md` and `factory-enrich.md` each hold a literal event 
 ### Q21: Wording and check fixes
 
 Answer: (1) AC55 was tagged `[test]`, but a test that diffs against `main` passes trivially once merged; it is `[reading]` with the `git diff` command named. (2) AC58 asked that no Overview value hold a raw `<script`, which a plain-text value shown as text rightly does; the contract now marks each field HTML or text, the test covers the HTML fields, and `{@html}` is used only on those. (3) AC31 (b) applies only when the last table has a non-pass row; otherwise an all-pass old pack showed an empty line instead of `Every criterion proved`. (4) A remembered fold, density or width that is missing, unreadable or unknown counts as none (the prototype's `JSON.parse` of a bad value would stop the page). (5) AC18: 520px wins in a window narrower than 568px, as the prototype's CSS does. (6) AC43: the tier chip is lower case (the screenshot shows `low tier` and `Low tier` side by side), and the full record's first sections are the ones whose heading contains `verdict` (`## 7. Verdict` in old packs). (7) AC7 places the bell; AC16 is checked with `/api/start` stubbed; AC20's PR link needs an `http(s)` URL like the issue link; AC57 treats a `tier` outside the three words as absent. (8) The "pending Q<n>" sentence in the spec and "Q12 to Q14 are open" in `context.md` were stale. (enrich)
+
+### Q15: Which text gets the pass, fail, guilty, acquitted and waiting chips?
+
+AC50 turns those whole words into coloured chips in every table cell and every `###` and `####` heading, on every tab, as the prototype did. The prototype never rendered a new-format spec. AC63 puts every acceptance criterion in a table cell, so a criterion such as "the three commands pass" or "a `waiting` row until apply has run" would get a green or amber chip in the middle of its sentence, on the Spec tab of every new job. A question title or a context table that uses one of the words gets the same.
+
+- (a) Chips only on the Evidence and Trials tabs (result cells, charge and ruling headings). Spec, Questions, Build, Context and every other tab show the words as plain text. The approved Trials and Evidence looks are unchanged.
+- (b) Chips on every tab, but only in a table cell or heading that starts or ends with the word (`pass`, `pass (after apply)`, `C20: guilty`), never in the middle of a sentence.
+- (c) As AC50 says now: every table cell and `###`/`####` heading on every tab.
+
+Recommendation: (a). It is one rule a test can pin, and the words are results only in those two files.
+
+Answer: (a). Chips only on the Evidence and Trials tabs: result cells, charge and ruling headings. Every other tab shows the words as plain text. (user)
+
+### Q16: Split into: the dashboard on today's packs, then the pack format written and read?
+
+Q1 chose one job so that the writer and the reader of each new field land together. The spec that came out has 78 criteria, about twice the largest job so far (#405, 41), in three areas: the list, the sheet with its renderer, and the pack format with its eight writer files. One builder, one trial (about 45 tests to bite-check, about 30 screens in dark and light) and one PR carry all of it, and at low tier that PR merges itself. The criteria do fall into two groups in which every new field still has its writer and its reader in the same job:
+
+- **Child A, "Dashboard: job list and a reading-first job sheet, on today's packs"** (closes #389, #391, #414): AC1 to AC28, AC32 to AC37, AC41 to AC43, AC45 to AC51, AC54, AC55, AC58 to AC61; the old-pack half of AC29, AC30, AC31, AC38, AC39 and AC40; from AC72, the new fold rule and the *Columns* wording. This is the approved prototype exactly, checked against `exhibits/`. It reads no field that does not exist today.
+- **Child B, "Pack format: answer-first files, written and read"** (closes #408; blocked by A): AC44, AC52, AC53, AC56, AC57, AC62 to AC71, AC73 to AC78; the new-field half of AC29, AC30, AC31, AC38, AC39 and AC40; from AC72, the add-only sentence. `format.md`, the writers and the dashboard's read of every new field, with the fixture pack, in one PR, so no name can drift between two changes.
+
+- (a) Split as above. B waits for A and adds its reads to A's renderer module.
+- (b) Keep one job, as Q1 decided. The spec is buildable as written; expect a long trial and a real chance of a second or third build round.
+
+Recommendation: (a). It keeps Q1's reason (each field's writer and reader in one change) and gives two PRs a reviewer can read, the first of them checkable against the screenshots alone.
+
+Answer: (a), split. Child A (the dashboard on today's packs) first; child B (the pack format, written and read) after A merges. This job stops here; each child is its own /factory job and starts from this pack's spec. (user)
