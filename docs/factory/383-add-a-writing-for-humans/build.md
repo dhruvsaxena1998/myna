@@ -20,7 +20,7 @@
 
 1. **Architecture:** This job changes only markdown that agents read. Before this job, no file gave a style rule for text that a person reads. After this job, an agent gets to `writing-for-humans/SKILL.md` through one of six pointers. These are the `AGENTS.md` map, which is loaded on every turn, `pr` *Sections*, `release` step 5, `trackers/github.md`, `format.md` *Pack* and `domain-modeling`. That skill sends the agent to `unslop.md`, which holds the rules. `writing-for-agents` points straight at `unslop.md`. No state is stored.
 2. **Why this approach:** The spec and Q1 to Q10 fix the places for the pointers. I wrote each pointer as one line that links to the skill. I did not copy rule text, because `unslop.md` must stay the single source (AC6). In the vendored `SOURCE.md` files, I quoted each added line in a double-backtick span. A single-backtick span breaks on the backticks inside the quoted line.
-3. **Assumptions:** (a) Claude Code loads only `SKILL.md` as a skill. If it also reads `unslop.md` as a skill, a second skill named `unslop` with `disable-model-invocation: true` shows up and does nothing. (b) No script reads `Merge Danger`, `Blast Radius` or `**Short name:**`. I checked this with `grep -rn` over the repo before the change, and the only hits were in the two skill files. If a script reads these strings, it no longer matches them.
+3. **Assumptions:** (a) Claude Code loads only `SKILL.md` as a skill. If it also reads `unslop.md` as a skill, a second skill named `unslop` with `disable-model-invocation: true` shows up and does nothing. (b) No script reads `Merge Danger`, `Blast Radius` or `**Short name:**`. I checked this with `git grep` on `main`, outside the factory packs. The only hits are in `pr/SKILL.md` and `release/SKILL.md`. If a script reads these strings, it no longer matches them.
 4. **Races & failure:** None. No code runs, and no data is written. An older Myna build is not affected, because the change is outside the app.
 5. **Proof:** The AC checks are in `.scratch/ac-check.sh`. This is a tmp file, so its output is below. Before the change, 18 of 19 checks failed. AC6 passed already, because the rule text was in no file. After the change, all 19 pass. The script runs `diff` of `unslop.md` against a new upstream fetch at the pinned sha, `diff` of the `## License` text against upstream `pstack/LICENSE`, the `grep` of AC6, the dash check of AC19, the `git diff main...HEAD` checks of AC7, AC9, AC11, AC12, AC13 and AC15, and the file list of AC17. For AC16, it resolves each added markdown link against the folder of its file. I also read each added line against `unslop.md`.
 6. **Blast radius:** Every agent turn loads `AGENTS.md`, so the two new lines cost context on each turn. The `pr` skill now makes PR bodies with `## Merge danger` and `**Blast radius:**`. The next release uses the new bullet format. Earlier tags and PR bodies do not change.
@@ -37,7 +37,26 @@ Checks: 1 of 19 passed before, 19 of 19 passed after.
 <details><summary>AC checks (last lines)</summary>
 
 ```
-AC_OUTPUT
+pass AC1
+pass AC2
+pass AC3
+pass AC4
+pass AC5
+pass AC6
+pass AC7
+pass AC8
+pass AC9
+pass AC10
+pass AC11
+pass AC12
+pass AC13
+pass AC14
+pass AC15
+pass AC16
+pass AC17
+pass AC18
+pass AC19
+failing: 0
 ```
 
 </details>
