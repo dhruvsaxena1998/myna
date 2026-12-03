@@ -12,3 +12,6 @@
 2026-12-03 21:28 builder: tests green (58)
 2026-12-03 21:35 builder: gate pass (dashboard test, check, build; app checks skipped per Q1), tests 43 -> 58
 2026-12-03 21:36 foreman: review round 1 started
+2026-12-03 21:36 trial: tier low (dashboard only); panel architecture, security, evidence, ui, ux
+2026-12-03 21:38 trial: testimony in; 13 leads
+2026-12-03 21:45 trial: verify 50/57 proved, 7 partial (C1-C7); 45 exhibits
