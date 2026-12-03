@@ -6,3 +6,5 @@
 2026-12-03 21:14 foreman: enrich started (fable)
 2026-12-03 21:19 enrich: pass
 2026-12-03 21:19 foreman: enrich passed (57 criteria, tier low)
+2026-12-03 21:19 router: builder opus, prosecutor sonnet, judge opus
+2026-12-03 21:19 foreman: build round 1 started (opus)
