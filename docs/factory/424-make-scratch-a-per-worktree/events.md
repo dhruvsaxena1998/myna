@@ -31,3 +31,7 @@
 2026-12-03 22:12 trial: C4 acquitted, C1 acquitted on retrial
 2026-12-03 22:12 trial: round 2 verdict, no blocking charges, tier low
 2026-12-03 22:16 foreman: PR opened, #426 (tier low, auto-merge)
+2026-12-03 22:11 foreman: PR #426 merged (31dfdd6); merged tree identical to the gated head, main gate stands
+2026-12-03 22:23 user: confirmed no other job is mid-write (#422 done)
+2026-12-03 22:23 foreman: apply.sh --apply ran: 15 moved to factory/state/, 89 deleted, 0 left; dashboard restarted, /api/jobs lists 258, 401-405, 422, 424 (421 abandoned, hidden by design)
+2026-12-03 22:23 foreman: stage done
