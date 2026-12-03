@@ -8,3 +8,6 @@
 2026-12-03 19:06 enrich: pass
 2026-12-03 19:09 router: builder opus, prosecutor sonnet, judge opus
 2026-12-03 19:06 foreman: enrich passed, stage build, round 1
+2026-12-03 19:07 builder: round 1, tests red (21 failing)
+2026-12-03 19:07 builder: tests green (23 AC checks)
+2026-12-03 19:07 builder: gate skipped: no code changed
