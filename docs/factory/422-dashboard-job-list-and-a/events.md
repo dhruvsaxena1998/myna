@@ -1,3 +1,4 @@
 2026-12-03 21:04 foreman: intake; job started from #422 (split from #421)
 2026-12-03 21:04 router: spec fable, enrich fable, research sonnet
 2026-12-03 21:05 foreman: interview carried over from #421 (Q1, Q2 recorded)
+2026-12-03 21:08 spec: pack written (57 criteria)
