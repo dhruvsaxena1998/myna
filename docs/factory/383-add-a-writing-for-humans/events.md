@@ -6,3 +6,5 @@
 2026-12-03 22:33 enrich: fail (1 question)
 2026-12-03 22:33 user: Q5 answered (pr template to sentence case)
 2026-12-03 22:34 enrich: pass
+2026-12-03 22:34 router: builder opus, prosecutor sonnet, judge opus
+2026-12-03 22:35 foreman: stage build, round 1
