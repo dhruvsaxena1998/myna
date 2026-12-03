@@ -137,3 +137,75 @@ $ svelte-check --tsconfig ./tsconfig.json
 ```
 
 </details>
+
+## Round 3
+
+Fixes trial 2's blocking charge X3 the way A5 suggests. Also fixes the non-blocking U5 and X4.
+
+### What changed
+
+- `factory/dashboard/server.mjs`: each markdown tab now carries `foldable`, which is true when `packView` emitted at least one `<details>`. markdown-it runs with `html: false` and escapes every `<` from pack text, so only `packView` can write a raw `<details `.
+- `factory/dashboard/server.test.mjs`: new test "foldable flag per tab". A tab with no folds whose prose and inline code mention `data-fold` gives `false`, as does Spec. Build and Trials give `true`.
+- `factory/dashboard/src/lib/api.ts`: adds `foldable?: boolean` to `PackTab`.
+- `factory/dashboard/src/lib/JobSheet.svelte`:
+  - X3: Expand all / Collapse all now depend on `t.foldable`.
+  - U5: the error line is always rendered as `role="status" aria-live="polite"`, so a screen reader announces it when it appears.
+  - X4: a failed refresh reads "Couldn't refresh the pack (…). Showing the last copy; it retries on the next file change." The first-load error keeps "Couldn't load the pack: …".
+
+### Oath (author witness: the builder)
+
+1. **Architecture:** Only `packView` decides which parts fold, and now it also reports `foldable` per tab. The client reads the field and no longer parses the html. The error line is a persistent live region whose text depends on whether a view is already shown (`tabs` non-null).
+2. **Why this approach:** A server field, as the judge ruled (A5), makes Q14 testable in `server.test.mjs` and removes the second copy of fold knowledge from the client. I considered counting folds inside `renderFile`, but that would have threaded a counter through the trials and research wrappers. `html.includes("<details ")` on the server's own output is correct by construction (see 3), and it's one line.
+3. **Assumptions:** markdown-it stays `html: false` (AC20 requires it). If someone turned raw HTML on, pack text could inject `<details ` and the flag would be wrong. AC20's test (`<script>`/`<img>` escaped) would fail first. A live region inserted together with its text isn't reliably announced, so the `<p>` is always rendered and only its text changes.
+4. **Races & failure:** No change since round 2. The request counter still drops stale answers. A failed refresh keeps the view and shows the new wording until a good refresh clears it.
+5. **Proof:**
+   - `pnpm --dir factory/dashboard test`: 21 pass, 0 fail.
+   - `pnpm --dir factory/dashboard check`: 0 errors, 0 warnings.
+   - WebKit against a throwaway root (`/tmp/pv401`, port 4399, #258 plus an `x3.md` that mentions `data-fold` in prose and code, since removed): Expand-all buttons x3 `0`, Context `0`, Build `1`. The status line is empty before; with `/view` stubbed to 500 and `events.md` touched it reads "Couldn't refresh the pack (boom). Showing the last copy; it retries on the next file change." and all 9 tabs stay. After a good refresh it is empty again.
+6. **Blast radius:** Only `factory/dashboard`. The new field is additive; Timeline and Exhibits tabs don't have it, and they render no buttons.
+7. **Not tested:** I did not test with a real screen reader. The live region was checked only as markup (`role="status"`, `aria-live="polite"`) in WebKit. The first-load error wording was not seen in the browser this round; its branch is the ternary's `tabs`-null arm.
+
+### Gate
+
+The app gate in `.claude/factory/config.md` (Tauri build, cargo test, clippy, `pnpm check`, unit, extension and UI tests) was **skipped by the user's decision Q1**: this job touches only `factory/dashboard`. The gate run was:
+
+- `pnpm --dir factory/dashboard test`: **pass**, under 1 s (deadline 5 min)
+- `pnpm --dir factory/dashboard check`: **pass**, 2 s (deadline 5 min)
+
+Tests: 20 before, 21 after (21 pass, 0 fail).
+
+<details><summary>pnpm --dir factory/dashboard test (last lines)</summary>
+
+```
+✔ packView: Trials and Research sidebar nest each file's ## headings (23.863917ms)
+✔ packView: trials fold, ordered numerically, highest open (35.322917ms)
+✔ packView: rounds fold with the latest open, verify.md's unheaded round 1 stays sections (14.829833ms)
+✔ packView: ### items fold, open only under ## Open in Questions (19.711083ms)
+✔ packView: answered-by chip from the Answer: paragraph (18.761584ms)
+✔ packView: chips outside code only, raw HTML escaped, frontmatter hidden (5.045709ms)
+✔ packView: Timeline carries the parsed events (4.899542ms)
+✔ packView: an empty frontmatter block gives no tab (6.153625ms)
+✔ packView: research file names are escaped (6.479834ms)
+✔ packView: a dangling symlink is skipped (4.404ms)
+✔ packView: foldable flag per tab (3.799583ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 298.131917
+```
+
+</details>
+
+<details><summary>pnpm --dir factory/dashboard check (last lines)</summary>
+
+```
+$ svelte-check --tsconfig ./tsconfig.json
+1796286868380 START "/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.factory-401-dashboard-pack-view-tabs/factory/dashboard"
+1796286868382 COMPLETED 654 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>

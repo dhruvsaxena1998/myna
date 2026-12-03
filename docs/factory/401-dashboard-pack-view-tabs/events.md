@@ -35,3 +35,7 @@
 2026-12-03 14:02 trial: rebuttals in (all 4 conceded), judge started
 2026-12-03 14:03 trial: X3 guilty (correctness, blocks); V1 S1 closed; round 2 verdict: 1 blocking
 2026-12-03 14:03 foreman: build round 3 started
+2026-12-03 15:40 builder: build round 3 started (trial 2: X3; U5, X4)
+2026-12-03 15:41 builder: tests red (1 failing)
+2026-12-03 15:42 builder: tests green (21 passing)
+2026-12-03 15:48 builder: gate pass (dashboard test 21/21, check 0 errors; app gate skipped per Q1)
