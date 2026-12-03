@@ -1,16 +1,7 @@
 ## Open
 
-### Q7: Builder status when a charge's fix would change the spec
-`factory-builder.md` tells the builder to stop and say so when fixing a charge would change the spec. Under receipts that is `needs: user decision (build.md Round <n>)`, but which `status`: `blocked` (it can't go on without the user, like a refused permission) or `fail`?
-
-Recommendation: `blocked`, so `fail` keeps meaning "the gate didn't pass".
-
-### Q8: Update format.md's questions.md writer
-`format.md` lists `questions.md` as written by the foreman only. With enrich writing its own questions (Q3), should this job also change that row to "foreman, factory-spec, factory-enrich", or leave `format.md` to #408?
-
-Recommendation: change the one row here, so the contract stays true now.
-
 ## Answered
+
 
 ### Q1: Which agents return receipts
 The issue names router, spec, enrich and builder. Does the research subagent's brief (step 2) also ask for a receipt? Trial prosecutors and the judge stay with #409.
@@ -41,3 +32,13 @@ Each agent definition ends with a short *Return* section that points to it and n
 
 ### Q6: Reading pack files for the foreman's own work
 Answer: The rule covers deciding what to do after an agent returns: act on the receipt, open its file only when `needs` is not none. Steps that build something from the pack (step 6's PR body reading `verify.md` and `build.md`) still read the files. (user)
+
+### Q7: Builder status when a charge's fix would change the spec
+`factory-builder.md` tells the builder to stop and say so when fixing a charge would change the spec. Under receipts that is `needs: user decision (build.md Round <n>)`, but which `status`: `blocked` (it can't go on without the user, like a refused permission) or `fail`?
+
+Answer: `blocked`, so `fail` keeps meaning "the gate didn't pass". (user)
+
+### Q8: Update format.md's questions.md writer
+`format.md` lists `questions.md` as written by the foreman only. With enrich writing its own questions (Q3), should this job also change that row to "foreman, factory-spec, factory-enrich", or leave `format.md` to #408?
+
+Answer: change the one row here, so the contract stays true now. (user)
