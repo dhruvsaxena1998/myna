@@ -81,3 +81,40 @@ No hardware or permission needed: none.
 - evidence: `stripFront` uses `/^---\n[\s\S]*?\n---(\n|$)/`, which needs a newline before the closing `---`, so `"---\n---\n"` isn't stripped and `has()` counts it as content. Fixture `blank.md` containing exactly `---\n---\n` produced a tab `blank` (curl `/api/jobs/900/view`: `... Timeline | alpha | blank | zeta | Exhibits (1)`; also seen in the browser). `---\n\n---\n` and `---\nx: 1\n---\n` work. AC3 says a frontmatter-only file gives no tab.
 - experiment: none (reproduced)
 - spec-change: no
+
+## Round 2
+
+Run in `myna.trial-401-pack-view` at f7a2742 (the job branch head). Dashboard on port 4399 from `/tmp/fx401` (server.mjs and rebuilt dist copied in), WebKit via Playwright (`/tmp/pw/r2.mjs`, `/tmp/pw/r2b.mjs`, throwaway). Port 4317 not touched. Round 2 added fixtures: an empty `---`/`---` file (`blank.md`), `research/<img src=x onerror=alert(1)>.md`, a dangling symlink `dangling.md`, and `x3.md` (prose and inline code mentioning `data-fold`).
+
+Done-checks: `pnpm --dir factory/dashboard test` 20/20 pass; `check` 654 files, 0 errors, 0 warnings. No mutation (bite) runs this round; round 1's bite table stands, and the three new tests were read, not mutated.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1 | tab labels `Spec\|Design\|Questions (2)\|Context\|Research\|Prototype\|Evidence\|Trials\|Build\|Timeline\|alpha\|x3\|zeta\|Exhibits (1)` | browser, fixture 900; order fixed | pass |
+| AC2 | `alpha`, `x3`, `zeta` after Timeline; #258 `migration` | browser | pass |
+| AC3 | no `blank` tab for `---\n---`; new test `an empty frontmatter block gives no tab` | browser + test (V1 fixed) | pass |
+| AC4 | #258 tabs: no gen/, apply.sh, tsv tabs | browser | pass |
+| AC5 | `Exhibits (1)` last, image present; `job-sheet-r2-exhibits-dark.png` | browser | pass |
+| AC6 | first tab `Spec` active on open | browser | pass |
+| AC7 | job 901: "Nothing in this pack yet", no tabs; `job-sheet-r2-empty-*` | browser | pass |
+| AC8 | loading line; first-load 500 shows the error alone (0 tabs, no loading line); live refresh failing keeps 14 tabs and active Build with one error line, cleared by the next good refresh; `job-sheet-r2-q15-*`, `-error-*`, `-loading-*` | browser with routed 500s | pass |
+| AC9 | Build nav click opened Round 1 fold and scrolled; Research nav `a-topic,Findings,b-topic,Summary,Sources`; Trials nav `trial-2,Verdict,trial-9,Verdict,trial-10,Verdict`; no sidebar on Timeline | browser | pass |
+| AC10 | unchanged code; tests pass | tests (20/20) | pass |
+| AC11 | Questions folds Q1, Q2 open; Q3, Q4 folded | browser | pass |
+| AC12 | Build: Round 10 open, others folded | browser | pass |
+| AC13 | trials numeric order, latest open | browser nav + tests | pass |
+| AC14 | Expand all opened every Build fold, Trials folds unchanged; Collapse all folded all Trials. Buttons shown only with folds: fixture Context, Spec, x3 (no folds): none; Build (4 folds): 1; #258 Context, Timeline, migration: none; #258 Spec, Questions, Evidence, Trials, Build: present. See X3 caveat in the trial evidence (buttons also render on a tab that only mentions `data-fold`) | browser | pass (X3 raised) |
+| AC15 | research nav lists each file and its `##` headings; empty file skipped | browser | pass |
+| AC16 | chips: test, reading, screenshot, after apply; code stays text | browser | pass |
+| AC17 | answered-by chips Q3 user, Q4 enrich | browser | pass |
+| AC18 | `Questions (2)` fixture, `Questions (0)` on #258 | browser | pass |
+| AC19 | Timeline newest first (10:05 then 10:00) | browser | pass |
+| AC20 | `<script>` in zeta shown as text; research file named `<img src=x onerror=alert(1)>` renders as an h2 text, 0 img elements, 0 dialogs (S1 fixed); trial file names are `trial-<digits>.md` only, so cannot carry HTML | browser, both themes | pass |
+| AC21 | appended a round and a section with the sheet open: new round appeared without reopening | browser | pass |
+| AC22 | tab Build kept, folds kept, new Round 11 open; emptying build.md moved the sheet to Spec. The script's own label check was off by one character (`Round 2 ` vs `Round 2 (`); fold states matched | browser | pass |
+| AC23 | 20 tests incl. the three added for V1, S1, A2; dangling symlink fixture gives no server error and no tab | tests + browser | pass |
+| AC24 | test 20/20, check 0 errors; build.md notes the app gate skipped (Q1) | ran both | pass |
+
+Also checked: A3 (a refresh answered 2.5 s late with stale data does not overwrite the newer one; Context ends with the newest marker), U3 (every sidebar button is 24 px high, was ~20).
+
+Exhibits: `job-sheet-r2-<state>-<theme>.png`, all round 1 states plus `s1-research`, `q14-x3`, `q14-build-buttons`, `q14-258-context`, `q15-refresh-failed`, `q15-first-load`.

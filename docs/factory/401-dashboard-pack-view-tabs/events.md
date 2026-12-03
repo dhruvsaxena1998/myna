@@ -28,3 +28,10 @@
 2026-12-03 15:12 builder: tests red (3 failing)
 2026-12-03 15:14 builder: tests green (20 passing)
 2026-12-03 15:22 builder: gate pass (dashboard test 20/20, check 0 errors; app gate skipped per Q1)
+2026-12-03 13:59 trial: retrial 2 started (V1, S1, Q14, Q15, A2, A3, U3)
+2026-12-03 14:00 trial: security no charges (S1 fixed)
+2026-12-03 14:00 trial: panel filed U5, X3 (correctness), X4, A5
+2026-12-03 14:30 trial: verify 24/24 (round 2)
+2026-12-03 14:02 trial: rebuttals in (all 4 conceded), judge started
+2026-12-03 14:03 trial: X3 guilty (correctness, blocks); V1 S1 closed; round 2 verdict: 1 blocking
+2026-12-03 14:03 foreman: build round 3 started
