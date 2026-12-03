@@ -1,6 +1,6 @@
 ---
 name: writing-for-humans
-description: Style rules for text a person reads. Use when you write or edit a README, a PR body, release notes, a wiki page, a GitHub issue, a factory pack file, a commit message, an ADR or GLOSSARY.md.
+description: Gives the style rules for text that a person reads. Use when you write or edit a README, a PR body, release notes, a wiki page, a GitHub issue, a factory pack file, a commit message, an ADR or GLOSSARY.md.
 ---
 
 Write in ASD-STE100.
