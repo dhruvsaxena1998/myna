@@ -29,3 +29,25 @@ Tests: `node --test tests/factory-resume.node-test.mjs` passes 8/8. Bite checks 
 | AC21 | `AC21: a job with an unsafe slug...` | removed the slug check -> red; removed the worktree check -> red | pass |
 
 Manual checklists: none.
+
+## Round 2
+
+Round 2 diff (`8b34dd3..HEAD`, outside the pack) touches only `.claude/hooks/factory-resume.sh` and `tests/factory-resume.node-test.mjs`. `pnpm test:unit`: 17 pass, 0 fail (hook tests now 10). Bite checks on /tmp copies: removing the worktree-membership check fails AC21 and AC22; removing the folder-equals-id check fails AC23.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1-AC9 | SKILL.md, format.md | unchanged, round 1 | pass |
+| AC10 | settings.json | unchanged, round 1 | pass |
+| AC11 | `AC11` test | green in `pnpm test:unit`; its pack-path assertion was tightened to the repo's own path | pass |
+| AC12 | `AC12` test | green; unchanged, round 1 mutation | pass |
+| AC13 | `AC13` test | green; unchanged, round 1 | pass |
+| AC14 | `AC14` test | green; unchanged, round 1 | pass |
+| AC15 | `AC15` test | green; script still reads no title or body | pass |
+| AC16 | `AC16` test | green; the main lookup now keeps the full worktree list, still first entry | pass |
+| AC17, AC18, AC19 | worktree-setup, wt.toml, file list | unchanged, round 1 | pass |
+| AC20 | `AC20` test | green; unchanged, round 1 | pass |
+| AC21 | `AC21` test | green; worktree-check mutant fails it | pass |
+| AC22 | `AC22` test (worktree not git's is dropped; `@` plus space listed) | green; mutant without the membership check fails; hand run in /private/tmp/ev3 | pass |
+| AC23 | `AC23` test (folder not named its id dropped) | green; mutant without the check fails; hand run | pass |
+
+Manual checklists: none.
