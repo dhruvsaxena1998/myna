@@ -24,3 +24,4 @@
 2026-12-03 19:22 trial: C1, C2 guilty (security), escalated as spec-change; C3-C5 acquitted
 2026-12-03 19:26 user: approved C1, C2 fixes (Q15, AC22, AC23)
 2026-12-03 19:26 foreman: build round 2 started
+2026-12-03 18:54 builder: tests red (2 failing)

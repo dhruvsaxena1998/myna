@@ -4,8 +4,9 @@
 # Prints ids, stages and paths only: the output becomes session context, so never a title or a file's contents.
 # Always exits 0: a non-zero exit shows the user a "hook failed" notice.
 
-# Job state lives in the main checkout, even when the session runs in a linked worktree.
-main=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+# Job state lives in the main checkout (the first worktree listed), even when the session runs in a linked worktree.
+worktrees=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+main=$(printf '%s\n' "$worktrees" | sed -n 1p)
 [ -n "$main" ] && [ -d "$main/.scratch/factory" ] || exit 0
 
 # A frontmatter value from its `key: value` line, without a trailing ` # …` comment or surrounding quotes.
@@ -26,7 +27,9 @@ list() { for state in "$main"/.scratch/factory/*/state.md; do
   waiting=$(value waiting "$state") worktree=$(value worktree "$state")
   case $stage in spec | enrich | build | review | pr) ;; *) continue ;; esac
   plain "$id" && plain "$slug" && plain "$waiting" || continue
-  case $worktree in /*) ;; *) continue ;; esac
+  # The folder and worktree are printed too, so each must be what git and the id say it is, not free text.
+  [ "$(basename "$(dirname "$state")")" = "$id" ] || continue
+  printf '%s\n' "$worktrees" | grep -qxF -- "$worktree" || continue
   line="$id: stage $stage, waiting $waiting; state $state; pack $worktree/docs/factory/$id-$slug/"
   handoff=${state%state.md}handoff.md
   [ -f "$handoff" ] && line="$line; handoff $handoff"
