@@ -89,3 +89,108 @@ Courtroom detached at `0c62ef3`: test 69/69, check 0/0, build ok; mutations rest
 - spec-change: yes, AC8 needs a narrow-width exception, or the fix has to keep the cells.
 
 Ui/ux on round-1 fixes: C11, C12, C13, C14, C17, C19 fix looks right; C20 concern → C27, C28; C25 concern → C26.
+
+## 5. Rebuttal
+
+Fresh witness, evidence only. Trial 1's retried charges C1–C8, C11, C18, C20, C22–C24 have Evidence's "fixed" results above; the witness rebuts only the new charges.
+
+- C26: no rebuttal; the measurement shows verify and age hidden at 640px and 560px, `JobRow.svelte:65-66` has `@max-[640px]:hidden`. Mitigation only: `build.md` Round 2 added the drop to fix C25's 600px overflow; `title=` present, Comfortable title 144px at 600px.
+- C27: partial; AC27 and Q6 (`questions.md:35`) put the message on the button, and the trial calls that acceptable for sighted use. No live region found and no `aria-live` in `App.svelte`, so the screen-reader hole has no rebuttal.
+- C28: partial; Q6 (`questions.md:35`) says the Backlog closes as soon as a drag starts, so cancel-leaves-closed is as ruled; query and filter are kept on reopen; the drag survives in Chromium. The missing drop-target highlight has no rebuttal; AC16 does not require one.
+- C29: no rebuttal; Compact title measured 3px at 600px; `build.md` Round 2 oath 7 admits the narrow layout was tested in Comfortable only.
+- C30: no rebuttal; AC8 has no narrow-width carve-out; `build.md` Round 2 chose the column drop for C25 without a spec change.
+
+## 6. Ruling
+
+Judge agent (opus), on the charges, attached evidence and rebuttals only. Verbatim:
+
+C1: acquitted
+- why: Evidence's mutations (`slice(0,3)`→`(0,4)`, `n===m`→`n>=m`, dropping `$` in the `<n>/<m>` regex) each turn a test red, and restoring them gives 69/69.
+- next: none
+
+C2: acquitted
+- why: The `Behaviou?r`→`Behaviour` mutation turns a test red.
+- next: none
+
+C3: acquitted
+- why: The `startsWith("Answer:")`→`includes` mutation turns a test red.
+- next: none
+
+C4: acquitted
+- why: Reversing the non-round build sections turns a test red.
+- next: none
+
+C5: acquitted
+- why: The `/230`→`/200` mutation turns a test red.
+- next: none
+
+C6: acquitted
+- why: Dropping `withdrawn` from `RULING`, or mutating `rulingChip`, turns a test red.
+- next: none
+
+C7: acquitted
+- why: Changing `after apply`→`apply` in `TAGS` turns a test red.
+- next: none
+
+C8: acquitted
+- why: A `spec.md` with `issue: [unclosed` renders 7 tabs with no header issue link, and removing the `try` turns the new test red.
+- next: none
+
+C11: acquitted
+- why: The focused row has a `solid 2px` outline at offset -2px in both themes (`JobRow.svelte:21` focus-visible classes), and Space opens the sheet.
+- next: none
+
+C18: acquitted
+- why: It is fixed with C8, by the same bad-frontmatter test (7 tabs, no header issue link; the test goes red without the `try`).
+- next: none
+
+C20: acquitted
+- why: (a) A real mouse drag from the Backlog onto *In progress* sends one `POST /api/start?issue=999` with no `pageerror`, in WebKit and in Chromium 156. The Backlog closes on dragstart (`Backlog.svelte:55-58`), as Q6 ruled. (b) When `writeText` rejects, the button reads `Couldn't copy` with no `pageerror`, which meets AC27 as changed by Q6.
+- next: none
+
+C22: acquitted
+- why: Mutating `.filter(stage !== "abandoned")` turns a test red.
+- next: none
+
+C23: acquitted
+- why: Mutating `events[0]` turns a test red.
+- next: none
+
+C24: acquitted
+- why: Mutating `packView(job.pack)` turns a test red.
+- next: none
+
+C26: guilty
+- why: `JobRow.svelte:65-66` puts `@max-[640px]:hidden` on the verify and age cells. Evidence measured both gone at 640px and 560px in Comfortable, yet `spec.md:68` (AC8) lists both for a Comfortable row with no narrow-width exception. Class quality, so it does not block.
+- next: Either keep the verify and age cells at narrow widths (shrink the stage-bar column instead), or the owner adds a narrow-width exception to AC8.
+- spec-change: yes
+
+C27: guilty
+- why: `Overview.svelte:27` swaps `Couldn't copy` into the button label with no live region, and the toast at `App.svelte:183` is a plain `div` with no `role` or `aria-live`. Evidence found nothing announced after a rejection. Class quality, so it does not block.
+- next: Add `role="status"` (or `aria-live="polite"`) to the toast, and announce the Copy result through a live region.
+
+C28: guilty
+- why: `App.svelte:148` only calls `preventDefault` on dragover, and Evidence's screenshot `built-list-drag-over-in-progress-light.png` shows no drop-target styling. The Backlog staying closed after a cancel matches Q6, and the query and filter are kept on reopen, so that part is acquitted. Class quality, so it does not block.
+- next: Highlight *In progress* while a factory-issue drag is over it.
+- spec-change: yes
+
+C29: guilty
+- why: In Compact at 600px the `.truncate` title measures 3px, and `built-list-600px-compact-light.png` shows "Ne… Approve the merge". The builder's oath in build.md admits the narrow layout was tested in Comfortable only. Class quality, so it does not block.
+- next: In Compact at narrow widths, let the phrase shrink or wrap, or give the title a minimum width.
+
+C30: guilty
+- why: It is the same defect as C26: `JobRow.svelte:65-66` `@max-[640px]:hidden` against `spec.md:68` (AC8), which has no narrow-width exception. Evidence measured the cells lost up to about a 672px window. Class quality, so it does not block.
+- next: Fix it with C26: keep the cells, or the owner amends AC8.
+- spec-change: yes
+
+Remarks
+- No blocking charges remain: all 14 retried charges are acquitted, and C26–C30 are quality-class at tier low.
+- C26 and C30 are duplicates and should go to the owner as one AC8 question.
+- AC27 says Copy shows `Couldn't copy` "the way *Start* shows its failure", but Start uses a toast and Copy uses its button label. Evidence accepted the button label, so the owner may want AC27's wording tightened.
+- AC16 and the column drop at 640px are proved only by exhibits or scripts; there is no component test.
+
+Precedents: none proposed. No architecture debt filed this round.
+
+## 7. Verdict
+
+Tier **low**. **Blocking: none.** All 14 retried charges acquitted. Non-blocking guilty (quality): C26 (= C30), C27, C28, C29. **To the owner (spec-change):** C26/C30 (AC8 at narrow widths), C28 (drop-target highlight). Manual checks: none.
