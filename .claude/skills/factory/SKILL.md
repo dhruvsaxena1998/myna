@@ -29,15 +29,35 @@ Free text in the chat that answers a job's open questions counts as answers: you
 - **Events:** append the milestone to the pack's `events.md`, and tell each subagent to do the same for its own.
 - **Commit and push** the pack on the job branch after each step (`git -C <worktree> add docs/factory && git commit && git push -u origin <branch>`). The pushed branch is what keeps the pack safe across machines and sessions.
 - **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`.
-- **Permissions:** when a subagent or `/trial` reports `permission needed: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
+- **Permissions:** when `/trial` reports `permission needed: …`, or a subagent's receipt has `status: blocked` and `needs: permission: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
 - **Models:** start each subagent with the `model` (and `effort`, where set) from `state.md` `models`.
+
+## Receipts
+
+`factory-router`, `factory-spec`, `factory-enrich`, `factory-builder` and the research subagent write their full output into the job's files themselves and return only a receipt:
+
+```
+status: pass | fail | blocked
+wrote: <paths>
+counts: <agent-specific, e.g. "12 criteria, tier medium">
+needs: none | user decision (<where>) | permission: <…>
+next: <only when the foreman must act differently>
+```
+
+A receipt is at most these five lines, in this order.
+
+- `status`: `pass`, `fail` or `blocked`. Each agent's *Return* section says what they mean for it.
+- `needs`: `none`; `user decision (<where>)`, naming the entries to read (`questions.md Q4, Q5`); or `permission: <permission> for <app>, to <why>`. A refused permission is `status: blocked` with a `needs: permission: …` line.
+- `next`: appears only when the foreman must act differently, as in `review again: <files>`. Processes an agent left running go here as `left running: <pid> <command>`. Several items share the line, separated by `; `.
+
+After an agent returns, decide what to do from its receipt alone. Open a file it names only when `needs` is not `none`, to show the user the question, split proposal or permission request. Steps that build something from the pack, such as step 6's PR body from `verify.md` and `build.md`, still read the pack's files.
 
 ## 1. Intake
 
 1. Resolve the issue (tracker *Read* or *Create*). The job id is the issue id. If it's `wontfix`, stop and say so.
 2. Create the worktree: `wt switch --create factory/<id>-<slug> --base main --no-cd -y`, then read its path from `wt list --format=json`. Never the Agent tool's `isolation: worktree`.
 3. Write `state.md` (stage `spec`) and the pack skeleton (`spec.md` frontmatter, empty `questions.md`, `events.md`). Tracker *Start*.
-4. **Route:** start `factory-router` with the issue text and `config.md`. Record its picks for `spec`, `enrich` and `research` in `state.md` `models`, then apply the user's `--model` flags over them.
+4. **Route:** start `factory-router` with the issue text, `config.md`, the job's `state.md` path and the pack path. It writes its picks for `spec`, `enrich` and `research` into `state.md` `models` itself. Then apply the user's `--model` flags over them.
 
 Done when: the worktree exists, `state.md` says `spec`, the issue is marked started, and the models are recorded.
 
@@ -47,7 +67,7 @@ Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touch
 
 - Record every question and answer in `questions.md` as you go.
 - When the user says an answer can wait, put the question under `## Open`, set `waiting: questions` and `open_questions`, and move on. The job pauses at the end of the interview until they're answered, in this session or any later one (`/factory <id>`).
-- When a question needs facts from outside the repo, start a background research subagent (`general-purpose`, research model) with the [research](../research/SKILL.md) skill, writing to `research/<topic>.md`. Don't wait for it unless the next question depends on it.
+- When a question needs facts from outside the repo, start a background research subagent (`general-purpose`, research model) with the [research](../research/SKILL.md) skill, writing to `research/<topic>.md`. Its brief asks it to return a receipt (*Receipts*). Don't wait for it unless the next question depends on it.
 - When a question is about how something should look or feel, build a throwaway prototype in the worktree with the [prototype](../prototype/SKILL.md) skill, show it, and keep only the screenshots (`exhibits/`) and `prototype.md`. Delete the prototype code before step 4.
 
 With `--yolo`, skip the interview: the spec agent works from the issue alone.
@@ -58,13 +78,13 @@ Done when: the interview is over, `spec.md` and `context.md` exist, and every op
 
 ## 3. Enrich
 
-Start `factory-enrich` with the worktree path and pack path, never this conversation. It fixes what it can, and returns questions only the user can answer, an optional split proposal, and `pass` or `fail`.
+Start `factory-enrich` with the worktree path and pack path, never this conversation. It fixes what it can, writes the questions only the user can answer (a split proposal among them) under `## Open` in `questions.md` itself, and returns `pass` or `fail`.
 
-- Questions go under `## Open` in `questions.md`, then ask them in chat. Once answered, run enrich again.
-- A split proposal goes to the user. On approval, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, and start nothing yourself: each child is its own `/factory`.
+- When its receipt has `needs: user decision (…)`, read the named questions and ask them in chat. Once answered, run enrich again.
+- When the user approves a `Split into: …?` question, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, and start nothing yourself: each child is its own `/factory`.
 - After `max_rounds` failed cycles, set `waiting: questions` and tell the user what's left.
 
-On `pass`: tracker *Spec passed*. Start `factory-router` again with the pack, and record the `builder`, `prosecutor` and `judge` models. If `spec.md` expects high risk and there's no `--yolo`, set `waiting: high-risk-start` and ask the user to confirm before building.
+On `pass`: tracker *Spec passed*. Start `factory-router` again with `config.md`, the pack and the job's `state.md` path. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If `spec.md` expects high risk and there's no `--yolo`, set `waiting: high-risk-start` and ask the user to confirm before building.
 
 Done when: enrich passed, no questions are open, and the builder's model is recorded.
 
@@ -72,7 +92,12 @@ Done when: enrich passed, no questions are open, and the builder's model is reco
 
 Start `factory-builder` with the worktree path, the pack path, the round number and, from round 2 on, the blocking charges and spec-change rulings from the last trial, verbatim. It commits on the branch and writes its round to `build.md`, gate results included.
 
-If the gate fails after the builder's own attempts, that round counts as failed: go to step 4 again with the gate output as the blocking charge.
+Then act on its receipt:
+
+- `status: pass`: step 5.
+- `status: fail`: the gate failed after the builder's own attempts, so that round counts as failed. Go to step 4 again with the gate output in its `build.md` round as the blocking charge.
+- `status: blocked` with `needs: user decision (build.md Round <n>)`: a charge's fix would change the spec. Set `waiting: spec-change` and show the user that round's reason.
+- `status: blocked` with `needs: permission: …`: see *Permissions*.
 
 Done when: `build.md` has this round with a passing gate (or "gate skipped: no code changed"), and the branch is pushed.
 
@@ -90,7 +115,7 @@ Done when: the trial has no blocking charges and the user has ruled on every esc
 
 ## 6. PR
 
-1. `git -C <worktree> fetch origin && git -C <worktree> rebase origin/main`. On conflict, start `factory-builder` to resolve it. Run the gate again either way. If resolving the conflict changed code beyond the merge itself, go back to step 5.
+1. `git -C <worktree> fetch origin && git -C <worktree> rebase origin/main`. On conflict, start `factory-builder` to resolve it. Run the gate again either way. If its receipt has `next: review again: <files>`, go back to step 5.
 2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix from `verify.md`; then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
 3. `gh pr create --base main --head <branch>`. Record `pr` in `state.md`.
 4. If the tier is in `auto_merge`, go to step 7. Otherwise set `waiting: approve` and tell the user the PR is ready for their review.
