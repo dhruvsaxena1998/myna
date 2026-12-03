@@ -10,3 +10,5 @@
 2026-12-03 18:31 user: answered Q7 (compact-safe handoff; supersedes Q1, Q3-Q5)
 2026-12-03 18:40 spec: pack rewritten for Q7, compact-safe handoff (19 criteria); answered Q11, Q12
 2026-12-03 18:44 enrich: pass (5 fixed; hook claims checked against the docs)
+2026-12-03 18:44 router: builder opus, prosecutor sonnet, judge opus
+2026-12-03 18:47 foreman: build round 1 started
