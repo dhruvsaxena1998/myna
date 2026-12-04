@@ -31,3 +31,43 @@ The owner is the only user and the factory is in testing, so plan for the format
 **Answer:** No. The dashboard reads only the new format. Every "old pack:" rule in the taken criteria is dropped (AC29–31, AC38–40, AC44, AC52's unstaged form, AC57's fallback to old rules, AC72's "packs written before it" half), with their tests. Packs from earlier jobs may render badly on the board; they stay readable on GitHub and are not converted. `format.md` keeps the add-only rule from here on. (user)
 
 A malformed new field (AC57) now counts as absent and shows the field's empty state.
+
+### Q5: Is a plain `Answer:` paragraph still read as the answer?
+
+**Answer:** No. Only a paragraph that starts with the bold `**Answer:**` is the answer. AC5 now says so, and AC16 lists the plain form among the old-pack rules to remove. (enrich)
+
+#421's AC39 read both forms, and called the plain one the old form. Q3 drops every old-pack rule of #421's AC38 to AC40, but AC16's list left this one out, so the builder could have kept it. `design.md` now names the trap: today's code finds the answer by its plain text, which matches both forms.
+
+### Q6: Where does a trial card take a charge's title from?
+
+**Answer:** From the `###` and `####` headings of the job's trial records, as today. The id and the ruling come only from frontmatter `charges`. AC7 now states the lookup, and AC8 names the title as the one value read from a heading. (enrich)
+
+AC7 kept "the charge titles they have today" and `design.md` kept today's lookup, while AC8 said no charge is read from a heading other than `## Verdict`. The two read as a conflict.
+
+### Q7: What does the Overview show for a `## Summary` or `## What changes` with no content?
+
+**Answer:** Nothing: the block is absent, as when the section is missing. AC1 and AC2 now say so. (enrich)
+
+The criteria gave the missing section and not the empty one. A title over an empty block tells the owner nothing.
+
+### Q8: Does `parseEvents` rename an event's fields?
+
+**Answer:** No. `time`, `actor` and `what` keep their names, and `stage` is added. AC9 now says so. (enrich)
+
+AC9 spoke of an event's "text", and the field is `what` in `pack.mjs`, `CONTRACT.md` and `api.ts`. #421's AC52, the source, said the fields are the same as today.
+
+### Q9: What is a `proved` value with more proved than criteria?
+
+**Answer:** Absent, like any other malformed value. AC12 now lists `proved: 7/5`. (enrich)
+
+Without it, rule (c) of AC3 would show `-2 waiting`.
+
+### Q10: What does the foreman do to a `verify.md` written before this change?
+
+**Answer:** It changes only the row, and adds no frontmatter or lead. AC34 now says so. (enrich)
+
+`/factory status <id>` sets the `waiting` rows of a finished job, so the foreman still edits the packs of earlier jobs. AC29 and Q3 say those packs are not converted.
+
+### Q11: Which lines still called Q4 open?
+
+**Answer:** Three, all corrected: AC27 in `spec.md`, the *Decisions* list in `context.md` and the *Rules* of `design.md`. The owner answered Q4 with (a) before enrich started. (enrich)

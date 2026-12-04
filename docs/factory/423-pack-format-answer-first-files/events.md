@@ -4,3 +4,4 @@
 2026-12-04 08:44 [spec] spec: pack written (36 criteria), Q4 open
 2026-12-04 08:45 [spec] foreman: Q4 answered by user (a)
 2026-12-04 08:45 [enrich] foreman: stage enrich
+2026-12-04 08:50 [enrich] enrich: pass (7 fixed, 0 open; Q5-Q11)

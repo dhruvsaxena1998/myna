@@ -1,7 +1,7 @@
 ## Decisions
 
 - [Issue #423](https://github.com/dhruvsaxena1998/myna/issues/423): the job. It is the second half of #421 and closes #408.
-- [`questions.md`](questions.md): Q1 to Q3 are the owner's answers and the spec's authority. Q3 removes every old-pack fallback from the taken criteria. Q4 is open.
+- [`questions.md`](questions.md): Q1 to Q3 are the owner's answers and the spec's authority. Q3 removes every old-pack fallback from the taken criteria. Q4 is the owner's answer on the stage of a line written after a job ends. Q5 to Q11 are enrich's fixes.
 - [Issue #408](https://github.com/dhruvsaxena1998/myna/issues/408) and its first comment: the section names of the new format and the answer-first rules (AC19 to AC28).
 - #421's pack, on branch `origin/factory/421-dashboard-job-list-and-a`, folder `docs/factory/421-dashboard-job-list-and-a/`: the source of the criteria (its AC29 to AC31, AC38 to AC40, AC44, AC52, AC53, AC56, AC57, AC62 to AC78). Its `questions.md` Q1 to Q21 give the reasons: Q8 (the verdict stays in `trial-<n>.md` until #409), Q9 (the dashboard-only gate), Q12 (the six stage words), Q13 (*Must never happen* starts open), Q19 (what `proved` and `failing` count), Q20 (the writer lines).
 - [`docs/factory/422-dashboard-job-list-and-a/`](../422-dashboard-job-list-and-a/): the first half, merged as #427. It built the renderer module and `CONTRACT.md` on today's packs. Its spec holds the criteria for the trial card, the fold behaviour and the chips that this job leaves as they are.

@@ -22,7 +22,7 @@ How the builder carries out [`spec.md`](spec.md). The spec is the contract. This
 - **Agent files.** Write `format.md`, the four agent files and the skill files with `.claude/skills/writing-for-agents/SKILL.md`. The agent files point to `format.md` for the format and do not restate it. `judge.md` already uses the four ruling words of AC26, so it stays as it is.
 - **No new dependency.** `yaml` and `markdown-it` are already installed.
 - **No `README.md` change.** It has no section on the dashboard or the factory.
-- **Open question.** AC27's sentence on `done` and `abandoned` follows the recommendation of `questions.md` Q4. If the owner answers otherwise before the build, the foreman changes AC27 first.
+- **No open question.** The owner answered `questions.md` Q4 with (a), so AC27 stands as written. Q5 to Q11 are enrich's fixes, and each is already in the spec.
 
 ## Order of steps
 
@@ -38,21 +38,21 @@ How the builder carries out [`spec.md`](spec.md). The spec is the contract. This
 
 | Today | After |
 |---|---|
-| `parseEvents` matches `<time> <actor>: <text>` | Matches only `<time> [<stage>] <actor>: <text>` and returns `stage` with each event (AC9) |
+| `parseEvents` matches `<time> <actor>: <text>` | Matches only `<time> [<stage>] <actor>: <text>` and returns `stage` with each event; `time`, `actor` and `what` keep their names (AC9) |
 | `overview.problem`: two paragraphs of `## Problem` | `overview.summary`: the rendered content of `## Summary`, HTML or null (AC1) |
 | `overview.changes`: a list of `{ text, id }` from `## Behaviour` | The rendered content of `## What changes`, HTML or null (AC2) |
 | `RULES.spec.h2` opens `Problem` and `Behaviour` | Opens `Summary`, `Problem`, `What changes`, `Must never happen` (AC4) |
-| The answer is the paragraph whose text starts `Answer:` | The paragraph that starts with `**Answer:**` (AC5) |
+| The answer is the paragraph whose text starts `Answer:` | The paragraph that starts with `**Answer:**`; a plain `Answer:` no longer matches (AC5, AC16) |
 | The superseded chip comes from a paragraph | From the end of the heading; the title drops the bracketed part (AC6) |
 | `trialStatus` reads prose and ruling headings | Reads frontmatter and `## Verdict` only; charge titles keep today's lookup in `###` and `####` headings (AC7, AC8) |
 | Evidence reads `state.verify` and `failingRows` | Reads `verify.md` frontmatter `proved` and `failing` (AC3) |
-| `frontmatter` throws on bad YAML | Pack files are read through a helper that returns `{}` on bad YAML and drops a field of the wrong type (AC12) |
+| `frontmatter` throws on bad YAML | Pack files are read through a helper that returns `{}` on bad YAML and drops a field of the wrong type, a `proved` with more proved than criteria included (AC12) |
 
 `packView(pack, state)` no longer needs `state`. Remove the parameter, the argument in `server.mjs` and the sentence in `CONTRACT.md` that says `verify` is read.
 
 ## Traps
 
-- **The answer block.** `question()` rewrites the rendered answer with `.replace(/^<p>Answer:\s*/, …)`. markdown-it renders `**Answer:**` as `<p><strong>Answer:</strong> …`, so that pattern no longer matches. Without a change, the answer loses its `answer` class or shows the label twice. AC5 pins one bold label.
+- **The answer block.** `question()` rewrites the rendered answer with `.replace(/^<p>Answer:\s*/, …)`. markdown-it renders `**Answer:**` as `<p><strong>Answer:</strong> …`, so that pattern no longer matches. Without a change, the answer loses its `answer` class or shows the label twice. AC5 pins one bold label. The paragraph is found today by its plain text (`textOf`), which drops the bold, so a plain `Answer:` would still match. Look at the paragraph's first inline token instead: it must be the `strong` that holds `Answer:`.
 - **`frontmatter` is shared.** `server.mjs` uses the same `frontmatter` function for `state.md` and `main.md`. Add the safe helper for pack files. Do not change what the server gets for `state.md`.
 - **`cut(latest.verdict, 180)`** throws when the verdict is null and `blocking` is set. AC8 wants an empty line there.
 - **Event fixtures in other tests.** `server.test.mjs` (the `parseEvents` test, the job fixtures near lines 29 and 531) and `list.test.mjs` write unstaged lines. Convert them, or the row tests lose their last event.
