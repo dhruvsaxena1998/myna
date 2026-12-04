@@ -4,3 +4,5 @@
 2026-12-04 19:33 [spec] research: 11 starter rule candidates drafted
 2026-12-04 19:33 [spec] user: answered Q9-Q13 (AGENTS.md points to the file, promote rule, trial proposes rules as a retro)
 2026-12-04 19:34 [spec] user: answered Q14 (rule retro) and Q15 (starter rules R1-R9, R10 and R11 dropped); interview over
+2026-12-04 19:37 [spec] spec: pack written (28 criteria)
+2026-12-04 19:41 [spec] foreman: spec written (28 criteria, tier low); waiting on Q16, Q17
