@@ -3,3 +3,5 @@
 2026-12-04 17:15 [spec] foreman: interview done, Q1-Q7 answered by user
 2026-12-04 17:25 [spec] spec: pack written (61 criteria)
 2026-12-04 17:25 [spec] spec: question asked: Q8, does the release's push to main run the gate
+2026-12-04 18:32 [spec] foreman: Q8 answered (a), Q9 answered by user
+2026-12-04 18:32 [enrich] foreman: stage enrich

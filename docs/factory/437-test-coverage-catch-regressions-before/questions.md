@@ -1,6 +1,16 @@
 ## Open
 
+## Answered
+
+### Q9: Accept the seven choices in `design.md`, *Choices made here*?
+
+**Answer:** Yes, all seven: a code change is a changed file not under `docs/` and not ending in `.md`; a gate record so the hook doesn't rerun a passed gate; `pnpm gate` and the hook read `config.md` only; `nyc` as a second dev dependency; the follow-up tickets are filed before the PR opens; #441 stays inside its four files; never `--no-verify` on a push to `main`. (user)
+
+The spec writer made these choices where the interview left a gap; the user confirmed them as written.
+
 ### Q8: Does the release's version-bump push to `main` run the gate?
+
+**Answer:** (a) Yes. The release push runs the gate like any other code push. Nothing special is built. (user)
 
 The `/release` skill commits `chore: release <V>` and pushes it to `main` (`.claude/skills/release/SKILL.md`, line 41). That commit changes the version files, so the hook of Q2 sees a code push. No gate record matches it, because the version bump makes a new tree. The hook then runs the whole gate, 15 to 30 minutes, inside every release.
 
@@ -9,8 +19,6 @@ The `/release` skill commits `chore: release <V>` and pushes it to `main` (`.cla
 - (c) The release skill pushes that commit with `--no-verify`.
 
 Recommendation: (a). A release is the push where a broken `main` costs most, and the spec is written for it. (b) and (c) each add one criterion to the #438 group.
-
-## Answered
 
 ### Q1: When the gate fails right before the PR or the merge, does it go back to build?
 
