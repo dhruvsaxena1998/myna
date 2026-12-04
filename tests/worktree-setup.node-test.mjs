@@ -192,9 +192,9 @@ test("437 AC20: setup installs an untracked shared pre-push hook that runs main'
   assert.equal(sh(other.wt, "config", "core.hooksPath").stdout, "");
 });
 
-test("437 AC20, trial-2 C53: another core.hooksPath at global or local scope fails setup, naming scope and value", () => {
+test("437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set", () => {
   const git = (dir, ...a) => execFileSync("git", ["-C", dir, ...a], { env: GITENV, encoding: "utf8" });
-  for (const [scope, value] of [["global", "/opt/other-hooks"], ["local", "other-hooks"]]) {
+  for (const [scope, value] of [["global", "/opt/other-hooks"], ["local", "other-hooks"], ["global", ".githooks"]]) {
     const { main, wt } = checkout(MAIN_FILES);
     git(main, "config", `--${scope}`, "core.hooksPath", value);
     try {
@@ -202,8 +202,9 @@ test("437 AC20, trial-2 C53: another core.hooksPath at global or local scope fai
       assert.notEqual(r.status, 0, r.out);
       assert.match(r.out, new RegExp(`core\\.hooksPath.*${value}.*${scope}|${scope}.*core\\.hooksPath.*${value}`), r.out);
       assert.doesNotMatch(r.out, /push hook: installed/, r.out);
+      assert.equal(git(main, "config", `--${scope}`, "core.hooksPath").trim(), value, "left as it is");
     } finally {
-      if (scope === "global") git(main, "config", "--global", "--unset", "core.hooksPath");
+      if (scope === "global") spawnSync("git", ["-C", main, "config", "--global", "--unset", "core.hooksPath"], { env: GITENV });
     }
   }
 });

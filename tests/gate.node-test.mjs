@@ -163,6 +163,22 @@ test("trial-2 C52: INT before the deadline exits 130, even when stopping runs pa
   assert.equal(await done, 130);
 });
 
+test("trial-3 C60: INT that arrives between fork and the child's pid being kept still stops the child", async () => {
+  // Widen that window: the parent sleeps 1 s after fork, before $p is assigned. INT at 0.4 s lands inside it.
+  const code = wrapper("scripts/gate.sh");
+  const wide = code.replace("$p=fork", "$p=do{my $x=fork; select undef,undef,undef,1 if $x; $x}");
+  assert.notEqual(wide, code, "the window was widened");
+  const pidFile = join(tempDir(), "child.pid");
+  const child = `$SIG{TERM}="IGNORE"; open F,">${pidFile}"; print F $$; close F; sleep 30`;
+  const w = spawn("perl", ["-e", wide, "30", "perl", "-e", child], { stdio: "ignore" });
+  const done = new Promise((r) => w.on("exit", (c) => r(c)));
+  await new Promise((r) => setTimeout(r, 400));
+  w.kill("SIGINT");
+  assert.equal(await done, 130);
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  assert.ok(await until(() => !alive(pid), 5000), "the child is gone");
+});
+
 test("AC12: a pass on a clean tree records the tree of HEAD", () => {
   const c = checkout(config([["ok", "`true`", "1 min"]]));
   const r = gate(c.dir);

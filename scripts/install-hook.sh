@@ -5,9 +5,10 @@
 # Run by scripts/worktree-setup.sh and by `pnpm install`. Safe to re-run. Outside a git checkout it does nothing.
 set -eu
 git rev-parse --git-dir >/dev/null 2>&1 || exit 0
-# A .githooks hooks path, set by older setups, is removed wherever it is. Any other one makes git skip the hook,
-# so the install fails rather than say it is installed (Q18).
-for scope in worktree local global system; do
+# A .githooks hooks path, set by older setups, is removed from this repo's config. Any other one, or one in the global
+# or system config (other repos read those), makes git skip the hook, so the install fails rather than say it is
+# installed (Q19).
+for scope in worktree local; do
   [ "$(git config "--$scope" core.hooksPath 2>/dev/null || true)" != .githooks ] || git config "--$scope" --unset core.hooksPath || true
 done
 if left=$(git config --show-scope --get-all core.hooksPath); then
