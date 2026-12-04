@@ -27,3 +27,4 @@
 2026-12-04 23:05 [trial] foreman: user ruled C40 (Q16 a: untracked hook runs main's committed hook) and C4 (Q17 a: helper calls checked, AC64); spec updated
 2026-12-04 23:08 [build] builder: tests red (26 failing)
 2026-12-04 23:15 [build] builder: tests green
+2026-12-04 23:19 [build] builder: gate pass

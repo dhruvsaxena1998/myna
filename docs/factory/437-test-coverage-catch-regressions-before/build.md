@@ -1,4 +1,227 @@
-Gate passed: 7 of 7 checks. 27 new Rust tests and 25 new unit tests. The command check found no mismatch on `main`. Seven follow-up tickets are proposed in `tickets.md`. One possible bug seen and left alone: see the Oath, question 7.
+Gate passed in round 2: 7 of 7 checks. Every charge of trial 1 sent to build is fixed (C2, C3, C4, C5, C10, C11, C12, C13, C30, C32, C33, C34, C40), each blocking one with a test. The push hook is now an untracked shared hook that runs `main`'s committed one (Q16). One possible bug seen and left alone: see round 1's Oath, question 7.
+
+## Round 2
+
+### What changed
+
+- `scripts/install-hook.sh` (new), `scripts/worktree-setup.sh`, `package.json` `prepare`: the push hook is an untracked `pre-push` in `$(git rev-parse --git-common-dir)/hooks` that runs `git show refs/heads/main:.githooks/pre-push`; a `core.hooksPath` of `.githooks` is removed, and a pre-push hook that isn't ours is left alone (C40, Q16, AC20, AC21).
+- `.githooks/pre-push`: `git diff --no-renames`, so a code file moved into `docs/` is a code change (C2).
+- `scripts/gate.sh`: the record is the tree taken before the first check, written only when the tree was clean at the start and the end and `HEAD`'s tree didn't change (C3). The perl wrapper also stops every descendant at the deadline, one in its own process group too (C10), and stops the check on INT, TERM or HUP, exiting 130, 143 or 129 (C11).
+- `.claude/agents/factory-builder.md`: the same wrapper, ported (judge's remark on C11).
+- `tests/commands.node-test.mjs`: `HELPERS` (`act` in `Meetings.svelte`, `folderAct` in `Meeting.svelte`) are checked like `invoke` (C4, Q17, AC64); fakes written as a method, a `function` expression or a reference have their names checked (C12); what the check can't read is pinned in `UNREAD` (C33); every spec must import `test` from `"./coverage"` (C34).
+- `src-tauri/src/mcp.rs`: `transcript_and_summary_each_reach_their_reader` checks each tool's text (C13).
+- `tests/gate.node-test.mjs`, `tests/worktree-setup.node-test.mjs`: tests for C2, C3, C10, C11 and the new AC20 (with C40's experiment); the push tests install the hook with `scripts/install-hook.sh`.
+- `docs/wiki/testing/coverage.md`: the UI column is "Uncovered lines (nyc)" with a note on what nyc lists; `apple.rs`, `voz.rs`, `who.rs` join the Medium group (C5).
+- `.claude/factory/config.md`: one sentence on how `scripts/gate.sh` reads the *Gate* table (C30).
+- `.claude/skills/factory/SKILL.md`: "step 4 (Build)" at 6.1 and 7.1 (C32).
+- `AGENTS.md` *Worktrees*, `README.md`: worktree setup and `pnpm install` install the push hook; never set `core.hooksPath` (AC22).
+
+### Oath
+
+1. **Architecture.** Round 1's four parts stand; this round changes three. (a) The hook's install: `scripts/install-hook.sh`, called by `scripts/worktree-setup.sh` (before the main-checkout exit) and by `prepare`, writes `<git common dir>/hooks/pre-push`. That file holds no logic: it reads `.githooks/pre-push` from the local `refs/heads/main` with `git show` and runs it with `bash -c`, passing the hook's arguments and stdin, or exits 0 when `main` has none. The committed hook is unchanged except `--no-renames`. `scripts/gate.sh` now reads `HEAD^{tree}` and `git status --porcelain` before the first check and records that tree only if nothing changed by the end. Its perl wrapper, at the deadline or on INT/TERM/HUP, walks `ps -A -o pid=,ppid=` from the child, sends TERM to the child's group and every descendant, waits 2 s, sends KILL. (b) The command check: `calls(text, helpers)` matches `invoke` and the file's helpers from `HELPERS`, skipping their definitions (`function act(`); `fakes()` also reads the top-level entries of each ``fakeTauri(page, `{…}`)`` for method, `function` and reference shapes, as `reads: null`. (d) One new Rust test in `mcp.rs`; no app code changed.
+2. **Why this approach.** The hook install follows Q16 (the user's choice over an absolute `core.hooksPath` copy). I put the install in one script that both callers run, rather than the same lines twice. The extra fake shapes are read only inside a `fakeTauri` template's top level: a first try that matched them anywhere in a spec reported every `if (…) {` and every `{ key: value }` in answers as a fake. For C10 I walk the process tree in perl rather than killing whatever listens on port 1430, because it covers any check, not only the UI tests. For C3, the check that commits runs inside the check itself, which is deterministic where a commit from the test racing a `sleep` would not be.
+3. **Assumptions.** `git show refs/heads/main:…` reads the local `main`, not `origin/main`: a stale local `main` runs an older hook (Q16 says local `main`). Git runs `pre-push` from the top of the work tree (as round 1). `ps -A -o pid=,ppid=` is macOS's and Linux's form. A descendant whose parent exited before the deadline is reparented to pid 1 and is not found by the walk; the process group kill still reaches it unless it also left the group. An existing `pre-push` without the `myna-push-hook` marker is someone's own: the script leaves it and prints that it did, so that checkout has no push gate until they merge the two.
+4. **Races and failure.** A commit during a gate run now records nothing (C3's test). Two gate runs in one worktree still race on the record; each writes the tree it started on, and only if unchanged. Ctrl-C during a check now stops the check and its descendants within about 2 s and fails the gate; nothing is recorded. `install-hook.sh` writes the hook in one `cat >`; a crash in between leaves a partial file that the next run rewrites (the marker is on line 2). No data Myna stores changes.
+5. **Proof.** `pnpm test:unit`: 55 pass, among them `trial-1 C2`, `trial-1 C3`, `trial-1 C10` (fails at 60 s on the old wrapper, passes in 5 s), `trial-1 C11` (fails on the old wrapper), `trial-1 C12`, `437 AC20` (which repeats C40's experiment: a branch with `.githooks/post-checkout` and a changed `.githooks/pre-push` runs neither, only `main`'s hook runs), `437 AC64`, and `437 AC33` (now with the real-tree rename of `folder_rename`'s `name`, the `UNREAD` pin and the import rule). I ran each new gate test against round 1's `gate.sh` or `pre-push` and saw it fail. `cargo test … mcp::`: 9 pass; with `get_summary` pointed at `agent_read::transcript`, `transcript_and_summary_each_reach_their_reader` fails. The full gate below passed.
+6. **Blast radius.** Every checkout that runs `pnpm install` or worktree setup gets the shared hook; it does nothing until `main` has `.githooks/pre-push`, then gates only code pushes to `main`. A shared `core.hooksPath=.githooks` is removed. `factory-builder.md`'s wrapper changes for every script a builder writes from now on. The command check now also fails on helper calls in `Meetings.svelte` and `Meeting.svelte`, on a new unreadable fake or call, and on a spec importing `@playwright/test`.
+7. **Not tested.** The real `pnpm test:ui` timeout with Playwright's vite (C10's original case): the test uses a perl grandchild in its own group, the same shape. Installing into this repo's real `.git/hooks`: I didn't run `pnpm install` here, so the real repo has no hook and no `core.hooksPath`; the tests use temp repos. A real push to `main` through the installed hook. The possible `model_download` bug from round 1, question 7, is still left alone.
+
+### Gate
+
+The whole gate of `config.md`, run as `scripts/gate.sh` on commit `cdc7bae` with a clean tree. It passed, and recorded the pass for tree `197f0ef`.
+
+- app builds: pass, 31 s
+- Rust tests: pass, 32 s
+- clippy: pass, 16 s. No warning in `mcp.rs`, the one Rust file this round changes.
+- frontend types: pass, 5 s
+- unit tests: pass, 23 s
+- extension tests: pass, 0 s
+- UI tests: pass, 85 s
+
+<details><summary>app builds: last lines</summary>
+
+```
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling myna v0.0.2-beta.26 (./src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 25.99s
+       Built application at: ./src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>Rust tests: last lines</summary>
+
+```
+test voice::tests::sounds_are_on_unless_switched_off ... ok
+test update::tests::settings_default_to_the_builds_channel_and_save_only_valid_choices ... ok
+test voice::tests::the_cleanup_shortcut_starts_unassigned_and_never_equals_the_other ... ok
+test session::tests::level_bars_stop_when_the_recording_ends ... ok
+
+test result: ok. 475 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 3.17s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-2ae530deddc2700d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+</details>
+
+<details><summary>clippy: last lines</summary>
+
+```
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 15.30s
+```
+
+</details>
+
+<details><summary>frontend types: last lines</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' in vite.config.ts
+   ╭─[ vite.config.ts:3:25 ]
+   │
+ 3 │ import tailwindcss from "@tailwindcss/vite";
+   │                         ─────────┬─────────  
+   │                                  ╰─────────── Module not found, treating it as an external dependency
+───╯
+
+failed to load config from ./factory/dashboard/vite.config.ts
+1796406421387 START "."
+1796406421388 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>unit tests: last lines</summary>
+
+```
+✔ one speaker's lines with short pauses read as one paragraph; a long pause, a new speaker or a minute starts another (0.375625ms)
+✔ left-out lines collapse into their own row, and an included line never joins ordinary ones (0.11875ms)
+✔ a speaker's clips are their three longest paragraphs, longest first, never a line left out (0.493708ms)
+✔ a left-out run splits where the reason changes: muted, then echo (0.090375ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (516.777541ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (432.2105ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (773.701916ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (992.298459ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (569.865375ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (582.625083ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1263.579291ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22905.52425
+```
+
+</details>
+
+<details><summary>extension tests: last lines</summary>
+
+```
+✔ the constants are the fixture's (1.893333ms)
+✔ every message matches the fixture (0.576584ms)
+✔ what the add-on doesn't understand is ignored (0.155833ms)
+✔ frames match the fixture (0.2115ms)
+✔ the bundled file is valid (1.072542ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.163667ms)
+✔ anything off is refused (0.343666ms)
+✔ a selector the page can't compile is refused when the caller can check (0.401958ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.13075ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.088792ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (2.273667ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 213.210125
+```
+
+</details>
+
+<details><summary>UI tests: last lines</summary>
+
+```
+[WebServer]  > _unlisten node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:100:44
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:144:37
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+  ✓  399 tests/voice.spec.ts:537:1 › Understand and Write show their rows while voice typing is on (284ms)
+  ✓  400 tests/voice.spec.ts:543:1 › the recorders' right edges line up across Dictate and Dictate with cleanup (330ms)
+  ✓  401 tests/voice.spec.ts:559:1 › Set up and the other end buttons share the shortcut buttons' right edge (303ms)
+  ✓  398 tests/pill.spec.ts:150:3 › card: tap mode counts down its last 30 s (9.2s)
+  ✓  402 tests/pill.spec.ts:160:1 › hold mode never counts down (9.6s)
+  ✓  403 tests/pill.spec.ts:176:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (291ms)
+  ✓  404 tests/pill.spec.ts:188:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (298ms)
+  ✓  405 tests/pill.spec.ts:201:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (368ms)
+  ✓  406 tests/pill.spec.ts:226:1 › a new dictation clears the question (273ms)
+  ✓  407 tests/pill.spec.ts:235:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (502ms)
+
+  407 passed (1.4m)
+gate passed
+the pass is recorded for tree 197f0ef
+exit 0
+```
+
+</details>
+
+Test counts, round 1 -> round 2:
+
+- Rust tests: 474 -> 475 passed (10 ignored both times).
+- Unit tests (`pnpm test:unit`): 49 -> 55.
+- Extension tests: 30 -> 30.
+- UI tests: 407 -> 407.
+
+### Left running
+
+None.
 
 ## Round 1
 
