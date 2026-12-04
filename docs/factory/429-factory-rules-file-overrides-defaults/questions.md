@@ -2,6 +2,24 @@
 
 ## Answered
 
+### Q27: Trial 2, C1: disclose a local `auto_merge`, `merge` or `max_rounds`
+
+A local file can widen `auto_merge` and nothing records it. Change the spec so the PR body names the overridden keys, refuse widening values, or reject the charge?
+
+Answer: change the spec. The PR body carries `config.local.md overrides: <keys>`, keys only (Behaviour 12, AC26, Out of scope). (user)
+
+### Q28: Trial 2, C3: which gate run the PR's gate-rows line follows
+
+The PR body copies the gate-rows line from `build.md`, but its gate results come from the foreman's run in step 6.1. Change AC23 so the line follows that run?
+
+Answer: yes. Step 6.2 takes the line from the foreman's own 6.1 run, and a 7.1 run with a different set adds its line to the PR as a comment before merging (Behaviour 12, AC23). (user)
+
+### Q29: Trial 2, C2: file the architecture debt
+
+Should C2 (merge rules written as prose that each agent applies, no shared merge function) be filed as a `needs-triage` issue?
+
+Answer: yes. (user)
+
 ### Q26: Rust tests fail on this Mac before any test runs
 
 Build round 1's gate failed at Rust tests: the test binary links `@rpath/libswift_Concurrency.dylib` and has no rpath to find it, so dyld aborts. The job changes no Rust code, and `main` fails the same way; the toolchain on this machine changed after Dec 1. With `-Wl,-rpath,/usr/lib/swift` added, all 447 Rust tests pass. Should a separate ad-hoc commit on `main` add that rpath in `src-tauri/build.rs`, then this job rebase and run the gate again?

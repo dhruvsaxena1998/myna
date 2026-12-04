@@ -134,3 +134,9 @@ The judge's rulings, verbatim:
 Remarks: none.
 
 C1 and C3 go to the user (`spec-change: yes`).
+
+Architecture debt: C2 filed as #430 (`needs-triage`, Architecture follow-ups). Precedents: none proposed; P3 was checked and not hit.
+
+## 7. Verdict
+
+Tier low. Blocking: C1 (guilty, security). C3 (guilty, quality) doesn't block, but the user ruled to fix it with C1. The user ruled both as spec changes (questions.md Q27, Q28): spec.md AC23 rewritten, AC26 added. No manual checks. Issue filed: #430. Next: build round 3, then a retrial of C1 and C3.
