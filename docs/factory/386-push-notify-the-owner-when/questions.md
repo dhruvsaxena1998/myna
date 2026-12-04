@@ -1,6 +1,16 @@
 ## Open
 
+## Answered
+
+### Q6: Which command does the notification name when the job waits on `approve`?
+
+**Answer:** `/factory approve <id>`. Every other `waiting` value names `/factory <id>`. (user)
+
+Q3 asked for "the command that resumes it". At `waiting: approve` that command is `/factory approve <id>`. The spec writer chose it; the user confirmed it.
+
 ### Q5: What does the foreman do when the notification can't be sent?
+
+**Answer:** (a) Carry on with the stop as today, and say in the chat message that no notification was sent. (user)
 
 The `PushNotification` tool can be absent in the session, or its call can fail. Q4 covers only the case where the tool skips the notification because the owner is at the terminal.
 
@@ -9,9 +19,6 @@ The `PushNotification` tool can be absent in the session, or its call can fail. 
 - (c) Try once more, then do (a).
 
 Recommendation: (a). The stop and the chat message don't depend on the notification, and the owner learns that the phone stayed silent.
-
-## Answered
-
 ### Q1: Who sends the notification?
 
 **Answer:** (a) The foreman, with Claude Code's built-in notification tool (`PushNotification`), in the same step that sets `waiting:`. (user)
