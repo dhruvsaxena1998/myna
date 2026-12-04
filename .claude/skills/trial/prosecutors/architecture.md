@@ -8,7 +8,7 @@ Hunt:
 - **Depth:** a shallow module (an interface as big as its implementation); logic leaking across a seam the codebase already has (for example, a Svelte component doing what belongs in a Rust command); the same knowledge repeated in two places.
 - **Weight:** dead code, flags or options nobody uses, abstraction "for later", comments that only restate the code.
 - **Tests:** whether the tests test behavior or implementation; whether a `fakeTauri` handler that encodes a contract would drift silently from its real command.
-- **Shipping rules:** the `AGENTS.md` rules on *Tests* and *Shipping*, such as a user-visible change that doesn't update the `README.md`.
+- **Shipping rules:** the `AGENTS.md` rules on *Tests* and *Shipping*, such as a user-visible change that doesn't update the `README.md`. The wiki rule of *Shipping* is Evidence's to check: don't charge it.
 
 Classify each charge:
 

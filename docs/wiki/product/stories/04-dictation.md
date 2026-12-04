@@ -11,28 +11,34 @@ Hold a hotkey, speak, release; text appears in the focused app.
 
 > Amended by the rules cleanup map (the issue “Rules cleanup for dictation” (milestone Rules cleanup)): ticket 5 is rules cleanup (filler words, repeats, spoken numbers, Words to remember) and ticket 10 is its settings and history UI.
 
-## Stories
+## How it works today
+
+Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+
+## Plan (history)
+
+### Stories
 - As a user, I want hold-to-talk on a global hotkey, and a toggle mode, so that short and long dictation both work.
 - As a user, I want to change the hotkey in Settings and have it work immediately.
 - As a user, I want a small floating pill showing level and state.
 - As a user, I want text pasted with my clipboard restored, and a typing fallback for apps that reject paste.
 - As a user, I want filler words, stutters and repeats removed and spoken numbers written as digits by rules, and my Words to remember spelled my way.
 
-## Done when
+### Done when
 - [x] Default hotkey works; changing it in Settings takes effect without restart
 - [x] Pill states: idle, recording, processing, error
 - [x] Paste into Notes, a browser field and Terminal; clipboard restored
 - [x] Rules cleanup and Words to remember covered by table tests on the model fixtures
 - [x] Checked on the real app from a fresh install
 
-## Decisions
+### Decisions
 - Default hotkey is Option+Space, through tauri-plugin-global-shortcut. Onboarding (story 02) will ask which key to use, fn included.
 - Tap to start and stop is capped at 5 minutes, which fits one Parakeet call with no chunking. The pill counts down the last 30 s, then stops and pastes.
 - Tap mode has no Done button (04.3): a click on the pill would activate Myna and take focus from the app being typed into. Pressing the shortcut again stops it.
 - The speech-to-text model unloads after 5 idle minutes by default, set under AI & privacy since meetings share it.
 - Microphone and Accessibility permissions are rows on the Voice typing page (state, and Allow opens the System Settings pane). Onboarding reuses the same rows.
 
-## Tickets
+### Tickets
 1. End to end: hold Option+Space → mic via cpal, resampled to 16 kHz mono → active speech-to-text model through `runtime::transcriber` → clipboard paste (arboard plus synthetic Cmd-V), clipboard restored. Voice typing page gets the Microphone and Accessibility rows. Command-layer test: a WAV plus the Fake transcriber gives the pasted text. The model unloads when idle (AI & privacy: right after use, 1, 5 (default), 15 or 60 minutes, or never)
 2. Pill: a floating HUD that never takes focus, showing Listening with level bars, Writing…, Added, and errors (no model, no permission, nothing heard). Style (Capsule, Orb, Waveform, Card) and position (bottom centre, top centre, bottom right, top right) are picked on Voice typing
 3. Shortcut and mode on Voice typing: the module's on/off switch, a shortcut recorder that re-registers without a restart, Hold to talk or Tap to start and stop, the 5-minute cap with its countdown
@@ -46,10 +52,10 @@ Hold a hotkey, speak, release; text appears in the focused app.
 11. Voice typing history: store each dictation's trace (#81)
 12. A second key for Dictate and Dictate with cleanup (#123): "Add another key" on each shortcut row, for a second keyboard; no key serves twice; stored as new optional settings, so older builds just lose it
 
-## Open questions for you
+### Open questions for you
 - none
 
-## Ticket 5: Rules cleanup
+### Ticket 5: Rules cleanup
 
 Decided in the rules cleanup map (the issue “Rules cleanup for dictation” (milestone Rules cleanup)); each point links the ticket that holds the why.
 
@@ -129,7 +135,7 @@ Decided in the rules cleanup map (the issue “Rules cleanup for dictation” (m
 
 **Not here:** the settings rows and history UI (ticket 10), LLM cleanup's prompt (story 16), multilingual lists (Phase 2), meeting transcripts.
 
-## Ticket 10: Your words on Voice typing
+### Ticket 10: Your words on Voice typing
 
 Built to `docs/index.html` (Settings → Voice typing, Voice typing history).
 - **"Your words" group**, above Words to remember:

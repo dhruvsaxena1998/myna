@@ -1,8 +1,6 @@
 # Myna stories by feature
 
-Edit any file, then ask for one story to be built. Nothing gets built on its own.
-
-Each story's done-check includes running the real app from a fresh install, not just tests.
+Each page is a feature page in the format of [`docs/wiki/README.md`](../../README.md#page-format). The builder of a job that changes a feature updates its page. The plan that each page started with is under its *Plan (history)*.
 
 | # | Feature | Depends on |
 |---|---|---|
@@ -23,3 +21,4 @@ Each story's done-check includes running the real app from a fresh install, not 
 | 15 | [Logo and menubar icon](15-branding.md) | 01 |
 | 16 | [Summary and transcript cleanup](16-summary-and-cleanup.md) | 09, 10 |
 | 17 | [Chat](17-chat.md) | 16 |
+| 18 | [Settings v2](18-settings-v2.md) | none (the Decision model row needs 10) |

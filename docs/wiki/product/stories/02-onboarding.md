@@ -6,7 +6,13 @@ Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhr
 
 First launch takes a new user, including a teammate who has never seen the app, from nothing to a first dictation or recording. No terminal, no manual setup.
 
-## Stories
+## How it works today
+
+Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+
+## Plan (history)
+
+### Stories
 - As a new user, I want to pick Dictation, Meetings or both (both on by default), so that I only download what I need.
 - As a new user, I want permissions explained one at a time before macOS asks (Microphone, Accessibility, Screen Recording, System Audio), so that I know why.
 - As a new user, I want the model each module needs downloaded during onboarding with progress, so that the app works when setup ends.
@@ -16,7 +22,7 @@ First launch takes a new user, including a teammate who has never seen the app, 
 - As a new user, I want a final screen telling me what to try first, so that I know it works.
 - As a user, I want to turn the other module on later and be walked through only its missing steps.
 
-## Done when
+### Done when
 - [ ] Module choices are saved correctly and both default on
 - [ ] Each permission step shows granted or not, with a way to open System Settings
 - [ ] Model download step with size, progress, cancel, retry, checksum verified
@@ -24,11 +30,11 @@ First launch takes a new user, including a teammate who has never seen the app, 
 - [ ] Finish screen: hotkey for dictation, where Start meeting is
 - [ ] A teammate on a clean Mac reaches a first dictation and a first recording with onboarding alone
 
-## Open questions for you
+### Open questions for you
 - Which permissions are asked in onboarding vs. on first use?
 - Skip the model download if the user is offline, or block?
 
-## Tickets (2026-11-21)
+### Tickets (2026-11-21)
 - 02.1 Setup window at first launch; existing installs marked done; reopens until Done. **Built.**
 - 02.2 What to help with: Voice typing / Meeting notes, both on. **Built.** (Language you speak: not in setup yet.)
 - 02.3 Permissions step, only the ones the picked parts need. **Built** (reuses Permissions.svelte).

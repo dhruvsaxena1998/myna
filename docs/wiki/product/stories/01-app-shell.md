@@ -7,7 +7,13 @@ Tracked in GitHub: [milestone “01 · App shell”](https://github.com/dhruvsax
 
 The bare app: lives in the menubar with no Dock icon, opens a native-looking popover on click, has a Settings window with every page listed, and stores data under Application Support.
 
-## Stories
+## How it works today
+
+Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+
+## Plan (history)
+
+### Stories
 - As a user, I want Myna in the menubar with no Dock icon, so that it stays out of the way.
 - As a user, I want clicking the menubar icon to open a popover that looks like Control Center or the Wi-Fi menu, so that Myna feels part of macOS.
 - As a user, I want right-click on the icon to give a plain menu with Settings and Quit, so that I can always get out.
@@ -15,7 +21,7 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 - As a user, I want to pick light or dark, a highlight colour and clear or tinted panels, so that Myna looks the way I like.
 - As a user on macOS 26 or later, I want to try Apple's Liquid Glass on Myna, so that it matches the rest of my Mac.
 
-## Done when
+### Done when
 - [ ] Menubar icon (template image, tints for light and dark); no Dock icon
 - [ ] Popover uses system material, menu metrics, accent highlight; closes on click-away and Esc; keyboard navigable
 - [ ] Settings window lists all pages; every page shows its error if its data fails to load, never blank
@@ -24,13 +30,13 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 - [ ] Liquid Glass (experimental) gives the pill and the Settings window real system glass on macOS 26+, off by default
 - [ ] Checked on the real app from a fresh install, light and dark, on macOS 26 and on 14.x or 15.x: window corners, shadow, sidebar vibrancy and traffic lights look right on both
 
-## Decisions
+### Decisions
 - Settings is its own window (menu, `⌘,`), sidebar of pages like macOS Settings. The main window (Meetings, Dictation history) comes with stories 04 and 05.
 - Popover shows only real rows: a "Myna" header, **Settings… ⌘,** and **Quit Myna ⌘Q**. Stories 04 and 05 add their rows when built; no greyed-out placeholders.
 - Left- and right-click both open a real native menu (NSMenu). Revised 2026-11-02 after the panel prototype looked worse than the native menu. Nothing in the planned menu needs a custom panel: section headers (`NSMenuItem.sectionHeader`), trailing text like `00:15`, `fn`, `Wed` (`NSMenuItemBadge`), the mic-on status row (disabled item with an image) and the live timer (update while open) are all native on macOS 14+. Tauri's menu API lacks headers and badges, so stories 04/05 build the NSMenu directly via objc2.
 - Every Settings page is in the sidebar, named as in the prototype: Look & appearance, Voice typing, Meeting notes, AI & privacy, Experimental features, About (revised 2026-11-02: models, AI providers and the Decision provider, shown as "Quick decisions", share AI & privacy). Unbuilt pages show their title and one line on what will live there. About is real (version, attribution slot). One shared error state.
 
-## Tickets
+### Tickets
 1. Scaffold: Tauri 2, template menubar icon, no Dock icon, native right-click menu (Settings, Quit)
 2. Popover panel prototype: vibrancy panel under the icon, judged by you on a Mac (human)
 3. Popover: rows, keyboard navigation, Esc and click-away close, light and dark (blocked by 2)
@@ -40,7 +46,7 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 7. (#60) Look & appearance page: Appearance, Highlight colour, See-through panels, saved and applied live (detail below)
 8. (#61) Liquid Glass (experimental): native NSGlassEffectView on the pill and the Settings window, macOS 26+, blocked by 7 (detail below)
 
-## Ticket 7: Look & appearance
+### Ticket 7: Look & appearance
 
 Build the page as drawn in `docs/index.html` (Settings › Look & appearance): three rows in an "Appearance" group.
 - **Appearance:** Auto, Light, Dark (segmented). Auto follows the Mac. Default Auto.
@@ -60,7 +66,7 @@ Done when:
 - [ ] No flash of the default look on opening Settings or showing the pill
 - [ ] Tests: Rust unit tests for read/save and fallbacks; Playwright for the three rows and the attributes they set
 
-## Ticket 8: Liquid Glass (experimental)
+### Ticket 8: Liquid Glass (experimental)
 
 Research: [`docs/wiki/research/glass-ui/research.md`](../../research/glass-ui/research.md) (Glisse ruled out: React-only, and its refraction is Chromium-only).
 

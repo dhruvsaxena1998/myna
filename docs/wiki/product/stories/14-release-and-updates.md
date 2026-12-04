@@ -9,18 +9,24 @@ Cut a release by pushing a tag; installed copies of Myna find it, download it an
 
 > Planned in the [auto-update map](https://github.com/dhruvsaxena1998/myna/issues/70). Facts and sources: [updater and signing facts](../../research/auto-update/02-updater-facts.md).
 
-## Stories
+## How it works today
+
+Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+
+## Plan (history)
+
+### Stories
 - As a user, I want to install from a DMG and have Myna keep itself up to date, so that I never re-download DMGs.
 - As a user, I want to choose how much Myna does on its own about updates, and whether I get betas.
 - As a user, I want to see what's new before I restart.
 
-## Done when
+### Done when
 - [ ] Pushing a `v*` tag builds, signs and publishes a release; nothing else does
 - [ ] An installed beta finds, downloads and installs the next beta, and Microphone and Accessibility stay allowed
 - [ ] About, the update pop-up, the notification and the menubar item match `docs/index.html`
 - [ ] A teammate installs on a clean Mac
 
-## Decisions
+### Decisions
 - Releases come from GitHub Releases of the public repo, cut only by pushing a `v*` tag from your machine. `-beta.N` tags are the beta Channel, plain tags stable.
 - Feeds live on one fixed release, tag `updater`: `stable.json` and `beta.json`, rewritten by the workflow on every release. Beta also gets newer stable releases; stable never sees betas. The feed URL is picked at runtime in Rust (`UpdaterBuilder::endpoints`), never from JS.
 - Versions are semver with a dotted pre-release (`0.0.2-beta.1`). `0.0.1-beta2` sorts above every `beta.N`, so the first updater build is `0.0.2-beta.1` or later. Never downgrade, including when switching beta → stable.
@@ -32,7 +38,7 @@ Cut a release by pushing a tag; installed copies of Myna find it, download it an
 - Installing happens on Restart now, never at quit (not built into the updater), and never while dictating or recording.
 - Automatic modes fail quietly and retry at the next check; a manual check shows the error; a bad signature is always shown.
 
-## Tickets
+### Tickets
 1. Updater key and signing certificate (human): create both, store in the password manager and GitHub secrets, record the public key
 2. Release workflow: `v*` tag → build → sign with the self-signed cert → GitHub Release with updater artifacts → rewrite `stable.json` / `beta.json` on the `updater` release; version moves to dotted pre-releases
 3. Updater core and About: `tauri-plugin-updater`, Channel feed chosen in Rust, Update mode and Channel saved, launch + 24 h checks, download then install on restart, never while busy; About's Version row, Update mode and Channel rows

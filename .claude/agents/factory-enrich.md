@@ -22,7 +22,7 @@ Check:
    - a re-run that skips work already done, so it can't duplicate work.
 
    A retry or re-run of a call that writes (creates, comments, closes, pushes) first finds out whether the earlier attempt landed, so it never makes the same thing twice. The spec names how: a marker the script writes into what it makes (the title or body), which it lists or searches for before creating again. Every run of the script goes under `caffeinate -i`, whatever its length. The spec may set other numbers only with a stated reason. A spec whose job writes no script, or whose scripts make no network calls, passes this check with no change.
-8. **Format:** `spec.md` has the sections and criteria tables of `format.md` (*`spec.md`*), with a *Check* tag on each criterion and every *Must never happen* item linked to its criteria. `context.md` has its `## Glossary`.
+8. **Format:** `spec.md` has the sections and criteria tables of `format.md` (*`spec.md`*), with a *Check* tag on each criterion and every *Must never happen* item linked to its criteria. `context.md` has its `## Glossary`, and a `## Wiki pages` section with at least one entry: the path of each entry without `new page:` exists, and the path of each `new page:` entry is under `docs/wiki/` and does not exist yet.
 9. **Design:** `design.md` carries out the spec and only the spec: every output and step serves a criterion, and nothing in it changes what a criterion says.
 
 For each problem, decide:

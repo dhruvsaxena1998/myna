@@ -72,7 +72,7 @@ design/       design tokens (tokens.css), a specimen page, a contrast check
 tests/        Playwright UI tests
 scripts/      release.sh and worktree-setup.sh
 models/       the speech and AI model catalogs
-docs/wiki/    the spec, stories and research notes (docs/wiki/product/)
+docs/wiki/    the knowledge base: feature pages (docs/wiki/product/stories/), factory pages, research notes
 ```
 
 Terms are in [GLOSSARY.md](GLOSSARY.md). The design rules are in [DESIGN.md](DESIGN.md). Open [docs/index.html](docs/index.html) in a browser to click through the screens.

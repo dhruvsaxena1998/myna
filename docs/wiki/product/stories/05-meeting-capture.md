@@ -7,19 +7,25 @@ Tracked in GitHub: [milestone “05 · Meetings”](https://github.com/dhruvsaxe
 
 Start and stop a meeting from the menubar; mic and system audio recorded as separate tracks, then transcribed after stop.
 
-## Stories
+## How it works today
+
+Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+
+## Plan (history)
+
+### Stories
 - As a user, I want Start/Stop meeting in the popover whenever Meetings is on, with elapsed time while recording.
 - As a user, I want mic and system audio as separate tracks, system audio per process with no virtual driver.
 - As a user, I want transcription after stop with visible progress, Me and Them labelled.
 - As a user, I want a Meetings window listing my meetings and showing a transcript as a document.
 
-## Done when
+### Done when
 - [ ] Start meeting visible in the popover when Meetings is enabled
 - [ ] Real call recorded: both tracks on disk, transcript shows Me and Them
 - [ ] Progress visible; failure shows a reason
 - [ ] Checked against a real meeting on the user's Mac
 
-## Decisions
+### Decisions
 - UI words follow the design: "Meeting notes" in menus and Settings, "Meetings" in the sidebar (DESIGN.md, open question 1).
 - Menubar menu (native NSMenu): a "Meeting notes" section with "Start meeting notes" and its shortcut, the note "Records whichever app is using your microphone.", or disabled with "Meeting notes are off. Turn them on in Settings." While recording: "Stop recording" with the elapsed time, and the menubar icon shows the red dot and timer.
 - Settings › Meeting notes: "Use meeting notes" switch; "Start or stop notes" shortcut, ⌃⌥M (default), ⌃⌥N or none. Onboarding (story 02) isn't built, so the System Audio permission row lives on this page, like Microphone and Accessibility on Voice typing.
@@ -33,12 +39,12 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 
 - Amended 2026-11-17 by #214: Myna offers to record when a call app holds the mic (Meeting detected / Huddle detected on the pill, never starting on its own), and counts down to a stop when the recorded call's app leaves. Both from Core Audio, no extension; two switches under Meeting notes, on by default.
 
-## Tickets
+### Tickets
 1. Meeting notes on/off and mic-only recording: Settings page, shortcut, menubar Start/Stop with timer, recording pill, `mic.wav` on disk, meeting saved in SQLite
 2. Them track: Core Audio process tap of the apps using the mic, `them.wav`, System Audio permission row, clear error when denied
 3. Transcribe after Stop: chunked per track, merged Me/Them, progress, failure reason and Try again, cut-off meetings resumed on launch
 4. Meetings in the main window: sidebar entry, date-grouped list, live card, Start notes button, meeting page with the transcript as a document
 5. Real meeting check on the user's Mac (human)
 
-## Open questions for you
+### Open questions for you
 - Should it compare against Granola/Fathom on the same call as the acceptance test?

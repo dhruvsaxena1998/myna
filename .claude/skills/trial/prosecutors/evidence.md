@@ -65,6 +65,16 @@ Report one line per exhibit: file, route, state, theme. A state you couldn't rea
 4. **Fakes vs. reality:** for each `fakeTauri` handler that a touched Playwright spec uses, check that the real `#[tauri::command]` has the same name, the same args and the same return shape. A mismatch is a charge.
 5. **Running app:** for a user-visible change, show it working: a Playwright spec, or the real app. For the real app, start `pnpm tauri dev > <record dir>/app.log 2>&1 &` in your worktree, wait for the window, take proof from the log lines and from `screencapture -x -l <window id> <record dir>/exhibits/<name>.png` (the window id of the `Myna Dev` window), then stop it. Dev uses the `Myna Dev` data folder, so it's safe.
 6. **Manual checks:** whatever needs the mic, OS permissions, real audio or other hardware, write as a step-by-step checklist for the user. The charge it backs stays unproven until they sign it off.
+7. **Wiki:** check the wiki pages the change must update (`AGENTS.md`, *Shipping*). Read files and run `git`; nothing else.
+   - **With a list:** when `<record dir>/context.md` has a `## Wiki pages` section, take its entries. File a charge for each of these:
+     - a listed page that the diff doesn't change;
+     - a `new page:` that doesn't exist, or that `docs/wiki/README.md` doesn't link;
+     - a listed page that doesn't say what its entry says the job changes on it;
+     - a statement on a listed page that the spec or the code in the diff contradicts;
+     - a relative link on a listed page whose target doesn't exist;
+     - a listed feature page or area page that doesn't follow `docs/wiki/README.md`, *Page format*. An index (a `README.md`) or a note is not held to it.
+   - **With no list** (a trial by hand, or a pack from before #443): find the pages for what the diff changes through the index in `docs/wiki/README.md`. File a charge when the diff changes what a feature or the dev tooling does, or a decision a page records, and no page in the diff says so. When the diff changes nothing that a page states or should state, file no charge and report `wiki: no page affected`, with the reason in one line.
+   - Each charge has `class: correctness`, a `where` that names the wiki page (the `context.md` entry when the page doesn't exist), and as evidence the command output or the page lines that show the problem.
 
 ## Report
 
@@ -73,3 +83,4 @@ Report one line per exhibit: file, route, state, theme. A state you couldn't rea
 - The manual checklist.
 - Every process you left running (test runs, dev servers), with its PID.
 - Every `permission needed` line (below).
+- The `wiki: no page affected` line and its reason, when check 7 found no page affected.
