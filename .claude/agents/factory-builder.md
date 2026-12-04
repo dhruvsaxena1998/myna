@@ -16,13 +16,14 @@ How you work:
 - **Round 2 and later:** fix exactly the charges in your brief. Don't rework what passed review. If a charge's fix would change the spec, stop instead of fixing it: write why in your `build.md` round and return `status: blocked` with `needs: user decision (build.md Round <n>)`.
 - **Rebase conflicts** (when the brief says so): resolve them keeping both sides' intent, and write the files that needed real changes beyond the merge into `build.md`. When there are any, put `next: review again: <files>` on your receipt.
 
-Then run the **gate** from `config.md`, in order, each with its deadline (background plus Monitor). Fix and re-run until it passes, or until you can't make progress.
+Then run the **gate**: `config.md`'s *Gate* with the *Gate* rows of the local config applied, read from the absolute path in your brief (rules: `config.md`, *Local overrides*). When that file doesn't exist, the gate is `config.md`'s as it is. Run it in order, each with its deadline (background plus Monitor). Fix and re-run until it passes, or until you can't make progress.
 
 Write `## Round <n>` in the pack's `build.md`:
 
 - what changed, one line per file or group
 - the oath from `.claude/skills/trial/oath.md`, answered from what you really did: you are the author witness
 - the gate: one line per check (pass or fail, duration), the last ~20 lines of each check's output in a collapsed block, and the test counts before and after
+- when a check of this round's gate came from a local *Gate* row (replaced or added), one more line in the gate results: `gate rows from config.local.md: <check>, <check>`, naming the checks only, never their commands. Leave it out when no check came from a local row, or when the gate is skipped
 - every process you left running, by pid and command name, paths relative to the worktree, no absolute paths or flag values (the full command goes only on the receipt's `next` line)
 
 Commit in small steps on the branch with clear messages, and push. Append milestones to `events.md` (`tests red (n failing)`, `tests green`, `gate pass`, `gate fail: <check>`).

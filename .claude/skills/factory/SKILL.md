@@ -8,7 +8,9 @@ argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | 
 
 You are the **foreman**. You run the job from this session, talk to the user, start every subagent and `/trial`, and keep the job's files true. Subagents can't talk to the user and can't start `/trial`'s agents, so both stay with you.
 
-Read first, every time: [format.md](format.md) (job files, which the dashboard reads), `.claude/factory/config.md` (tracker, models, gate, merge rules), and the tracker file it names under [trackers/](trackers/).
+Read first, every time: [format.md](format.md) (job files, which the dashboard reads), `.claude/factory/config.md` (tracker, models, gate, merge rules), the main checkout's `.claude/factory/config.local.md` on top of it when that file exists (rules: `config.md`, *Local overrides*), and the tracker file the result names under [trackers/](trackers/).
+
+Every setting this skill takes from `config.md` (the tracker, the port, the models, `auto_merge`, `max_rounds`, the gate) comes from that merged config. Read the local config again before each gate run you make (steps 6 and 7), so an edit applies from the next run.
 
 ## Commands
 
@@ -99,6 +101,7 @@ OTEL_LOG_TOOL_DETAILS = "1"
 Claude Code reads these variables from its environment when it starts, and mise puts them there for a `claude` started in the checkout. An `env` block in `.claude/settings.local.json` doesn't: tested with two `claude -p` runs (`docs/factory/424-make-scratch-a-per-worktree/questions.md`). A session started in a worktree is measured too: see `AGENTS.md`, *Worktrees*, for what worktree setup copies.
 
 - The endpoint says `127.0.0.1`, not `localhost`: the receiver (`otlp_port` in `config.md`) listens on IPv4 only.
+- Overriding `otlp_port` in `config.local.md` needs the same port in `OTEL_EXPORTER_OTLP_ENDPOINT`: in `mise.local.toml` in the main checkout, and in each worktree made before the change (it holds its own copy of the `[env]` section). Then restart any open Claude Code session in this repo, and the dashboard (*Every step* starts it again).
 - `mise.local.toml` is gitignored, so the section is never committed.
 - The records are kept raw, as received, in `factory/state/otel/<session>.jsonl` in the main checkout. They stay on this machine and are never committed. `OTEL_LOG_TOOL_DETAILS=1` is needed for agent names, and it also stores tool inputs (commands, file paths), so treat the files as private.
 - A record is received only while the dashboard runs (`pnpm factory:dash`; *Every step* starts it). Records sent while it is down are lost.
@@ -110,7 +113,7 @@ Claude Code reads these variables from its environment when it starts, and mise 
 1. Resolve the issue (tracker *Read* or *Create*). The job id is the issue id. If it's `wontfix`, stop and say so. If it has any label starting with `wayfinder:` (`wayfinder:map` or a decision ticket: `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling`, `wayfinder:task`), stop whatever its other labels or state, and tell the user it's a wayfinder map or decision ticket to resolve with `/wayfinder`. On either stop, write nothing to the tracker (no label, no comment).
 2. Create the worktree: `wt switch --create factory/<id>-<slug> --base main --no-cd -y`, then read its path from `wt list --format=json`. Never the Agent tool's `isolation: worktree`.
 3. Write `state.md` (stage `spec`, `sessions`, and the first `steps` entry, `spec`: *Every step*) and the pack skeleton (`spec.md` frontmatter, empty `questions.md`, `events.md`). Tracker *Start*.
-4. **Route:** start `factory-router` with the issue text, `config.md`, the job's `state.md` path, the pack path and the current local time (`date +%Y-%m-%dT%H:%M:%S`). It writes its picks for `spec`, `enrich` and `research` into `state.md` `models` itself. Then apply the user's `--model` flags over them.
+4. **Route:** start `factory-router`, on the merged config's `router` model, with the issue text, `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the job's `state.md` path, the pack path and the current local time (`date +%Y-%m-%dT%H:%M:%S`). It writes its picks for `spec`, `enrich` and `research` into `state.md` `models` itself. Then apply the user's `--model` flags over them.
 
 Done when: the worktree exists, `state.md` says `spec`, the issue is marked started, and the models are recorded.
 
@@ -135,13 +138,13 @@ Start `factory-enrich` with the worktree path and pack path, never this conversa
 - When the user approves a `Split into: …?` question, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, delete its handoff (*Handoff*), and start nothing yourself: each child is its own `/factory`.
 - After `max_rounds` failed cycles, set `waiting: questions` and tell the user what's left.
 
-On `pass`: tracker *Spec passed*. Start `factory-router` again with `config.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If `spec.md` expects high risk, set `waiting: high-risk-start` and ask the user to confirm before building.
+On `pass`: tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If `spec.md` expects high risk, set `waiting: high-risk-start` and ask the user to confirm before building.
 
 Done when: enrich passed, no questions are open, and the builder's model is recorded.
 
 ## 4. Build
 
-Start `factory-builder` with the worktree path, the pack path, the round number and, from round 2 on, the blocking charges and spec-change rulings from the last trial, verbatim. It commits on the branch and writes its round to `build.md`, gate results included.
+Start `factory-builder` with the worktree path, the pack path, the absolute path of the main checkout's `.claude/factory/config.local.md` (whether or not it exists), the round number and, from round 2 on, the blocking charges and spec-change rulings from the last trial, verbatim. It commits on the branch and writes its round to `build.md`, gate results included.
 
 Then act on its receipt:
 
@@ -167,7 +170,7 @@ Done when: the trial has no blocking charges and the user has ruled on every esc
 ## 6. PR
 
 1. `git -C <worktree> fetch origin && git -C <worktree> rebase origin/main`. On conflict, start `factory-builder` to resolve it. Run the gate again either way. If its receipt has `next: review again: <files>`, go back to step 5.
-2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix from `verify.md`; then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
+2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix from `verify.md`; then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output, and the line `gate rows from config.local.md: <checks>` naming the checks of your own gate run in step 6.1 that came from a local *Gate* row (replaced or added), checks only, absent when none did; take it from that run, not from `build.md`, since the local config can change after the last build round; the line `config.local.md overrides: <keys>` naming each of `auto_merge`, `merge` and `max_rounds` that came from the local config, keys only, never values, absent when none did; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
 3. `gh pr create --base main --head <branch>`. Record `pr` in `state.md`.
 4. If the tier is in `auto_merge`, go to step 7. Otherwise set `waiting: approve` and tell the user the PR is ready for their review.
 
@@ -177,9 +180,9 @@ Done when: the PR is open, and either merging or waiting for the user.
 
 On `approve`, or straight from step 6 for an auto-merge tier:
 
-1. Run the gate once more in the worktree (`main` may have moved: rebase first if it did).
+1. Run the gate once more in the worktree (`main` may have moved: rebase first if it did). If the checks of this run that came from a local *Gate* row differ from those the PR body names (step 6.2), add this run's line `gate rows from config.local.md: <checks>` (or `gate rows from config.local.md: none`) to the PR as a comment (`gh pr comment <pr>`) before merging.
 2. `gh pr merge <pr> --squash --delete-branch`. Check it merged with `gh pr view <pr> --json state`.
-3. **Check `main`:** jobs merged one after another can break `main` together even when each passed alone. In the job's worktree (its build cache is warm): `git fetch origin && git checkout --detach origin/main`, then run the gate. If it fails, create a `needs-triage` issue (tracker *Create*) naming this PR and the PRs merged since this branch was cut, with the failing output, and write `factory/state/main.md` in the main checkout with `broken: true`, the issue link and the time. If it passes and `main.md` says broken, set `broken: false`.
+3. **Check `main`:** jobs merged one after another can break `main` together even when each passed alone. In the job's worktree (its build cache is warm): `git fetch origin && git checkout --detach origin/main`, then run the gate: the merged gate, as in every other gate run. If it fails, create a `needs-triage` issue (tracker *Create*) naming this PR and the PRs merged since this branch was cut, with the failing output and, when a check of that run came from a local *Gate* row (replaced or added, failing or not), the line `gate rows from config.local.md: <checks>` naming those checks only; with no such check, leave the line out. Then write `factory/state/main.md` in the main checkout with `broken: true`, the issue link and the time. If it passes and `main.md` says broken, set `broken: false`.
 4. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
 5. `state.md` stage `done` with its `steps` entry (*Every step*), `waiting: null`, and delete the handoff (*Handoff*).
 6. **Suggest the next job:** end your report with `/factory <next>`, where `<next>` is the lowest-numbered open issue in this job's milestone (tracker *Backlog*) labelled `ready-for-agent`, not `in-factory`, not the milestone's parent issue (its spec or map), and with every issue under its *Blocked by* closed. Name its title beside it. If the milestone has none, say so and suggest the oldest such issue from the whole backlog, or nothing if there is none.

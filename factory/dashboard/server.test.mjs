@@ -607,3 +607,64 @@ test("backlog: always reads GitHub through gh, whatever the tracker says", async
     await s.close();
   }
 });
+
+// ---- #429: config.local.md overrides config.md's keys ----
+
+/** A temp checkout root with `.claude/factory/config.md` and, when given, `config.local.md`. */
+function cfgRoot(main, local) {
+  const root = tmpRoot();
+  fs.mkdirSync(path.join(root, ".claude/factory"), { recursive: true });
+  if (main !== undefined) fs.writeFileSync(path.join(root, ".claude/factory/config.md"), main);
+  if (local !== undefined) fs.writeFileSync(path.join(root, ".claude/factory/config.local.md"), local);
+  return root;
+}
+const asMain = { port: 5000, otlpPort: 4318, tracker: "github", stallMinutes: 30 };
+
+test("AC3: no config.local.md reads config.md as on main, with one argument or two", () => {
+  const folder = cfgRoot("```yaml\nport: 5000\n```\n");
+  assert.deepEqual(readConfig(folder), asMain);
+  assert.deepEqual(readConfig(folder, folder), asMain);
+});
+
+test("AC4: a local key beats config.md's, the others stay", () => {
+  const folder = cfgRoot("port: 5000\notlp_port: 5001\n", "```yaml\nport: 6000   # mine\n```\n");
+  const cfg = readConfig(folder, folder);
+  assert.equal(cfg.port, 6000);
+  assert.equal(cfg.otlpPort, 5001);
+});
+
+test("AC5: tracker, otlp_port and stall_minutes come from the local config", () => {
+  const folder = cfgRoot("tracker: github\nstall_minutes: 30\n", "tracker: other\notlp_port: 7001\nstall_minutes: 5\n");
+  const cfg = readConfig(folder, folder);
+  assert.deepEqual([cfg.tracker, cfg.otlpPort, cfg.stallMinutes], ["other", 7001, 5]);
+});
+
+test("AC6: an empty local config, or one with only a sentence and a Models table, changes nothing", () => {
+  for (const local of ["", "Use sonnet for the builder on this machine.\n\n## Models\n\n| Stage | Default | Allowed |\n|---|---|---|\n| builder | sonnet | sonnet |\n"]) {
+    const folder = cfgRoot("```yaml\nport: 5000\n```\n", local);
+    assert.deepEqual(readConfig(folder, folder), asMain);
+  }
+});
+
+test("AC24: readConfig with one argument reads no local config", () => {
+  const folder = cfgRoot("port: 5000\notlp_port: 5001\n", "```yaml\nport: 6000   # mine\n```\n");
+  assert.equal(readConfig(folder).port, 5000);
+});
+
+test("AC7: start reads the local config from root and config.md from its own checkout", async () => {
+  const root = cfgRoot(undefined, "stall_minutes: 1\n");
+  fs.mkdirSync(path.join(root, "factory/state/9"), { recursive: true });
+  const beat = new Date(Date.now() - 5 * 60_000).toISOString();
+  fs.writeFileSync(path.join(root, "factory/state/9/state.md"), `---\nid: 9\nslug: x\nstage: build\nwaiting: null\nheartbeat: ${beat}\n---\n`);
+  const stalled = async () => {
+    const s = await serve(root);
+    try {
+      return (await (await fetch(`${s.dash}/api/jobs`)).json()).jobs[0].stalled;
+    } finally {
+      await s.close();
+    }
+  };
+  assert.equal(await stalled(), true);
+  fs.rmSync(path.join(root, ".claude/factory/config.local.md"));
+  assert.equal(await stalled(), false);
+});
