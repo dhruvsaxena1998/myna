@@ -27,7 +27,7 @@ Product docs, the stories, decisions in progress and research notes live in `doc
   - `.env.local` is copied.
   - The `[env]` section of `mise.local.toml` (the usage export, `.claude/skills/factory/SKILL.md` *Usage*) is copied, once.
   - The cmake pin in `mise.local.toml` and `node_modules/` (`pnpm install`) are made fresh.
-  - `.scratch/`, `.impeccable/`, `factory/state/` (the factory's job state, main checkout only) and `.secrets/` (signing keys, releases only) are not copied.
+  - `.scratch/`, `.impeccable/`, `factory/state/` (the factory's job state, main checkout only), `.claude/factory/config.local.md` (the factory's local config, read from the main checkout only) and `.secrets/` (signing keys, releases only) are not copied.
   - `.scratch/` and `.impeccable/` are tmp: each checkout makes its own when something writes there, nothing is copied back on `wt remove`, and they are lost with the worktree. Put nothing there that must last.
 - A worktree is done when its work is on `main` (PR merged, or ad-hoc commit pushed). Remove it in the same turn: `wt remove <branch> -y --reap --foreground` from the main checkout. `--reap` kills its leftover test runs, dev servers and watchers. Each worktree has its own `src-tauri/target/` (10+ GB), so a forgotten one fills the disk.
 - Before ending a session that used worktrees, and before every release: run `wt list`, then `wt step prune -y --foreground` to remove merged ones older than a day (the default `--min-age`; a younger one may be another session's fresh worktree). Report any worktree you leave behind, and why.
@@ -54,7 +54,9 @@ Product docs, the stories, decisions in progress and research notes live in `doc
 ### Factory
 
 - `/factory <request | issue>` takes a job through spec (interviewing the user), enrich, build, `/trial`, PR and merge (`.claude/skills/factory/SKILL.md`, `docs/adr/0004-software-factory.md`). Low risk merges itself; medium and high wait for `/factory approve <id>`.
-- Project settings (tracker, models per stage, the local gate, merge rules) live in `.claude/factory/config.md`. The job files the dashboard reads are defined in `.claude/skills/factory/format.md`.
+- Project settings (tracker, models per stage, the local gate, merge rules) live in `.claude/factory/config.md`.
+- One person's overrides of `config.md` for their machine go in `.claude/factory/config.local.md`: local, gitignored, read from the main checkout (rules: `config.md`, *Local overrides*).
+- The job files the dashboard reads are defined in `.claude/skills/factory/format.md`.
 - `pnpm factory:dash` serves the board on `localhost:4317`.
 - Skills under `.claude/skills/` with a `SOURCE.md` are vendored: change them only as that file records, and reapply its changes on update.
 
