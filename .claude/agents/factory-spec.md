@@ -17,7 +17,12 @@ Write:
 
 - **`spec.md`**: the sections of `format.md` (*`spec.md`*), in its order, from *Summary* to *Risk*. *What changes* says what someone can observe once the job is done; the how goes in `design.md`. Each acceptance criterion is one row of a group's table with its *Check* tag: a single observable outcome a test, a reading or a screenshot can check (a given state, an action, the expected result). Include the empty, error and edge states the interview settled. *Risk* names the rows of `.claude/skills/trial/risk.md` the change will likely touch, and the tier they give.
 - **`design.md`**: how the builder carries out the spec: its outputs, rules, order of steps and scripts.
-- **`context.md`**: each ADR, glossary term and code area the job relies on, as a link plus one line on why it matters here, then its `## Glossary` of the words the job uses. `spec.md` links to the Glossary instead of defining words inline. Use `GLOSSARY.md`'s words where it has them.
+- **`context.md`**: each ADR, glossary term and code area the job relies on, as a link plus one line on why it matters here, then `## Wiki pages`, then its `## Glossary` of the words the job uses. `## Wiki pages` is in the form of `format.md` (*`context.md`*), with at least one entry, each saying what the job changes on the page. Pick the pages:
+  - an app job: the feature page of the issue's milestone, found in `docs/wiki/product/stories/README.md`;
+  - a job that changes the factory or other dev tooling: the area pages in `docs/wiki/factory/` whose topics the job changes;
+  - no page fits: `new page: <path>` under `docs/wiki/`.
+
+  `spec.md` links to the Glossary instead of defining words inline. Use `GLOSSARY.md`'s words where it has them.
 
 Don't decide anything the user didn't. When the answers leave a gap, write it as an open question under `## Open` in `questions.md`, in the form of `format.md` (*`questions.md`*), rather than guessing.
 

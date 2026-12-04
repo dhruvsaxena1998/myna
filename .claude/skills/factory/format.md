@@ -87,6 +87,17 @@ The words the spec uses are defined in `context.md`'s `## Glossary`, and the spe
 
 The decisions, ADRs, terms and code the job relies on, then a `## Glossary` section: a table of the words the job uses and their meanings.
 
+From #443 on, `context.md` has a `## Wiki pages` section above `## Glossary`: the wiki pages the job updates. One list item per page, in one of these two forms:
+
+```markdown
+- `docs/wiki/factory/trial.md`: the wiki check and which charges it files
+- new page: `docs/wiki/factory/release.md`: how a release is cut
+```
+
+- The section has at least one entry.
+- The builder updates these pages, the trial checks them (`.claude/skills/trial/prosecutors/evidence.md`, *Wiki*), and `/factory status <id>` checks them again later.
+- A pack from before #443 has no `## Wiki pages`.
+
 ### `questions.md`
 
 `## Open`, then `## Answered`. Each entry is `### Q<n>: <title>`, numbered after the highest `Q<n>` already in the file.

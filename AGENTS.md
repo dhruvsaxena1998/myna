@@ -14,7 +14,7 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 
 Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
-Product docs, the stories, decisions in progress and research notes live in `docs/wiki/` (index: `docs/wiki/README.md`).
+`docs/wiki/` is the knowledge base of the app and the dev tooling: feature pages, factory pages and research notes (index and page format: `docs/wiki/README.md`).
 
 ### Writing
 
@@ -57,12 +57,14 @@ Product docs, the stories, decisions in progress and research notes live in `doc
 - Project settings (tracker, models per stage, the local gate, merge rules) live in `.claude/factory/config.md`.
 - One person's overrides of `config.md` for their machine go in `.claude/factory/config.local.md`: local, gitignored, read from the main checkout (rules: `config.md`, *Local overrides*).
 - The job files the dashboard reads are defined in `.claude/skills/factory/format.md`.
+- `/factory ask <query>` answers "what", "why" and "why not" from the wiki and its links, with sources, and changes nothing.
 - `pnpm factory:dash` serves the board on `localhost:4317`.
 - Skills under `.claude/skills/` with a `SOURCE.md` are vendored: change them only as that file records, and reapply its changes on update.
 
 ### Shipping
 
 - A user-visible feature, or a change to one, updates `README.md` in the same commit: what works today, and what's planned.
+- A change to what a feature or the dev tooling does, or to a decision a wiki page records, updates that page in the same commit. Find the page through `docs/wiki/README.md` and write it in its *Page format*. When no page fits, add a new page and add it to the index. A factory job's pages are the ones its `context.md` names under `## Wiki pages`. `/trial` blocks on a wiki update that is missing or wrong.
 - Independent features get one PR each, based on `main`. Stack PRs only when one really needs another's code. Stacks plus squash merges mean rebasing every branch above.
 - Release with the `/release` skill (`.claude/skills/release/SKILL.md`). Check success against the published GitHub release and the `beta.json` feed, never against a wrapper's exit code.
 

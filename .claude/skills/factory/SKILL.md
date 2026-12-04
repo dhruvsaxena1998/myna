@@ -1,7 +1,7 @@
 ---
 name: factory
 description: Software factory. Takes a feature request or issue through spec (interviewing the user), enrich-spec, build, /trial review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
-argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status [<id>]"
+argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status [<id>] | ask <query>"
 ---
 
 # Factory
@@ -20,9 +20,12 @@ Every setting this skill takes from `config.md` (the tracker, the port, the mode
 | `/factory <id>` | Continue the job: read its handoff when one exists (*Handoff*), then ask its open questions, resume a stalled stage, or retry a `rounds-exhausted` job with the user's notes. |
 | `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
 | `/factory status` | One line per job from `factory/state/*/state.md` in the main checkout: id, title, stage, waiting, risk, round. |
-| `/factory status <id>` | Reconcile the job's files with what is true now (*Status of one job*), then show its line and what changed. |
+| `/factory status <id>` | Reconcile the job's files and its wiki pages with what is true now (*Status of one job*), then show its line and what changed. |
+| `/factory ask <query>` | Answer a "what", "why" or "why not" question from the wiki, with sources. Reads only (*Ask*). |
 
 Flags: `--model <stage>=<model>` (repeatable) beats the router.
+
+An argument whose first word is `ask` is the *Ask* command, never a request: *Intake* doesn't run for it.
 
 Free text in the chat that answers a job's open questions counts as answers: you don't need a command.
 
@@ -32,13 +35,32 @@ Read the job's `state.md`, pack and handoff. Then reconcile, so the files say wh
 
 1. **`verify.md` rows marked `waiting`:** when the event a row waits for has happened (the merge, `apply.sh`, the `done` write), run that row's check now and set it to `pass` or `fail`, with how you checked it. A row whose event has not happened stays `waiting`. Recount `state.md` `verify`, and update the file as *Changing a `verify.md` row* says.
 2. **`state.md` against the world:** compare `stage`, `waiting`, `pr` and `worktree` with the PR (`gh pr view`), the worktree (`wt list`) and `events.md`. Correct a field that is only a record, such as `verify`. A field that would move the job forward, such as `stage`, stays as it is: report the mismatch and the command that resumes the job (`/factory <id>`).
-3. **Record:** append one `events.md` line naming each change (`2026-12-04 10:42 [pr] foreman: status: AC37 waiting to pass`). Commit and push the pack: on the job branch while the job is active, or straight to `main` once the job is `done` or `abandoned`, because the pack is already on `main` then.
+3. **Wiki pages against the pack:** only for a job at stage `done` or `pr`. At any other stage, and for an `abandoned` job, skip this item and report `wiki: not checked (stage <stage>)`: before `pr`, the builder and the trial own the pages.
+   - The job's pages are the entries of `context.md`'s `## Wiki pages`. For a pack without that section, they are the wiki pages that link the pack folder (`grep -rl "<id>-<slug>" docs/wiki`), and when none does, the page that `factory-spec` would pick (`.claude/agents/factory-spec.md`, the `context.md` bullet).
+   - On each page, check against the pack (`spec.md` *What changes*, the answered entries of `questions.md`, the newest rounds of `build.md` and `verify.md`): the page says what its `## Wiki pages` entry says the job changes on it; it states each thing the job shipped and each decision of the job that belongs to the page's subject; and each of those statements links the pack. Fix a page that lacks one of these or says something different, in the format of `docs/wiki/README.md`, *Page format*.
+   - Add no statement, decision or pack link to an index (a `README.md`), or to a page whose entry says the job changed only its structure.
+   - Leave a statement alone when it links the pack of a job that merged after this one: the later job changed it.
+4. **Record:** append one `events.md` line naming each change (`2026-12-04 10:42 [pr] foreman: status: AC37 waiting to pass`), and one line for each wiki page changed (`2026-12-04 10:42 [pr] foreman: status: wiki docs/wiki/factory/trial.md fixed`). Commit and push the pack, and the wiki fixes in the same commit: on the job branch while the job is active, or straight to `main` once the job is `done` or `abandoned`, because the pack is already on `main` then.
 
-Done when: every `waiting` row whose event has happened holds `pass` or `fail`, and the job's line and a list of the changes (or "no changes") are shown.
+Done when: every `waiting` row whose event has happened holds `pass` or `fail`, each of the job's wiki pages agrees with the pack or the report says why the wiki was not checked, and the job's line and a list of the changes (or "no changes") are shown.
 
 ### Changing a `verify.md` row
 
 Whenever you change a row's result (here, and for the manual rows of step 5), rewrite the newest round's `proved` and `failing` frontmatter and the lead above the first `##` to match (`format.md`, *`verify.md`*). A `verify.md` written before #423 has no `proved` frontmatter: there, change only the row, and add no frontmatter and no lead.
+
+### Ask
+
+`/factory ask <query>` answers a "what", "why" or "why not" question from the wiki.
+
+1. With no query, print `/factory ask <query>` and stop. Read nothing.
+2. Read `docs/wiki/README.md`, then the pages its index names for the query's subject. Follow the links of those pages into packs (`docs/factory/`), ADRs (`docs/adr/`) and `GLOSSARY.md`, as far as the question needs. Answer from these files only.
+3. Answer the question first. End with `Sources:` and one line per file the answer uses: the path from the repo root, with the section, `Q<n>` or `AC<n>` when the file has one (`docs/factory/429-factory-rules-file-overrides-defaults/questions.md Q7`). Every statement in the answer comes from a listed source.
+
+- **Read only.** Write no file: no `state.md`, no `events.md` line, no pack file, no wiki page. Make no commit, and create no issue, worktree or job. Start no dashboard and no other process that keeps running. A command that only reads, such as `git log`, is allowed.
+- **A gap.** When a pack that a page links holds the answer and the page doesn't state it, answer from the pack, name the page and the pack, and suggest `/factory status <id>` with that pack's id, which fixes the page. When a page and a pack it links say different things, give both statements with their sources, say which file is newer by its last commit date (`git log -1 --format=%cs -- <file>`), and suggest `/factory status <id>` with that pack's id. Never pick one without saying so.
+- **Not recorded.** When no file you may read holds the answer, say that the wiki doesn't record it, list the files you read, and state nothing as fact. When the subject's page holds the not-filled marker (`docs/wiki/README.md`, *Page format*), say that the page isn't filled yet. Answer from its *Plan (history)* only when you say that this is the plan and not what works today.
+
+Done when: the answer and its `Sources:` list are shown, or the user is told that the wiki doesn't record the answer.
 
 ## Every step
 
@@ -54,7 +76,7 @@ Whenever you change a row's result (here, and for the manual rows of step 5), re
 - **Events:** append the milestone to the pack's `events.md` as `YYYY-MM-DD HH:MM [<stage>] foreman: <text>` (`format.md`, *`events.md`*): `<stage>` is `state.md` `stage` when you write the line, `review` written as `trial`, `apply` for an approved apply step, and for a `done` or `abandoned` job the stage it was in before it ended. Tell each subagent to do the same for its own, and name the stage word in its brief.
 - **Questions:** record every interview question and every later decision in `questions.md` in the form of `format.md` (*`questions.md`*): the answer first, as `**Answer:** <answer> (user)`, then the reasoning. When an answer replaces an earlier one, add ` [superseded by Q<n>]` to the end of the earlier entry's heading.
 - **Commit and push** the pack on the job branch after each step (`git -C <worktree> add docs/factory && git commit && git push -u origin <branch>`). The pushed branch is what keeps the pack safe across machines and sessions.
-- **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`.
+- **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`. `/factory ask` is the exception: it starts nothing.
 - **Permissions:** when `/trial` reports `permission needed: …`, or a subagent's receipt has `status: blocked` and `needs: permission: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
 - **Models:** start each subagent with the `model` (and `effort`, where set) from `state.md` `models`.
 

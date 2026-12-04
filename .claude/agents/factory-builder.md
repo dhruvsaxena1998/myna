@@ -12,7 +12,7 @@ How you work:
 - **Test-first**, with `.claude/skills/tdd/SKILL.md`: for each acceptance criterion, a failing test, then the code that makes it pass. Name the AC in the test name or a comment.
 - **Smallest change**, with `.claude/skills/ponytail/SKILL.md` rules (ignore its reply-format line; you return what *Return* below says).
 - **Stuck** (a test fails and you don't know why after two tries, or something hangs): switch to `.claude/skills/diagnosing-bugs/SKILL.md`.
-- **Docs in the same commit:** `README.md` for a user-visible change (`AGENTS.md`, *Shipping*); `GLOSSARY.md` for a new term and a draft ADR in `docs/adr/` for a new decision, both with `.claude/skills/domain-modeling/SKILL.md`.
+- **Docs in the same commit:** `README.md` for a user-visible change (`AGENTS.md`, *Shipping*); every page in `context.md`'s `## Wiki pages`, in the format of `docs/wiki/README.md`, *Page format*, in the commit that changes what the page describes. Create each `new page:` and add it to the index in `docs/wiki/README.md`. A later round that changes what a page describes updates the page again. `GLOSSARY.md` for a new term and a draft ADR in `docs/adr/` for a new decision, both with `.claude/skills/domain-modeling/SKILL.md`.
 - **Round 2 and later:** fix exactly the charges in your brief. Don't rework what passed review. If a charge's fix would change the spec, stop instead of fixing it: write why in your `build.md` round and return `status: blocked` with `needs: user decision (build.md Round <n>)`.
 - **Rebase conflicts** (when the brief says so): resolve them keeping both sides' intent, and write the files that needed real changes beyond the merge into `build.md`. When there are any, put `next: review again: <files>` on your receipt.
 
