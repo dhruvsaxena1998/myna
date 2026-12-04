@@ -60,6 +60,14 @@ pnpm run test:ui                             # UI tests in headless WebKit, Taur
 - `pnpm run test:ui` runs Playwright against its own Vite server on port 1430. Install the browser once with `pnpm exec playwright install webkit`.
 - `cargo test` skips the tests that need downloaded speech models (they are marked `#[ignore]`).
 
+Before you push code to `main`, run the whole gate:
+
+```sh
+pnpm gate     # every check of .claude/factory/config.md's Gate table, in order; 15 to 30 minutes
+```
+
+`pnpm install` sets git's hooks path to `.githooks`. Its `pre-push` hook lets a code push to `main` through only when the gate passed on the pushed tree, and runs the gate itself when no pass is recorded. Pushes to other branches, tags, and pushes that change only `docs/` or `.md` files skip it.
+
 In a git worktree, run `scripts/worktree-setup.sh` first. See [AGENTS.md](AGENTS.md).
 
 ## Repo map

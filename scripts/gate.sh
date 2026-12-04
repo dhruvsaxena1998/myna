@@ -1,0 +1,55 @@
+#!/bin/bash
+# The local gate (`pnpm gate`): every check of .claude/factory/config.md's Gate table, in order, each with its
+# deadline, stopping at the first failure. A pass on a clean tree records the tree in the gate record, which the
+# pre-push hook (.githooks/pre-push) reads. Reads config.md only, never config.local.md (factory job 437, Q9).
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 1
+cfg=.claude/factory/config.md
+[ -f "$cfg" ] || { echo "gate: $cfg not found, no check to run" >&2; exit 1; }
+
+# One line per row: check<TAB>command<TAB>minutes, or ERR<TAB>message. Header and separator rows are skipped.
+rows=$(awk -F'|' '
+  /^## / { on = ($0 ~ /^## Gate[[:space:]]*$/); next }
+  on && /^\|/ {
+    if (++n <= 2) next
+    name = $2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+    if (!match($3, /`[^`]+`/)) { print "ERR\trow \"" name "\" has no command in backticks"; next }
+    cmd = substr($3, RSTART + 1, RLENGTH - 2)
+    if (!match($4, /[0-9]+(\.[0-9]+)?[[:space:]]*min/)) { print "ERR\trow \"" name "\" has no deadline in minutes"; next }
+    min = substr($4, RSTART, RLENGTH); sub(/[[:space:]]*min$/, "", min)
+    print name "\t" cmd "\t" min
+  }' "$cfg")
+[ -n "$rows" ] || { echo "gate: $cfg has no Gate table with a check, no check to run" >&2; exit 1; }
+if bad=$(printf '%s\n' "$rows" | grep '^ERR	'); then
+  printf '%s\n' "$bad" | cut -f2- | sed "s|^|gate: $cfg: |" >&2
+  exit 1
+fi
+
+# Runs a command in its own process group; at the deadline: TERM to the group, 2 s, KILL, exit 124.
+deadline() {
+  perl -e '$t=shift; $p=fork // die; if(!$p){setpgrp 0,0; exec @ARGV or exit 127} $SIG{ALRM}=sub{kill TERM=>-$p; select undef,undef,undef,2; kill KILL=>-$p; waitpid $p,0; exit 124}; alarm $t; waitpid $p,0; $s=$?; kill KILL=>-$p; exit($s & 127 ? 128+($s & 127) : $s >> 8)' "$@"
+}
+
+while IFS=$'\t' read -r name cmd min; do
+  secs=$(awk -v m="$min" 'BEGIN { s = int(m * 60 + 0.5); print (s < 1 ? 1 : s) }')
+  echo "gate: $name: $cmd"
+  start=$(date +%s)
+  deadline "$secs" sh -c "$cmd" </dev/null
+  code=$?
+  took=$(( $(date +%s) - start ))
+  if [ "$code" -ne 0 ]; then
+    [ "$code" -eq 124 ] && echo "$name: fail (${took}s, stopped at the deadline of $min min)" || echo "$name: fail (${took}s, exit $code)"
+    echo "gate failed: $name"
+    exit 1
+  fi
+  echo "$name: pass (${took}s)"
+done <<EOF
+$rows
+EOF
+
+echo "gate passed"
+if [ -n "$(git status --porcelain)" ]; then
+  echo "the pass is not recorded: the tree has changes that are not committed (git status --porcelain)"
+else
+  git rev-parse 'HEAD^{tree}' > "$(git rev-parse --git-path gate-passed)" && echo "the pass is recorded for tree $(git rev-parse --short 'HEAD^{tree}')"
+fi

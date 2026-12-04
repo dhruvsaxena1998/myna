@@ -41,6 +41,8 @@ Change all four, then check that they agree:
 git commit -qam "chore: release <V>" && git push -q origin main
 ```
 
+This push changes code, so the `pre-push` hook runs the gate on it (`AGENTS.md`, *Tests*): 15 to 30 minutes. Run it in the background watched by Monitor, with a deadline of 40 minutes.
+
 ## 5. Release notes
 
 Write them to a temp file from the commits since `$LAST`, with [`writing-for-humans`](../writing-for-humans/SKILL.md). Take only the section layout from the last tag (`git tag -l --format='%(contents)' "$LAST"`). Use the bullet format below, also when the bullets of an earlier tag use a different format:

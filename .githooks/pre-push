@@ -1,0 +1,38 @@
+#!/bin/bash
+# A code push to main goes through only when the gate passed on the pushed tree (AGENTS.md, Tests; factory job 437).
+# Other branches, tags, and pushes to main that change only docs/ or .md files skip it.
+set -u
+zero=0000000000000000000000000000000000000000
+lines=$(cat) # read every ref before running anything: a gate command may read stdin
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "${local_ref:-}" ] || continue
+  [ "$remote_ref" = refs/heads/main ] || continue
+  [ "${local_sha//0/}" = "" ] && continue # a delete
+
+  # A code change is a changed file not under docs/ and not ending in .md. When the remote commit is
+  # unknown here, git diff fails and the push counts as a code push.
+  if [ "${remote_sha//0/}" != "" ] && files=$(git diff --name-only "$remote_sha" "$local_sha" 2>/dev/null); then
+    printf '%s\n' "$files" | grep -v -e '^docs/' -e '\.md$' | grep -q . || continue
+  fi
+
+  tree=$(git rev-parse "$local_sha^{tree}")
+  record=$(git rev-parse --git-path gate-passed)
+  [ -f "$record" ] && [ "$(cat "$record")" = "$tree" ] && continue
+
+  if [ "$local_sha" = "$(git rev-parse HEAD)" ] && [ -z "$(git status --porcelain)" ]; then
+    echo "pre-push: no gate pass recorded for this tree, running the gate (pnpm gate)" >&2
+    root=$(git rev-parse --show-toplevel)
+    # The gate's own tests make temp repos: keep git's hook variables out of them.
+    (cd "$root" && unset $(env | sed -n 's/^\(GIT_[A-Za-z_]*\)=.*/\1/p') && scripts/gate.sh </dev/null) >&2 || {
+      echo "pre-push: the gate failed, push refused" >&2
+      exit 1
+    }
+  else
+    echo "pre-push: refused. No gate pass is recorded for the tree of $local_sha. Check out the pushed commit with a clean tree, run pnpm gate, then push again." >&2
+    exit 1
+  fi
+done <<EOF
+$lines
+EOF
+exit 0

@@ -141,3 +141,17 @@ test("trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never
   assert.deepEqual(sections(text)["[tools]"], ['cmake = "3.31.1"', 'node = "lts"']);
   assert.deepEqual(sections(text)["[env]"], ['X = "1"']);
 });
+
+test("437 AC20: setup sets core.hooksPath to .githooks, seen in the worktree and the main checkout, also when run in the main checkout", () => {
+  const hooksPath = (dir) => execFileSync("git", ["-C", dir, "config", "core.hooksPath"], { encoding: "utf8" }).trim();
+  const { main, wt } = checkout(MAIN_FILES);
+  assert.equal(setup(wt).status, 0);
+  assert.equal(hooksPath(wt), ".githooks");
+  assert.equal(hooksPath(main), ".githooks");
+
+  const other = checkout(MAIN_FILES);
+  const r = setup(other.main);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(hooksPath(other.main), ".githooks");
+  assert.equal(hooksPath(other.wt), ".githooks");
+});

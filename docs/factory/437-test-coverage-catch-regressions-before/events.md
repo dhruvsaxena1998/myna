@@ -9,3 +9,4 @@
 2026-12-04 18:32 [enrich] router: builder opus, prosecutor opus, judge opus
 2026-12-04 18:35 [enrich] foreman: high risk, waiting for the user to confirm the build
 2026-12-04 19:06 [build] foreman: user confirmed high-risk start, stage build round 1
+2026-12-04 19:08 [build] builder: tests red (11 failing)
