@@ -3,7 +3,25 @@ proved: 36/36
 failing: []
 ---
 
-36/36 proved. No failing rows. Nothing waits for the owner.
+36/36 proved after round 2. No failing rows. Nothing waits for the owner. Round 2 re-checked AC3, AC8 and AC9 (changed by Q12) and the rows its diff touched; the other rows carry over from round 1.
+
+## Round 2
+
+Checked by the Evidence prosecutor on bfa0845. AC3, AC8 and AC9: the test, then a one-line mutation of `factory/dashboard/pack.mjs` (red), restored (green). The round also touched `CONTRACT.md`, `api.ts`, `Overview.svelte`, `JobSheet.svelte`, `list.ts`, `format.md` and the verdict fold rule, so AC7, AC10, AC15, AC18, AC29 and AC30 were re-checked too. Exhibit: `exhibits/job-sheet-fixture-round2-dark.png` (fixture Overview, dark, with a pack link, an external link and the Latest block).
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC3 | `pack.test.mjs`: #423 AC3, AC12 | `has("verify.md")` forced false (line (e) gone): AC3 and AC12 red. In the served dashboard: verify.md with a table and no `proved` shows Evidence `—`, `Count not recorded`; verify.md missing shows `No matrix yet` | pass |
+| AC7 | `pack.test.mjs`: #423 AC7 | `isVerdict` back to `/verdict/i`: AC7 red. A first `##` of `## Verdict (round 2)` gives no verdict line and folds shut; only `## Verdict` is the verdict | pass |
+| AC8 | `pack.test.mjs`: #423 AC8 | forced `in progress` for a trial with a verdict and no `blocking`: AC8 red; verdict line made to need `blocking` again: AC8 red. In the served dashboard: `## Verdict` first and no frontmatter gives the `not recorded` chip, the verdict line, and Latest trial `—`, `Verdict not recorded` | pass |
+| AC9 | `pack.test.mjs`: #423 AC9 (with `server.test.mjs` `olderEvents`), AC10 | `olderEvents` always 0: AC9 and AC10 red; Timeline note dropped: AC10 red; Overview note dropped: AC10 red. In the served dashboard: unstaged-only events give `2 event lines in an older format aren't shown` under Latest and above the Timeline; a mixed file shows the staged event and `1 event lines in an older format aren't shown` | pass |
+| AC10 | `pack.test.mjs`: #423 AC10 | the AC9 mutations above | pass |
+| AC15 | reading: `CONTRACT.md` (`note`, `stands`, `TrialCard`), `api.ts`, `Overview.svelte` | `note` is a text field; the Evidence and Latest trial values match the code | pass |
+| AC18 | `pnpm --dir factory/dashboard test`, `check`, `build` | 80 pass 0 fail; svelte-check 0 errors 0 warnings; `vite build` ends `built` | pass |
+| AC29 | reading: `format.md` *Packs before #423* | says the dashboard counts the stage-less event lines | pass |
+| AC30 | reading: `format.md` fold table | the trial row names the `## Verdict` section, matching `isVerdict` in `pack.mjs` | pass |
+
+Carried from round 1, not re-checked: AC1, AC2, AC4, AC5, AC6, AC11 to AC14, AC16, AC17, AC19 to AC28, AC31 to AC36. The fixture pack is unchanged in round 2.
 
 ## Round 1
 
