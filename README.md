@@ -68,6 +68,16 @@ pnpm gate     # every check of .claude/factory/config.md's Gate table, in order;
 
 `pnpm install` sets git's hooks path to `.githooks`. Its `pre-push` hook lets a code push to `main` through only when the gate passed on the pushed tree, and runs the gate itself when no pass is recorded. Pushes to other branches, tags, and pushes that change only `docs/` or `.md` files skip it.
 
+To see which code the tests run, measure line coverage, one command per layer. Run `mise install` first: `mise.toml` pins `cargo-llvm-cov`. The first Rust run asks to add the `llvm-tools-preview` rustup component.
+
+```sh
+pnpm coverage:rust   # Rust tests, per .rs file; builds a second, instrumented copy of the app
+pnpm coverage:ui     # UI tests in WebKit, per .svelte and .ts file they load
+pnpm coverage:unit   # Node unit tests, per src/lib file they import
+```
+
+The output goes to `coverage/`, which git ignores. No coverage number fails the gate. The last measurement and its gaps are in [docs/wiki/testing/coverage.md](docs/wiki/testing/coverage.md).
+
 In a git worktree, run `scripts/worktree-setup.sh` first. See [AGENTS.md](AGENTS.md).
 
 ## Repo map
