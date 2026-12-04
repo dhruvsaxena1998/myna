@@ -7,3 +7,4 @@
 2026-12-04 16:27 [enrich] enrich: pass
 2026-12-04 16:25 [enrich] router: builder opus, prosecutor sonnet, judge opus
 2026-12-04 16:26 [build] foreman: enrich passed, stage build round 1
+2026-12-04 16:26 [build] builder: Notify rule added to SKILL.md, gate skipped: no code changed
