@@ -19,9 +19,12 @@ function mainRoot() {
   return out.split("\n")[0].replace(/^worktree /, "");
 }
 
-export function readConfig(root) {
+/** config.md under `root`, with the keys of config.local.md under `localRoot` on top (config.md, Local overrides). */
+export function readConfig(root, localRoot) {
   const text = fs.readFileSync(path.join(root, ".claude/factory/config.md"), "utf8");
-  const val = (key, dflt) => new RegExp(`^${key}:\\s*([\\w-]+)`, "m").exec(text)?.[1] ?? dflt;
+  const local = localRoot ? read(path.join(localRoot, ".claude/factory/config.local.md")) : "";
+  const find = (t, key) => new RegExp(`^${key}:\\s*([\\w-]+)`, "m").exec(t)?.[1];
+  const val = (key, dflt) => find(local, key) ?? find(text, key) ?? dflt;
   return { port: Number(val("port", 4317)), otlpPort: Number(val("otlp_port", 4318)), tracker: val("tracker", "github"), stallMinutes: Number(val("stall_minutes", 30)) };
 }
 
@@ -251,11 +254,11 @@ function receive(dir) {
 }
 
 /**
- * Serve the board on `port` and the OTLP receiver on `otlpPort` (both from config.md by default; 0 lets the OS pick).
+ * Serve the board on `port` and the OTLP receiver on `otlpPort` (both from config.md, under config.local.md, by default; 0 lets the OS pick).
  * Resolves once both have tried to listen, with the two servers and a `close()` that stops everything.
  */
 export async function start({ root = mainRoot(), port, otlpPort } = {}) {
-  const cfg = readConfig(path.resolve(HERE, "../..")); // committed config: this checkout's copy, not main's
+  const cfg = readConfig(path.resolve(HERE, "../.."), root); // committed config: this checkout's copy; local config: main's
   port ??= cfg.port;
   otlpPort ??= cfg.otlpPort;
   const dist = path.join(HERE, "dist");

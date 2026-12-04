@@ -23,3 +23,6 @@ factory/dashboard/dist/
 
 # Factory state: job state, handoffs, main.md, usage records. Main checkout only, never committed.
 factory/state/
+
+# Factory local config: one person's overrides of .claude/factory/config.md. Main checkout only, never committed.
+.claude/factory/config.local.md
