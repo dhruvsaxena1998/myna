@@ -14,3 +14,13 @@
 2026-12-04 19:38 [build] builder: gate fail: frontend types
 2026-12-04 19:42 [build] builder: gate pass
 2026-12-04 19:42 [trial] foreman: stage review round 1
+2026-12-04 19:43 [trial] trial: tier high (permissions.rs), panel correctness, compatibility, architecture, security, evidence
+2026-12-04 20:01 [trial] trial: verify 59/63 proved
+2026-12-04 20:02 [trial] trial: evidence filed C1-C5
+2026-12-04 20:03 [trial] trial: compatibility no charges
+2026-12-04 20:04 [trial] trial: security filed C40 (spec-change)
+2026-12-04 20:05 [trial] trial: architecture filed C30-C36
+2026-12-04 20:06 [trial] trial: correctness filed C10-C13; phase two experiments C10, C11, C12, C13, C40
+2026-12-04 20:10 [trial] trial: experiments: C10, C11, C12, C40 proven; C13 proven in narrower form
+2026-12-04 20:11 [trial] trial: rebuttals in (fresh witness)
+2026-12-04 20:14 [trial] trial: verdict high, blocking C2, C3, C4, C10, C11, C40; C4 and C40 to the user (spec-change)
