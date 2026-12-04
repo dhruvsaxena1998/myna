@@ -2,6 +2,24 @@
 
 ## Answered
 
+### Q4: Who makes sure the real run is under `caffeinate -i`?
+
+AC7 put the rule in both agent files, but the script's real run happens at `waiting: apply`, and the foreman starts it (job #258's `events.md`: "foreman: apply.sh --apply started"). The foreman reads `SKILL.md`, not `factory-builder.md`, and AC8 keeps `SKILL.md` out of the diff. So a rule only the builder reads would cover its own dry runs, not the long run.
+
+Answer: The script starts itself under `caffeinate -i` when it isn't already running under it, so every run is covered whoever starts it. That keeps Q3 (every run) and AC8 (two files only). Behaviour 4 and AC7 now say so. (enrich)
+
+### Q5: Does the `perl` alarm wrapper in AC6 stop `gh`?
+
+No. Tried on this Mac: `perl -e 'alarm shift; exec @ARGV' 2 gh api --input - /zen` with stdin held open ran 10 s, not 2. `gh` is a Go program, and Go ignores `SIGALRM` unless it asks for it. The same wrapper does stop `cat` (exit 142). Node's `spawnSync` `timeout` stopped the same `gh` call after 2 s (`SIGTERM`, `ETIMEDOUT`).
+
+Answer: AC6 now gives a wrapper that forks, sends `SIGTERM` at the deadline and exits 124, and says why the bare alarm wrapper isn't enough. Checked: a held `gh` stops after 2 s with exit 124; `exit 3` passes through as 3; a child killed by a signal gives 128 plus the signal; a missing command gives 127. (enrich)
+
+### Q6: What does the script do when a call fails after its last retry?
+
+The spec bounded the retries but didn't say what happens after them.
+
+Answer: It stops with a non-zero exit, names the call that failed, and says a re-run continues. That is what #258's `apply.sh` did ("stopped: nothing deleted; re-run to continue"), and Q1's re-run that skips done work is what makes the re-run safe. Added to Behaviour 3 and AC5. (enrich)
+
 ### Q3: What counts as a long run for `caffeinate -i`?
 
 The issue says a long run goes under `caffeinate -i`, but not what "long" means.
