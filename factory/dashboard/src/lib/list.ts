@@ -69,3 +69,18 @@ export function readStored<T>(get: (key: string) => string | null, key: string, 
     return fallback;
   }
 }
+
+/**
+ * A pack-relative link (`context.md#glossary`) as the tab showing that file and the id of its anchor, or null when the
+ * href has a scheme, isn't a `.md` path or no tab shows that file. Ids follow pack.mjs: `pv-<tab key slug>[-<file>]-<frag>`.
+ */
+export function packLink(href: string, keys: string[]): { tab: string; id: string | null } | null {
+  const m = /^([\w.-]+|research\/[\w.-]+)\.md(?:#(.+))?$/.exec(href);
+  if (!m) return null;
+  const [, file, frag] = m;
+  const own = /^(trial-\d+|research\/.+)$/.test(file); // files that share a tab get their own id part
+  const tab = /^trial-\d+$/.test(file) ? "trials" : file.startsWith("research/") ? "research" : keys.includes(`${file}.md`) ? `${file}.md` : file;
+  if (!keys.includes(tab)) return null;
+  const prefix = `pv-${tab.toLowerCase().replace(/[^a-z0-9]+/g, "-")}${own ? `-${file.replace(/^research\//, "").toLowerCase()}` : ""}`;
+  return { tab, id: frag ? `${prefix}-${decodeURIComponent(frag)}` : null };
+}

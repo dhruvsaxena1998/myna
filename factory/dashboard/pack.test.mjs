@@ -243,6 +243,10 @@ test("#423 AC7: trial status from frontmatter and ## Verdict", () => {
   const rec = folds(cards[1].html);
   assert.deepEqual([rec[0].head, rec[0].hint, rec[0].open], ["Full record", "0 min", false]);
   assert.deepEqual(rec.slice(1).filter((x) => x.cls === "s").map((x) => [x.head, x.open]), [["Verdict", true], ["Charges", false], ["Rulings", false]]);
+  // Trial 1 C4: one verdict heading. `## Verdict (round 2)` neither folds open nor gives a verdict.
+  const r2 = packView(fixturePack({ "trial-2.md": "---\nblocking: []\n---\n\n## Verdict (round 2)\n\nv\n\n## Verdict\n\nw\n" }));
+  assert.deepEqual(folds(tab(r2, "trials").cards[0].html).slice(1).filter((x) => x.cls === "s").map((x) => [x.head, x.open]), [["Verdict (round 2)", false], ["Verdict", true]]);
+  assert.equal(tab(r2, "trials").cards[0].verdict, null);
   // The verdict is ## Verdict's first paragraph, only when it is the first ##.
   const s = (text) => trialStatus(text, [text]);
   assert.equal(s("---\nblocking: []\n---\n\n## Verdict\n\n**Blocking:** `C1`, and _more_.\n\nSecond.\n\n## After\n\nno\n").verdict, "Blocking: C1, and more.");

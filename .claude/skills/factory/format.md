@@ -239,7 +239,7 @@ The job sheet shows each pack file with its `##` sections and `###` entries as f
 | `questions.md` | `## Open`, `## Answered`. A `###` entry is not a fold: it shows its title, then its answer in full, then the rest of the entry in a folded *Context* | each entry's *Context* |
 | `build.md` | the first `##` shown (`## Round <n>` sections highest first, then the others in file order); in a round, a `###` starting `What changed` | every other `##` and `###` |
 | `verify.md` | the first `##` shown, ordered as `build.md` | every other `##`; every `###` |
-| `trial-<n>.md` | (one card per trial; its *Full record* folded) inside it, every `##` containing `verdict` | every other `##`; every `###` |
+| `trial-<n>.md` | (one card per trial; its *Full record* folded) inside it, the `## Verdict` section (that exact heading) | every other `##`; every `###` |
 | any other file | every `##` and `###` | nothing |
 
 Text before the first `##` shows first, as written. A `##` with no content shows `None` and doesn't fold. A `##` heading shows `<n> items` when it has `###` entries, else the first 70 characters of its text while folded; a folded `###` shows the first 160 characters of its first paragraph.

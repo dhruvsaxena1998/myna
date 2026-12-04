@@ -97,7 +97,7 @@ function parse(text) {
 const roundN = (s) => Number(/^Round (\d+)/.exec(s.title)?.[1] ?? NaN);
 /** Build and Evidence: `## Round <n>` sections highest first, then the others in file order. */
 const roundsFirst = (secs) => [...secs.filter((s) => !Number.isNaN(roundN(s))).sort((a, b) => roundN(b) - roundN(a)), ...secs.filter((s) => Number.isNaN(roundN(s)))];
-const isVerdict = (s) => /verdict/i.test(s.title);
+const isVerdict = (s) => s?.title === "Verdict"; // the one verdict heading: trial fold rule and trialStatus
 
 /** What starts open, per file (AC37 to AC43, AC47). */
 const RULES = {
@@ -196,7 +196,7 @@ export function trialStatus(text, all) {
     if (id && !titles.has(id) && !RULING.test(rest)) titles.set(id, rest.replace(/^\([^)]*\):?\s*/, ""));
   }
   const first = parse(text).sections[0];
-  const para = first?.title === "Verdict" ? first.tokens.findIndex((t) => t.type === "paragraph_open" && t.level === 0) : -1;
+  const para = isVerdict(first) ? first.tokens.findIndex((t) => t.type === "paragraph_open" && t.level === 0) : -1;
   const blocking = ids(f.blocking)?.length ?? null;
   return {
     tier: TIERS.includes(f.tier) ? f.tier : null,

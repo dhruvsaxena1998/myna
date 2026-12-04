@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { column } from "./server.mjs";
-import { group, need, secondLine, stageBar, readStored, rulingChip } from "./src/lib/list.ts";
+import { group, need, secondLine, stageBar, readStored, rulingChip, packLink } from "./src/lib/list.ts";
 
 const job = (o) => ({ id: 1, slug: "s", title: "T", stage: "build", waiting: null, ...o });
 
@@ -99,4 +99,16 @@ test("AC43 (C6): ruling chip colours", () => {
   assert.equal(rulingChip("guilty"), "chip-red");
   for (const r of ["acquitted", "dismissed", "withdrawn"]) assert.equal(rulingChip(r), "chip-green", r);
   for (const r of ["unproven", "escalated"]) assert.equal(rulingChip(r), "chip-amber", r);
+});
+
+// Trial 1 C50: a pack-relative link goes to its file's tab and anchor; anything else is not a pack link.
+test("C50: packLink maps <file>.md#frag to a tab and fold id", () => {
+  const keys = ["overview", "spec", "verify", "trials", "context", "research", "notes.md", "timeline"];
+  assert.deepEqual(packLink("context.md#glossary", keys), { tab: "context", id: "pv-context-glossary" });
+  assert.deepEqual(packLink("spec.md", keys), { tab: "spec", id: null });
+  assert.deepEqual(packLink("verify.md#round-1", keys), { tab: "verify", id: "pv-verify-round-1" });
+  assert.deepEqual(packLink("trial-2.md#rulings", keys), { tab: "trials", id: "pv-trials-trial-2-rulings" });
+  assert.deepEqual(packLink("research/api.md#limits", keys), { tab: "research", id: "pv-research-api-limits" });
+  assert.deepEqual(packLink("notes.md#a", keys), { tab: "notes.md", id: "pv-notes-md-a" });
+  for (const h of ["design.md", "../../README.md", "https://x.dev/a.md", "mailto:a@b", "#top", "src/a.ts"]) assert.equal(packLink(h, keys), null, h);
 });

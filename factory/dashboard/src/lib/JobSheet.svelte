@@ -7,7 +7,7 @@
   import StageBar from "./StageBar.svelte";
   import Overview from "./Overview.svelte";
   import { api, stored, type Job, type PackView } from "./api";
-  import { readStored, rulingChip } from "./list";
+  import { packLink, readStored, rulingChip } from "./list";
 
   let { job, version, onclose }: { job: Job | null; version: number; onclose: () => void } = $props();
 
@@ -101,6 +101,18 @@
     if (scroller) scroller.scrollTop = 0;
   }
 
+  /** Trial 1 C50: a link in the pack's html must not navigate the sheet away. A pack file opens its tab at the anchor; any other link opens in a new tab. */
+  function follow(e: MouseEvent) {
+    const a = (e.target as Element).closest?.("a[href]");
+    const href = a?.getAttribute("href") ?? "";
+    if (!a || a.hasAttribute("target") || href.startsWith("#")) return; // own new-tab links and in-page anchors behave as usual
+    e.preventDefault();
+    const to = view && packLink(href, view.tabs.map((t) => t.key));
+    if (!to) return void window.open((a as HTMLAnchorElement).href, "_blank", "noopener");
+    show(to.tab);
+    if (to.id) tick().then(() => go(to.id!));
+  }
+
   const prUrl = $derived(job?.pr && /^https?:\/\//i.test(job.pr) ? job.pr : null);
   const riskTone = { low: "", medium: "chip-amber", high: "chip-red" } as const;
   const tabs = $derived(view?.tabs ?? []);
@@ -156,7 +168,9 @@
                 </Tabs.Trigger>
               {/each}
             </Tabs.List>
-            <div class="min-h-0 flex-1 overflow-y-auto [container-type:inline-size]" bind:this={scroller}>
+            <!-- Delegated clicks on the links inside; Enter on a link fires click, so keyboard use is covered. -->
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <div class="min-h-0 flex-1 overflow-y-auto [container-type:inline-size]" bind:this={scroller} onclick={follow}>
               {#each tabs as t (t.key)}
                 <Tabs.Content value={t.key} data-tab={t.key}>
                   {#if t.key === "overview"}
