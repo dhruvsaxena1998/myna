@@ -10,3 +10,4 @@
 2026-12-04 09:09 [build] builder: tests red (19 failing)
 2026-12-04 09:10 [build] builder: tests green
 2026-12-04 09:16 [build] builder: gate pass
+2026-12-04 09:16 [trial] trial: round 1 started, tier low (architecture, security, evidence, ui, ux)
