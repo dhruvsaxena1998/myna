@@ -30,3 +30,4 @@
 2026-12-04 07:15 user: ruled C1 and C3 as spec changes (Q27, Q28); C2 filed as #430
 2026-12-04 07:15 foreman: stage build, round 3
 2026-12-04 07:15 builder: round 3, C1 and C3 fixed in SKILL.md and config.md; gate skipped: no code changed
+2026-12-04 07:16 foreman: stage review, round 3 (retrial of C1, C3)
