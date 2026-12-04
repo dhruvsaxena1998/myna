@@ -15,3 +15,6 @@
 2026-12-04 16:28 [trial] trial: architecture no charges; verdict low, no blocking charges
 2026-12-04 16:29 [pr] foreman: stage pr
 2026-12-04 16:29 [pr] foreman: PR #436 opened; low tier, auto-merge
+2026-12-04 16:29 [pr] foreman: PR #436 merged
+2026-12-04 16:29 [pr] gate: check of main skipped: the merge changed no code and nothing else merged since the branch was cut
+2026-12-04 16:29 [pr] foreman: done
