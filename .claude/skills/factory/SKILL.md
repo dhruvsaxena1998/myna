@@ -30,11 +30,15 @@ Free text in the chat that answers a job's open questions counts as answers: you
 
 Read the job's `state.md`, pack and handoff. Then reconcile, so the files say what is true now:
 
-1. **`verify.md` rows marked `waiting`:** when the event a row waits for has happened (the merge, `apply.sh`, the `done` write), run that row's check now and set it to `pass` or `fail`, with how you checked it. A row whose event has not happened stays `waiting`. Recount `state.md` `verify`.
+1. **`verify.md` rows marked `waiting`:** when the event a row waits for has happened (the merge, `apply.sh`, the `done` write), run that row's check now and set it to `pass` or `fail`, with how you checked it. A row whose event has not happened stays `waiting`. Recount `state.md` `verify`, and update the file as *Changing a `verify.md` row* says.
 2. **`state.md` against the world:** compare `stage`, `waiting`, `pr` and `worktree` with the PR (`gh pr view`), the worktree (`wt list`) and `events.md`. Correct a field that is only a record, such as `verify`. A field that would move the job forward, such as `stage`, stays as it is: report the mismatch and the command that resumes the job (`/factory <id>`).
-3. **Record:** append one `events.md` line naming each change (`foreman: status: AC37 waiting to pass`). Commit and push the pack: on the job branch while the job is active, or straight to `main` once the job is `done` or `abandoned`, because the pack is already on `main` then.
+3. **Record:** append one `events.md` line naming each change (`2026-12-04 10:42 [pr] foreman: status: AC37 waiting to pass`). Commit and push the pack: on the job branch while the job is active, or straight to `main` once the job is `done` or `abandoned`, because the pack is already on `main` then.
 
 Done when: every `waiting` row whose event has happened holds `pass` or `fail`, and the job's line and a list of the changes (or "no changes") are shown.
+
+### Changing a `verify.md` row
+
+Whenever you change a row's result (here, and for the manual rows of step 5), rewrite the newest round's `proved` and `failing` frontmatter and the lead above the first `##` to match (`format.md`, *`verify.md`*). A `verify.md` written before #423 has no `proved` frontmatter: there, change only the row, and add no frontmatter and no lead.
 
 ## Every step
 
@@ -42,7 +46,8 @@ Done when: every `waiting` row whose event has happened holds `pass` or `fail`, 
 - **Sessions and steps** (`state.md`, read by *Usage*):
   - At intake, at the start of every `/factory <id>` and `/factory approve <id>`, and before the first `state.md` write of a session that acts on a job through free-text answers, read `echo $CLAUDE_CODE_SESSION_ID` in a Bash call and append it to the job's `sessions` unless it's already listed.
   - In the same `state.md` write that sets `stage` to a new value (`done` and `abandoned` included) or starts a new build round, append one entry to `steps`: `{ stage: <stage>, round: <n>, start: <date +%Y-%m-%dT%H:%M:%S> }`, with `round` on `build` and `review` entries only. A stage visited again gets a new entry. Never edit or remove an earlier entry.
-- **Events:** append the milestone to the pack's `events.md`, and tell each subagent to do the same for its own.
+- **Events:** append the milestone to the pack's `events.md` as `YYYY-MM-DD HH:MM [<stage>] foreman: <text>` (`format.md`, *`events.md`*): `<stage>` is `state.md` `stage` when you write the line, `review` written as `trial`, `apply` for an approved apply step, and for a `done` or `abandoned` job the stage it was in before it ended. Tell each subagent to do the same for its own, and name the stage word in its brief.
+- **Questions:** record every interview question and every later decision in `questions.md` in the form of `format.md` (*`questions.md`*): the answer first, as `**Answer:** <answer> (user)`, then the reasoning. When an answer replaces an earlier one, add ` [superseded by Q<n>]` to the end of the earlier entry's heading.
 - **Commit and push** the pack on the job branch after each step (`git -C <worktree> add docs/factory && git commit && git push -u origin <branch>`). The pushed branch is what keeps the pack safe across machines and sessions.
 - **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`.
 - **Permissions:** when `/trial` reports `permission needed: …`, or a subagent's receipt has `status: blocked` and `needs: permission: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
@@ -121,14 +126,14 @@ Done when: the worktree exists, `state.md` says `spec`, the issue is marked star
 
 Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touches, and the issue's comments. Then interview the user with the [grilling](../grilling/SKILL.md) skill, grounded in what you read: use the glossary's words, name the ADRs a choice touches, and don't ask what the code or docs already answer.
 
-- Record every question and answer in `questions.md` as you go.
+- Record every question and answer in `questions.md` as you go (*Every step*, *Questions*).
 - When the user says an answer can wait, put the question under `## Open`, set `waiting: questions` and `open_questions`, and move on. The job pauses at the end of the interview until they're answered, in this session or any later one (`/factory <id>`).
 - When a question needs facts from outside the repo, start a background research subagent (`general-purpose`, research model) with the [research](../research/SKILL.md) skill, writing to `research/<topic>.md`. Its brief asks it to return a receipt (*Receipts*). Don't wait for it unless the next question depends on it.
 - When a question is about how something should look or feel, build a throwaway prototype in the worktree with the [prototype](../prototype/SKILL.md) skill, show it, and keep only the screenshots (`exhibits/`) and `prototype.md`. Delete the prototype code before step 4.
 
-Then start `factory-spec` with the worktree path, the pack path and the issue. It writes `spec.md` and `context.md`.
+Then start `factory-spec` with the worktree path, the pack path and the issue. It writes `spec.md`, `design.md` and `context.md`.
 
-Done when: the interview is over, `spec.md` and `context.md` exist, and every open question is under `## Open`.
+Done when: the interview is over, `spec.md`, `design.md` and `context.md` exist, and every open question is under `## Open`.
 
 ## 3. Enrich
 
@@ -138,7 +143,7 @@ Start `factory-enrich` with the worktree path and pack path, never this conversa
 - When the user approves a `Split into: …?` question, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, delete its handoff (*Handoff*), and start nothing yourself: each child is its own `/factory`.
 - After `max_rounds` failed cycles, set `waiting: questions` and tell the user what's left.
 
-On `pass`: tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If `spec.md` expects high risk, set `waiting: high-risk-start` and ask the user to confirm before building.
+On `pass`: tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If the spec's *Risk* section (*Expected risk* in a spec written before #423) gives high risk, set `waiting: high-risk-start` and ask the user to confirm before building.
 
 Done when: enrich passed, no questions are open, and the builder's model is recorded.
 
@@ -159,7 +164,7 @@ Done when: `build.md` has this round with a passing gate (or "gate skipped: no c
 
 Run `/trial` (the `trial` skill) in **factory mode**: the target is `$(git -C <worktree> merge-base main HEAD)..HEAD` in the worktree, the spec is the pack's `spec.md`, the record is `trial-<round>.md`, and the author testimony is the oath in `build.md`. Start its prosecutors and judge on the `prosecutor` and `judge` models. Keep `state.md` `reviews` up to date as each prosecutor starts and reports, and `verify` (proved/total) once the acceptance matrix is in.
 
-- Manual rows in `verify.md`: set `waiting: verify`, show the user each checklist, and record their sign-off or failure in the row. A failed row is a blocking charge.
+- Manual rows in `verify.md`: set `waiting: verify`, show the user each checklist, and record their sign-off or failure in the row (*Changing a `verify.md` row*). A failed row is a blocking charge.
 
 - Charges with `spec-change: yes`, or guilty security or compatibility charges at high tier: set `waiting: spec-change`, show them to the user, and ask them to rule (change the spec, reject the charge, or edit it). Update `spec.md` and `questions.md` with their decision.
 - Any blocking charges left: next round, step 4. After `max_rounds`, set `waiting: rounds-exhausted` with the open charges.
@@ -170,7 +175,7 @@ Done when: the trial has no blocking charges and the user has ruled on every esc
 ## 6. PR
 
 1. `git -C <worktree> fetch origin && git -C <worktree> rebase origin/main`. On conflict, start `factory-builder` to resolve it. Run the gate again either way. If its receipt has `next: review again: <files>`, go back to step 5.
-2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix from `verify.md`; then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output, and the line `gate rows from config.local.md: <checks>` naming the checks of your own gate run in step 6.1 that came from a local *Gate* row (replaced or added), checks only, absent when none did; take it from that run, not from `build.md`, since the local config can change after the last build round; the line `config.local.md overrides: <keys>` naming each of `auto_merge`, `merge` and `max_rounds` that came from the local config, keys only, never values, absent when none did; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
+2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix of `verify.md`'s newest round (its first `## Round <n>`); then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output, and the line `gate rows from config.local.md: <checks>` naming the checks of your own gate run in step 6.1 that came from a local *Gate* row (replaced or added), checks only, absent when none did; take it from that run, not from `build.md`, since the local config can change after the last build round; the line `config.local.md overrides: <keys>` naming each of `auto_merge`, `merge` and `max_rounds` that came from the local config, keys only, never values, absent when none did; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
 3. `gh pr create --base main --head <branch>`. Record `pr` in `state.md`.
 4. If the tier is in `auto_merge`, go to step 7. Otherwise set `waiting: approve` and tell the user the PR is ready for their review.
 
