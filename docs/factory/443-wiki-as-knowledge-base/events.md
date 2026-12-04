@@ -10,3 +10,12 @@
 2026-12-04 23:36 [build] builder: round 1 written: 18 feature pages converted, 6 area pages, wiki rule, trial check, /factory ask
 2026-12-04 23:36 [build] builder: gate skipped: no code changed
 2026-12-04 23:36 [trial] foreman: build round 1 passed (gate skipped: no code changed); trial round 1 starts
+2026-12-04 23:37 [trial] trial: tier low (no risk.md row matched); author testimony from build.md
+2026-12-04 23:38 [trial] trial: fresh witness in; 7 leads
+2026-12-04 23:38 [trial] trial: verify 47/47 proved
+2026-12-04 23:39 [trial] trial: security filed no charges
+2026-12-04 23:40 [trial] trial: architecture filed C1 to C3 (quality)
+2026-12-04 23:41 [trial] trial: evidence phase two, no new charges
+2026-12-04 23:41 [trial] trial: rebuttals in for C1 to C3
+2026-12-04 23:42 [trial] trial: C1, C2, C3 acquitted
+2026-12-04 23:42 [trial] trial: verdict low, no blocking charges
