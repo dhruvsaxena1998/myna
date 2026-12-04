@@ -29,3 +29,5 @@
 2026-12-04 23:15 [build] builder: tests green
 2026-12-04 23:19 [build] builder: gate pass
 2026-12-04 23:20 [trial] foreman: build round 2 passed the gate; retrial (trial-2) on C2, C3, C4, C5, C10, C11, C12, C13, C30, C32, C33, C34, C40
+2026-12-04 23:29 [trial] trial: retrial evidence in: 13 trial-1 charges fixed; new C41, C50, C51, C52, C53
+2026-12-04 23:30 [trial] trial: verdict high, blocking C50, C52, C53; C53 (security) to the user
