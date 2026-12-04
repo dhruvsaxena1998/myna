@@ -51,8 +51,12 @@ function fakeMise(cmake) {
   return bin;
 }
 
+// A sandboxed HOME and no system config, so no test reads or changes the user's git config.
+const HOME = tempDir();
+const GITENV = { ...process.env, HOME, XDG_CONFIG_HOME: join(HOME, ".config"), GIT_CONFIG_NOSYSTEM: "1" };
+
 function setup(wt, cmake = "3.31.1") {
-  const r = spawnSync(join(wt, "scripts/worktree-setup.sh"), [], { cwd: wt, env: { ...process.env, PATH: `${fakeMise(cmake)}:${process.env.PATH}` }, encoding: "utf8" });
+  const r = spawnSync(join(wt, "scripts/worktree-setup.sh"), [], { cwd: wt, env: { ...GITENV, PATH: `${fakeMise(cmake)}:${process.env.PATH}` }, encoding: "utf8" });
   return { status: r.status, out: r.stdout + r.stderr };
 }
 const local = (dir) => (existsSync(join(dir, "mise.local.toml")) ? readFileSync(join(dir, "mise.local.toml"), "utf8") : null);
@@ -186,4 +190,32 @@ test("437 AC20: setup installs an untracked shared pre-push hook that runs main'
   assert.equal(r.status, 0, r.out);
   assert.ok(existsSync(resolve(other.main, ".git/hooks/pre-push")));
   assert.equal(sh(other.wt, "config", "core.hooksPath").stdout, "");
+});
+
+test("437 AC20, trial-2 C53: another core.hooksPath at global or local scope fails setup, naming scope and value", () => {
+  const git = (dir, ...a) => execFileSync("git", ["-C", dir, ...a], { env: GITENV, encoding: "utf8" });
+  for (const [scope, value] of [["global", "/opt/other-hooks"], ["local", "other-hooks"]]) {
+    const { main, wt } = checkout(MAIN_FILES);
+    git(main, "config", `--${scope}`, "core.hooksPath", value);
+    try {
+      const r = setup(wt);
+      assert.notEqual(r.status, 0, r.out);
+      assert.match(r.out, new RegExp(`core\\.hooksPath.*${value}.*${scope}|${scope}.*core\\.hooksPath.*${value}`), r.out);
+      assert.doesNotMatch(r.out, /push hook: installed/, r.out);
+    } finally {
+      if (scope === "global") git(main, "config", "--global", "--unset", "core.hooksPath");
+    }
+  }
+});
+
+test("437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed", () => {
+  const git = (dir, ...a) => spawnSync("git", ["-C", dir, ...a], { env: GITENV, encoding: "utf8" });
+  const { main, wt } = checkout(MAIN_FILES);
+  git(main, "config", "extensions.worktreeConfig", "true");
+  git(wt, "config", "--worktree", "core.hooksPath", ".githooks");
+  assert.equal(git(wt, "config", "core.hooksPath").stdout.trim(), ".githooks");
+  const r = setup(wt);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /push hook: installed/);
+  assert.equal(git(wt, "config", "core.hooksPath").stdout, "");
 });

@@ -82,6 +82,8 @@ The line counts grow because the tests are in the same files. The lines that are
 
 `pnpm coverage:ui`: 407 tests, 406 passed and 1 skipped (the check that a normal run is not instrumented skips itself in a coverage run). The table has the files that a test loaded. A file that no test loads is not in it.
 
+The last column is nyc's "Uncovered Line #s". It lists lines that never ran and also lines with a branch that never ran, so a file at 100% line coverage can still list lines there (`Pill.svelte`).
+
 | Folder or file | Line coverage | Uncovered lines (nyc) |
 |---|--:|---|
 | **All files** | 95.28% | |
@@ -157,8 +159,6 @@ The line counts grow because the tests are in the same files. The lines that are
 | &nbsp;&nbsp;`+page.ts` | 100% |  |
 
 ## Unit tests
-
-The last column is nyc's "Uncovered Line #s". It lists lines that never ran and also lines with a branch that never ran, so a file at 100% line coverage can still list lines there (`Pill.svelte`).
 
 `pnpm coverage:unit`: 49 tests passed. They import one file of `src/`:
 
