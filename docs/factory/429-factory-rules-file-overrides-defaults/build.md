@@ -86,3 +86,177 @@ dashboard:       ℹ tests 80  ℹ pass 80  ℹ fail 0
 ### Left running
 
 Nothing. The gate runs and the diagnostic runs have exited.
+
+## Round 2
+
+### What changed
+
+- No code changed. The one blocking charge was environmental: the Rust test binary had no `LC_RPATH` entry for the Swift runtime. The user ruled (Q26) to fix it on `main`, done in b99e425 (`src-tauri/build.rs`).
+- The branch is rebased on `origin/main` (b99e425). The rebase was clean, with no conflicts.
+
+### Oath (author witness)
+
+1. **Architecture:** Unchanged from Round 1. This round adds no change of its own; the branch now sits on b99e425, whose `src-tauri/build.rs` adds the Swift runtime to the test binary's rpath.
+2. **Why this approach:** The user chose it (Q26): fix the toolchain problem once on `main` instead of in this job's diff. Changing no code here keeps the diff to what the spec asks for.
+3. **Assumptions:** That b99e425 is all the Rust test fix needs on this machine. The gate run below shows it is. Another machine with a different Xcode may still differ. Don't know.
+4. **Races & failure:** Unchanged from Round 1.
+5. **Proof:** The gate below, from the worktree: all six checks pass, and Rust shows `test result: ok. 447 passed; 0 failed; 10 ignored`. `pnpm --dir factory/dashboard test` (not a gate row) shows 80 pass, 0 fail.
+6. **Blast radius:** Unchanged from Round 1. The rebase brings in `main`'s commits up to b99e425; none touch this job's files.
+7. **Not tested:** As in Round 1: the agent-facing rules have no automated test. No `config.local.md` exists on this machine, so the gate again came wholly from `config.md`.
+
+### Gate
+
+The gate came from the main checkout's `config.md` alone (no `config.local.md`, so no gate rows line).
+
+- app builds: pass, 83 s
+- Rust tests: pass, 87 s (447 passed, 0 failed, 10 ignored)
+- clippy: pass, 17 s (lib 10 warnings, lib test 13, the same as Round 1 and `main`; no Rust changed)
+- frontend types: pass, 5 s (0 errors, 0 warnings)
+- unit tests: pass, 3 s (24 pass)
+- extension tests: pass, 1 s (30 pass)
+- UI tests: skipped by the gate's own rule (the diff touches neither `src/` nor `tests/`)
+
+Test counts, before and after: Rust 447 -> 447 (Round 1 could only count them in a diagnostic run), unit 24 -> 24, extension 30 -> 30, dashboard 80 -> 80.
+
+<details><summary>app builds, last lines</summary>
+
+```
+   Compiling tauri-runtime v2.12.2
+   Compiling tray-icon v0.25.1
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 18s
+       Built application at: src-tauri/target/debug/myna
+```
+</details>
+
+<details><summary>Rust tests, last lines</summary>
+
+```
+whisper_init_with_params_no_state: backends   = 3
+whisper_model_load: loading model
+whisper_model_load: invalid model data (bad magic)
+whisper_init_with_params_no_state: failed to load model
+test models::tests::a_path_that_loads_is_added_in_place_and_one_that_doesnt_isnt ... ok
+
+test result: ok. 447 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 9.06s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-2ae530deddc2700d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+```
+</details>
+
+<details><summary>clippy, last lines</summary>
+
+```
+
+warning: returning the result of a `let` binding from a block
+    --> src/lib.rs:1101:9
+     |
+1100 | ...   let r = ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut said("chat-stream"), &mut said("chat-step")));
+     |       -------------------------------------------------------------------------------------------------------------------------------------------------- unnecessary `let` binding
+1101 | ...   r
+     |       ^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#let_and_return
+     = note: `#[warn(clippy::let_and_return)]` on by default
+help: return the expression directly
+     |
+1100 ~         
+1101 ~         ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut said("chat-stream"), &mut said("chat-step")))
+     |
+
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 15.93s
+```
+</details>
+
+<details><summary>frontend types, last lines</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+START ""
+COMPLETED 295 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+</details>
+
+<details><summary>unit tests, last lines</summary>
+
+```
+✔ an unchanged line has nothing marked, and words only taken out don't show (0.090209ms)
+✔ a word cleanup added is marked with nothing heard (0.077041ms)
+✔ one speaker's lines with short pauses read as one paragraph; a long pause, a new speaker or a minute starts another (0.161959ms)
+✔ left-out lines collapse into their own row, and an included line never joins ordinary ones (0.069584ms)
+✔ a speaker's clips are their three longest paragraphs, longest first, never a line left out (0.171791ms)
+✔ a left-out run splits where the reason changes: muted, then echo (0.090875ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (818.289834ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (277.566583ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (545.709ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (734.15975ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (720.403959ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (393.219ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3642.29625
+```
+</details>
+
+<details><summary>extension tests, last lines</summary>
+
+```
+✔ only Teams' and Meet's own https pages are call pages (0.158666ms)
+✔ the constants are the fixture's (1.265833ms)
+✔ every message matches the fixture (0.3345ms)
+✔ what the add-on doesn't understand is ignored (0.079042ms)
+✔ frames match the fixture (0.111125ms)
+✔ the bundled file is valid (1.046083ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.173416ms)
+✔ anything off is refused (0.359333ms)
+✔ a selector the page can't compile is refused when the caller can check (0.056625ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.219167ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.12325ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (3.91725ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 214.712959
+```
+</details>
+
+### Left running
+
+Nothing. The gate runs have all exited.
