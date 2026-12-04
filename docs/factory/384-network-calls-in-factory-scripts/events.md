@@ -10,3 +10,4 @@
 2026-12-04 08:45 builder: tests red (6 failing grep checks)
 2026-12-04 08:45 builder: tests green
 2026-12-04 08:45 builder: gate skipped: no code changed
+2026-12-04 08:46 trial: round 1 started, tier low (architecture, security, evidence)
