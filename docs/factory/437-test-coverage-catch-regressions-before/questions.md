@@ -1,3 +1,43 @@
 ## Open
 
 ## Answered
+
+### Q1: When the gate fails right before the PR or the merge, does it go back to build?
+
+**Answer:** Yes. A gate failure at factory step 6.1 (after the rebase) or step 7.1 (before the merge) goes back to build (step 4) as a blocking charge and counts as a build round, up to `max_rounds`; then the job goes to the user. No PR opens and nothing merges while a check fails. (#438) (user)
+
+### Q2: How do we make sure work outside the factory runs the tests before a push to `main`?
+
+**Answer:** (b) A rule in `AGENTS.md` to run the whole gate before pushing code to `main`, and a git `pre-push` hook that runs the gate when a push to `main` changes code. Pushes that change only the factory's job files (`docs/factory/`) skip it. (#438) (user)
+
+- (a) The `AGENTS.md` rule only. Nothing enforces it.
+- (b) (a) and a `pre-push` hook. Enforced; a push can take 15-30 minutes.
+- (c) Ad-hoc code changes go through a PR instead of straight to `main`.
+
+Recommendation: (b), the only option that holds when an agent forgets the rule.
+
+### Q3: Does the #439 check cover more than the UI tests' fakes?
+
+**Answer:** Yes. It checks four things against the real `#[tauri::command]`s: the handlers each Playwright test passes to `fakeTauri`, the default answers in `tests/tauri.ts`, the app's own `invoke("…")` calls in `src/`, and that each command is registered in `lib.rs`'s `generate_handler!`. (user)
+
+A wrong command name in the app's own code breaks the real app directly. Today `lib.rs` registers 136 commands and `src/` calls 134 command names.
+
+### Q4: How do we measure UI coverage?
+
+**Answer:** (b) Add `vite-plugin-istanbul` as a dev dependency. It instruments the Svelte code during test runs, and the WebKit Playwright tests collect the coverage. (#440) (user)
+
+- (a) Rust and the Node unit tests only; the UI marked not measured.
+- (b) `vite-plugin-istanbul`, keeping the tests in WebKit.
+- (c) A second run of the UI tests in Chromium for coverage only. Playwright's built-in JavaScript coverage works only in Chromium.
+
+### Q5: Who files the follow-up tickets from the coverage report?
+
+**Answer:** The foreman, and only those the user approves. The report lists the gaps; filing issues is publishing, so it waits for the user as `waiting: apply`. (#440) (user)
+
+### Q6: In which order are the four tickets built?
+
+**Answer:** #438, #439, #440, #441, so #441 can test the gaps #440's report finds, not only the files picked by hand. (user)
+
+### Q7: May #441 change a command's name, arguments or return value?
+
+**Answer:** No. Logic may move out of a command body into a function that can be tested; the app sees no change. Commands that only pass data on need no test. Each branch of logic in `lib.rs`, `permissions.rs`, `mcp.rs` and `notify.rs` that runs without the app window or hardware gets a test. (user)
