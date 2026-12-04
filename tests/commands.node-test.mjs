@@ -1,0 +1,280 @@
+// Run with `pnpm test:unit`. Checks the UI tests' fake backend and the app's own invoke calls against the real
+// #[tauri::command]s (factory job 437, #439): command names, argument names, and registration in generate_handler!.
+// It reads source text only. Return shapes are not checked: the trial's Evidence prosecutor covers those.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import test from "node:test";
+
+/** App calls whose command name is a variable: file -> the command names the call can pass. */
+export const VARIABLE = {
+  "src/lib/Meetings.svelte": ["folder_delete", "folder_hint_dismiss", "folder_rename", "folder_suggest", "meeting_delete", "meeting_move", "meeting_pause", "meeting_rename"],
+  "src/lib/Meeting.svelte": ["folder_hint_dismiss", "folder_suggest", "meeting_move"],
+  "src/lib/Fixes.svelte": ["fix_add", "fix_dismiss"],
+  "src/lib/Correct.svelte": ["fix_add", "fix_dismiss"],
+  "src/routes/pill/+page.svelte": ["call_start", "call_dismiss", "call_keep", "call_stop"],
+};
+
+const FILLED = /^(tauri::)?(State|AppHandle|Window|WebviewWindow)\b/; // parameters Tauri fills in
+const camel = (s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()); // Tauri's argument names
+
+/** Splits `text` at top-level commas, skipping brackets and string literals; `<>` count as brackets only when `angle`. */
+function split(text, angle = false) {
+  const out = [];
+  let depth = 0, quote = null, cur = "";
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) { cur += ch; if (ch === "\\") cur += text[++i] ?? ""; else if (ch === quote) quote = null; continue; }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if ("([{".includes(ch) || (angle && ch === "<")) depth++;
+    else if (")]}".includes(ch) || (angle && ch === ">" && text[i - 1] !== "-")) depth--;
+    if (ch === "," && depth === 0) { out.push(cur.trim()); cur = ""; } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/** The index just past the bracket that closes the one at `open`, skipping string literals. */
+function close(text, open) {
+  const pairs = { "(": ")", "[": "]", "{": "}", "<": ">" };
+  const stack = [pairs[text[open]]];
+  let quote = null;
+  for (let i = open + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) { if (ch === "\\") i++; else if (ch === quote) quote = null; continue; }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if (ch === "=" && text[i + 1] === ">") i++;
+    else if (pairs[ch] && (ch !== "<" || stack.at(-1) === ">")) stack.push(pairs[ch]);
+    else if (ch === stack.at(-1)) { stack.pop(); if (!stack.length) return i + 1; }
+  }
+  return text.length;
+}
+
+/** Rust files [{path, text}] -> Map command -> {path, args: Map argName -> required}. */
+export function commands(files) {
+  const out = new Map();
+  for (const { path, text: raw } of files) {
+    const text = raw.replace(/'\w+\b(?!')/g, ""); // lifetimes, which would read as quotes
+    for (const m of text.matchAll(/#\[tauri::command[^\]]*\]\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)\s*(?:<[^(]*>)?\(/g)) {
+      const open = m.index + m[0].length - 1;
+      const args = new Map();
+      for (const p of split(text.slice(open + 1, close(text, open) - 1), true)) {
+        const [, name, type] = p.match(/^(?:mut\s+)?(\w+)\s*:\s*([\s\S]+)$/) ?? [];
+        if (name && !FILLED.test(type)) args.set(camel(name), !/^Option\s*</.test(type));
+      }
+      out.set(m[1], { path, args });
+    }
+  }
+  return out;
+}
+
+/** lib.rs text -> the names in generate_handler![…], without module paths. */
+export function registered(lib) {
+  const m = lib.match(/generate_handler!\s*\[([^\]]*)\]/);
+  return new Set((m?.[1] ?? "").split(",").map((s) => s.trim().split("::").at(-1)).filter(Boolean));
+}
+
+/** A spec's text -> its fake handlers [{name, reads: [arg] | null}]; null when the handler's arguments can't be read. */
+export function fakes(text) {
+  const out = [];
+  const re = /(?:^|[\s{,(`"'])(?:"([^"]+)"|(\w+)):\s*(async\s+)?(\(\(?|\w+\s*=>)/g;
+  const found = [...text.matchAll(re)];
+  found.forEach((m, k) => {
+    const name = m[1] ?? m[2];
+    let at = m.index + m[0].length - m[4].length;
+    if (m[4].startsWith("((")) return out.push({ name, reads: null }); // a handler built by a function call
+    let param;
+    if (text[at] === "(") {
+      const end = close(text, at);
+      if (!/^\s*=>/.test(text.slice(end))) return; // not an arrow function: a value
+      param = text.slice(at + 1, end - 1).trim();
+    } else param = m[4].replace(/\s*=>$/, "");
+    const body = text.slice(at, found[k + 1]?.index ?? text.length);
+    let reads = [];
+    if (param.startsWith("{")) reads = split(param.slice(1, close(param, 0) - 1)).map((p) => p.match(/^(?:\.\.\.)?(\w+)/)?.[1]).filter((p) => p && !param.includes(`...${p}`));
+    else if (param) reads = [...new Set([...body.matchAll(new RegExp(`\\b${param}\\.(\\w+)`, "g"))].map((r) => r[1]))];
+    out.push({ name, reads });
+  });
+  return out;
+}
+
+/** tests/tauri.ts text -> the names it has default answers for. */
+export function defaults(text) {
+  const names = [...text.matchAll(/cmd === "([^"]+)"/g)].map((m) => m[1]);
+  for (const m of text.matchAll(/\[([^\]]*)\]\.includes\(cmd\)/g)) names.push(...[...m[1].matchAll(/"([^"]+)"/g)].map((s) => s[1]));
+  return [...new Set(names)];
+}
+
+/** An app file's text -> its invoke calls [{names: [name] | null, keys: [key] | null, spread}]. */
+export function calls(text) {
+  const out = [];
+  for (const m of text.matchAll(/\binvoke\s*(?=[<(])/g)) {
+    let at = m.index + m[0].length;
+    if (text[at] === "<") at = close(text, at);
+    if (text[at] !== "(") continue;
+    const [first, second] = split(text.slice(at + 1, close(text, at) - 1));
+    const lit = first?.match(/^(["'])([^"'`]+)\1$/);
+    const choice = first?.match(/\?\s*(["'])([^"']+)\1\s*:\s*(["'])([^"']+)\3$/);
+    const names = lit ? [lit[2]] : choice ? [choice[2], choice[4]] : null;
+    let keys = null, spread = false;
+    if (second === undefined) keys = [];
+    else if (second.startsWith("{")) {
+      keys = [];
+      for (const e of split(second.slice(1, close(second, 0) - 1))) {
+        if (e.startsWith("...") || e.startsWith("[")) spread = true;
+        else keys.push(e.match(/^["']?(\w+)/)[1]);
+      }
+    }
+    out.push({ names, keys, spread });
+  }
+  return out;
+}
+
+/** The whole check. `tree`: {rust, lib, specs, tauri, src: [{path, text}] (specs and src), variable}. Returns findings. */
+export function check({ rust, lib, specs, tauri, src, variable = VARIABLE }) {
+  const cmds = commands(rust);
+  const out = [];
+  const takes = (c) => [...cmds.get(c).args.keys()].join(", ") || "no arguments";
+  const skip = (n) => n.startsWith("plugin:");
+
+  const reg = registered(lib);
+  for (const [name, { path }] of cmds) if (!reg.has(name)) out.push(`command ${name} (${path}) is not in generate_handler! in lib.rs`);
+
+  for (const { path, text } of specs) {
+    for (const { name, reads } of fakes(text)) {
+      if (skip(name)) continue;
+      if (!cmds.has(name)) { out.push(`${path}: fake ${name} is not a command`); continue; }
+      for (const r of reads ?? []) if (!cmds.get(name).args.has(r)) out.push(`${path}: fake ${name} reads argument ${r}, which the command does not take (it takes ${takes(name)})`);
+    }
+  }
+
+  for (const name of defaults(tauri)) if (!skip(name) && !cmds.has(name)) out.push(`tests/tauri.ts: default answer ${name} is not a command`);
+
+  for (const { path, text } of src) {
+    for (const { names, keys, spread } of calls(text)) {
+      if (!names) {
+        const list = variable[path];
+        if (!list) out.push(`${path}: an invoke call passes a command name that is not a string literal; list the names it can pass in VARIABLE in tests/commands.node-test.mjs`);
+        else for (const n of list) if (!cmds.has(n)) out.push(`${path}: VARIABLE lists ${n}, which is not a command`);
+        continue;
+      }
+      for (const name of names) {
+        if (skip(name)) continue;
+        if (!cmds.has(name)) { out.push(`${path}: invoke("${name}"): not a command`); continue; }
+        if (!keys) continue;
+        const args = cmds.get(name).args;
+        for (const k of keys) if (!args.has(k)) out.push(`${path}: invoke("${name}") passes ${k}, which the command does not take (it takes ${takes(name)})`);
+        if (!spread) for (const [a, required] of args) if (required && !keys.includes(a)) out.push(`${path}: invoke("${name}") leaves out the required argument ${a}`);
+      }
+    }
+  }
+  return out;
+}
+
+// ---- fixture cases ----
+
+const RUST = [{
+  path: "src-tauri/src/lib.rs",
+  text: `
+#[tauri::command]
+fn meeting_rename(d: tauri::State<'_, Data>, id: i64, title: String) -> Result<(), String> { Ok(()) }
+#[tauri::command]
+async fn model_delete(app: AppHandle, d: tauri::State<'_, Data>, id: String, task: Option<String>) -> Result<Option<String>, String> { todo!() }
+#[tauri::command]
+pub fn pill_hit(window: tauri::Window, rect: Option<[f64; 4]>) {}
+#[tauri::command]
+fn segments_include(d: tauri::State<Data>, meeting_id: i64, ids: Vec<(i64, String)>) {}
+fn run() { tauri::Builder::default().invoke_handler(tauri::generate_handler![meeting_rename, model_delete, pill::pill_hit, segments_include]); }
+`,
+}];
+const LIB = RUST[0].text;
+const tree = (over = {}) => ({ rust: RUST, lib: LIB, specs: [], tauri: "", src: [], variable: {}, ...over });
+const spec = (text) => ({ specs: [{ path: "tests/x.spec.ts", text }] });
+const app = (text, path = "src/lib/X.svelte") => ({ src: [{ path, text }] });
+
+test("437: the fixture tree on its own has no findings, and commands are read with their arguments", () => {
+  assert.deepEqual(check(tree()), []);
+  const c = commands(RUST);
+  assert.deepEqual([...c.get("model_delete").args], [["id", true], ["task", false]]);
+  assert.deepEqual([...c.get("segments_include").args], [["meetingId", true], ["ids", true]]);
+});
+
+test("437 AC23: a fake whose name is not a command fails, naming the spec and the handler", () => {
+  const f = check(tree(spec("await fakeTauri(page, `{ meeting_rename: () => null, meeting_renamed: () => null }`)")));
+  assert.deepEqual(f, ["tests/x.spec.ts: fake meeting_renamed is not a command"]);
+});
+
+test("437 AC24: a fake that reads an argument the command does not take fails, naming spec, handler and argument", () => {
+  const f = check(tree(spec("fakeTauri(page, `{ meeting_rename: ({ name }) => null, model_delete: ({ id, task }) => null, segments_include: (a) => a.meetingId + a.who }`)")));
+  assert.equal(f.length, 2, f.join("\n"));
+  assert.match(f[0], /tests\/x\.spec\.ts: fake meeting_rename reads argument name/);
+  assert.match(f[1], /tests\/x\.spec\.ts: fake segments_include reads argument who/);
+});
+
+test("437 AC25: a default answer in tests/tauri.ts for a name that is not a command fails", () => {
+  const f = check(tree({ tauri: `if (cmd === "meeting_rename" && !(cmd in h)) return; if (["pill_hit", "gone_cmd"].includes(cmd)) return; if (cmd === "old_cmd") return 1;` }));
+  assert.deepEqual(f.sort(), ["tests/tauri.ts: default answer gone_cmd is not a command", "tests/tauri.ts: default answer old_cmd is not a command"]);
+});
+
+test("437 AC26: an app call to a name that is not a command fails, for a literal and for a choice", () => {
+  let f = check(tree(app(`await invoke<string>("meeting_renam", { id, title });`)));
+  assert.deepEqual(f, [`src/lib/X.svelte: invoke("meeting_renam"): not a command`]);
+  f = check(tree(app(`await invoke(local ? "model_delete" : "meeting_local", { id });`)));
+  assert.deepEqual(f, [`src/lib/X.svelte: invoke("meeting_local"): not a command`]);
+});
+
+test("437 AC27: an app call that passes a key the command does not take fails, naming file, command and key", () => {
+  const f = check(tree(app(`invoke("meeting_rename", { id: 1, title, name: "x" })`)));
+  assert.equal(f.length, 1);
+  assert.match(f[0], /^src\/lib\/X\.svelte: invoke\("meeting_rename"\) passes name,/);
+});
+
+test("437 AC28: an app call without a required argument fails; an Option argument may be left out", () => {
+  assert.deepEqual(check(tree(app(`invoke("meeting_rename", { id })`))), [`src/lib/X.svelte: invoke("meeting_rename") leaves out the required argument title`]);
+  assert.deepEqual(check(tree(app(`invoke("meeting_rename")`))).length, 2);
+  assert.deepEqual(check(tree(app(`invoke("model_delete", { id: "x" }); invoke("pill_hit")`))), []);
+  assert.deepEqual(check(tree(app(`invoke("segments_include", { meetingId: 1, ids: [[1, "a, b"]] })`))), []);
+});
+
+test("437 AC29: a call with a variable name fails unless VARIABLE lists the file, and every listed name must be a command", () => {
+  const text = `async function act(cmd: string, args: object) { await invoke(cmd, args); }`;
+  assert.match(check(tree(app(text)))[0], /src\/lib\/X\.svelte: an invoke call passes a command name that is not a string literal/);
+  assert.deepEqual(check(tree({ ...app(text), variable: { "src/lib/X.svelte": ["meeting_rename"] } })), []);
+  assert.deepEqual(check(tree({ ...app(text), variable: { "src/lib/X.svelte": ["meeting_rename", "nope"] } })), ["src/lib/X.svelte: VARIABLE lists nope, which is not a command"]);
+});
+
+test("437 AC30: a command that is not in generate_handler! fails, naming it", () => {
+  const lib = LIB.replace("pill::pill_hit, ", "");
+  assert.deepEqual(check(tree({ lib })), ["command pill_hit (src-tauri/src/lib.rs) is not in generate_handler! in lib.rs"]);
+});
+
+test("437 AC31: parameters Tauri fills in are not arguments: leaving them out passes, naming them fails", () => {
+  assert.deepEqual(check(tree(app(`invoke("model_delete", { id: "a" })`))), []);
+  assert.equal(check(tree(app(`invoke("model_delete", { id: "a", app: 1 })`))).length, 1);
+  assert.equal(check(tree(app(`invoke("pill_hit", { window: 1 })`))).length, 1);
+  assert.equal(check(tree(spec("fakeTauri(page, `{ model_delete: ({ d }) => null }`)"))).length, 1);
+});
+
+test("437 AC32: a name that starts with plugin: is not checked", () => {
+  const f = check(tree({ ...app(`invoke("plugin:window|hide"); invoke("plugin:nope|x", { a: 1 })`), ...spec('fakeTauri(page, `{ "plugin:app|version": () => "1" }`)'), tauri: `if (cmd === "plugin:app|version") return "0.1.0";` }));
+  assert.deepEqual(f, []);
+});
+
+// ---- the real tree ----
+
+const ROOT = resolve(import.meta.dirname, "..");
+const walk = (dir, ok) => readdirSync(join(ROOT, dir), { recursive: true }).map(String).filter(ok).sort().map((f) => {
+  const path = join(dir, f);
+  return { path, text: readFileSync(join(ROOT, path), "utf8") };
+});
+
+test("437 AC33: the real commands, fakes, default answers and app calls agree", () => {
+  const rust = walk("src-tauri/src", (f) => f.endsWith(".rs"));
+  const specs = walk("tests", (f) => !f.includes("/") && f.endsWith(".spec.ts"));
+  const src = walk("src", (f) => f.endsWith(".svelte") || f.endsWith(".ts"));
+  assert.ok(commands(rust).size > 100, "found the commands");
+  assert.ok(specs.length > 20 && src.some((s) => calls(s.text).length), "found the specs and the app calls");
+  const f = check({ rust, lib: readFileSync(join(ROOT, "src-tauri/src/lib.rs"), "utf8"), specs, tauri: readFileSync(join(ROOT, "tests/tauri.ts"), "utf8"), src });
+  assert.deepEqual(f, [], `\n${f.join("\n")}`);
+  for (const p of Object.keys(VARIABLE)) assert.ok(src.some((s) => relative(ROOT, join(ROOT, s.path)) === p), `VARIABLE names ${p}, which is not in src/`);
+});
