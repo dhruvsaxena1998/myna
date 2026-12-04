@@ -121,3 +121,9 @@ AC39 said each of the job's pages "states what the job shipped, records the job'
 **Answer:** Yes. No row of `.claude/skills/trial/risk.md` matches a diff of markdown in `docs/`, `.claude/skills/`, `.claude/agents/` and at the repo root. (enrich)
 
 The job changes `AGENTS.md`, two trial prosecutors and the factory skill, and `risk.md` has no row for any of them: its *Low* tier is "everything else", docs included. *Risk* now also says what follows from the tier: low is in `auto_merge`, so the foreman merges this PR itself. To review it first, the owner can set `auto_merge: []` in the local config before the PR step.
+
+### Q23: Does this job merge itself?
+
+**Answer:** Yes. It follows `config.md`: the low tier merges itself after a trial with no blocking charges. (user)
+
+Enrich noted (Q22) that this PR changes `AGENTS.md`, `/trial` and the factory skill, and would merge with no review from the owner. The other option was to stop at the PR and wait for `/factory approve 443`.

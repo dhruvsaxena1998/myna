@@ -5,3 +5,5 @@
 2026-12-04 23:22 [spec] spec: pack written (47 criteria)
 2026-12-04 23:25 [spec] foreman: owner confirmed the spec's readings (Q15 to Q17); spec stage done
 2026-12-04 23:28 [enrich] enrich: pass
+2026-12-04 23:29 [enrich] router: builder opus, prosecutor sonnet, judge opus
+2026-12-04 23:30 [enrich] foreman: owner chose auto-merge (Q23); build round 1 starts
