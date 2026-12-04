@@ -2,6 +2,18 @@
 
 ## Answered
 
+### Q8: What did the enrich check correct besides Q5?
+
+**Answer:** Three things, none of which changes what the user decided. `context.md` now records the `PushNotification` tool's parameters, because the builder is a subagent and may not have the tool to read. `design.md` said "the eight places" that set a `waiting` value: the skill has ten places and eight values. `spec.md` now says that a session which ends between the `state.md` write and the call sends nothing later, which follows from AC2. (enrich)
+
+Q6 needed no change: AC4 already names `/factory approve <id>` at `approve` and `/factory <id>` for every other value.
+
+### Q7: How does the spec carry Q5's answer, and how is a failure told from a skip?
+
+**Answer:** New criterion AC10 and a new *Must never happen* item: when the session has no `PushNotification` tool, or the call returns an error, the foreman does the rest of the stop as before, doesn't call the tool again, and says in its chat message that no notification was sent. A skip at the terminal is a result the tool returns ("not sent"), not an error, so Q4 still holds for it and the chat message doesn't mention it (AC7). (enrich)
+
+Q5's answer is (a), and it turned down (c), the second try. Q5's own text says Q4 covers only the skip. The foreman calls the tool before its chat message, so that the message can report a failure (`design.md`, point 1).
+
 ### Q6: Which command does the notification name when the job waits on `approve`?
 
 **Answer:** `/factory approve <id>`. Every other `waiting` value names `/factory <id>`. (user)
@@ -19,6 +31,7 @@ The `PushNotification` tool can be absent in the session, or its call can fail. 
 - (c) Try once more, then do (a).
 
 Recommendation: (a). The stop and the chat message don't depend on the notification, and the owner learns that the phone stayed silent.
+
 ### Q1: Who sends the notification?
 
 **Answer:** (a) The foreman, with Claude Code's built-in notification tool (`PushNotification`), in the same step that sets `waiting:`. (user)

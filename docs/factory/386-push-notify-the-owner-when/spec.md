@@ -10,8 +10,8 @@ created: 2026-12-04
 The foreman sends a push notification each time a job starts to wait on the owner, or starts to wait for a different reason. The notification names the job, the reason and the command that resumes it.
 Out: dashboard or server code, a per-job off switch, a second channel for when the tool skips the notification.
 Risk tier: low. The change is text in `.claude/skills/factory/SKILL.md`.
-9 criteria, all checked by reading the skill.
-One question is open: what the foreman does when the notification can't be sent (`questions.md` Q5).
+10 criteria, all checked by reading the skill.
+When the notification can't be sent, the stop goes on as before and the chat message says so.
 
 ## Problem
 
@@ -25,6 +25,8 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 - A write that clears `waiting:` to null sends nothing. A write that leaves `waiting:` at the value it had sends nothing.
 - The message holds the job id, the job title, the `waiting:` value, the need line and the resume command, in under 200 characters. A long title is cut short. For example: `Factory #386 Push-notify the owner…: waiting on questions. 2 open questions. /factory 386`.
 - The owner sees the notification on the Mac, and on the phone when Remote Control is connected. When the owner is at the terminal the tool skips it, and the foreman does nothing more.
+- When the notification can't be sent, because the session has no `PushNotification` tool or the call returns an error, the foreman carries on with the stop, doesn't call the tool again, and says in its chat message that no notification was sent. A skip at the terminal is not this case: the chat message doesn't mention it.
+- A session that ends between the `state.md` write and the call sends nothing, then or later: when the job is resumed, `waiting:` already holds that value.
 - Everything else the foreman does at a stop stays: the `state.md` write, the message to the owner in chat, the `events.md` line, the pack commit and the handoff.
 
 ## Must never happen
@@ -33,10 +35,11 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 - A notification is sent when `waiting:` is cleared to null, or is written again with the same value. Criterion: AC2. Question: [Q2](questions.md).
 - A message is 200 characters or longer, or lacks the job id, the `waiting:` value or the resume command. Criteria: AC4, AC5, AC6. Question: [Q3](questions.md).
 - The notification takes the place of what the foreman tells the owner in chat. Criterion: AC8. Question: [Q4](questions.md), because the tool skips the notification while the owner is at the terminal.
+- A notification that can't be sent stops the job's stop, is tried again, or goes unsaid in the chat message. Criterion: AC10. Question: [Q5](questions.md).
 
 ## Acceptance criteria
 
-All 9 criteria are `[reading]`: the proof is the text of `.claude/skills/factory/SKILL.md` and the job's diff. A skill's text has no test to run. None needs the owner.
+All 10 criteria are `[reading]`: the proof is the text of `.claude/skills/factory/SKILL.md` and the job's diff. A skill's text has no test to run. None needs the owner.
 
 ### When the foreman sends it
 
@@ -58,9 +61,15 @@ All 9 criteria are `[reading]`: the proof is the text of `.claude/skills/factory
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC7 | [reading] | The rule says the tool skips the notification while the owner is at the terminal, and that the foreman then sends nothing by another channel and doesn't try again. The skill and `config.md` have no setting that turns notifications off for one job. |
+| AC7 | [reading] | The rule says the tool skips the notification while the owner is at the terminal, and that the foreman then sends nothing by another channel, doesn't try again and doesn't mention the skip in chat. The skill and `config.md` have no setting that turns notifications off for one job. |
 | AC8 | [reading] | The rule says the notification is sent in addition to the step's other work. Every place in the skill that says to tell or show the user something at a stop still says so, word for word as before the job. |
 | AC9 | [reading] | The job's diff, outside the pack, changes only `.claude/skills/factory/SKILL.md`. The `waiting` values in `format.md` and every file under `factory/dashboard/` are unchanged. |
+
+### When it can't be sent
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC10 | [reading] | The rule says that when the session has no `PushNotification` tool, or the call returns an error, the foreman does the rest of the stop as before, doesn't call the tool again, and says in its chat message to the user that no notification was sent. |
 
 ## Out of scope
 
@@ -69,7 +78,7 @@ All 9 criteria are `[reading]`: the proof is the text of `.claude/skills/factory
 - A second channel, or a retry, for the times the tool skips the notification because the owner is at the terminal (Q4).
 - A notification when `waiting:` is cleared, when a stage changes, or when a job is done (Q2).
 - A notification from a subagent. Only the foreman writes `waiting:` (Q1).
-- What the foreman does when the notification can't be sent. Q5 is open, and the spec has no criterion for it until it is answered.
+- A second try when the call fails (Q5, option c).
 
 ## Risk
 
