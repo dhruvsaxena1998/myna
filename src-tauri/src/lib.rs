@@ -131,28 +131,47 @@ async fn model_select(d: tauri::State<'_, Data>, task: String, id: String) -> Re
 /// What the Settings window hears about a model: `{ id, state: "progress" | "done" | "canceled" | "failed" | "loaded", ... }`.
 /// "failed" also comes from a downloaded model that won't load; "loaded" clears that.
 pub(crate) fn model_event(app: &AppHandle, id: &str, state: &str, extra: serde_json::Value) {
+    let _ = app.emit("model-state", model_payload(id, state, extra));
+}
+
+/// `{ id, state }` with `extra`'s fields added; an `extra` that isn't an object adds nothing.
+fn model_payload(id: &str, state: &str, extra: serde_json::Value) -> serde_json::Value {
     let mut p = serde_json::json!({ "id": id, "state": state });
     if let (Some(p), Some(e)) = (p.as_object_mut(), extra.as_object()) {
         p.extend(e.clone());
     }
-    let _ = app.emit("model-state", p);
+    p
+}
+
+fn find_model<'a>(all: &'a [models::Model], id: &str) -> Result<&'a models::Model, String> {
+    all.iter().find(|m| m.id == id).ok_or_else(|| format!("Unknown model {id}"))
+}
+
+/// Why `m` can't be downloaded on this Mac, before anything else is asked.
+fn downloadable(m: &models::Model, macos: u32, sys: &models::System) -> Result<(), String> {
+    if m.files.is_empty() && !m.system && !m.sdk && m.path.is_empty() {
+        return Err(format!("{} can't be downloaded yet.", m.name));
+    }
+    if let Some(n) = models::needs(m, macos, sys) {
+        return Err(format!("{}: {n}.", m.name));
+    }
+    Ok(())
+}
+
+/// Two models that need ONNX Runtime would fetch it at the same time and trip over each other's temp folder.
+fn runtime_clash(all: &[models::Model], m: &models::Model, downloads: &HashMap<String, Arc<AtomicBool>>) -> Option<String> {
+    all.iter().find(|o| m.runtime && o.runtime && o.id != m.id && downloads.contains_key(&o.id)).map(|o| format!("{} is downloading. Wait for it to finish.", o.name))
 }
 
 #[tauri::command]
 fn model_download(app: AppHandle, d: tauri::State<Data>, id: String) -> Result<(), String> {
     let all = models::everything(&d.db.lock().unwrap())?;
-    let m = all.iter().find(|m| m.id == id).cloned().ok_or_else(|| format!("Unknown model {id}"))?;
-    if m.files.is_empty() && !m.system && !m.sdk && m.path.is_empty() {
-        return Err(format!("{} can't be downloaded yet.", m.name));
-    }
-    if let Some(n) = models::needs(&m, d.macos, &apple::status()) {
-        return Err(format!("{}: {n}.", m.name));
-    }
+    let m = find_model(&all, &id)?.clone();
+    downloadable(&m, d.macos, &apple::status())?;
     let cancel = Arc::new(AtomicBool::new(false));
     let mut downloads = d.downloads.lock().unwrap();
-    // Two models that need ONNX Runtime would fetch it at the same time and trip over each other's temp folder.
-    if let Some(o) = all.iter().find(|o| m.runtime && o.runtime && o.id != id && downloads.contains_key(&o.id)) {
-        return Err(format!("{} is downloading. Wait for it to finish.", o.name));
+    if let Some(e) = runtime_clash(&all, &m, &downloads) {
+        return Err(e);
     }
     if downloads.insert(id.clone(), cancel.clone()).is_some() {
         return Err(format!("{} is already downloading.", m.name));
@@ -217,20 +236,35 @@ fn model_cancel(app: AppHandle, d: tauri::State<Data>, id: String) {
 #[tauri::command]
 async fn model_delete(d: tauri::State<'_, Data>, id: String, task: Option<String>) -> Result<Option<String>, String> {
     let all = models::everything(&d.db.lock().unwrap())?;
-    let m = all.iter().find(|m| m.id == id).ok_or_else(|| format!("Unknown model {id}"))?;
-    if d.downloads.lock().unwrap().contains_key(&id) {
-        return Err(format!("{} is downloading. Cancel it first.", m.name));
-    }
+    let m = deletable(&all, &id, &d.downloads.lock().unwrap())?;
     let downloading: Vec<String> = d.downloads.lock().unwrap().keys().cloned().collect();
     download::remove(m, &d.models_dir, &all, &downloading)?;
     let db = d.db.lock().unwrap();
-    models::forget(&db, &id)?;
-    if !m.engine.is_empty() {
-        models::remove_custom(&db, &id)?; // off the list too; a file on this Mac stays where it is
-    }
+    forget_model(&db, m)?;
     let tasks = models::list(&db, &d.models_dir, d.macos, &apple::status())?;
-    let mine = |t: &models::Task| task.as_deref().map_or_else(|| t.models.iter().any(|x| x.id == id), |task| t.id == task);
-    Ok(tasks.into_iter().find(mine).and_then(|t| t.active))
+    Ok(active_after(tasks, &id, task.as_deref()))
+}
+
+fn deletable<'a>(all: &'a [models::Model], id: &str, downloads: &HashMap<String, Arc<AtomicBool>>) -> Result<&'a models::Model, String> {
+    let m = find_model(all, id)?;
+    if downloads.contains_key(id) {
+        return Err(format!("{} is downloading. Cancel it first.", m.name));
+    }
+    Ok(m)
+}
+
+fn forget_model(db: &Connection, m: &models::Model) -> Result<(), String> {
+    models::forget(db, &m.id)?;
+    if !m.engine.is_empty() {
+        models::remove_custom(db, &m.id)?; // off the list too; a file on this Mac stays where it is
+    }
+    Ok(())
+}
+
+/// `task`'s active model, or with no `task` the first task's that has model `id`.
+fn active_after(tasks: Vec<models::Task>, id: &str, task: Option<&str>) -> Option<String> {
+    let mine = |t: &models::Task| task.map_or_else(|| t.models.iter().any(|x| x.id == id), |task| t.id == task);
+    tasks.into_iter().find(mine).and_then(|t| t.active)
 }
 
 /// Advanced: adds a model from a file or folder on this Mac or a Hugging Face repo (`models::add`).
@@ -246,7 +280,12 @@ async fn model_add(d: tauri::State<'_, Data>, engine: String, source: String) ->
 /// `MYNA_DEBUG=1` turns on debug aids in the UI (for now: the window size while resizing).
 #[tauri::command]
 fn debug_on() -> bool {
-    std::env::var("MYNA_DEBUG").is_ok_and(|v| !v.is_empty() && v != "0")
+    switch_on(std::env::var("MYNA_DEBUG").ok().as_deref())
+}
+
+/// An environment switch: set, and neither empty nor "0".
+fn switch_on(v: Option<&str>) -> bool {
+    v.is_some_and(|v| !v.is_empty() && v != "0")
 }
 
 #[tauri::command]
@@ -355,7 +394,12 @@ async fn ai_test_draft(d: tauri::State<'_, Data>, kind: String, url: String, key
 #[tauri::command]
 async fn ai_log_list(d: tauri::State<'_, Data>, feature: Option<String>, errors: Option<bool>) -> Result<Vec<ai_log::Summary>, String> {
     let dir = d.dir.clone();
-    tauri::async_runtime::spawn_blocking(move || ai_log::list(&dir, feature.as_deref(), errors.unwrap_or(false))).await.map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || ai_log::list(&dir, feature.as_deref(), errors_only(errors))).await.map_err(|e| e.to_string())
+}
+
+/// Only the failed calls when asked; every call when not.
+fn errors_only(errors: Option<bool>) -> bool {
+    errors.unwrap_or(false)
 }
 
 #[tauri::command]
@@ -378,11 +422,29 @@ fn permissions_state() -> permissions::State {
 /// Asks macOS for `kind` ("mic", "ax" or "audio"); answers once there's a new state to read.
 #[tauri::command]
 async fn permission_ask(kind: String) {
-    match (kind.as_str(), permissions::mic()) {
-        ("mic", permissions::Mic::Ask) => permissions::ask_mic(),
-        ("mic", _) => permissions::open_pane("Privacy_Microphone"),
-        ("audio", _) => permissions::ask_audio(),
-        _ => permissions::ask_ax(),
+    match asks(&kind, permissions::mic()) {
+        Asks::Mic => permissions::ask_mic(),
+        Asks::Pane(anchor) => permissions::open_pane(anchor),
+        Asks::Audio => permissions::ask_audio(),
+        Asks::Ax => permissions::ask_ax(),
+    }
+}
+
+/// What `permission_ask` does for `kind`.
+#[derive(Debug, PartialEq)]
+enum Asks {
+    Mic,
+    Pane(&'static str),
+    Audio,
+    Ax,
+}
+
+fn asks(kind: &str, mic: permissions::Mic) -> Asks {
+    match (kind, mic) {
+        ("mic", permissions::Mic::Ask) => Asks::Mic,
+        ("mic", _) => Asks::Pane("Privacy_Microphone"),
+        ("audio", _) => Asks::Audio,
+        _ => Asks::Ax,
     }
 }
 
@@ -524,15 +586,20 @@ fn history_keep_get(d: tauri::State<Data>) -> Result<String, String> {
 
 #[tauri::command]
 fn history_keep_set(app: AppHandle, d: tauri::State<Data>, keep: String) -> Result<(), String> {
-    if !trace::KEEP.contains(&keep.as_str()) {
-        return Err(format!("Keep history can't be {keep}."));
-    }
+    keep_ok(&keep)?;
     {
         let db = d.db.lock().unwrap();
         storage::write_text(&db, "history_keep", &keep).map_err(|e| format!("Couldn't save Keep history: {e}"))?;
         trace::sweep(&db, now_ms())?;
     }
     sync_last_item(&app);
+    Ok(())
+}
+
+fn keep_ok(keep: &str) -> Result<(), String> {
+    if !trace::KEEP.contains(&keep) {
+        return Err(format!("Keep history can't be {keep}."));
+    }
     Ok(())
 }
 
@@ -671,13 +738,18 @@ async fn meeting_set(app: AppHandle, d: tauri::State<'_, Data>, notes: meeting::
     let _ = sync_meeting(&app);
     let _ = app.emit_to("pill", "meeting-show", notes.show_pill);
     // Keep my voice decides which lines the notes leave out, and those must leave the files too.
-    if (was.keep_teams, was.keep_meet) != (notes.keep_teams, notes.keep_meet) {
+    if keep_changed(&was, &notes) {
         markdown_each(app.clone(), markdown::written(&d.db.lock().unwrap()).unwrap_or_default());
     }
     if !notes.on {
         app.state::<Arc<MeetingSession>>().stop();
     }
     Ok(())
+}
+
+/// Whether Keep my voice changed, for either app.
+fn keep_changed(was: &meeting::Notes, now: &meeting::Notes) -> bool {
+    (was.keep_teams, was.keep_meet) != (now.keep_teams, now.keep_meet)
 }
 
 /// The browser add-on's state for Settings: whether it's connected, and the code to type into it.
@@ -767,7 +839,7 @@ fn meeting_audio_scheme(ctx: tauri::UriSchemeContext<'_, Wry>, req: tauri::http:
             let path = s.audio(id.map_err(|_| "No such meeting.".to_string())?)?;
             let mut f = std::fs::File::open(&path).map_err(|e| e.to_string())?;
             let len = f.metadata().map_err(|e| e.to_string())?.len();
-            let mime = if path.extension().is_some_and(|e| e == "m4a") { "audio/mp4" } else { "audio/wav" };
+            let mime = audio_mime(&path);
             let r = Response::builder().header(CONTENT_TYPE, mime).header(ACCEPT_RANGES, "bytes");
             let (r, start, end) = match range.as_deref().map(|h| byte_range(h, len)) {
                 None => (r.status(200), 0, len),
@@ -780,6 +852,10 @@ fn meeting_audio_scheme(ctx: tauri::UriSchemeContext<'_, Wry>, req: tauri::http:
         })();
         res.respond(reply.unwrap_or_else(|e| Response::builder().status(404).header(CONTENT_TYPE, "text/plain").body(e.into_bytes()).unwrap()));
     });
+}
+
+fn audio_mime(path: &std::path::Path) -> &'static str {
+    if path.extension().is_some_and(|e| e == "m4a") { "audio/mp4" } else { "audio/wav" }
 }
 
 /// The first range a `Range` header asks for, inclusive, sent whole: none when it can't be met.
@@ -908,17 +984,20 @@ fn meeting_running(s: tauri::State<Arc<MeetingSession>>) -> Option<serde_json::V
 
 /// What the add-on reports: Settings hears about its connection here, the Meeting session about the call.
 fn on_addon(app: &AppHandle, e: addon::AddonEvent) {
-    use addon::AddonEvent as E;
-    match e {
-        E::Connected | E::SelectorsChanged => {
-            let _ = app.emit("addon-status", true);
-        }
-        E::Disconnected => {
-            let _ = app.emit("addon-status", false);
-        }
-        _ => {}
+    if let Some(connected) = addon_status(&e) {
+        let _ = app.emit("addon-status", connected);
     }
     app.state::<Arc<MeetingSession>>().addon(e);
+}
+
+/// What Settings hears about the add-on's connection for event `e`, if anything.
+fn addon_status(e: &addon::AddonEvent) -> Option<bool> {
+    use addon::AddonEvent as E;
+    match e {
+        E::Connected | E::SelectorsChanged => Some(true),
+        E::Disconnected => Some(false),
+        _ => None,
+    }
 }
 
 /// "Start notes" and "Stop" in the Meetings list: what the shortcut does.
@@ -1191,10 +1270,15 @@ fn update_open(app: AppHandle) {
 /// Links in What's new open in the browser, never in the pop-up.
 #[tauri::command]
 fn open_link(url: String) -> Result<(), String> {
+    web_link(&url)?;
+    std::process::Command::new("open").arg(&url).spawn().map(drop).map_err(|e| format!("Couldn't open {url}: {e}"))
+}
+
+fn web_link(url: &str) -> Result<(), String> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err(format!("{url} isn't a web link."));
     }
-    std::process::Command::new("open").arg(&url).spawn().map(drop).map_err(|e| format!("Couldn't open {url}: {e}"))
+    Ok(())
 }
 
 #[tauri::command]
@@ -1256,10 +1340,15 @@ fn sync_shortcut(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// A voice typing key as a menu item's shortcut: none for fn, which a menu can't show alone.
+fn menu_key(key: Option<&str>) -> Option<&str> {
+    key.filter(|k| *k != voice::FN)
+}
+
 fn voice_menu(app: &AppHandle, v: &voice::Voice) {
     if let Some(item) = app.try_state::<VoiceItem>() {
         // A menu can't show fn alone as its shortcut.
-        let _ = item.0.set_accelerator((v.key != voice::FN).then_some(v.key.as_str()));
+        let _ = item.0.set_accelerator(menu_key(Some(&v.key)));
         let _ = item.0.set_enabled(v.on);
     }
     sync_clean_item(app);
@@ -1283,9 +1372,13 @@ fn sync_meeting(app: &AppHandle) -> Result<(), String> {
     if let Some(m) = app.try_state::<MeetItem>() {
         let _ = m.item.set_accelerator((!n.key.is_empty()).then_some(n.key.as_str()));
         let _ = m.item.set_enabled(n.on);
-        let _ = m.note.set_text(if n.on { "Records whichever app is using your microphone." } else { "Meeting notes are off. Turn them on in Settings." });
+        let _ = m.note.set_text(meeting_note(n.on));
     }
     Ok(())
+}
+
+fn meeting_note(on: bool) -> &'static str {
+    if on { "Records whichever app is using your microphone." } else { "Meeting notes are off. Turn them on in Settings." }
 }
 
 /// The shortcut, or the menu item: start meeting notes, or stop if recording. Off the main thread, since the mic takes a moment.
@@ -1305,12 +1398,17 @@ fn meeting_text(d: tauri::State<Data>, id: i64, original: bool) -> Result<String
 fn segments_include(app: AppHandle, d: tauri::State<Data>, ids: Vec<i64>) -> Result<(), String> {
     let db = d.db.lock().unwrap();
     meeting::include(&db, &ids)?;
-    let meeting: Option<i64> = ids.first().and_then(|s| db.query_row("SELECT meeting FROM segment WHERE id = ?1", [s], |r| r.get(0)).ok());
+    let meeting = meeting_of(&db, &ids);
     drop(db);
     if let Some(m) = meeting {
         markdown_sync(&app, m);
     }
     Ok(())
+}
+
+/// The meeting the first of `ids` belongs to.
+fn meeting_of(db: &Connection, ids: &[i64]) -> Option<i64> {
+    ids.first().and_then(|s| db.query_row("SELECT meeting FROM segment WHERE id = ?1", [s], |r| r.get(0)).ok())
 }
 
 /// Save as Markdown: brings meeting `id`'s file up to date in the background, then tells its page (`meeting-markdown`).
@@ -1416,6 +1514,15 @@ fn short(s: &str, max: usize) -> String {
     if s.chars().count() <= max { s.into() } else { s.chars().take(max - 1).collect::<String>().trim_end().to_owned() + "…" }
 }
 
+fn recent_label(title: &str, started: i64, now: i64) -> String {
+    format!("{}  ·  {}", short(title, 28), meeting::when(started, now))
+}
+
+/// A "Recent" menu item's meeting id.
+fn recent_id(item: &str) -> Option<i64> {
+    item.strip_prefix("recent-")?.parse().ok()
+}
+
 fn sync_recent(app: &AppHandle) {
     let (Some(r), Some(d)) = (app.try_state::<Recent>(), app.try_state::<Data>()) else { return };
     // Read first: the menu calls wait on the main thread, which mustn't wait on this lock.
@@ -1433,7 +1540,7 @@ fn sync_recent(app: &AppHandle) {
         items.push(tauri::menu::MenuItemKind::MenuItem(h));
     }
     for m in rows.iter().take(3) {
-        let label = format!("{}  ·  {}", short(&m.title, 28), meeting::when(m.started, now));
+        let label = recent_label(&m.title, m.started, now);
         if let Ok(i) = MenuItemBuilder::with_id(format!("recent-{}", m.id), label).build(app) {
             items.push(tauri::menu::MenuItemKind::MenuItem(i));
         }
@@ -1466,7 +1573,7 @@ fn sync_clean_item(app: &AppHandle) {
         let _ = c.menu.remove(&c.item);
     }
     if let Some(v) = v {
-        let _ = c.item.set_accelerator(v.clean.as_deref().filter(|k| *k != voice::FN));
+        let _ = c.item.set_accelerator(menu_key(v.clean.as_deref()));
         let _ = c.item.set_enabled(v.on);
     }
 }
@@ -1674,7 +1781,7 @@ pub fn run() {
                         std::thread::spawn(move || drop(app.state::<Arc<MeetingSession>>().toggle_pause()));
                     }
                     id if id.starts_with("recent-") => {
-                        if let Ok(id) = id["recent-".len()..].parse() {
+                        if let Some(id) = recent_id(id) {
                             meeting_open(app.clone(), id);
                         }
                     }
@@ -1735,7 +1842,8 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{byte_range, short};
+    use super::*;
+    use serde_json::json;
 
     #[test]
     fn long_meeting_names_are_cut_for_the_menu() {
@@ -1755,5 +1863,169 @@ mod tests {
         assert_eq!(byte_range("bytes=-0", 10), None);
         assert_eq!(byte_range("bytes=0-0", 0), None);
         assert_eq!(byte_range("items=0-1", 10), None);
+    }
+
+    // Factory job 437 (#441): the command layer's own decisions. No test here builds the app, a window or a menu,
+    // asks macOS for anything, or holds a database lock while calling code that takes it.
+
+    fn db() -> (tempfile::TempDir, Connection) {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = storage::open(tmp.path()).unwrap();
+        (tmp, db)
+    }
+
+    fn model(id: &str) -> models::Model {
+        models::Model { id: id.into(), name: format!("Model {id}"), files: vec![Default::default()], ..Default::default() }
+    }
+
+    #[test]
+    fn the_last_dictation_is_the_newest_with_text() {
+        let (_t, db) = db();
+        assert_eq!(last_dictation(&db), None);
+        db.execute_batch(
+            "INSERT INTO trace(id, started, mode, audio_ms, outcome) VALUES (1, 100, 'hold', 1, 'pasted'), (2, 200, 'hold', 1, 'pasted'), (3, 300, 'hold', 1, 'empty');
+             INSERT INTO step(trace, kind, text, ms) VALUES (1, 'speech-to-text', 'older', 1), (2, 'speech-to-text', 'heard', 1), (2, 'cleanup', 'Newest.', 1), (3, 'speech-to-text', '  ', 1);",
+        )
+        .unwrap();
+        assert_eq!(last_dictation(&db).as_deref(), Some("Newest."));
+    }
+
+    #[test]
+    fn model_events_carry_id_state_and_extra_fields() {
+        assert_eq!(model_payload("p", "progress", json!({ "pct": 40 })), json!({ "id": "p", "state": "progress", "pct": 40 }));
+        assert_eq!(model_payload("p", "done", json!(null)), json!({ "id": "p", "state": "done" }));
+    }
+
+    #[test]
+    fn a_download_is_refused_with_the_reason() {
+        let sys = models::System { language: None, installed: false };
+        assert_eq!(find_model(&[model("a")], "b").unwrap_err(), "Unknown model b");
+        assert!(downloadable(&model("a"), 15, &sys).is_ok());
+        let nothing = models::Model { files: vec![], ..model("a") };
+        assert_eq!(downloadable(&nothing, 15, &sys).unwrap_err(), "Model a can't be downloaded yet.");
+        assert!(downloadable(&models::Model { sdk: true, ..nothing.clone() }, 15, &sys).is_ok());
+        let new = models::Model { min_macos: 15, ..model("a") };
+        assert_eq!(downloadable(&new, 14, &sys).unwrap_err(), "Model a: Needs macOS 15.");
+
+        let (r1, r2, plain) = (models::Model { runtime: true, ..model("r1") }, models::Model { runtime: true, ..model("r2") }, model("p"));
+        let all = [r1.clone(), r2.clone(), plain.clone()];
+        let busy = |ids: &[&str]| ids.iter().map(|i| (i.to_string(), Arc::new(AtomicBool::new(false)))).collect::<HashMap<_, _>>();
+        assert_eq!(runtime_clash(&all, &r1, &busy(&["r2"])).as_deref(), Some("Model r2 is downloading. Wait for it to finish."));
+        assert_eq!(runtime_clash(&all, &r1, &busy(&["r1", "p"])), None);
+        assert_eq!(runtime_clash(&all, &plain, &busy(&["r2"])), None);
+    }
+
+    #[test]
+    fn a_downloading_model_is_not_deleted() {
+        let all = [model("a")];
+        let busy: HashMap<String, Arc<AtomicBool>> = [("a".to_string(), Arc::new(AtomicBool::new(false)))].into();
+        assert_eq!(deletable(&all, "a", &busy).unwrap_err(), "Model a is downloading. Cancel it first.");
+        assert_eq!(deletable(&all, "a", &HashMap::new()).unwrap().id, "a");
+        assert_eq!(deletable(&all, "x", &HashMap::new()).unwrap_err(), "Unknown model x");
+    }
+
+    #[test]
+    fn deleting_forgets_the_pick_and_an_added_model_leaves_the_list() {
+        let (_t, db) = db();
+        let added = json!([{ "id": "mine", "name": "Mine", "size": 1, "files": [], "engine": "whisper", "path": "/tmp/m.bin" }]).to_string();
+        storage::write_text(&db, "custom_models", &added).unwrap();
+        db.execute("INSERT INTO active_model(task, model_id) VALUES ('stt', 'mine'), ('diar', 'cat')", []).unwrap();
+        let picked = |db: &Connection| db.query_row("SELECT count(*) FROM active_model", [], |r| r.get::<_, i64>(0)).unwrap();
+
+        forget_model(&db, &model("cat")).unwrap(); // from the catalog: only the pick goes
+        assert_eq!(picked(&db), 1);
+        assert_eq!(models::customs(&db).unwrap().len(), 1);
+        forget_model(&db, &models::Model { engine: "whisper".into(), ..model("mine") }).unwrap();
+        assert_eq!(picked(&db), 0);
+        assert!(models::customs(&db).unwrap().is_empty());
+    }
+
+    #[test]
+    fn after_a_delete_the_task_says_its_active_model() {
+        let task = |id: &'static str, models: &[&str], active: Option<&str>| models::Task { id, models: models.iter().map(|m| model(m)).collect(), active: active.map(String::from) };
+        let tasks = || vec![task("stt", &["a", "b"], Some("b")), task("diar", &["d"], None), task("meeting_stt", &["a"], Some("a"))];
+        assert_eq!(active_after(tasks(), "a", None).as_deref(), Some("b")); // the first task that lists it
+        assert_eq!(active_after(tasks(), "a", Some("meeting_stt")).as_deref(), Some("a"));
+        assert_eq!(active_after(tasks(), "d", None), None);
+        assert_eq!(active_after(tasks(), "z", None), None);
+    }
+
+    #[test]
+    fn switches_and_defaults() {
+        assert!(!switch_on(None));
+        assert!(!switch_on(Some("")));
+        assert!(!switch_on(Some("0")));
+        assert!(switch_on(Some("1")));
+        assert!(switch_on(Some("yes")));
+        assert!(!errors_only(None));
+        assert!(errors_only(Some(true)));
+        assert!(!errors_only(Some(false)));
+        assert!(now_ms() > 1_700_000_000_000);
+    }
+
+    #[test]
+    fn permission_ask_picks_one_action() {
+        use permissions::Mic;
+        assert_eq!(asks("mic", Mic::Ask), Asks::Mic);
+        assert_eq!(asks("mic", Mic::Allowed), Asks::Pane("Privacy_Microphone"));
+        assert_eq!(asks("mic", Mic::Denied), Asks::Pane("Privacy_Microphone"));
+        assert_eq!(asks("audio", Mic::Ask), Asks::Audio);
+        assert_eq!(asks("ax", Mic::Ask), Asks::Ax);
+        assert_eq!(asks("anything", Mic::Denied), Asks::Ax);
+    }
+
+    #[test]
+    fn keep_history_takes_only_its_choices() {
+        for k in trace::KEEP {
+            assert!(keep_ok(k).is_ok());
+        }
+        assert_eq!(keep_ok("never").unwrap_err(), "Keep history can't be never.");
+    }
+
+    #[test]
+    fn keep_my_voice_changes_for_either_app() {
+        let (_t, db) = db();
+        let saved = meeting::get(&db).unwrap();
+        let n = |teams, meet| meeting::Notes { keep_teams: teams, keep_meet: meet, ..saved.clone() };
+        assert!(!keep_changed(&n(true, false), &n(true, false)));
+        assert!(keep_changed(&n(true, false), &n(false, false)));
+        assert!(keep_changed(&n(true, false), &n(true, true)));
+    }
+
+    #[test]
+    fn small_choices() {
+        assert_eq!(audio_mime(std::path::Path::new("/m/5/mix.m4a")), "audio/mp4");
+        assert_eq!(audio_mime(std::path::Path::new("/m/5/mix.wav")), "audio/wav");
+        assert_eq!(audio_mime(std::path::Path::new("/m/5/mix")), "audio/wav");
+        assert_eq!(addon_status(&addon::AddonEvent::Connected), Some(true));
+        assert_eq!(addon_status(&addon::AddonEvent::SelectorsChanged), Some(true));
+        assert_eq!(addon_status(&addon::AddonEvent::Disconnected), Some(false));
+        assert_eq!(addon_status(&addon::AddonEvent::CaptionsUnavailable), None);
+        assert!(web_link("https://myna.app/notes").is_ok());
+        assert!(web_link("http://localhost:1420").is_ok());
+        assert_eq!(web_link("file:///etc/passwd").unwrap_err(), "file:///etc/passwd isn't a web link.");
+        assert_eq!(menu_key(Some("Alt+Space")), Some("Alt+Space"));
+        assert_eq!(menu_key(Some(voice::FN)), None);
+        assert_eq!(menu_key(None), None);
+        assert_eq!(meeting_note(true), "Records whichever app is using your microphone.");
+        assert_eq!(meeting_note(false), "Meeting notes are off. Turn them on in Settings.");
+        assert_eq!(recent_id("recent-42"), Some(42));
+        assert_eq!(recent_id("recent-x"), None);
+        assert_eq!(recent_id("open"), None);
+        let now = 1_764_498_660_000;
+        assert_eq!(recent_label("Backend coding round: restaurant reservations", now, now), format!("Backend coding round: resta…  ·  {}", meeting::when(now, now)));
+    }
+
+    #[test]
+    fn included_lines_find_their_meeting() {
+        let (_t, db) = db();
+        db.execute_batch(
+            "INSERT INTO meeting(id, started, state) VALUES (7, 1, 'done');
+             INSERT INTO segment(id, meeting, start_ms, end_ms, speaker, text) VALUES (70, 7, 0, 1, 'Me', 'hi');",
+        )
+        .unwrap();
+        assert_eq!(meeting_of(&db, &[70, 71]), Some(7));
+        assert_eq!(meeting_of(&db, &[99]), None);
+        assert_eq!(meeting_of(&db, &[]), None);
     }
 }

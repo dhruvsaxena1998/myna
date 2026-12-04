@@ -45,7 +45,12 @@ unsafe extern "C" {
 }
 
 pub fn audio() -> Audio {
-    match unsafe { myna_audio_capture_state() } {
+    audio_from(unsafe { myna_audio_capture_state() })
+}
+
+/// The Swift bridge's code for System Audio Recording.
+fn audio_from(code: isize) -> Audio {
+    match code {
         0 => Audio::Allowed,
         1 => Audio::Denied,
         2 => Audio::Ask,
@@ -55,14 +60,23 @@ pub fn audio() -> Audio {
 
 /// macOS's pop-up the first time; after that, or when Myna can't ask, the System Settings pane.
 pub fn ask_audio() {
-    if audio() != Audio::Ask || !unsafe { myna_audio_capture_ask() } {
+    if pane_after_ask(audio(), || unsafe { myna_audio_capture_ask() }) {
         open_pane("Privacy_ScreenCapture"); // "Screen & System Audio Recording"
     }
 }
 
+/// Whether System Settings must open: macOS's pop-up shows only while the state is Ask, and only if it agreed to ask.
+fn pane_after_ask(state: Audio, ask: impl FnOnce() -> bool) -> bool {
+    state != Audio::Ask || !ask()
+}
+
 pub fn mic() -> Mic {
     let Some(audio) = (unsafe { AVMediaTypeAudio }) else { return Mic::Denied };
-    match unsafe { AVCaptureDevice::authorizationStatusForMediaType(audio) } {
+    mic_from(unsafe { AVCaptureDevice::authorizationStatusForMediaType(audio) })
+}
+
+fn mic_from(status: AVAuthorizationStatus) -> Mic {
+    match status {
         AVAuthorizationStatus::NotDetermined => Mic::Ask,
         AVAuthorizationStatus::Authorized => Mic::Allowed,
         _ => Mic::Denied,
@@ -100,6 +114,57 @@ pub fn ask_ax() {
 }
 
 pub fn open_pane(anchor: &str) {
-    let url = format!("x-apple.systempreferences:com.apple.preference.security?{anchor}");
+    let url = pane_url(anchor);
     let _ = std::process::Command::new("/usr/bin/open").arg(url).status();
+}
+
+fn pane_url(anchor: &str) -> String {
+    format!("x-apple.systempreferences:com.apple.preference.security?{anchor}")
+}
+
+// Factory job 437 (#441): what runs without macOS. Nothing here asks macOS, opens a pane or touches a device.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn state_serialises_as_the_ui_reads_it() {
+        let s = State { mic: Mic::Allowed, ax: true, audio: Audio::Unknown };
+        assert_eq!(serde_json::to_string(&s).unwrap(), r#"{"mic":"allowed","ax":true,"audio":"unknown"}"#);
+        let s = State { mic: Mic::Ask, ax: false, audio: Audio::Denied };
+        assert_eq!(serde_json::to_value(&s).unwrap(), serde_json::json!({ "mic": "ask", "ax": false, "audio": "denied" }));
+    }
+
+    #[test]
+    fn audio_codes_map_to_states() {
+        assert_eq!(audio_from(0), Audio::Allowed);
+        assert_eq!(audio_from(1), Audio::Denied);
+        assert_eq!(audio_from(2), Audio::Ask);
+        assert_eq!(audio_from(3), Audio::Unknown);
+        assert_eq!(audio_from(-1), Audio::Unknown);
+    }
+
+    #[test]
+    fn mic_statuses_map_to_states() {
+        assert_eq!(mic_from(AVAuthorizationStatus::NotDetermined), Mic::Ask);
+        assert_eq!(mic_from(AVAuthorizationStatus::Authorized), Mic::Allowed);
+        assert_eq!(mic_from(AVAuthorizationStatus::Denied), Mic::Denied);
+        assert_eq!(mic_from(AVAuthorizationStatus::Restricted), Mic::Denied);
+    }
+
+    #[test]
+    fn system_settings_opens_unless_macos_shows_its_own_pop_up() {
+        let mut asked = false;
+        assert!(pane_after_ask(Audio::Allowed, || { asked = true; true }));
+        assert!(!asked, "asks macOS only while the state is Ask");
+        assert!(pane_after_ask(Audio::Denied, || true));
+        assert!(pane_after_ask(Audio::Unknown, || true));
+        assert!(!pane_after_ask(Audio::Ask, || true));
+        assert!(pane_after_ask(Audio::Ask, || false), "macOS wouldn't ask");
+    }
+
+    #[test]
+    fn panes_open_at_their_anchor() {
+        assert_eq!(pane_url("Privacy_Microphone"), "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
+    }
 }
