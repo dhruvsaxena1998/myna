@@ -20,3 +20,5 @@
 2026-12-04 23:42 [trial] trial: C1, C2, C3 acquitted
 2026-12-04 23:42 [trial] trial: verdict low, no blocking charges
 2026-12-04 23:43 [pr] foreman: PR #444 opened; low tier, auto-merge
+2026-12-04 23:43 [pr] foreman: PR #444 merged (squash 82e87f4)
+2026-12-04 23:43 [pr] foreman: main check: gate not run, main changed only markdown since f52c952; job done
