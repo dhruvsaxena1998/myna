@@ -1,5 +1,7 @@
 ## Open
 
+## Answered
+
 ### Q3: What counts as a long run for `caffeinate -i`?
 
 The issue says a long run goes under `caffeinate -i`, but not what "long" means.
@@ -9,7 +11,7 @@ The issue says a long run goes under `caffeinate -i`, but not what "long" means.
 
 Recommendation: A, because enrich can check it without guessing a run's length.
 
-## Answered
+Answer: A. Every run of a script the job writes that makes network calls goes under `caffeinate -i`. (user)
 
 ### Q1: Concrete numbers, or properties only?
 
