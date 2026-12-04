@@ -21,7 +21,7 @@ Check:
    - bounded retries with backoff: at most 3 retries, waiting 2, 4 and 8 s, by default;
    - a re-run that skips work already done, so it can't duplicate work.
 
-   A retry or re-run of a call that writes (creates, comments, closes, pushes) first finds out whether the earlier attempt landed, so it never makes the same thing twice. Every run of the script goes under `caffeinate -i`, whatever its length. The spec may set other numbers only with a stated reason. A spec whose job writes no script, or whose scripts make no network calls, passes this check with no change.
+   A retry or re-run of a call that writes (creates, comments, closes, pushes) first finds out whether the earlier attempt landed, so it never makes the same thing twice. The spec names how: a marker the script writes into what it makes (the title or body), which it lists or searches for before creating again. Every run of the script goes under `caffeinate -i`, whatever its length. The spec may set other numbers only with a stated reason. A spec whose job writes no script, or whose scripts make no network calls, passes this check with no change.
 
 For each problem, decide:
 
