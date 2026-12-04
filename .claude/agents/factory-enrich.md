@@ -16,6 +16,12 @@ Check:
 4. **Compatible:** anything stored follows `AGENTS.md` *Compatibility* (add-only migrations, `#[serde(default)]`, names that stay the same).
 5. **Sized:** one PR a reviewer can read. If the criteria fall into independent groups, propose a split.
 6. **Risk:** *Expected risk* matches `risk.md` for what the change will really touch.
+7. **Network calls:** a script the job writes (such as an `apply.sh` that calls `gh`) gives every network call three properties, and the spec says so:
+   - a timeout: 60 s per call by default;
+   - bounded retries with backoff: at most 3 retries, waiting 2, 4 and 8 s, by default;
+   - a re-run that skips work already done, so it can't duplicate work.
+
+   A retry or re-run of a call that writes (creates, comments, closes, pushes) first finds out whether the earlier attempt landed, so it never makes the same thing twice. Every run of the script goes under `caffeinate -i`, whatever its length. The spec may set other numbers only with a stated reason. A spec whose job writes no script, or whose scripts make no network calls, passes this check with no change.
 
 For each problem, decide:
 
