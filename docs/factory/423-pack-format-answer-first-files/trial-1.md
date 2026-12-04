@@ -130,3 +130,4 @@ The author witness is `build.md`. It offers no evidence against these charges; i
 
 - C4 and C50: fix now, in build round 2.
 - Precedent P4 (below) approved.
+- C51 and C52: acquitted, but the user asked for them to be fixed anyway; AC3, AC8 and AC9 changed (questions.md Q12). Fixed in build round 2 with C4 and C50.

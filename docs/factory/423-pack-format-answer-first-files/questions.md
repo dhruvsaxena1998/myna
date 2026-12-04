@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q12: Should the board say why a value is missing, instead of showing a state the job isn't in?
+
+**Answer:** Yes. A trial with `## Verdict` first but no `blocking` shows `not recorded`, not `in progress`; a `verify.md` with content but no `proved` shows `Count not recorded`, not `No matrix yet`; skipped older-format event lines are counted and named in the Timeline and *Latest*. AC3, AC8 and AC9 changed to say so. (user)
+
+Trial 1's charges C51 and C52 (ux) were acquitted because the spec pinned the old wording; the user asked for them to be fixed anyway, with C50, in build round 2. Q3 still holds: nothing reads the older format's content.
+
 ### Q4: Which stage does an event line carry once the job is done or abandoned?
 
 **Answer:** (a) The stage the job was in before it ended: `pr` for a merged job, the stage it was dropped in for an abandoned one. AC27 stands as written. (user)
