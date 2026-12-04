@@ -2,6 +2,40 @@
 
 ## Answered
 
+### Q15: Does the *Agent sandbox* row of `risk.md` match?
+
+**Answer:** Only if the diff changes the `Command::new` line of `open_pane` in `permissions.rs`. The *Risk* table of `spec.md` now has that row, and `design.md` tells the builder to move only the URL text out of the function. The tier stays high either way. (enrich)
+
+The row names `Command::new`, and `risk.md` matches changed lines. `permissions.rs` is the only one of the four files with such a line that #441 works near.
+
+### Q14: What does the hook do when it cannot list the changed files?
+
+**Answer:** It treats the push as a code push. `design.md`, hook step 2, says so. (enrich)
+
+`git diff <remote sha> <local sha>` fails when the remote's commit is not in the local repo, as on a forced push over commits never fetched. Skipping the gate there would break *Must never happen* 1.
+
+### Q13: Which functions do the tables of AC53 list?
+
+**Answer:** Every function and command body of the four files, not only those with a branch of logic. AC53 and `design.md` now say so. (enrich)
+
+AC55 needs every line that no test runs to sit in a function the tables mark `pass-through` or `needs window or hardware`. The Glossary defines pass-through as a function with no branch of logic, so a table of only the functions with a branch could never hold one.
+
+### Q12: Does the release skill say that its push now runs the gate?
+
+**Answer:** Yes. AC63 is new: step 4 of `.claude/skills/release/SKILL.md` says the push of the release commit runs the gate, and to run it in the background watched by Monitor. The push command and the hook stay as they are. (enrich)
+
+Q8 (a) puts a 15 to 30 minute gate inside that push. The skill runs it as a plain command today, and the Bash tool stops a command after 10 minutes at most, which would end the push partway through a release.
+
+### Q11: What does `pnpm gate` do when it finds no check to run?
+
+**Answer:** It fails. AC62 is new: with `config.md` missing, no *Gate* table, or a row it cannot read, `scripts/gate.sh` runs nothing, writes no gate record and exits non-zero. (enrich)
+
+A script that passes after it ran zero checks would let the hook push code that nothing tested, which is *Must never happen* 1.
+
+### Q10: Does the pack reflect the answers to Q8 and Q9?
+
+**Answer:** Now it does. `spec.md`, `context.md` and `design.md` no longer call Q8 open: the release push is a code push that runs the gate, with no special case, and that special case is in *Out of scope*. `design.md` *Choices made here* says the owner confirmed all seven. The spec's count is 63 criteria. (enrich)
+
 ### Q9: Accept the seven choices in `design.md`, *Choices made here*?
 
 **Answer:** Yes, all seven: a code change is a changed file not under `docs/` and not ending in `.md`; a gate record so the hook doesn't rerun a passed gate; `pnpm gate` and the hook read `config.md` only; `nyc` as a second dev dependency; the follow-up tickets are filed before the PR opens; #441 stays inside its four files; never `--no-verify` on a push to `main`. (user)

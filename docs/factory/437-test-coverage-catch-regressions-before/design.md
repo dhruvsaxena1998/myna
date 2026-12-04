@@ -8,9 +8,10 @@ How the builder carries out [`spec.md`](spec.md). The spec is the contract. This
 |---|---|---|
 | The foreman's rule for a failing gate | `.claude/skills/factory/SKILL.md` steps 6 and 7 | AC1 to AC6 |
 | The rule for pushes | `AGENTS.md` *Tests* and *Worktrees*, `README.md` | AC7, AC8, AC22 |
-| The gate script | `scripts/gate.sh`, `package.json` script `gate` | AC9 to AC13, AC47 |
+| The release skill's note | `.claude/skills/release/SKILL.md` step 4 | AC63 |
+| The gate script | `scripts/gate.sh`, `package.json` script `gate` | AC9 to AC13, AC47, AC62 |
 | The hook | `.githooks/pre-push`, `scripts/worktree-setup.sh`, `package.json` `prepare` | AC14 to AC21 |
-| Tests for the script and the hook | `tests/gate.node-test.mjs`, `tests/worktree-setup.node-test.mjs` | AC9 to AC20 |
+| Tests for the script and the hook | `tests/gate.node-test.mjs`, `tests/worktree-setup.node-test.mjs` | AC9 to AC20, AC62 |
 | The command check | `tests/commands.node-test.mjs` | AC23 to AC34 |
 | Coverage tooling | `mise.toml`, `package.json`, `vite.config.js`, `playwright.config.ts`, a coverage helper under `tests/`, `.gitignore` | AC35 to AC41, AC47 |
 | The report | `docs/wiki/testing/coverage.md`, `docs/wiki/README.md` | AC42 to AC46, AC52 |
@@ -44,6 +45,7 @@ How the builder carries out [`spec.md`](spec.md). The spec is the contract. This
 **`scripts/gate.sh`**, run as `pnpm gate`.
 
 - It reads the *Gate* table of `.claude/factory/config.md` in the checkout it runs in: the lines between `## Gate` and the next `##` that start with `|`, without the header and the separator. A row's check is cell 1, its command is the first backtick span of cell 2, its deadline is the number of minutes in cell 3.
+- When the file is missing, the table has no row, or a row has no backtick span or no number of minutes, it runs nothing, writes no gate record, says what is missing and exits non-zero (AC62). A gate with no check must never count as a pass.
 - It runs the commands in table order from the checkout's root and stops at the first non-zero exit. It prints one line per check: name, `pass` or `fail`, duration.
 - A note in the command cell is not read. So the script always runs the UI tests, and clippy fails it only on a non-zero exit. The comparison of clippy warnings with `main` stays with whoever reads the output.
 - Each command runs under the process-group wrapper that `.claude/agents/factory-builder.md` gives (*Network calls in a script the job writes*), with the row's deadline in seconds. macOS has no `timeout` command.
@@ -52,7 +54,7 @@ How the builder carries out [`spec.md`](spec.md). The spec is the contract. This
 **`.githooks/pre-push`.** Git gives the hook one line per pushed ref on stdin: `<local ref> <local sha> <remote ref> <remote sha>`. Read every line before running anything, because a gate command can read stdin. For each line:
 
 1. The remote ref is not `refs/heads/main`, or the local sha is all zeros (a delete): skip.
-2. List the changed files with `git diff --name-only <remote sha> <local sha>`. Every file is under `docs/` or ends in `.md`: skip.
+2. List the changed files with `git diff --name-only <remote sha> <local sha>`. Every file is under `docs/` or ends in `.md`: skip. When `git diff` fails (the remote sha is not in the local repo), treat the push as a code push and go on to step 3.
 3. `git rev-parse <local sha>^{tree}` equals the gate record: skip.
 4. The local sha is `HEAD` and `git status --porcelain` prints nothing: run `scripts/gate.sh`. Exit non-zero when it fails.
 5. Otherwise exit non-zero with a message: check out the pushed commit with a clean tree and run `pnpm gate`.
@@ -67,6 +69,8 @@ The factory's own pushes never reach step 3. A job branch push has the remote re
 A checkout on a commit older than this job has no `.githooks/` folder. Git then runs no hook, which is how those checkouts behave today.
 
 **`AGENTS.md`.** In *Tests*, add the push rule (AC7, AC8). The bullet "Before saying work is done" stays as it is: #438 asks for the whole gate before a push to `main`, not before every report. In *Worktrees*, the copy rules are "written only here": add one line that worktree setup sets the hooks path. The bullet "Work with no GitHub ticket" gains a pointer to the push rule.
+
+**The release skill.** In `.claude/skills/release/SKILL.md` step 4, add one sentence under the commit and push command: the push runs the gate through the hook, so run it in the background watched by Monitor (AC63, Q8). The command itself stays, and nothing else in the skill changes. Step 3's `docs: README` push changes only `README.md`, and step 6 pushes a tag, so the hook skips both.
 
 ## #439: the command check
 
@@ -94,10 +98,10 @@ One file, `tests/commands.node-test.mjs`, which `pnpm test:unit` already picks u
 
 ## #441: tests for the command layer
 
-Work from the uncovered lines of the first measurement (Q6). For each of the four files, list the functions and command bodies that hold a branch of logic and sort each into `tested`, `pass-through` or `needs window or hardware` (the Glossary defines the three). That list is the table of AC53.
+Work from the uncovered lines of the first measurement (Q6). For each of the four files, list every function and command body and sort each into `tested`, `pass-through` or `needs window or hardware` (the Glossary defines the three). One that holds a branch of logic is never `pass-through`. That list is the table of AC53.
 
 - **Moving logic.** When a branch sits in a command body beside a call that needs `AppHandle`, a window or the Swift bridge, move the branch into a plain function in the same file that takes values and returns values, and call it from the command. Leave `.lock()` calls, `spawn` and event emits in the command body, so the *Concurrency* row of `risk.md` does not match.
-- **`permissions.rs`.** The mapping of a status code to `Mic` or `Audio`, the System Settings URL of `open_pane`, the choice `ask_audio` makes, and the JSON of `State` (AC58) can run without macOS. The calls into `AVCaptureDevice`, `AXIsProcessTrusted` and the Swift bridge cannot. `permission_ask` in `lib.rs` picks one of four actions from `kind` and the microphone state: test the choice, not the action.
+- **`permissions.rs`.** The mapping of a status code to `Mic` or `Audio`, the System Settings URL of `open_pane` (move only the `format!` line into a function, and leave the `Command::new` line as it is, so the *Agent sandbox* row of `risk.md` does not match), the choice `ask_audio` makes, and the JSON of `State` (AC58) can run without macOS. The calls into `AVCaptureDevice`, `AXIsProcessTrusted` and the Swift bridge cannot. `permission_ask` in `lib.rs` picks one of four actions from `kind` and the microphone state: test the choice, not the action.
 - **`mcp.rs`.** `tools()`, and `Server::answer` on a temporary data folder: no database file, the Settings switch off, an unknown tool name, a missing `id`, a time that is not `hh:mm:ss`, a `limit` above 100. Build the temporary database with the helpers the `agent_read` tests use.
 - **`notify.rs`.** 30 lines, mostly the Swift bridge. What can run: a title or body with a NUL byte sends nothing, and `clicked` runs the stored closure. Both need the bridge call moved behind a function the test does not reach.
 - **`lib.rs`.** `short` and `byte_range` already have tests. The rest is 135 commands, the tray menu and `run`. Most commands are pass-through. The branches are in commands such as `permission_ask`, `model_delete` and `meeting_delete`, and in helpers such as `last_dictation` and the menu label code.
@@ -113,7 +117,7 @@ Work from the uncovered lines of the first measurement (Q6). For each of the fou
 
 ## Choices made here
 
-The interview did not settle these. Each is the smallest reading of the answers, and enrich or the owner can change one without changing the rest.
+The interview did not settle these. Each is the smallest reading of the answers. The owner confirmed all seven as written ([Q9](questions.md#q9-accept-the-seven-choices-in-designmd-choices-made-here)).
 
 1. **What a code change is.** A changed file that is not under `docs/` and does not end in `.md`. Q2 says the hook runs "when a push to `main` changes code", and `config.md` says docs, data and issues are not code.
 2. **The gate record.** Without it, the `AGENTS.md` rule and the hook would run the gate twice, 30 to 60 minutes for one push. With it the hook checks that the gate passed on the exact tree being pushed.
@@ -125,7 +129,6 @@ The interview did not settle these. Each is the smallest reading of the answers,
 
 ## For the foreman
 
-- **Q8 is open.** Ask it before enrich passes.
 - **High tier.** Set `waiting: high-risk-start` before the build.
 - **The apply step.** After the trial has no blocking charges and before step 6, show the owner `tickets.md`. Set `waiting: apply`. File each approved entry with `gh issue create --title … --body … --milestone "Test coverage" --label needs-triage`, after checking that the milestone has no open issue with the same title. Write each number into `tickets.md`, and record the approval and the filing in `events.md` (AC49 to AC51). When `tickets.md` says `None.`, skip the stop and say so in `events.md`.
 - **The PR body** ends with `Closes #437`, `Closes #438`, `Closes #439`, `Closes #440` and `Closes #441`.

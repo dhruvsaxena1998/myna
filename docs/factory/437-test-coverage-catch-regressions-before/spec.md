@@ -10,8 +10,7 @@ created: 2026-12-04
 Four tickets in one job and one PR: the gate runs before every merge and every code push to `main` (#438), a test checks the UI tests' fake backend and the app's own calls against the real commands (#439), three scripts measure line coverage and a wiki report names the gaps (#440), and the command layer gets tests (#441).
 Out: CI, a coverage threshold, tests that need hardware, any change to a command's name, arguments or return value.
 Risk tier: high, because #441 touches `permissions.rs`. The build waits for the owner's confirmation, and the merge for `/factory approve`.
-61 criteria: 26 by `[test]`, 32 by `[reading]`, 3 by `[after apply]`.
-One question is open: [Q8](questions.md#q8-does-the-releases-version-bump-push-to-main-run-the-gate).
+63 criteria: 27 by `[test]`, 33 by `[reading]`, 3 by `[after apply]`.
 
 ## Problem
 
@@ -30,7 +29,7 @@ The words used here are in [`context.md` › Glossary](context.md#glossary). How
 
 1. **The factory stops on a failing gate (#438).** When a check fails in the gate run before the PR (factory step 6.1) or before the merge (step 7.1), the foreman opens no PR and merges nothing. The job goes back to build with the failing check as a blocking charge. That round counts toward `max_rounds`, and when the rounds are used up the job waits for the owner. The job then passes review and the PR step again as the skill already says, so a medium or high job waits for `/factory approve` again.
 2. **`pnpm gate` runs the whole gate (#438).** It runs every check of `config.md`'s *Gate* table in order, each with its deadline, and stops at the first failure. `AGENTS.md` tells an agent to run it before a code push to `main`.
-3. **A `pre-push` hook enforces it (#438).** A code push to `main` goes through only when the gate passed on the pushed code. The hook runs the gate itself when no pass is recorded, so such a push can take 15 to 30 minutes. A push to another branch, a tag push, and a push to `main` with no code change skip the hook's gate. That covers the factory's branch pushes and its pack pushes. The hook is in the repo and is set up in every checkout by worktree setup and by `pnpm install`. Whether the release's version-bump push runs the gate is open (Q8). Until it is answered, that push is a code push like any other.
+3. **A `pre-push` hook enforces it (#438).** A code push to `main` goes through only when the gate passed on the pushed code. The hook runs the gate itself when no pass is recorded, so such a push can take 15 to 30 minutes. A push to another branch, a tag push, and a push to `main` with no code change skip the hook's gate. That covers the factory's branch pushes and its pack pushes. The hook is in the repo and is set up in every checkout by worktree setup and by `pnpm install`. The release's version-bump push is a code push like any other, so it runs the gate ([Q8](questions.md#q8-does-the-releases-version-bump-push-to-main-run-the-gate)). The hook has no special case for it, and the release skill says that the push takes that long.
 4. **A test checks every command name and argument name (#439).** `pnpm test:unit` fails when a fake, a default answer or an app call names a command that doesn't exist or uses an argument name the command doesn't take, and when a command is not registered. It runs in the gate on every job, also when only Rust code changed.
 5. **Coverage can be measured with one command per layer (#440).** `pnpm coverage:rust`, `pnpm coverage:ui` and `pnpm coverage:unit` print line coverage per file. A normal build, a normal test run and the shipped app are not instrumented. The gate has no coverage threshold.
 6. **A report names the gaps (#440).** `docs/wiki/testing/coverage.md` gives coverage per module, the least covered modules that matter most, and what is not measured. The pack's `tickets.md` proposes one ticket per important gap. The foreman files only the ones the owner approves, at `waiting: apply`, before the PR opens.
@@ -39,7 +38,7 @@ The words used here are in [`context.md` › Glossary](context.md#glossary). How
 
 ## Must never happen
 
-1. Code reaches `main` while a check of the gate fails on it: by a factory PR, a factory merge or a direct push. Checks: AC1 to AC3, AC14, AC19. Behind it: [Q1](questions.md#q1-when-the-gate-fails-right-before-the-pr-or-the-merge-does-it-go-back-to-build), [Q2](questions.md#q2-how-do-we-make-sure-work-outside-the-factory-runs-the-tests-before-a-push-to-main).
+1. Code reaches `main` while a check of the gate fails on it: by a factory PR, a factory merge or a direct push. Checks: AC1 to AC3, AC14, AC19, AC62. Behind it: [Q1](questions.md#q1-when-the-gate-fails-right-before-the-pr-or-the-merge-does-it-go-back-to-build), [Q2](questions.md#q2-how-do-we-make-sure-work-outside-the-factory-runs-the-tests-before-a-push-to-main), [Q8](questions.md#q8-does-the-releases-version-bump-push-to-main-run-the-gate).
 2. The hook runs the gate on, or refuses, a push that is not a code push to `main`: a factory branch push, a pack push, a tag. Checks: AC17, AC18. Behind it: [Q2](questions.md#q2-how-do-we-make-sure-work-outside-the-factory-runs-the-tests-before-a-push-to-main).
 3. A command's name, arguments or return value changes, a command leaves `generate_handler!`, or anything Myna stores changes. Checks: AC56, AC57, AC58, AC61. Behind it: [Q7](questions.md#q7-may-441-change-a-commands-name-arguments-or-return-value), `AGENTS.md` *Compatibility*.
 4. Instrumented code runs in a normal build, a normal test run or the shipped app. Checks: AC39, AC40. Behind it: [Q4](questions.md#q4-how-do-we-measure-ui-coverage).
@@ -77,6 +76,8 @@ The words used here are in [`context.md` › Glossary](context.md#glossary). How
 | AC20 | [test] | After `scripts/worktree-setup.sh` runs in a new worktree, `git config core.hooksPath` prints `.githooks` in that worktree and in the main checkout. The same holds after it runs in the main checkout. |
 | AC21 | [reading] | `.githooks/pre-push` is committed with mode `100755` (`git ls-files -s .githooks/pre-push`), and the `prepare` script in `package.json` sets `core.hooksPath` to `.githooks`. |
 | AC22 | [reading] | `README.md`'s development section names `pnpm gate` and says that a code push to `main` runs the gate through the hook. `AGENTS.md` *Worktrees* says that worktree setup sets the hooks path. |
+| AC62 | [test] | Given a checkout whose `.claude/factory/config.md` is missing, has no *Gate* table, or has a row without a command in backticks or without a deadline in minutes, `scripts/gate.sh` runs no command, writes no gate record, and exits non-zero with a message that names what is missing. |
+| AC63 | [reading] | `.claude/skills/release/SKILL.md` step 4 says that the push of the `chore: release <V>` commit runs the gate through the hook, and to run that push in the background watched by Monitor. The step has no `--no-verify`. |
 
 ### #439: the fake backend against the real commands
 
@@ -122,7 +123,7 @@ The words used here are in [`context.md` › Glossary](context.md#glossary). How
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC53 | [reading] | `build.md` has one table per file for `lib.rs`, `permissions.rs`, `mcp.rs` and `notify.rs`. It lists every function and command body in the file that holds a branch of logic, and marks each one `tested` with its test's name, `pass-through`, or `needs window or hardware` with the reason. |
+| AC53 | [reading] | `build.md` has one table per file for `lib.rs`, `permissions.rs`, `mcp.rs` and `notify.rs`. It lists every function and command body in the file, and marks each one `tested` with its test's name, `pass-through`, or `needs window or hardware` with the reason. Every one that holds a branch of logic is `tested` or `needs window or hardware`. |
 | AC54 | [test] | Each test named in those tables is in the `#[cfg(test)]` module of the file it tests, and passes in the gate's Rust tests. |
 | AC55 | [reading] | Every line of the four files that `pnpm coverage:rust` reports as not run is in a function the tables mark `pass-through` or `needs window or hardware`. `build.md` holds the uncovered lines per file. |
 | AC56 | [reading] | The signature line of every `#[tauri::command]` function is the same as on `main`: name, parameters and return type. `build.md` holds the diff command of [`design.md`](design.md#441-tests-for-the-command-layer) and its empty output. |
@@ -142,7 +143,8 @@ The words used here are in [`context.md` › Glossary](context.md#glossary). How
 - A check of what a fake returns against what the command returns. #439 asks for names and argument names. The Evidence prosecutor's step *Fakes vs. reality* stays as it is and still covers return shapes.
 - Tests for the gaps the report finds outside the four files of #441. They become proposed tickets.
 - Coverage of the browser extension and of the factory dashboard, and the dashboard's own tests in the gate.
-- `config.local.md` in `pnpm gate` and in the hook. Both run `config.md`'s rows. The factory's own gate runs keep the merged config.
+- `config.local.md` in `pnpm gate` and in the hook. Both run `config.md`'s rows ([Q9](questions.md#q9-accept-the-seven-choices-in-designmd-choices-made-here)). The factory's own gate runs keep the merged config.
+- A special case in the hook for the release's version-bump push ([Q8](questions.md#q8-does-the-releases-version-bump-push-to-main-run-the-gate)).
 - Option (c) of Q2: ad-hoc changes through a PR.
 
 ## Risk
@@ -153,6 +155,7 @@ Expected tier: **high**.
 |---|---|---|
 | Permissions & signing | High | #441 adds tests to `permissions.rs`, and moves its status mapping into functions a test can call. The row matches any change to that file. |
 | Concurrency | High | Matches only if logic moved out of a `lib.rs` command body takes a `.lock()` line with it. The design tells the builder to leave locking in the command body. |
+| Agent sandbox | High | Matches only if the diff changes the `Command::new` line of `open_pane` in `permissions.rs`. The design tells the builder to move only the URL text out of that function. |
 | IPC | Medium | #441 changes the bodies of `#[tauri::command]` functions. Names, arguments and return values stay (AC56). |
 
 What does not match: *Stored data* and *Names a build looks up* (AC61), *User data loss*, *Browser extension*. *Agent sandbox* names the MCP relay and socket of an Agent run (ADR 0003). `mcp.rs` is the separate `myna mcp` server for the user's own agents and is not that relay, but it reads the user's meetings, so the security prosecutor's brief names it. The hook, `scripts/gate.sh`, the coverage scripts, the skill and the docs are low.
