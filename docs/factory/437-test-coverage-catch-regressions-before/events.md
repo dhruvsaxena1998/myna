@@ -41,3 +41,5 @@
 2026-12-05 00:01 [trial] foreman: user ruled C61 (Q19 a: global/system hooksPath left alone, setup fails) and allowed build round 4; AC20 updated
 2026-12-05 00:03 [build] builder: tests red (2 failing)
 2026-12-05 00:03 [build] builder: tests green
+2026-12-05 00:07 [build] builder: gate fail: UI tests
+2026-12-05 01:13 [build] builder: gate fail: UI tests
