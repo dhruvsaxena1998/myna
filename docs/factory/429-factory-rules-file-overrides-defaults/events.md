@@ -21,3 +21,9 @@
 2026-12-04 07:03 builder: rebased on main (b99e425), clean
 2026-12-04 07:03 builder: gate pass
 2026-12-04 07:03 foreman: stage review, round 2
+2026-12-04 07:03 trial: tier low (architecture, security, evidence)
+2026-12-04 07:04 trial: testimony in, 7 leads
+2026-12-04 07:04 trial: verify 25/25
+2026-12-04 07:05 trial: phase one, 3 charges (C1 security, C2 architecture-debt, C3 quality)
+2026-12-04 07:06 trial: phase two, C1 and C3 confirmed against the text
+2026-12-04 07:07 trial: C1 guilty (security, escalated), C2 unproven (architecture-debt), C3 guilty (quality, escalated)
