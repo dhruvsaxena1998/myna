@@ -1,5 +1,14 @@
 ## Open
 
+### Q3: What counts as a long run for `caffeinate -i`?
+
+The issue says a long run goes under `caffeinate -i`, but not what "long" means.
+
+- **A.** Every run of a script the job writes that makes network calls. Simple to check, and `caffeinate -i` costs nothing on a short run.
+- **B.** Only a run expected to take more than some time (for example 5 minutes), which the spec states.
+
+Recommendation: A, because enrich can check it without guessing a run's length.
+
 ## Answered
 
 ### Q1: Concrete numbers, or properties only?
