@@ -20,3 +20,4 @@
 2026-12-04 06:59 foreman: build round 2 (rebase on main, gate again)
 2026-12-04 07:03 builder: rebased on main (b99e425), clean
 2026-12-04 07:03 builder: gate pass
+2026-12-04 07:03 foreman: stage review, round 2
