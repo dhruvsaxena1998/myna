@@ -1,0 +1,88 @@
+## Open
+
+## Answered
+
+### Q1: Where does the rules file live?
+
+**Answer:** `CODE_STANDARDS.md` at the repo root, next to `AGENTS.md` and `CLAUDE.md`. It is committed. (user)
+
+The foreman proposed `.claude/trial/rules.md`, outside the trial skill because the rules belong to this repo and the skill holds only the procedure. The user chose a root file, so that people see it beside the other repo-wide documents.
+
+### Q2: Is there a local `CODE_STANDARDS.local.md`?
+
+**Answer:** No. There is one file for the whole repo and no local override. (user)
+
+With a local file, a change could fail a trial on one machine and pass it on another.
+
+### Q3: Who checks the rules?
+
+**Answer:** A new prosecutor in the trial that checks only these rules. (user)
+
+The other option was to add the rules to the architecture prosecutor's brief. The foreman recommended a new prosecutor: one narrow job per prosecutor finds more, and the architecture prosecutor already has a long hunt list. The foreman also recommended that the prosecutor sits on the panel at every tier, but only when the file has at least one rule, and that it reads but does not run anything. The user accepted these points.
+
+### Q4: Does a broken rule block the merge?
+
+**Answer:** It depends on the rule. Each rule has a severity, `must` or `should`. A guilty charge against a `must` rule blocks. A guilty charge against a `should` rule is recorded, fixed if cheap, and never blocks. A new charge class, `standards`, carries these charges. (user)
+
+The user said coding standards keep the code quality up, so a broken rule can block when nobody fixes it.
+
+### Q5: Which lines are charged?
+
+**Answer:** Only the lines that the diff adds or changes. Old violations in a touched file are not charged. (user)
+
+### Q6: What is the form of a rule?
+
+**Answer:** The same form as a precedent: `### R<n>: <rule>`, then `- severity: must | should`, `- paths: <globs>` and an optional `- why:` line. A rule id is never used again, so old trial records still point to the right rule. (user)
+
+`paths` stops a Rust rule from being checked against a Svelte diff.
+
+### Q7: Does the builder follow the rules too?
+
+**Answer:** Yes. `factory-builder` reads `CODE_STANDARDS.md` when it starts, so that its code follows the rules from the first round. (user)
+
+### Q8: What does `CODE_STANDARDS.md` hold on day one?
+
+**Answer:** A starter set of rules, drafted from patterns the codebase already follows, which the user approves. (user)
+
+The other option was the format and one example, with no real rules.
+
+### Q9: Does `AGENTS.md` point to the file?
+
+**Answer:** Yes. `AGENTS.md` gets one line saying that code follows `CODE_STANDARDS.md`, so every agent and session that writes code follows it, not only the factory builder. `CODE_STANDARDS.md` also joins the list of text for people under *Writing* in `AGENTS.md`. (user)
+
+### Q10: What happens to a rule that a tool can enforce?
+
+**Answer:** The same promote rule as precedents. When a formatter, linter or test can enforce a rule, that tool takes it over and the rule is deleted from the file. The file has no cap on the number of rules. (user)
+
+The file holds only what a person or an agent must judge. There is no cap because the file is the team's law, not case law.
+
+### Q11: Can a trial propose new rules?
+
+**Answer:** Yes. A trial can propose a new rule, and the user decides to keep it or drop it. The proposals come at the end, as a retro. (user)
+
+The foreman recommended that only the user writes rules, because precedents already catch recurring patterns. The user wants the trial to propose rules too. How the retro works is in Q14.
+
+### Q12: A rule against the style of the code around it
+
+**Answer:** The rule wins. New and changed lines follow the rule, even when the rest of the file does not. (user)
+
+Mixed style in a file is the cost of moving toward the rule. Q5 leaves the old lines alone.
+
+### Q13: Who settles a disputed reading of a rule?
+
+**Answer:** When the judge cannot tell what a `must` rule means for a charge, it escalates the charge to the user. The user decides, and the rule's text is made clearer in the same job, so that the next trial reads it the same way. (user)
+
+### Q14: How does the rule retro work?
+
+**Answer:** As the foreman proposed. (user)
+
+- **What can be proposed:** a guilty `quality` charge about style or idiom. Patterns that are bugs or races stay precedents. A rule says how code is written here; a precedent says what broke here before.
+- **When:** at the end of the trial, after the verdict, in a `## Retro` section of the record. Each proposal has a draft rule (id, severity, paths, why) and the charge it came from.
+- **Blocking:** a proposal never blocks a merge. In a factory job the foreman asks the user about the proposals after the merge report, because a low tier job merges itself.
+- **Keep:** the foreman adds the rule to `CODE_STANDARDS.md` and pushes it straight to `main` as an ad-hoc docs commit. The record says `kept` or `dropped` for each proposal.
+
+### Q15: Which starter rules go into `CODE_STANDARDS.md`?
+
+**Answer:** R1 to R9 from `research/starter-rules.md`, as drafted. R5 is narrowed: the prosecutor charges only a new `.unwrap()` on input that can fail. R10 and R11 are dropped. (user)
+
+R10 (design tokens instead of literal hex colours) is dropped because the ui prosecutor already charges a colour hard-coded instead of a token (`.claude/skills/trial/prosecutors/ui.md`, *Themes*). R11 (quotes and semicolons) is dropped because its evidence is weak and, under Q10, a formatter should own it. A formatter is a separate job. The user's own example was "no semicolons", while the code uses semicolons, so that choice stays open for the formatter job.
