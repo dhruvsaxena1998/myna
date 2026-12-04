@@ -15,3 +15,4 @@
 2026-12-04 05:37 builder: tests red (3 failing)
 2026-12-04 05:37 builder: tests green
 2026-12-04 05:49 builder: gate fail: Rust tests (test binary can't load libswift_Concurrency.dylib; toolchain, not this diff)
+2026-12-04 05:52 foreman: asked Q26 (Rust tests fail on this machine, not the job)

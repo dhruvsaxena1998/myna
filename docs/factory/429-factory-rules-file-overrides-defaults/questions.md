@@ -1,5 +1,9 @@
 ## Open
 
+### Q26: Rust tests fail on this Mac before any test runs
+
+Build round 1's gate failed at Rust tests: the test binary links `@rpath/libswift_Concurrency.dylib` and has no rpath to find it, so dyld aborts. The job changes no Rust code, and `main` fails the same way; the toolchain on this machine changed after Dec 1. With `-Wl,-rpath,/usr/lib/swift` added, all 447 Rust tests pass. Should a separate ad-hoc commit on `main` add that rpath in `src-tauri/build.rs`, then this job rebase and run the gate again?
+
 ## Answered
 
 ### Q21: The check of `main` after a merge, with local gate rows
