@@ -2,6 +2,16 @@
 
 ## Answered
 
+### Q18: What does the hook installer do when another `core.hooksPath` would stop the hook from running?
+
+**Answer:** (a) It removes a `.githooks` value at every scope it can be set in, `--worktree` included. If `git config core.hooksPath` still prints anything, it fails with a message naming the scope and the value, and never prints "installed". AC20 says so. (user)
+
+Trial 2, C53: with a global `core.hooksPath`, or a different local value, git skips the installed hook, the script still said "installed", and a code push to `main` with a failing gate went through. A `.githooks` value at worktree scope was left in place and still ran branch hooks. No `core.hooksPath` is set on the owner's machine today.
+
+- (a) Remove `.githooks` everywhere; fail on any other value.
+- (b) Same removal; warn only.
+- (c) No change.
+
 ### Q17: Does the command check also check the arguments of calls made through a helper, such as `act("folder_rename", { id, name })`?
 
 **Answer:** (a) Yes. The check treats the app's helpers that pass a command name and an arguments object on to `invoke` like `invoke` itself, so a renamed argument behind a helper fails the test. AC64 is new. (user)
