@@ -1,5 +1,15 @@
 ## Open
 
+### Q5: What does the foreman do when the notification can't be sent?
+
+The `PushNotification` tool can be absent in the session, or its call can fail. Q4 covers only the case where the tool skips the notification because the owner is at the terminal.
+
+- (a) Carry on with the stop as today, and say in the chat message that no notification was sent.
+- (b) Carry on with the stop as today, and say nothing about it.
+- (c) Try once more, then do (a).
+
+Recommendation: (a). The stop and the chat message don't depend on the notification, and the owner learns that the phone stayed silent.
+
 ## Answered
 
 ### Q1: Who sends the notification?
