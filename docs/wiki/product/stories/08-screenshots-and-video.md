@@ -8,16 +8,22 @@ Screenshots of the meeting window every 15 s with duplicates dropped, or window 
 
 > Amended by [Screenshots in AI](../../local-ai/issues/32-screenshots-in-ai.md): capture modes Off / When someone shares (default) / Every 15 s / Only when I capture; a Capture button on the recording pill; automatic capture pauses when the meeting tab isn't showing.
 
-## Stories
+## How it works today
+
+Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+
+## Plan (history)
+
+### Stories
 - As a user, I want the meeting window auto-picked from the app holding the mic, with an override.
 - As a user, I want screenshots every 15 s, near-duplicates dropped, shown as a filmstrip with click-to-seek.
 - As a user, I want to choose off, screenshots or window video, with a size estimate for video.
 
-## Done when
+### Done when
 - [ ] Screen Recording permission flow handled
 - [ ] Filmstrip with click-to-seek
 - [ ] Video plays in sync with audio
 - [ ] Checked on a real call
 
-## Open questions for you
+### Open questions for you
 - Is window video needed in the first version?

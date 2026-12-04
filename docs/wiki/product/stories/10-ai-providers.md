@@ -8,14 +8,20 @@ Where Myna sends text for an LLM to answer, and which model each feature uses. M
 
 > Amended 2026-11-06: **Agents are deferred** out of this story. They come back later as an Experimental feature, as their own effort: Agents as an AI provider (deferred) (the issue “Agents as an AI provider (deferred, Experimental first)” (milestone Agents as an AI provider)). Direct Jev and OpenAI Decisions also wait; OpenRouter's decision models cover the Decision provider for now.
 
-## Stories
+## How it works today
+
+Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+
+## Plan (history)
+
+### Stories
 - As a user, I want to add AI providers once: an **Endpoint** (two kinds: OpenRouter, or OpenAI-compatible for any server such as Ollama, LM Studio or oMLX), with keys in the Keychain.
 - As a user, I want a **Main model** and a **Fast model** (provider plus model each) that every feature inherits, with a per-feature override under Customize.
 - As a user, I want to pick models from live lists with price, context window and image support shown, never typed by me.
 - As a user, I want one **Decision provider** for Decision tasks, falling back to the Fast model.
 - As a user, I want a "sends text off this Mac" pill on every feature routed off this Mac, and cost shown wherever AI ran.
 
-## Decisions (detail in the linked tickets)
+### Decisions (detail in the linked tickets)
 - Provider records, Main/Fast/Customize, broken provider shows "Not set" and stops, never rebound: [Provider configuration](../../local-ai/issues/09-provider-configuration.md).
 - Live model lists, picker greys out models missing a feature's needs: [Live model lists for Agents and OpenRouter](../../local-ai/issues/29-live-model-lists.md). For now, model details come from OpenRouter's own list; loopback Endpoints show "Free · runs on your server"; any other Endpoint shows "cost unknown". models.dev waits for the first Endpoint that needs it.
 - Decision provider: three Decision tasks, two wire adapters planned (Jev shape for Jev and OpenRouter's `/api/alpha/decisions`, OpenAI Decisions shape), every question carries `instructions`, failed calls skip with Retry: [Decision provider shape](../../local-ai/issues/08-decision-provider-shape.md), [Decision endpoints](../../local-ai/issues/31-decision-wire-formats.md), [OpenRouter key for testing](../../local-ai/issues/12-openrouter-key.md). Only the Jev shape through OpenRouter is built now, reusing the OpenRouter Endpoint's key; no separate "Decision API" provider kind until direct Jev or OpenAI Decisions arrives.
@@ -25,7 +31,7 @@ Where Myna sends text for an LLM to answer, and which model each feature uses. M
 - Request/response only; streaming is added by story 17.
 - Customize rows and per-feature off-device pills ship with each feature's own ticket (04 ticket 7, story 16, …), not here.
 
-## Tickets
+### Tickets
 1. **Design.** Update `docs/index.html` to match this story: the AI provider page (provider list, add an Endpoint, Main and Fast, off-device pill, Test) and the Decision provider page. Built with the prototype skill; reviewed before ticket 2 starts.
 2. **Endpoints.** Add OpenRouter and OpenAI-compatible Endpoints (two kinds; Ollama, LM Studio and oMLX are just OpenAI-compatible addresses), key in the Keychain, all calls from Rust. Models picked from each provider's `/v1/models` list, with OpenRouter's price, window and image support; the last list is kept and shown at once, then refreshed in the background. Set Main and Fast. **Test** button per Endpoint: checks the address and key (OpenRouter: key, usage and limit; others: model count) and the time taken, no tokens spent. Deleting a provider turns Main/Fast routed to it "Not set" with a notice. Fake provider plus a local HTTP stub for tests; a routing-lookup unit test with a fake feature.
 3. **Decision provider on OpenRouter.** OpenRouter's decision models through `/api/alpha/decisions` (Jev shape), using the OpenRouter Endpoint's key. With no Decision provider set, falls back to a JSON-schema call on the Fast model's Endpoint. **Test** button: a fixed sample question with 5 options, showing the pick, confidence, time taken and cost. Failed calls skip with Retry.
@@ -33,7 +39,7 @@ Where Myna sends text for an LLM to answer, and which model each feature uses. M
 
 Later, not in this story's build: direct Jev and OpenAI Decisions (the "Decision API" kind), models.dev details, streaming (story 17), Agents (deferred map (the issue “Agents as an AI provider (deferred, Experimental first)” (milestone Agents as an AI provider))).
 
-## Built app vs. the design (fix while building)
+### Built app vs. the design (fix while building)
 Ticket 1's mockup (`docs/index.html`, PR #107) is the target; approved 2026-11-06. Where the app or the older mockup parts differ:
 - **Settings pages.** The app has one "AI & privacy" page (id `ai`, `src/routes/settings/+page.svelte`) holding speech-to-text, Unload after, telling voices apart and a "will live here too" note. The design splits it: **Speech models** (id `models`: speech-to-text, telling voices apart), **AI provider** (id `ai`), **Decision provider** (id `decide`), in that order after Meeting notes. Ticket 2 renames the page and adds AI provider; ticket 3 adds Decision provider. Drop the "will live here too" note. Keep the page comment that says the pages match `SET_PAGES`.
 - **Unload after** is in the app but not in the mockup. Keep it on Speech models; the mockup is behind here.
@@ -43,7 +49,7 @@ Ticket 1's mockup (`docs/index.html`, PR #107) is the target; approved 2026-11-0
 - **Feature surfaces in the mockup** (Summary line, Chat footer and cost, folder suggestion, Experimental "Tidy up with AI" and the picture rows) still read the old local-or-online setting and say "Sends your words online". None are built yet. When each feature's ticket builds them (04 ticket 7, stories 16, 17), route through Main or Fast and use "Sends text off this Mac".
 - **Experimental "Decide on muted speech"** now says it uses the Decision provider (was "quick decisions (in AI & privacy)").
 
-## Done when
+### Done when
 - [ ] Fresh install: no providers, Main and Fast "Not set", AI features off
 - [ ] Add an OpenAI-compatible (Ollama) Endpoint and an OpenRouter Endpoint (key in Keychain); pick Main and Fast from live lists; Test checks the address and key (OpenRouter: key, usage and limit; others: model count) and the time taken, no tokens spent
 - [ ] Decision provider Test returns a pick with confidence through OpenRouter; with none set, the same Test runs on the Fast model
@@ -51,5 +57,5 @@ Ticket 1's mockup (`docs/index.html`, PR #107) is the target; approved 2026-11-0
 - [ ] Off-device pill matches routing (tested against a local HTTP stub)
 - [ ] Checked with the real OpenRouter key and a local Ollama, on the real app from a fresh install
 
-## Open questions for you
+### Open questions for you
 - none

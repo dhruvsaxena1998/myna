@@ -7,14 +7,20 @@ Tracked in GitHub: [milestone “16 · Summary”](https://github.com/dhruvsaxen
 
 After a meeting is transcribed, Myna can clean the transcript and write a Summary, each through the model the user picked for it.
 
-## Stories
+## How it works today
+
+Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+
+## Plan (history)
+
+### Stories
 - As a user, I want a Summary written automatically when a meeting finishes processing, in my chosen **Summary template**, with timestamps that jump to the transcript.
 - As a user, I want to regenerate with another template, model or edited prompt, keep every version, and edit the text myself.
 - As a user, I want optional **LLM cleanup** of the transcript that fixes punctuation and mishearings without changing what was said, with "Show original".
 - As a user, I want to pick the model for Summary and for transcript cleanup myself.
 - Later (not this story's build): a folder's own Summary template and cleanup prompt (needs 11); kept screenshots used in the Summary (needs 08).
 
-## Decisions (detail in the linked tickets)
+### Decisions (detail in the linked tickets)
 - Templates, chunk notes, auto-run, versions and edits, per-folder defaults: [Summary templates and chat persistence](../../local-ai/issues/33-summary-templates-chat-persistence.md).
 - Always chunk-then-merge; only included lines are sent: [Fitting long meetings into the context window](../../local-ai/issues/11-long-meetings-context.md), [Cost and context-window display](../../local-ai/issues/10-cost-and-context-display.md).
 - Transcript cleanup per chunk by line id, guards, raw kept, collapsed segments never sent, editable prompt in a fixed wrapper, off by default under Meetings: [LLM cleanup for dictation and transcripts](../../local-ai/issues/28-llm-cleanup.md).
@@ -36,7 +42,7 @@ Decided 2026-11-17:
 - **Order after Stop:** transcribe → transcript cleanup (if on) → Summary (if on). A failed cleanup leaves the raw text and the Summary still runs; a failed Summary shows its reason with Try again.
 - **Later:** screenshots in Summary (needs 08), per-folder template and cleanup prompt with its "Regenerate with Hiring template?" chip (needs 11), Chat's use of chunk notes (17).
 
-## Tickets
+### Tickets
 Done: 1 (design) and 2 (engine, #216, in 0.0.2-beta.13). Ticket 2 shipped with `summary_auto` defaulting **off**, since nothing in the UI could show or stop it; ticket 4 turns it back on.
 Issues: 3 → #219, 4 → #220, 5 → #221, 6 → #222, 7 → #223. Build them in that order.
 
@@ -54,7 +60,7 @@ Added while writing the issues (2026-11-17):
 6. **Transcript cleanup UI.** Settings › Meeting notes: the switch, its model row (Uses Fast), the prompt editor, off-device pill. Transcript panel shows the cleaned text with changed words marked (the heard words on hover) and Show original; Copy follows what's shown; the panel shows the cleanup's model and cost.
 7. **Fresh-install check (human).** A real meeting with a local Endpoint and with OpenRouter, on the real app from a fresh install.
 
-## Done when
+### Done when
 - [ ] With Main "Not set" the tab says "Set a Main model to summarize" and nothing runs
 - [ ] A finished meeting gets a Recap automatically; switching template re-runs only the merge step (tested by request count against a stub)
 - [ ] Versions list, delete a version, edit creates an "Edited" version that Regenerate never overwrites
@@ -63,5 +69,5 @@ Added while writing the issues (2026-11-17):
 - [ ] Summary and transcript cleanup each run on the model picked for them, and Regenerate's model menu doesn't change that setting
 - [ ] Checked on a real meeting with a local Endpoint and with OpenRouter, on the real app from a fresh install
 
-## Open questions for you
+### Open questions for you
 - none
