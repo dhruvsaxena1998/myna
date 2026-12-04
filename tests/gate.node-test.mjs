@@ -147,6 +147,22 @@ test("trial-1 C11: Ctrl-C (INT to the gate's group) stops the running check's ch
   assert.ok(await until(() => !alive(pid), 5000), "the check's child is gone");
 });
 
+/** The deadline wrapper's perl code, as written in `file`. */
+const wrapper = (file) => readFileSync(resolve(import.meta.dirname, "..", file), "utf8").match(/perl -e '([^']+)'/)[1];
+
+test("trial-2 C52: the wrapper in gate.sh and in factory-builder.md are the same", () => {
+  assert.equal(wrapper(".claude/agents/factory-builder.md"), wrapper("scripts/gate.sh"));
+});
+
+test("trial-2 C52: INT before the deadline exits 130, even when stopping runs past the deadline", async () => {
+  // Stopping waits 2 s between TERM and KILL. INT at 1.5 s of a 3 s deadline: an alarm left set fires at 3 s, mid-stop.
+  const w = spawn("perl", ["-e", wrapper("scripts/gate.sh"), "3", "perl", "-e", "$SIG{TERM}='IGNORE'; sleep 30"], { stdio: "ignore" });
+  const done = new Promise((r) => w.on("exit", (code) => r(code)));
+  await new Promise((r) => setTimeout(r, 1500));
+  w.kill("SIGINT");
+  assert.equal(await done, 130);
+});
+
 test("AC12: a pass on a clean tree records the tree of HEAD", () => {
   const c = checkout(config([["ok", "`true`", "1 min"]]));
   const r = gate(c.dir);

@@ -29,7 +29,7 @@ fi
 # made its own group too, like Playwright's webServer), 2 s, KILL, exit 124. INT, TERM or HUP to the wrapper (Ctrl-C)
 # stop them the same way and exit 130, 143 or 129. The same wrapper is in .claude/agents/factory-builder.md.
 deadline() {
-  perl -e '$t=shift; $p=fork // die; if(!$p){setpgrp 0,0; exec @ARGV or exit 127} sub stop{my(%c,@d,@q); for(`ps -A -o pid=,ppid=`){my($i,$j)=split; push @{$c{$j}},$i} @q=($p); while(@q){my $x=shift @q; push @d,$x; push @q,@{$c{$x}||[]}} kill TERM=>-$p,@d; select undef,undef,undef,2; kill KILL=>-$p,@d; waitpid $p,0; exit shift} $SIG{ALRM}=sub{stop(124)}; $SIG{INT}=sub{stop(130)}; $SIG{TERM}=sub{stop(143)}; $SIG{HUP}=sub{stop(129)}; alarm $t; waitpid $p,0; $s=$?; kill KILL=>-$p; exit($s & 127 ? 128+($s & 127) : $s >> 8)' "$@"
+  perl -e '$t=shift; sub stop{alarm 0; exit $_[0] unless $p; my(%c,@d,@q); for(`ps -A -o pid=,ppid=`){my($i,$j)=split; push @{$c{$j}},$i} @q=($p); while(@q){my $x=shift @q; push @d,$x; push @q,@{$c{$x}||[]}} kill TERM=>-$p,@d; select undef,undef,undef,2; kill KILL=>-$p,@d; waitpid $p,0; exit shift} $SIG{ALRM}=sub{stop(124)}; $SIG{INT}=sub{stop(130)}; $SIG{TERM}=sub{stop(143)}; $SIG{HUP}=sub{stop(129)}; $p=fork // die; if(!$p){$SIG{$_}="DEFAULT" for qw(ALRM INT TERM HUP); setpgrp 0,0; exec @ARGV or exit 127} alarm $t; waitpid $p,0; $s=$?; kill KILL=>-$p; exit($s & 127 ? 128+($s & 127) : $s >> 8)' "$@"
 }
 
 # A pass is recorded only for a tree that was clean and unchanged from the first check to the last.
