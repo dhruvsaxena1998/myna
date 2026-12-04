@@ -260,3 +260,47 @@ COMPLETED 295 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
 ### Left running
 
 Nothing. The gate runs have all exited.
+
+## Round 3
+
+Fixes the two charges trial 2 escalated and the user ruled as spec changes (Q27, Q28). Only markdown that agents read changed.
+
+### What changed
+
+- `.claude/skills/factory/SKILL.md` step 6.2: the PR body's `gate rows from config.local.md: <checks>` line now comes from the foreman's own gate run in step 6.1, not from `build.md` (C3, AC23). The PR body also carries `config.local.md overrides: <keys>` for each of `auto_merge`, `merge` and `max_rounds` that came from the local config, keys only, absent when none did (C1, AC26).
+- `.claude/skills/factory/SKILL.md` step 7.1: when that run's set of checks from local *Gate* rows differs from the one the PR body names, the foreman adds the run's line to the PR as a comment (`gh pr comment`) before merging (C3, AC23). When the set has become empty, the comment reads `gate rows from config.local.md: none`, so the PR doesn't go on naming a local check that no longer ran. The spec says the line is absent when no check came from a local row; that sentence is about `build.md` and the PR body, and a comment saying "none" is the only way to correct one that named checks.
+- `.claude/factory/config.md` *Local overrides*: the gate-line bullet says where the PR body's line comes from and when a comment is added; a new bullet, *Saying that a local key changed merging*, describes the `config.local.md overrides: <keys>` line (AC26).
+
+### Oath (author witness)
+
+1. **Architecture:** no code changed. The foreman (`SKILL.md`) reads `config.md` plus the main checkout's `config.local.md` before each gate run. Before: the PR body copied the gate-rows line from `build.md`. After: it builds the line from its own 6.1 run, adds a `config.local.md overrides:` line from which merge keys the local config set, and in 7.1 comments on the PR when its run's set of local checks differs.
+2. **Why this approach:** the trial's own `next` for each charge, as the user ruled. Alternatives: re-running the builder to refresh `build.md` (more work, still stale by 7.1), or editing the PR body in 7.1 instead of commenting (the spec says a comment, and a comment keeps the history).
+3. **Assumptions:** the foreman knows which merged keys and gate rows came from the local file because it does the merge itself (`config.md`, *How it merges*). If it merges silently without tracking origin, the lines would be missing; the skill text names them as required in the PR body, which the trial reads.
+4. **Races & failure:** the local config can change between 6.1 and 7.1, which is the case the 7.1 comment covers. A change after 7.1's run and before the merge is not caught; that window is one command. No stored Myna data is touched, so older builds are unaffected.
+5. **Proof:** `grep -n "config.local.md overrides" .claude/skills/factory/SKILL.md .claude/factory/config.md` shows the line in step 6.2 and in *Local overrides*. `grep -n "own gate run in step 6.1" .claude/skills/factory/SKILL.md` shows step 6.2; `grep -n "gh pr comment" .claude/skills/factory/SKILL.md` shows step 7.1. `pnpm --dir factory/dashboard test`: 80 pass, 0 fail.
+6. **Blast radius:** only the foreman reads steps 6.2 and 7.1. `config.md`'s keys and rows are unchanged, so the dashboard server and the router read it as before.
+7. **Not tested:** a real factory run through steps 6 and 7 with a local config that sets `auto_merge` or a gate row. That needs a PR and a local config in the main checkout, which this job must not write (Q15).
+
+### Gate
+
+Gate skipped: no code changed. This round changed only markdown (`SKILL.md`, `config.md`, this pack). As a spot check, the dashboard tests, which round 2 added and which read `config.md`, were run once:
+
+- dashboard tests (`pnpm --dir factory/dashboard test`): pass, 1s. Tests 80 -> 80.
+
+<details><summary>dashboard tests, last lines</summary>
+
+```
+ℹ tests 80
+ℹ suites 0
+ℹ pass 80
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 864.183042
+```
+</details>
+
+### Left running
+
+Nothing.

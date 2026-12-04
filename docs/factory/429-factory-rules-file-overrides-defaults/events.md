@@ -29,3 +29,4 @@
 2026-12-04 07:07 trial: C1 guilty (security, escalated), C2 unproven (architecture-debt), C3 guilty (quality, escalated)
 2026-12-04 07:15 user: ruled C1 and C3 as spec changes (Q27, Q28); C2 filed as #430
 2026-12-04 07:15 foreman: stage build, round 3
+2026-12-04 07:15 builder: round 3, C1 and C3 fixed in SKILL.md and config.md; gate skipped: no code changed
