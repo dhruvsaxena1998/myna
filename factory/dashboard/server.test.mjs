@@ -6,12 +6,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import http from "node:http";
 import { safeJoin, loadJobs, readConfig, start, analytics, backlog } from "./server.mjs";
-import { parseEvents, frontmatter } from "./pack.mjs";
+import { parseEvents, olderEvents, frontmatter } from "./pack.mjs";
 
-test("parseEvents keeps only well-formed lines", () => {
-  const ev = parseEvents("2026-12-02 10:42 builder: tests red (3 failing)\njunk\n2026-12-02 10:51 trial: C2 guilty", 7);
-  assert.deepEqual(ev.map((e) => e.actor), ["builder", "trial"]);
-  assert.equal(ev[0].job, 7);
+// #423 AC9: only `<time> [<stage>] <actor>: <text>` lines; an unstaged line and junk are skipped.
+test("#423 AC9: parseEvents reads stage-tagged lines only", () => {
+  const ev = parseEvents("2026-12-02 10:42 [build] builder: tests red (3 failing)\n2026-12-02 10:45 builder: unstaged\njunk\n2026-12-02 10:51 [Odd-Stage2] foreman: C2 guilty [x]", 7);
+  assert.deepEqual(ev, [
+    { time: "2026-12-02 10:42", stage: "build", actor: "builder", what: "tests red (3 failing)", job: 7 },
+    { time: "2026-12-02 10:51", stage: "Odd-Stage2", actor: "foreman", what: "C2 guilty [x]", job: 7 },
+  ]);
+  // Q12: the skipped lines in the older form are counted; junk and staged lines are not.
+  assert.equal(olderEvents("2026-12-02 10:42 [build] builder: x\n2026-12-02 10:45 builder: unstaged\njunk\n2026-12-02 10:46 foreman: two\n"), 2);
 });
 
 test("safeJoin refuses escapes", () => {
@@ -26,7 +31,7 @@ test("loadJobs reads state, prefers the worktree pack, flags stalls", () => {
   const wt = fs.mkdtempSync(path.join(os.tmpdir(), "factory-wt-"));
   fs.mkdirSync(path.join(root, "factory/state/7"), { recursive: true });
   fs.mkdirSync(path.join(wt, "docs/factory/7-dark-mode"), { recursive: true });
-  fs.writeFileSync(path.join(wt, "docs/factory/7-dark-mode/events.md"), "2026-12-02 10:42 builder: gate pass\n");
+  fs.writeFileSync(path.join(wt, "docs/factory/7-dark-mode/events.md"), "2026-12-02 10:42 [build] builder: gate pass\n");
   fs.writeFileSync(
     path.join(root, "factory/state/7/state.md"),
     `---\nid: 7\nslug: dark-mode\nstage: build\nwaiting: null\nworktree: ${wt}\nheartbeat: 2026-12-02T10:00:00\n---\n`,
@@ -522,19 +527,20 @@ test("AC1 (C22): loadJobs drops an unknown stage with null waiting, keeps a wait
   assert.deepEqual(loadJobs(root).map((j) => String(j.id)).sort(), ["2", "3"]);
 });
 
-// C23 (AC9), C24 (AC31): /api/jobs gives the newest event as lastEvent; /view reads the job's verify count.
-test("AC9, AC31 (C23, C24): lastEvent is the newest event; /view uses the job's state", async () => {
+// C23 (AC9), #423 AC10: /api/jobs gives the newest staged event as lastEvent; #423 AC3: /view reads verify.md, not state.md.
+test("AC9 (C23), #423 AC3, AC10: lastEvent is the newest staged event; /view reads verify.md frontmatter", async () => {
   const root = tmpRoot();
   fs.mkdirSync(path.join(root, "factory/state/7"), { recursive: true });
   fs.mkdirSync(path.join(root, "docs/factory/7-x"), { recursive: true });
   fs.writeFileSync(path.join(root, "factory/state/7/state.md"), "---\nid: 7\nslug: x\nstage: build\nwaiting: null\nverify: 3/5\n---\n");
-  fs.writeFileSync(path.join(root, "docs/factory/7-x/events.md"), "2026-12-01 09:00 spec: old\n2026-12-03 10:00 builder: new\n");
+  fs.writeFileSync(path.join(root, "docs/factory/7-x/verify.md"), "---\nproved: 2/5\nfailing: []\n---\n");
+  fs.writeFileSync(path.join(root, "docs/factory/7-x/events.md"), "2026-12-01 09:00 [spec] spec: old\n2026-12-03 10:00 [build] builder: new\n2026-12-03 10:05 foreman: unstaged\n");
   const s = await serve(root);
   try {
     const { jobs } = await (await fetch(`${s.dash}/api/jobs`)).json();
-    assert.deepEqual([jobs[0].lastEvent.actor, jobs[0].lastEvent.what], ["builder", "new"]);
+    assert.deepEqual([jobs[0].lastEvent.stage, jobs[0].lastEvent.actor, jobs[0].lastEvent.what], ["build", "builder", "new"]);
     const view = await (await fetch(`${s.dash}/api/jobs/7/view`)).json();
-    assert.equal(view.overview.stands.find((x) => x.key === "verify").value, "3/5");
+    assert.equal(view.overview.stands.find((x) => x.key === "verify").value, "2/5");
   } finally {
     await s.close();
   }

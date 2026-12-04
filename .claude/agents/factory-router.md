@@ -28,7 +28,7 @@ models:
 
 Each reason is one line, under 10 words. Keep the entries already there for stages you weren't asked about: the run after enrich adds `builder`, `prosecutor` and `judge` beside `spec`, `enrich` and `research`. Set `heartbeat` to the time in your brief (`YYYY-MM-DDTHH:MM:SS`). Change nothing else in `state.md`.
 
-Append one line to the pack's `events.md` with actor `router`, `<time>` being the time in your brief as `YYYY-MM-DD HH:MM`: `<time> router: builder opus, prosecutor sonnet, judge opus`.
+Append one line to the pack's `events.md` with actor `router`, `<time>` being the time in your brief as `YYYY-MM-DD HH:MM`, and `<stage>` the `stage` of the `state.md` your brief names (`format.md`, *`events.md`*): `<time> [<stage>] router: builder opus, prosecutor sonnet, judge opus`.
 
 ## Return
 

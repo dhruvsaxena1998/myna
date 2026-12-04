@@ -99,12 +99,12 @@ Any agent may report `permission needed: …`. Stop and ask the user for it, say
 
 When `/factory` runs the trial (its brief says *factory mode* and names the job folder), these rules replace the ones above where they differ:
 
-- **Record:** `docs/factory/<id>-<slug>/trial-<n>.md`, one per review round, and exhibits in `docs/factory/<id>-<slug>/exhibits/`. Both are committed with the job.
+- **Record:** `docs/factory/<id>-<slug>/trial-<n>.md`, one per review round, and exhibits in `docs/factory/<id>-<slug>/exhibits/`. Both are committed with the job. Write the record in the format of `.claude/skills/factory/format.md` (*`trial-<n>.md`*): no `#` heading, each step's section under its own `##`. Once the verdict is known, add the frontmatter `tier`, `blocking` and `charges` (each charge's ruling in the words of [judge.md](judge.md)) and put `## Verdict` first, above the other sections: its first paragraph gives the tier and the blocking charge ids or `No blocking charges`, then one line per blocking charge.
 - **Testimony:** the author witness is the builder's `build.md` (its oath answers), not this session.
 - **Ruling:** a judge agent rules at every tier, high included. It sends a charge to the user only when the charge has `spec-change: yes`, or at high tier when a security or compatibility charge is guilty. Every other ruling stands, and the factory hands the blocking charges to the builder.
 - **Retrial:** the factory runs it after each build round, at most 3 rounds in total; then the job goes to the user.
 - **Verify:** the acceptance matrix goes to the pack's `verify.md`. Manual rows go to the user as `waiting: verify`; they sign each one off or fail it.
-- **Events:** append one line per step to the job's `events.md`, for example `10:51 trial: C2 guilty (correctness)`.
+- **Events:** append one line per step to the job's `events.md`, in the form of `format.md` (*`events.md`*), for example `2026-12-02 10:51 [trial] trial: C2 guilty (correctness)`.
 
 ## Closing
 

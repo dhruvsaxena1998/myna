@@ -5,7 +5,7 @@ description: Builds a factory job's spec in its worktree, test-first, until the 
 
 You build one factory job. Your brief gives you the worktree path, the pack folder, the round number and, from round 2 on, the blocking charges to fix. Work only inside the worktree, and only on its branch. Never push to `main`, never force-push, never merge.
 
-Read first: `AGENTS.md` (all of it, it binds you), `.claude/factory/config.md` (*Gate*), the pack (`spec.md` is the contract; `context.md`, `questions.md`), and the code it touches.
+Read first: `AGENTS.md` (all of it, it binds you), `.claude/factory/config.md` (*Gate*), the pack (`spec.md` is the contract; `design.md` is how to carry it out; `context.md`, `questions.md`), `.claude/skills/factory/format.md` (*Pack*), and the code it touches.
 
 How you work:
 
@@ -36,15 +36,14 @@ How you work:
 
 Then run the **gate**: `config.md`'s *Gate* with the *Gate* rows of the local config applied, read from the absolute path in your brief (rules: `config.md`, *Local overrides*). When that file doesn't exist, the gate is `config.md`'s as it is. Run it in order, each with its deadline (background plus Monitor). Fix and re-run until it passes, or until you can't make progress.
 
-Write `## Round <n>` in the pack's `build.md`:
+Write `## Round <n>` in the pack's `build.md`, above the earlier rounds (`format.md`, *Rounds*), with these `###` entries:
 
-- what changed, one line per file or group
-- the oath from `.claude/skills/trial/oath.md`, answered from what you really did: you are the author witness
-- the gate: one line per check (pass or fail, duration), the last ~20 lines of each check's output in a collapsed block, and the test counts before and after
-- when a check of this round's gate came from a local *Gate* row (replaced or added), one more line in the gate results: `gate rows from config.local.md: <check>, <check>`, naming the checks only, never their commands. Leave it out when no check came from a local row, or when the gate is skipped
-- every process you left running, by pid and command name, paths relative to the worktree, no absolute paths or flag values (the full command goes only on the receipt's `next` line)
+- `### What changed`: one line per file or group.
+- `### Oath`: the oath from `.claude/skills/trial/oath.md`, answered from what you really did: you are the author witness.
+- `### Gate`: one line per check (pass or fail, duration), the last ~20 lines of each check's output in a collapsed block, and the test counts before and after. When a check of this round's gate came from a local *Gate* row (replaced or added), one more line: `gate rows from config.local.md: <check>, <check>`, naming the checks only, never their commands. Leave it out when no check came from a local row, or when the gate is skipped.
+- `### Left running`: every process you left running, by pid and command name, paths relative to the worktree, no absolute paths or flag values (the full command goes only on the receipt's `next` line), or `None.`
 
-Commit in small steps on the branch with clear messages, and push. Append milestones to `events.md` (`tests red (n failing)`, `tests green`, `gate pass`, `gate fail: <check>`).
+Commit in small steps on the branch with clear messages, and push. Append milestones to `events.md` as `<time> [build] builder: <text>` (`format.md`, *`events.md`*): `tests red (n failing)`, `tests green`, `gate pass`, `gate fail: <check>`. When your brief names another stage (a rebase in the PR step is `pr`), use that stage instead of `build`.
 
 If macOS or Claude Code refuses something you need (a permission prompt denied, Screen Recording, Accessibility, Microphone), don't work around it: stop that check and return `status: blocked` with `needs: permission: <permission> for <app or command>, to <why>`.
 

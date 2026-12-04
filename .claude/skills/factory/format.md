@@ -1,6 +1,6 @@
 # Job files
 
-The contract between the foreman, the factory agents and the dashboard. Change a field's meaning only by adding a new one; the dashboard reads old jobs too.
+The contract between the foreman, the factory agents, the trial skill and the dashboard. From the pack format below on, a field, a section or a line format is only ever added: none is renamed, removed or given a new meaning.
 
 ## Ids
 
@@ -23,20 +23,31 @@ Committed. The lasting record of the job.
 
 | File | Written by | Contents |
 |---|---|---|
-| `spec.md` | factory-spec, factory-enrich | Frontmatter (below), then *Problem*, *Behaviour*, *Acceptance criteria* (numbered `AC1`…, each testable), *Out of scope*, *Expected risk* (rows of `.claude/skills/trial/risk.md` it will touch) |
-| `context.md` | factory-spec | ADRs, `GLOSSARY.md` terms and code areas the job relies on, each with a link and one line on why |
-| `questions.md` | foreman, factory-spec, factory-enrich | `## Open` then `## Answered`. Each question: `### Q<n>: <title>`, the question, `Answer:` and who answered (user or enrich) |
+| `spec.md` | factory-spec, factory-enrich | The contract: *`spec.md`* below |
+| `design.md` | factory-spec, checked by factory-enrich | How the builder carries out the spec: its outputs, rules, order of steps and scripts |
+| `context.md` | factory-spec | ADRs, `GLOSSARY.md` terms and code areas the job relies on, each with a link and one line on why; then `## Glossary` |
+| `questions.md` | foreman, factory-spec, factory-enrich | The questions and their answers: *`questions.md`* below |
 | `research/*.md` | research subagent | One file per question researched |
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
-| `build.md` | factory-builder | Per round: `## Round <n>`, what changed, the oath answers (`.claude/skills/trial/oath.md`), the gate results |
-| `verify.md` | Evidence (`/trial`, phase zero) | The acceptance matrix: one row per AC with its proof, how it was checked and the result (pass, fail, waiting); manual checklists below it |
-| `trial-<n>.md` | foreman (`/trial`, factory mode) | The trial record for review round `n` |
+| `build.md` | factory-builder | One `## Round <n>` per build round: *Rounds* below |
+| `verify.md` | Evidence (`/trial`, phase zero), foreman | The acceptance matrix: *`verify.md`* below |
+| `trial-<n>.md` | foreman (`/trial`, factory mode) | The trial record for review round `n`: *`trial-<n>.md`* below |
 | `exhibits/*.png` | Evidence, prototype | Screenshots, `<route>-<state>-<theme>.png` |
-| `events.md` | everyone | Append-only, one line per milestone (below) |
+| `events.md` | everyone | Append-only, one line per milestone: *`events.md`* below |
 
-Write the prose of every pack file with [`writing-for-humans`](../writing-for-humans/SKILL.md). The formats on this page stay as written: the frontmatter, the headings, `Answer:` and the `events.md` line.
+Write the prose of every pack file with [`writing-for-humans`](../writing-for-humans/SKILL.md). The formats on this page stay as written: the frontmatter, the headings, the tables' columns, `**Answer:**`, the superseded tag and the `events.md` line.
 
-`spec.md` frontmatter:
+**Writing rules**, for every pack file:
+
+- A file has one `#` heading or none. A file written in pieces (rounds, sections by different writers) uses `##` for each piece.
+- A file that is mostly a table opens with a **lead** above the table: the counts, and the items that need the owner.
+- Every file puts its answer first: the verdict before the testimony, the answer before the discussion, the newest round before the earlier ones.
+
+**Packs before #423.** The packs of jobs before #423 keep the format they were written in. They are not converted, and the dashboard does not read their old forms (a `## Behaviour` section, a plain `Answer:`, a verdict in prose, an event line without a stage): it shows those fields' empty states, and counts the event lines without a stage in the Timeline.
+
+### `spec.md`
+
+Frontmatter:
 
 ```yaml
 id: 142
@@ -45,16 +56,115 @@ issue: https://github.com/<owner>/<repo>/issues/142
 created: 2026-12-02
 ```
 
+Then these `##` sections, in this order:
+
+1. `## Summary`: at most five lines. What changes, what stays out, the risk tier, how many criteria and how they are checked.
+2. `## Problem`: what is wrong or missing today, and for whom.
+3. `## What changes`: what someone can observe once the job is done, with a link to `design.md` for how.
+4. `## Must never happen`: the guarantees the trial checks first. Each one links to its criteria and to the questions behind it.
+5. `## Acceptance criteria`: the tables below.
+6. `## Out of scope`: what the job does not do, including what was asked about and deferred.
+7. `## Risk`: the rows of `.claude/skills/trial/risk.md` the change touches, and the tier.
+
+The words the spec uses are defined in `context.md`'s `## Glossary`, and the spec links there instead of defining words inline.
+
+**Acceptance criteria.** One table per group of criteria, each group under a `###` heading, with the columns `AC`, `Check` and `Criterion` in that order:
+
+```markdown
+### The pill
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC1 | [test] | In dark mode the pill's background is `--pill-dark`. |
+| AC2 | [screenshot] | The pill in dark mode, idle and recording. |
+```
+
+- *Check* is one of `[test]`, `[reading]`, `[screenshot]`, `[after apply]`: the proof Evidence looks for (`.claude/skills/trial/prosecutors/evidence.md`, *Verify*).
+- Ids are `AC1`, `AC2`… across the whole spec, not per group.
+- The criterion text is complete. Nothing is shortened to fit the table.
+
+### `context.md`
+
+The decisions, ADRs, terms and code the job relies on, then a `## Glossary` section: a table of the words the job uses and their meanings.
+
+### `questions.md`
+
+`## Open`, then `## Answered`. Each entry is `### Q<n>: <title>`, numbered after the highest `Q<n>` already in the file.
+
+An answered entry's first paragraph is its answer, and who gave it:
+
+```markdown
+### Q3: Keep the old list view?
+
+**Answer:** No. The new list replaces it. (user)
+
+The reasoning, the options and the recommendation come after the answer.
+```
+
+- Who answered is `(user)` or `(enrich)`, at the end of the answer paragraph.
+- An open entry has no answer paragraph: the question, the options and the recommendation.
+- When a later answer replaces an entry, the entry gets ` [superseded by Q<n>]` at the end of its heading, naming the entry that replaces it: `### Q1: Keep the old list view? [superseded by Q3]`. Its own text stays as it was.
+
+### Rounds
+
+`build.md` and `verify.md` hold every round under `## Round <n>`, round 1 included. The newest round comes first in the file: a new round goes above the earlier ones.
+
+A build round has these `###` entries, in this order:
+
+- `### What changed`: one line per file or group.
+- `### Oath`: the answers to `.claude/skills/trial/oath.md`.
+- `### Gate`: one line per check (pass or fail, duration), the last lines of each check's output, and the test counts before and after.
+- `### Left running`: every process the builder left running, or `None.`
+
+### `verify.md`
+
+Frontmatter, rewritten for the newest round:
+
+```yaml
+proved: 5/6        # criteria proved as of the newest round / the spec's criteria
+failing: [AC4]     # ids of the criteria whose result is fail as of the newest round; [] when none
+```
+
+- `proved` is `<n>/<m>`: the acceptance criteria proved as of the newest round over the spec's criteria. It is the same value as `state.md` `verify`, and never a count of table rows: a retrial's matrix may group or split criteria.
+- `failing` lists the ids of the criteria whose result is fail as of the newest round, `[]` when none.
+
+Then, before the first `##`, the lead: the line `<n>/<m> proved`, followed by the failing rows. Then the rounds (*Rounds*), each with its acceptance matrix and, below it, its manual checklists.
+
+### `trial-<n>.md`
+
+Frontmatter, once the verdict is known:
+
+```yaml
+tier: medium              # low | medium | high
+blocking: [C2]            # ids of the blocking charges; [] when none
+charges:                  # one entry per charge ruled: id to ruling
+  C1: acquitted
+  C2: guilty
+  C3: unproven
+```
+
+- `tier` is one of `low`, `medium`, `high`.
+- `blocking` lists the ids of the blocking charges, `[]` when none. The dashboard shows a trial with no `blocking` as in progress, or as `not recorded` when its first `##` is `## Verdict`.
+- `charges` maps each charge ruled to its ruling, one of `guilty`, `unproven`, `acquitted`, `escalated` (the words of `.claude/skills/trial/judge.md`).
+- When #409 moves trial rounds into `trial-<n>/rulings.md`, these three fields keep their names and shapes there.
+
+The first `##` section is `## Verdict`. Its first paragraph gives the tier and the blocking charge ids, or `No blocking charges`, followed by one line per blocking charge. The testimony, charges, rebuttals and rulings come after it, each piece under its own `##`.
+
 ### `events.md`
 
 One line per milestone, appended, never edited:
 
 ```
-2026-12-02 10:42 builder: tests red (3 failing)
-2026-12-02 10:51 trial: C2 guilty (correctness)
+2026-12-02 10:42 [build] builder: tests red (3 failing)
+2026-12-02 10:51 [trial] foreman: C2 guilty (correctness)
 ```
 
-Format: `YYYY-MM-DD HH:MM <actor>: <what happened>`, local time. Actors: `foreman`, `router`, `spec`, `enrich`, `research`, `builder`, `trial`, `gate`, `user`. A milestone is a stage change, a verdict, a gate result, a question asked or answered, a model chosen, a PR opened or merged. Not every tool call.
+Format: `YYYY-MM-DD HH:MM [<stage>] <actor>: <what happened>`, local time.
+
+- `<stage>` is one of `spec`, `enrich`, `build`, `trial`, `pr`, `apply`: the job's `state.md` `stage` when the line is written, with `review` written as `trial`, and `apply` for the lines of an approved apply step. A line written once the job is `done` or `abandoned` carries the stage the job was in before it ended: `pr` for a merged job, the stage it was dropped in for an abandoned one.
+- Actors: `foreman`, `router`, `spec`, `enrich`, `research`, `builder`, `trial`, `gate`, `user`.
+- A milestone is a stage change, a verdict, a gate result, a question asked or answered, a model chosen, a PR opened or merged. Not every tool call.
+- The dashboard skips a line without a stage. It counts the skipped lines in the older form `YYYY-MM-DD HH:MM <actor>: <text>` and says how many in the Timeline and under *Latest*.
 
 ## Runtime state: `factory/state/<id>/state.md`
 
@@ -125,11 +235,11 @@ The job sheet shows each pack file with its `##` sections and `###` entries as f
 
 | File | Starts open | Starts folded |
 |---|---|---|
-| `spec.md` | `## Problem`, `## Behaviour` (or `Behavior`); every `###` | every other `##` |
-| `questions.md` | `## Open`, `## Answered`; every `###` under `## Open` | every other `###`, showing `Answer:` and its first 220 characters |
+| `spec.md` | `## Summary`, `## Problem`, `## What changes`, `## Must never happen`; every `###` | every other `##` |
+| `questions.md` | `## Open`, `## Answered`. A `###` entry is not a fold: it shows its title, then its answer in full, then the rest of the entry in a folded *Context* | each entry's *Context* |
 | `build.md` | the first `##` shown (`## Round <n>` sections highest first, then the others in file order); in a round, a `###` starting `What changed` | every other `##` and `###` |
 | `verify.md` | the first `##` shown, ordered as `build.md` | every other `##`; every `###` |
-| `trial-<n>.md` | (one card per trial; its *Full record* folded) inside it, every `##` containing `verdict`, shown first | every other `##`; every `###` |
+| `trial-<n>.md` | (one card per trial; its *Full record* folded) inside it, the `## Verdict` section (that exact heading) | every other `##`; every `###` |
 | any other file | every `##` and `###` | nothing |
 
 Text before the first `##` shows first, as written. A `##` with no content shows `None` and doesn't fold. A `##` heading shows `<n> items` when it has `###` entries, else the first 70 characters of its text while folded; a folded `###` shows the first 160 characters of its first paragraph.

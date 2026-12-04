@@ -7,7 +7,7 @@
   import StageBar from "./StageBar.svelte";
   import Overview from "./Overview.svelte";
   import { api, stored, type Job, type PackView } from "./api";
-  import { readStored, rulingChip } from "./list";
+  import { packLink, readStored, rulingChip } from "./list";
 
   let { job, version, onclose }: { job: Job | null; version: number; onclose: () => void } = $props();
 
@@ -100,10 +100,17 @@
     current = tab;
     if (scroller) scroller.scrollTop = 0;
   }
-  async function jump(tab: string, id: string) {
-    show(tab);
-    await tick();
-    go(id);
+
+  /** Trial 1 C50: a link in the pack's html must not navigate the sheet away. A pack file opens its tab at the anchor; any other link opens in a new tab. */
+  function follow(e: MouseEvent) {
+    const a = (e.target as Element).closest?.("a[href]");
+    const href = a?.getAttribute("href") ?? "";
+    if (!a || a.hasAttribute("target") || href.startsWith("#")) return; // own new-tab links and in-page anchors behave as usual
+    e.preventDefault();
+    const to = view && packLink(href, view.tabs.map((t) => t.key));
+    if (!to) return void window.open((a as HTMLAnchorElement).href, "_blank", "noopener");
+    show(to.tab);
+    if (to.id) tick().then(() => go(to.id!));
   }
 
   const prUrl = $derived(job?.pr && /^https?:\/\//i.test(job.pr) ? job.pr : null);
@@ -161,11 +168,13 @@
                 </Tabs.Trigger>
               {/each}
             </Tabs.List>
-            <div class="min-h-0 flex-1 overflow-y-auto [container-type:inline-size]" bind:this={scroller}>
+            <!-- Delegated clicks on the links inside; Enter on a link fires click, so keyboard use is covered. -->
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <div class="min-h-0 flex-1 overflow-y-auto [container-type:inline-size]" bind:this={scroller} onclick={follow}>
               {#each tabs as t (t.key)}
                 <Tabs.Content value={t.key} data-tab={t.key}>
                   {#if t.key === "overview"}
-                    <Overview {job} overview={view.overview} {tabs} ontab={show} onjump={(id) => jump("spec", id)} />
+                    <Overview {job} overview={view.overview} {tabs} ontab={show} />
                   {:else if t.cards}
                     <div class="px-9 pt-7 pb-16">
                       {#each t.cards as c (c.n)}
@@ -173,12 +182,12 @@
                           <div class="mb-2 flex flex-wrap items-center gap-2.5">
                             <b class="text-[15px]">Trial {c.n}</b>
                             {#if c.tier}<span class="chip">{c.tier} tier</span>{/if}
-                            {#if c.blocking === null}<span class="chip chip-amber">in progress</span>
+                            {#if c.blocking === null}<span class="chip {c.verdict === null ? 'chip-amber' : ''}">{c.verdict === null ? "in progress" : "not recorded"}</span>
                             {:else if c.blocking}<span class="chip chip-red">{c.blocking} blocking</span>
                             {:else}<span class="chip chip-green">no blocking charges</span>{/if}
                             {#if c.latest}<span class="chip chip-blue">latest</span>{/if}
                           </div>
-                          {#if c.verdict !== null && c.blocking !== null}<p class="mb-2.5 text-[14.5px] leading-relaxed text-foreground/80">{c.verdict}</p>{/if}
+                          {#if c.verdict !== null}<p class="mb-2.5 text-[14.5px] leading-relaxed text-foreground/80">{c.verdict}</p>{/if}
                           {#if c.charges.length}
                             <table class="charges">
                               <tbody>
@@ -230,6 +239,7 @@
                       {/each}
                     </div>
                   {:else}
+                    {#if t.note}<p class="px-9 pt-7 text-[13px] text-muted-foreground">{t.note}</p>{/if}
                     <ol class="space-y-1 px-9 pt-7 pb-16 font-mono text-xs">
                       {#each [...(t.events ?? [])].reverse() as e}
                         <li><span class="text-muted-foreground">{e.time}</span> <b>{e.actor}</b> {e.what}</li>

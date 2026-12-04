@@ -19,14 +19,35 @@ export function frontmatter(text) {
   return m ? YAML.parse(m[1]) ?? {} : {};
 }
 
-/** `YYYY-MM-DD HH:MM actor: text` lines; anything else is skipped. */
+/** A pack file's frontmatter, `{}` when it isn't valid YAML or isn't a map (#423 AC12). */
+function packFront(text) {
+  try {
+    const f = frontmatter(text);
+    return f && typeof f === "object" && !Array.isArray(f) ? f : {};
+  } catch {
+    return {};
+  }
+}
+const scalar = (v) => typeof v === "string" || typeof v === "number";
+/** A list of ids as strings, or null when the field is absent or not a list of scalars (#423 AC12). */
+const ids = (v) => (Array.isArray(v) && v.every(scalar) ? v.map(String) : null);
+/** `<n>/<m>` with n ≤ m, or null (#423 AC3, AC12). */
+const proved = (v) => {
+  const m = typeof v === "string" ? /^(\d+)\/(\d+)$/.exec(v.trim()) : null;
+  return m && Number(m[1]) <= Number(m[2]) ? { text: m[0], n: Number(m[1]), m: Number(m[2]) } : null;
+};
+
+/** `YYYY-MM-DD HH:MM [stage] actor: text` lines; anything else, an unstaged line included, is skipped (#423 AC9). */
 export function parseEvents(text, job) {
   return text
     .split("\n")
-    .map((l) => /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) ([\w-]+): (.*)$/.exec(l))
+    .map((l) => /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) \[([A-Za-z0-9-]+)\] ([\w-]+): (.*)$/.exec(l))
     .filter(Boolean)
-    .map(([, time, actor, what]) => ({ time, actor, what, job }));
+    .map(([, time, stage, actor, what]) => ({ time, stage, actor, what, job }));
 }
+
+/** How many lines parseEvents skips that are in the older, stage-less form `<time> <actor>: <text>` (#423 Q12). */
+export const olderEvents = (text) => text.split("\n").filter((l) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [\w-]+: /.test(l)).length;
 
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "");
 const stripFront = (text) => text.replace(/^---\n(?:[\s\S]*?\n)?---(\n|$)/, "");
@@ -79,12 +100,12 @@ function parse(text) {
 const roundN = (s) => Number(/^Round (\d+)/.exec(s.title)?.[1] ?? NaN);
 /** Build and Evidence: `## Round <n>` sections highest first, then the others in file order. */
 const roundsFirst = (secs) => [...secs.filter((s) => !Number.isNaN(roundN(s))).sort((a, b) => roundN(b) - roundN(a)), ...secs.filter((s) => Number.isNaN(roundN(s)))];
-const isVerdict = (s) => /verdict/i.test(s.title);
+const isVerdict = (s) => s?.title === "Verdict"; // the one verdict heading: trial fold rule and trialStatus
 
 /** What starts open, per file (AC37 to AC43, AC47). */
 const RULES = {
   default: { h2: () => true, h3: () => true },
-  spec: { h2: (s) => /^(Problem|Behaviou?r)$/.test(s.title), h3: () => true, navItems: true },
+  spec: { h2: (s) => /^(Summary|Problem|What changes|Must never happen)$/.test(s.title), h3: () => true, navItems: true },
   questions: { h2: () => true, h3: (t, sec) => sec === "Open", questions: true },
   build: { order: roundsFirst, h2: (s, i) => i === 0, h3: (t) => /^What changed/.test(t) },
   verify: { order: roundsFirst, h2: (s, i) => i === 0, h3: () => false },
@@ -104,19 +125,27 @@ function renderFile(text, { prefix, nav, depth, ids, rules }) {
     for (let n = 2; ids.has(id); n++) id = `${prefix}-${slug(s) || "x"}-${n}`;
     return ids.add(id), id;
   };
-  /** Questions aren't folds: the title, the full answer, then a folded Context when the entry says more than its answer. */
+  /**
+   * Questions aren't folds: the title, the full answer, then a folded Context when the entry says more than its answer.
+   * The answer is the paragraph that opens with a bold `Answer:` (#423 AC5); the superseded tag ends the heading (AC6).
+   */
   const question = (p, sec) => {
-    const id = uid(`${sec}-${p.title}`);
-    const at = p.tokens.findIndex((t, i) => t.type === "inline" && p.tokens[i - 1]?.type === "paragraph_open" && /^Answer:/.test(textOf([t])));
+    const sup = SUPERSEDED.exec(p.title)?.[1];
+    const title = sup ? p.title.replace(SUPERSEDED, "") : p.title;
+    const id = uid(`${sec}-${title}`);
+    const bold = (c = []) => {
+      const k = c.findIndex((x) => !(x.type === "text" && x.content === "")); // markdown-it opens with an empty text token
+      return c[k]?.type === "strong_open" && c[k + 1]?.type === "text" && c[k + 1].content === "Answer:" && c[k + 2]?.type === "strong_close";
+    };
+    const at = p.tokens.findIndex((t, i) => t.type === "inline" && p.tokens[i - 1]?.type === "paragraph_open" && bold(t.children));
     const who = at >= 0 && /\((user|enrich)\)$/.exec(textOf([p.tokens[at]]))?.[1];
-    const sup = paragraphs(p.tokens).find((x) => /^superseded by Q\d+/i.test(x));
-    const chips = (who ? ` <span class="chip">${who}</span>` : "") + (sup ? ` <span class="chip chip-amber">superseded · ${/Q\d+/i.exec(sup)[0].toUpperCase()}</span>` : "");
-    const head = `<h3>${inline(p)}${chips}</h3>`;
-    if (at < 0) return { id, title: p.title, html: `<div id="${id}" class="q">${head}${render(p.tokens)}</div>` };
-    const answer = render(p.tokens.slice(at - 1, at + 2)).replace(/^<p>Answer:\s*/, '<p class="answer"><b>Answer:</b> ').replace(/\s*\((user|enrich)\)<\/p>/, "</p>"); // the chip says who
+    const chips = (who ? ` <span class="chip">${who}</span>` : "") + (sup ? ` <span class="chip chip-amber">superseded · ${sup}</span>` : "");
+    const head = `<h3>${inline(p).replace(SUPERSEDED, "")}${chips}</h3>`;
+    if (at < 0) return { id, title, html: `<div id="${id}" class="q">${head}${render(p.tokens)}</div>` };
+    const answer = render(p.tokens.slice(at - 1, at + 2)).replace(/^<p><strong>Answer:<\/strong>\s*/, '<p class="answer"><b>Answer:</b> ').replace(/\s*\((user|enrich)\)<\/p>/, "</p>"); // the chip says who
     const rest = [...p.tokens.slice(0, at - 1), ...p.tokens.slice(at + 2)];
     const ctx = rest.length ? `<details id="${id}-context" class="ctx" data-fold><summary>Context</summary>${render(rest)}</details>` : "";
-    return { id, title: p.title, html: `<div id="${id}" class="q">${head}${answer}${ctx}</div>` };
+    return { id, title, html: `<div id="${id}" class="q">${head}${answer}${ctx}</div>` };
   };
   const item = (p, sec) => {
     if (rules.questions) return question(p, sec);
@@ -147,51 +176,37 @@ function renderFile(text, { prefix, nav, depth, ids, rules }) {
   return { html: out, sections: shown };
 }
 
-const TIER = /\bTier[ \t*]*:?[ \t*]*(low|medium|high)\b/i;
+const SUPERSEDED = /\s*\[superseded by (Q\d+)\]$/;
+const TIERS = ["low", "medium", "high"];
 const RULING = /^(guilty|acquitted|unproven|escalated|dismissed|withdrawn)/i;
 const CHARGE = /^([A-Za-z0-9-]+):\s*(.*)$/;
 const headings = (text) => {
   const tokens = md.parse(stripFront(text), {});
-  return tokens.flatMap((t, i) => (t.type === "heading_open" ? [{ i, tag: t.tag, title: inlineText(tokens[i + 1]).trim() }] : [])).map((h) => ({ ...h, tokens }));
+  return tokens.flatMap((t, i) => (t.type === "heading_open" ? [{ i, tag: t.tag, title: inlineText(tokens[i + 1]).trim() }] : []));
 };
 
 /**
- * A trial's status from its record (AC45, AC46). `all` is every trial file of the job, lowest number first.
- * `verdict` and `blocking` are null while it has no verdict yet.
+ * A trial's status from its frontmatter and `## Verdict` (#423 AC7, AC8). `all` is every trial file of the job, lowest
+ * number first: a charge's title is the first `###` or `####` heading for its id that isn't a ruling. `blocking` is
+ * null without a frontmatter list; `verdict` is null without a `## Verdict` as the first `##`. Both null: no verdict yet.
  */
 export function trialStatus(text, all) {
-  const hs = headings(text);
-  const tokens = md.parse(stripFront(text), {});
-  const big = hs.filter((h) => h.tag === "h1" || h.tag === "h2");
-  const v = big.findLast((h) => /verdict/i.test(h.title));
-  let verdict = null;
-  if (v) {
-    const end = big.find((h) => h.i > v.i)?.i ?? tokens.length;
-    verdict = textOf(tokens.slice(v.i + 3, end));
-  }
-  const rulings = new Map();
-  for (const h of hs.filter((h) => h.tag === "h3")) {
-    const [, id, rest] = CHARGE.exec(h.title) ?? [];
-    const r = id && RULING.exec(rest)?.[1];
-    if (r) rulings.set(id, r.toLowerCase());
-  }
-  const known = new Set();
+  const f = packFront(text);
+  const ruled = f.charges && typeof f.charges === "object" && !Array.isArray(f.charges) && Object.values(f.charges).every(scalar) ? Object.entries(f.charges) : [];
   const titles = new Map();
   for (const h of all.flatMap(headings).filter((h) => h.tag === "h3" || h.tag === "h4")) {
     const [, id, rest] = CHARGE.exec(h.title) ?? [];
-    if (!id) continue;
-    known.add(id);
-    if (!titles.has(id) && !RULING.test(rest)) titles.set(id, rest.replace(/^\([^)]*\):?\s*/, ""));
+    if (id && !titles.has(id) && !RULING.test(rest)) titles.set(id, rest.replace(/^\([^)]*\):?\s*/, ""));
   }
-  const charges = [...rulings].map(([id, ruling]) => ({ id, title: titles.get(id) ?? "", ruling }));
-  let blocking = null;
-  if (verdict !== null) {
-    const after = /Blocking:([^.;]*)/i.exec(verdict)?.[1];
-    if (/no blocking/i.test(verdict)) blocking = 0;
-    else if (after !== undefined) blocking = new Set((after.match(/[A-Za-z0-9-]+/g) ?? []).filter((id) => known.has(id))).size;
-    else blocking = charges.filter((c) => c.ruling === "guilty").length;
-  }
-  return { tier: TIER.exec(text)?.[1].toLowerCase() ?? null, verdict, charges, blocking };
+  const first = parse(text).sections[0];
+  const para = isVerdict(first) ? first.tokens.findIndex((t) => t.type === "paragraph_open" && t.level === 0) : -1;
+  const blocking = ids(f.blocking)?.length ?? null;
+  return {
+    tier: TIERS.includes(f.tier) ? f.tier : null,
+    verdict: para >= 0 ? textOf([first.tokens[para + 1]]) : null,
+    charges: ruled.map(([id, ruling]) => ({ id, title: titles.get(id) ?? "", ruling: String(ruling) })),
+    blocking,
+  };
 }
 
 // Tabs after Overview, in this order (AC21); `more` ones sit after the divider. Unknown top-level files go before Timeline.
@@ -209,7 +224,7 @@ const KNOWN = [
 ];
 const MAIN = new Set(["spec", "questions", "verify", "trials", "build"]);
 const MORE = [
-  ["spec", "Problem, behaviour and every acceptance criterion"],
+  ["spec", "Summary, problem, what changes and every acceptance criterion"],
   ["questions", "What was asked and how it was answered"],
   ["verify", "How each criterion was proved"],
   ["trials", "Charges, rebuttals and rulings"],
@@ -217,25 +232,18 @@ const MORE = [
   ["context", "ADRs, words and code it relies on"],
 ];
 
-/** The last table's rows whose last cell doesn't say pass, as `<first cell>: <last cell>` (AC31 (b)). */
-function failingRows(text) {
-  const tokens = md.parse(stripFront(text), {});
-  const start = tokens.findLastIndex((t) => t.type === "table_open");
-  if (start < 0) return [];
-  const rows = [];
-  let row = null;
-  for (const t of tokens.slice(start)) {
-    if (t.type === "tbody_open") row = [];
-    else if (t.type === "tr_open" && row) row = [];
-    else if (t.type === "inline" && row) row.push(inlineText(t).trim());
-    else if (t.type === "tr_close" && row?.length) rows.push(row);
-    else if (t.type === "table_close") break;
-  }
-  return rows.filter((r) => !/pass/i.test(r.at(-1))).map((r) => `${r[0]}: ${r.at(-1)}`);
+/** The content of the `## <title>` section of a spec, as HTML, or null when it is missing or empty (#423 AC1, AC2). */
+function sectionHtml(text, title) {
+  const tokens = md.parse(stripFront(text ?? ""), {});
+  const at = tokens.findIndex((t, i) => t.type === "heading_open" && t.tag === "h2" && t.level === 0 && inlineText(tokens[i + 1]).trim() === title);
+  if (at < 0) return null;
+  const end = tokens.findIndex((t, i) => i > at && t.type === "heading_open" && t.level === 0 && (t.tag === "h1" || t.tag === "h2"));
+  const body = tokens.slice(at + 3, end < 0 ? tokens.length : end);
+  return body.length ? md.renderer.render(body, md.options, {}) : null;
 }
 
-/** `GET /api/jobs/<id>/view`: the job sheet's tabs and Overview for a pack folder and the job's state (CONTRACT.md). */
-export function packView(pack, state = {}) {
+/** `GET /api/jobs/<id>/view`: the job sheet's tabs and Overview for a pack folder (CONTRACT.md). */
+export function packView(pack) {
   const exists = fs.existsSync(pack);
   const list = (sub) => (exists && fs.existsSync(path.join(pack, sub)) ? fs.readdirSync(path.join(pack, sub)).map((f) => (sub ? `${sub}/${f}` : f)) : []);
   const byName = (a, b) => a.localeCompare(b, "en", { numeric: true });
@@ -249,7 +257,8 @@ export function packView(pack, state = {}) {
   ];
   const tabs = [{ key: "overview", label: "Overview", more: false }];
   const rendered = {};
-  const verify = /^(\d+)\/(\d+)$/.exec(String(state.verify ?? "").trim());
+  const vf = packFront(text["verify.md"] ?? "");
+  const verify = proved(vf.proved);
   let trialFiles = [];
   for (const g of groups) {
     const files = g.files.filter(has);
@@ -258,6 +267,8 @@ export function packView(pack, state = {}) {
     tabs.push(t);
     if (g.key === "timeline") {
       t.events = parseEvents(text[files[0]], null);
+      const k = olderEvents(text[files[0]]);
+      if (k) t.note = `${k} event lines in an older format aren't shown`;
       continue;
     }
     const nav = [];
@@ -311,52 +322,42 @@ export function packView(pack, state = {}) {
   // Counts (AC22).
   const openQs = rendered.questions?.sections.find((s) => s.title === "Open")?.items ?? [];
   if (openQs.length) Object.assign(tab("questions"), { count: String(openQs.length), countTone: "red" });
-  if (verify && tab("verify")) tab("verify").count = verify[0];
+  if (verify && tab("verify")) tab("verify").count = verify.text;
   const rounds = (rendered.build?.sections ?? []).map(roundN).filter((n) => !Number.isNaN(n));
   if (rounds.length) tab("build").count = `r${Math.max(...rounds)}`;
 
   // Overview (AC27 to AC36): only text the pack holds.
-  const spec = rendered.spec;
-  const problem = spec?.sections.find((s) => s.title === "Problem");
-  const paras = [];
-  problem?.tokens.forEach((t, i) => {
-    if (t.type === "paragraph_open" && t.level === 0 && paras.length < 2) paras.push(problem.tokens.slice(i, problem.tokens.findIndex((c, k) => k > i && c.type === "paragraph_close") + 1));
-  });
-  const behaviour = spec?.sections.find((s) => /^Behaviou?r$/.test(s.title));
-  let changes = [];
-  if (behaviour?.items.length) changes = behaviour.items.map((x) => ({ text: x.title, id: x.id }));
-  else if (behaviour) {
-    const tk = behaviour.tokens;
-    changes = tk
-      .flatMap((t, i) => (t.type === "list_item_open" && t.level === 1 ? [tk.slice(i, tk.findIndex((c, k) => k > i && c.type === "list_item_close" && c.level === 1))] : []))
-      .slice(0, 6)
-      .map((item) => ({ text: cut(textOf(item), 120), id: null }));
-  }
-  const fails = has("verify.md") ? failingRows(text["verify.md"]) : [];
-  const n = verify ? Number(verify[1]) : 0;
-  const m = verify ? Number(verify[2]) : 0;
+  const fails = has("verify.md") ? ids(vf.failing) ?? [] : [];
+  const { n, m } = verify ?? {};
+  const waiting = verify ? m - n - fails.length : 0;
   const latest = trialFiles.length ? trialStatus(text[trialFiles.at(-1)], trialFiles.map((f) => text[f])) : null;
   const asked = rendered.questions ? (({ loose, sections }) => [...loose, ...sections.flatMap((s) => s.items)])(parse(text["questions.md"])).filter((p) => /^Q/.test(p.title)).length : 0;
-  let issue = null;
-  try {
-    issue = has("spec.md") && frontmatter(text["spec.md"]).issue;
-  } catch {} // frontmatter YAML that doesn't parse costs only the issue link, not the sheet (trial 1, C18)
+  const issue = has("spec.md") && packFront(text["spec.md"]).issue; // bad YAML costs only the link (trial 1, C18)
   const events = tab("timeline")?.events ?? [];
 
   const overview = {
     empty: tabs.length === 1,
     issue: typeof issue === "string" && /^https?:\/\//i.test(issue) ? issue : null,
-    problem: paras.length ? md.renderer.render(paras.flat(), md.options, {}) : null,
-    changes,
+    summary: has("spec.md") ? sectionHtml(text["spec.md"], "Summary") : null,
+    changes: has("spec.md") ? sectionHtml(text["spec.md"], "What changes") : null,
     latest: events.slice(-5).reverse().map((e) => ({ when: e.time.slice(5), actor: e.actor, what: e.what })),
+    note: tab("timeline")?.note ?? null,
     open: openQs.map((q) => q.title),
     stands: [
-      { key: "verify", label: "Evidence", value: verify ? verify[0] : "—", tone: null, line: fails.length ? fails.slice(0, 3).join(" · ") : verify && n === m ? "Every criterion proved" : verify ? `${m - n} waiting` : "No matrix yet" },
+      {
+        key: "verify",
+        label: "Evidence",
+        value: verify ? verify.text : "—",
+        tone: null,
+        line: fails.length ? fails.join(" · ") + (waiting > 0 ? ` · ${waiting} waiting` : "") : verify && n === m ? "Every criterion proved" : verify ? `${m - n} waiting` : has("verify.md") ? "Count not recorded" : "No matrix yet",
+      },
       !latest
         ? { key: "trials", label: "Latest trial", value: "—", tone: null, line: "Not reviewed yet" }
         : latest.blocking === null
-          ? { key: "trials", label: "Latest trial", value: "in progress", tone: "amber", line: "No verdict yet" }
-          : { key: "trials", label: "Latest trial", value: latest.blocking ? `${latest.blocking} blocking` : "clear", tone: latest.blocking ? "red" : "green", line: cut(latest.verdict, 180) },
+          ? latest.verdict === null
+            ? { key: "trials", label: "Latest trial", value: "in progress", tone: "amber", line: "No verdict yet" }
+            : { key: "trials", label: "Latest trial", value: "—", tone: null, line: "Verdict not recorded" }
+          : { key: "trials", label: "Latest trial", value: latest.blocking ? `${latest.blocking} blocking` : "clear", tone: latest.blocking ? "red" : "green", line: cut(latest.verdict ?? "", 180) },
       !rendered.questions
         ? { key: "questions", label: "Questions", value: "—", tone: null, line: "None asked" }
         : { key: "questions", label: "Questions", value: openQs.length ? `${openQs.length} open` : "all answered", tone: openQs.length ? "red" : null, line: `${asked} asked` },

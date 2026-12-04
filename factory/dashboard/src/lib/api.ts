@@ -1,7 +1,7 @@
 // Job shapes follow .claude/skills/factory/format.md (state.md frontmatter plus what server.mjs adds).
 // The pack view's shapes (PackView and below) are stated in factory/dashboard/CONTRACT.md.
 export type Review = "off" | "running" | "pass" | "fail";
-export type Event = { time: string; actor: string; what: string; job: string | number };
+export type Event = { time: string; stage: string; actor: string; what: string; job: string | number };
 export type Job = {
   id: string | number;
   slug: string;
@@ -35,14 +35,16 @@ export type PackTab = {
   nav?: { id: string; title: string; depth: number }[];
   cards?: TrialCard[];
   events?: Omit<Event, "job">[];
+  note?: string;
   images?: string[];
 };
 export type Overview = {
   empty: boolean;
   issue: string | null;
-  problem: string | null;
-  changes: { text: string; id: string | null }[];
+  summary: string | null;
+  changes: string | null;
   latest: { when: string; actor: string; what: string }[];
+  note: string | null;
   open: string[];
   stands: { key: string; label: string; value: string; tone: Tone | null; line: string }[];
   more: { key: string; label: string; text: string }[];

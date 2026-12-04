@@ -24,13 +24,17 @@ When a command fails because macOS or Claude Code refused it (Screen Recording f
 
 When your brief includes a spec with acceptance criteria (`AC1`, `AC2`…), prove each one before anything else. The spec is the contract, not the diff and not the witnesses.
 
-For each criterion, find or make one proof:
+For each criterion, find or make one proof. When the spec gives the criterion a *Check* tag, the tag names the proof to look for:
 
-- **Test:** a test that checks it. Show it bites: revert the lines that implement it (or a one-line mutation), see the test go red, restore, see green.
-- **Exhibit:** a screenshot or app log of the stated state (*Exhibits* below, or the real app under check 5).
+- `[test]` → **Test:** a test that checks it. Show it bites: revert the lines that implement it (or a one-line mutation), see the test go red, restore, see green.
+- `[screenshot]` → **Exhibit:** a screenshot or app log of the stated state (*Exhibits* below, or the real app under check 5).
+- `[reading]` → **Reading:** the file and the lines you read, and what they say.
+- `[after apply]` → a `waiting` row until the apply step has run.
 - **Manual:** only when it needs hardware or a permission no run can get (mic, real audio, typing into another app): a step-by-step checklist for the user.
 
-Write the **acceptance matrix** to `<record dir>/verify.md`:
+A spec without *Check* tags is verified the same way, with the proof that fits each criterion.
+
+Write the **acceptance matrix** to `<record dir>/verify.md`, in the format of `.claude/skills/factory/format.md` (*`verify.md`*): this round under `## Round <n>`, above the earlier rounds, with its manual checklists below its matrix. Then rewrite the frontmatter `proved` and `failing` and the lead (`<n>/<m> proved`, then the failing rows) for this round. A round's matrix:
 
 ```
 | AC | Proof | How it was checked | Result |

@@ -199,8 +199,6 @@
 .ov .lead { @apply text-base leading-[1.7] text-foreground/80; }
 .ov .lead p { @apply mb-2.5; }
 .ov .lead code { @apply rounded bg-muted px-1 font-mono text-[0.82em]; }
-.ov .changes li { @apply relative py-1.5 pl-5.5 text-[14.5px]; }
-.ov .changes li::before { content: ""; @apply absolute top-[15px] left-1 size-1.5 rounded-[2px] bg-blue-600 dark:bg-blue-400; }
 .ov .evs { @apply text-[13px]; }
 .ov .evs > div { @apply grid grid-cols-[92px_70px_1fr] gap-2.5 border-t border-border/50 py-1.5; }
 .ov .evs > div:first-child { @apply border-t-0; }
