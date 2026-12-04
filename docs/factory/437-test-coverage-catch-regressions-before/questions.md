@@ -1,5 +1,15 @@
 ## Open
 
+### Q8: Does the release's version-bump push to `main` run the gate?
+
+The `/release` skill commits `chore: release <V>` and pushes it to `main` (`.claude/skills/release/SKILL.md`, line 41). That commit changes the version files, so the hook of Q2 sees a code push. No gate record matches it, because the version bump makes a new tree. The hook then runs the whole gate, 15 to 30 minutes, inside every release.
+
+- (a) Yes. The release push runs the gate like any other code push. Nothing special is built.
+- (b) The hook skips a push whose changed files are only the version files (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`).
+- (c) The release skill pushes that commit with `--no-verify`.
+
+Recommendation: (a). A release is the push where a broken `main` costs most, and the spec is written for it. (b) and (c) each add one criterion to the #438 group.
+
 ## Answered
 
 ### Q1: When the gate fails right before the PR or the merge, does it go back to build?
