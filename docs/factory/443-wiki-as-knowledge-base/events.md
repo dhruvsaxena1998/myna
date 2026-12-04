@@ -1,1 +1,4 @@
 2026-12-04 23:11 [spec] foreman: job started from free text, issue #443 created
+2026-12-04 23:12 [spec] router: spec fable, enrich fable, research sonnet
+2026-12-04 23:14 [spec] foreman: recorded Q1 to Q6, decided in chat before the job
+2026-12-04 23:20 [spec] foreman: interview answered Q7 to Q14
