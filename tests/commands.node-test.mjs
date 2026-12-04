@@ -6,19 +6,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import test from "node:test";
 
-/** App calls whose command name is a variable: file -> the command names the call can pass. */
+/**
+ * The only functions allowed to pass invoke a command name that is a variable: file -> function -> the command names
+ * it can pass (trial-2 C51). Their callers are checked like invoke calls (AC64), and an arguments object written out
+ * in the variable call is checked against each listed command (trial-2 C50).
+ */
 export const VARIABLE = {
-  "src/lib/Meetings.svelte": ["folder_delete", "folder_hint_dismiss", "folder_rename", "folder_suggest", "meeting_delete", "meeting_move", "meeting_pause", "meeting_rename"],
-  "src/lib/Meeting.svelte": ["folder_hint_dismiss", "folder_suggest", "meeting_move"],
-  "src/lib/Fixes.svelte": ["fix_add", "fix_dismiss"],
-  "src/lib/Correct.svelte": ["fix_add", "fix_dismiss"],
-  "src/routes/pill/+page.svelte": ["call_start", "call_dismiss", "call_keep", "call_stop"],
-};
-
-/** App helpers that pass a command name and an arguments object on to invoke: file -> helper names (AC64). */
-export const HELPERS = {
-  "src/lib/Meetings.svelte": ["act"],
-  "src/lib/Meeting.svelte": ["folderAct"],
+  "src/lib/Meetings.svelte": { act: ["folder_delete", "folder_hint_dismiss", "folder_rename", "folder_suggest", "meeting_delete", "meeting_move", "meeting_pause", "meeting_rename"] },
+  "src/lib/Meeting.svelte": { folderAct: ["folder_hint_dismiss", "folder_suggest", "meeting_move"] },
+  "src/lib/Fixes.svelte": { act: ["fix_add", "fix_dismiss"] },
+  "src/lib/Correct.svelte": { act: ["fix_add", "fix_dismiss"] },
+  "src/routes/pill/+page.svelte": { callDo: ["call_start", "call_dismiss", "call_keep", "call_stop"] },
 };
 
 const FILLED = /^(tauri::)?(State|AppHandle|Window|WebviewWindow)\b/; // parameters Tauri fills in
@@ -120,7 +118,26 @@ export function defaults(text) {
   return [...new Set(names)];
 }
 
-/** An app file's text -> its calls to invoke and to `helpers` [{via, names: [name] | null, keys: [key] | null, spread}]. */
+/** An app file's text -> its named functions [{name, from, to}]: `function f(…) {…}` and `const f = (…) => …`. */
+export function functions(text) {
+  const out = [];
+  for (const m of text.matchAll(/\bfunction\s+(\w+)\s*(?:<[^(]*>)?\(|\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?\(/g)) {
+    let at = close(text, m.index + m[0].length - 1);
+    if (m[1]) at = text.indexOf("{", at);
+    else {
+      const arrow = text.slice(at).match(/^\s*(?::[^;{=]*)?=>\s*/);
+      if (!arrow) continue; // not an arrow function
+      at += arrow[0].length;
+    }
+    if (at < 0) continue;
+    // shortcut: an expression body that doesn't start with a bracket ends at the line's end; fine for one-line arrows.
+    const to = "({[".includes(text[at]) ? close(text, at) : (text.indexOf("\n", at) + 1 || text.length);
+    out.push({ name: m[1] ?? m[2], from: m.index, to });
+  }
+  return out;
+}
+
+/** An app file's text -> its calls to invoke and to `helpers` [{at, via, names: [name] | null, keys: [key] | null, spread}]. */
 export function calls(text, helpers = []) {
   const out = [];
   for (const m of text.matchAll(new RegExp(`(?<!function\\s+)\\b(${["invoke", ...helpers].join("|")})\\s*(?=[<(])`, "g"))) {
@@ -140,13 +157,13 @@ export function calls(text, helpers = []) {
         else keys.push(e.match(/^["']?(\w+)/)[1]);
       }
     }
-    out.push({ via: m[1], names, keys, spread });
+    out.push({ at: m.index, via: m[1], names, keys, spread });
   }
   return out;
 }
 
-/** The whole check. `tree`: {rust, lib, specs, tauri, src: [{path, text}] (specs and src), variable, helpers}. Returns findings. */
-export function check({ rust, lib, specs, tauri, src, variable = VARIABLE, helpers = HELPERS }) {
+/** The whole check. `tree`: {rust, lib, specs, tauri, src: [{path, text}] (specs and src), variable}. Returns findings. */
+export function check({ rust, lib, specs, tauri, src, variable = VARIABLE }) {
   const cmds = commands(rust);
   const out = [];
   const takes = (c) => [...cmds.get(c).args.keys()].join(", ") || "no arguments";
@@ -166,12 +183,19 @@ export function check({ rust, lib, specs, tauri, src, variable = VARIABLE, helpe
   for (const name of defaults(tauri)) if (!skip(name) && !cmds.has(name)) out.push(`tests/tauri.ts: default answer ${name} is not a command`);
 
   for (const { path, text } of src) {
-    for (const { via, names, keys, spread } of calls(text, helpers[path])) {
+    const allowed = variable[path] ?? {};
+    const fns = functions(text);
+    for (const { at, via, names: literal, keys, spread } of calls(text, Object.keys(allowed))) {
+      let names = literal;
       if (!names) {
-        const list = variable[path];
-        if (!list) out.push(`${path}: an invoke call passes a command name that is not a string literal; list the names it can pass in VARIABLE in tests/commands.node-test.mjs`);
-        else for (const n of list) if (!cmds.has(n)) out.push(`${path}: VARIABLE lists ${n}, which is not a command`);
-        continue;
+        const fn = fns.filter((f) => f.from <= at && at < f.to).at(-1)?.name;
+        const list = Object.hasOwn(allowed, fn ?? "") ? allowed[fn] : null;
+        if (!list) {
+          out.push(`${path}: ${via === "invoke" ? "an invoke" : `a ${via}`} call passes a command name that is not a string literal${fn ? `, in ${fn}` : ""}; list ${fn ?? "the function"} and the names it can pass in VARIABLE in tests/commands.node-test.mjs`);
+          continue;
+        }
+        for (const n of list) if (!cmds.has(n)) out.push(`${path}: VARIABLE lists ${n}, which is not a command`);
+        names = list.filter((n) => cmds.has(n));
       }
       for (const name of names) {
         if (skip(name)) continue;
@@ -254,19 +278,35 @@ test("437 AC28: an app call without a required argument fails; an Option argumen
 test("437 AC29: a call with a variable name fails unless VARIABLE lists the file, and every listed name must be a command", () => {
   const text = `async function act(cmd: string, args: object) { await invoke(cmd, args); }`;
   assert.match(check(tree(app(text)))[0], /src\/lib\/X\.svelte: an invoke call passes a command name that is not a string literal/);
-  assert.deepEqual(check(tree({ ...app(text), variable: { "src/lib/X.svelte": ["meeting_rename"] } })), []);
-  assert.deepEqual(check(tree({ ...app(text), variable: { "src/lib/X.svelte": ["meeting_rename", "nope"] } })), ["src/lib/X.svelte: VARIABLE lists nope, which is not a command"]);
+  assert.deepEqual(check(tree({ ...app(text), variable: { "src/lib/X.svelte": { act: ["meeting_rename"] } } })), []);
+  assert.deepEqual(check(tree({ ...app(text), variable: { "src/lib/X.svelte": { act: ["meeting_rename", "nope"] } } })), ["src/lib/X.svelte: VARIABLE lists nope, which is not a command"]);
 });
 
 test("437 AC64: a call through a helper that passes a command name and arguments on to invoke is checked like invoke", () => {
   const text = `async function act(cmd: string, args: object) { await invoke(cmd, args); }\nact("meeting_rename", { id: 1, name: "x" }); act("meeting_rename", { id: 1 }); act("nope", {});`;
-  const over = { ...app(text), variable: { "src/lib/X.svelte": ["meeting_rename"] }, helpers: { "src/lib/X.svelte": ["act"] } };
+  const over = { ...app(text), variable: { "src/lib/X.svelte": { act: ["meeting_rename"] } } };
   const f = check(tree(over));
   assert.equal(f.length, 4, f.join("\n"));
   assert.match(f[0], /^src\/lib\/X\.svelte: act\("meeting_rename"\) passes name,/);
   assert.equal(f[1], `src/lib/X.svelte: act("meeting_rename") leaves out the required argument title`);
   assert.equal(f[2], `src/lib/X.svelte: act("meeting_rename") leaves out the required argument title`);
   assert.equal(f[3], `src/lib/X.svelte: act("nope"): not a command`);
+});
+
+test("437 AC27, AC28, trial-2 C50: invoke(cmd, { … }) with a variable name is checked against each command VARIABLE allows", () => {
+  const text = `async function act(cmd: string) { await invoke(cmd, { id: 1, keyy: 2 }); }`;
+  const f = check(tree({ ...app(text), variable: { "src/lib/X.svelte": { act: ["model_delete", "meeting_rename"] } } }));
+  assert.deepEqual(f, [
+    `src/lib/X.svelte: invoke("model_delete") passes keyy, which the command does not take (it takes id, task)`,
+    `src/lib/X.svelte: invoke("meeting_rename") passes keyy, which the command does not take (it takes id, title)`,
+    `src/lib/X.svelte: invoke("meeting_rename") leaves out the required argument title`,
+  ]);
+});
+
+test("trial-2 C51: a variable invoke outside the functions VARIABLE names fails, naming the function", () => {
+  const text = `async function act(cmd: string, args: object) { await invoke(cmd, args); }\nconst go = (cmd, a) => invoke(cmd, a);\ngo("meeting_rename", { id: 1, nope: 2 });`;
+  const f = check(tree({ ...app(text), variable: { "src/lib/X.svelte": { act: ["meeting_rename"] } } }));
+  assert.deepEqual(f, ["src/lib/X.svelte: an invoke call passes a command name that is not a string literal, in go; list go and the names it can pass in VARIABLE in tests/commands.node-test.mjs"]);
 });
 
 test("437 AC30: a command that is not in generate_handler! fails, naming it", () => {
@@ -306,6 +346,11 @@ const UNREAD = [
   "tests/ai.spec.ts: fake ai_decide",
   "tests/ai.spec.ts: fake ai_decide",
   'src/lib/AiProviders.svelte: invoke("ai_decide")',
+  // These pass `key` on its own; act's invoke(cmd, { key }) is checked against both commands (trial-2 C50).
+  'src/lib/Correct.svelte: act("fix_add")',
+  'src/lib/Correct.svelte: act("fix_dismiss")',
+  'src/lib/Fixes.svelte: act("fix_add")',
+  'src/lib/Fixes.svelte: act("fix_dismiss")',
   'src/lib/PillLook.svelte: invoke("pill_look_set")',
 ];
 
@@ -319,16 +364,24 @@ test("437 AC33: the real commands, fakes, default answers and app calls agree", 
   const real = { rust, lib, specs, tauri: readFileSync(join(ROOT, "tests/tauri.ts"), "utf8"), src };
   const f = check(real);
   assert.deepEqual(f, [], `\n${f.join("\n")}`);
-  for (const p of [...Object.keys(VARIABLE), ...Object.keys(HELPERS)]) assert.ok(src.some((s) => s.path === p), `the list names ${p}, which is not in src/`);
+  for (const p of Object.keys(VARIABLE)) assert.ok(src.some((s) => s.path === p), `the list names ${p}, which is not in src/`);
 
   // AC64 on the real tree: renaming folder_rename's `name` argument fails at Meetings.svelte's act call.
   const renamed = rust.map((r) => ({ ...r, text: r.text.replace(/(fn folder_rename\([^)]*?)\bname:/, "$1title:") }));
   assert.ok(check({ ...real, rust: renamed }).some((m) => m.startsWith(`src/lib/Meetings.svelte: act("folder_rename") passes name,`)));
 
+  // trial-2 C50: renaming fix_add's `key` fails at Fixes.svelte's invoke(cmd, { key }).
+  const rekeyed = rust.map((r) => ({ ...r, text: r.text.replace(/(fn fix_add\([^)]*?)\bkey:/, "$1name:") }));
+  assert.ok(check({ ...real, rust: rekeyed }).some((m) => m.startsWith(`src/lib/Fixes.svelte: invoke("fix_add") passes key,`)));
+
+  // trial-2 C51: the record's new helper in Meetings.svelte fails.
+  const go = src.map((s) => s.path === "src/lib/Meetings.svelte" ? { ...s, text: s.text.replace("</script>", `const go = (cmd, a) => invoke(cmd, a); go("meeting_rename", { id: 1, nope: 2 });\n</script>`) } : s);
+  assert.ok(check({ ...real, src: go }).some((m) => m.startsWith("src/lib/Meetings.svelte: an invoke call passes a command name that is not a string literal, in go;")));
+
   // trial-1 C33: what the check can't read is pinned, so a new unreadable fake or call fails here until listed.
   const unread = [
     ...specs.flatMap((s) => fakes(s.text).filter((x) => !x.reads).map((x) => `${s.path}: fake ${x.name}`)),
-    ...src.flatMap((s) => calls(s.text, HELPERS[s.path]).filter((x) => x.names && !x.keys).map((x) => `${s.path}: ${x.via}("${x.names.join('" | "')}")`)),
+    ...src.flatMap((s) => calls(s.text, Object.keys(VARIABLE[s.path] ?? {})).filter((x) => x.names && !x.keys).map((x) => `${s.path}: ${x.via}("${x.names.join('" | "')}")`)),
   ];
   assert.deepEqual(unread, UNREAD, `\n${unread.join("\n")}`);
 
