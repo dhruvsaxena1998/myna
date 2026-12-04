@@ -16,3 +16,5 @@
 2026-12-04 05:37 builder: tests green
 2026-12-04 05:49 builder: gate fail: Rust tests (test binary can't load libswift_Concurrency.dylib; toolchain, not this diff)
 2026-12-04 05:52 foreman: asked Q26 (Rust tests fail on this machine, not the job)
+2026-12-04 06:59 user: answered Q26 (fix on main, b99e425)
+2026-12-04 06:59 foreman: build round 2 (rebase on main, gate again)
