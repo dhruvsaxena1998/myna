@@ -1,3 +1,31 @@
 ## Open
 
 ## Answered
+
+### Q1: Who sends the notification?
+
+**Answer:** (a) The foreman, with Claude Code's built-in notification tool (`PushNotification`), in the same step that sets `waiting:`. (user)
+
+Only the foreman sets `waiting:` (factory `SKILL.md`); no subagent writes it. The tool shows a notification on the Mac and on the phone when Remote Control is connected.
+
+- (a) The foreman, with the built-in tool. Only new lines in the factory skill; reaches the phone.
+- (b) The dashboard server, on a change it sees in `state.md`. Catches any writer, but only while the dashboard runs, and only on the Mac.
+- (c) Both.
+
+Recommendation: (a).
+
+### Q2: Send one when `waiting:` changes from one value to another?
+
+**Answer:** Yes. Send one whenever `waiting:` gets a new value that isn't null, whether the old value was null or another value. Clearing it to null sends nothing. (user)
+
+The issue says "from null to a value", but a job can go from `verify` straight to `spec-change`.
+
+### Q3: What does the message say?
+
+**Answer:** The job id, its title, the `waiting:` value, one line on what's needed and the command that resumes it, under 200 characters, with the title cut short when needed. For example: `Factory #386 Push-notify the owner…: waiting on questions. 2 open questions. /factory 386`. (user)
+
+### Q4: Accept that no notification is sent while the owner is at the terminal?
+
+**Answer:** Yes. The tool skips it then, because the owner can already see the session. No setting turns notifications off for one job. (user)
+
+A per-job off switch is out of scope.
