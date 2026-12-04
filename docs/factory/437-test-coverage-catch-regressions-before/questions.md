@@ -2,7 +2,16 @@
 
 ## Answered
 
-### Q18: What does the hook installer do when another `core.hooksPath` would stop the hook from running?
+### Q19: What does the hook installer do with a `core.hooksPath=.githooks` set in the global or system git config?
+
+**Answer:** (a) It leaves it alone and fails with the scope-and-value message, as for any other value. It removes `.githooks` only at the worktree and local scopes. The owner allowed a fourth build round for this and for C60. AC20 says so. (user)
+
+Trial 3, C61: following Q18, `pnpm install` silently deleted a global `core.hooksPath=.githooks` from `~/.gitconfig`, which changes how every other repo on the machine runs hooks.
+
+- (a) Remove at worktree and local scope only; fail on global or system.
+- (b) Keep Q18 and accept C61.
+
+### Q18: What does the hook installer do when another `core.hooksPath` would stop the hook from running? [superseded by Q19]
 
 **Answer:** (a) It removes a `.githooks` value at every scope it can be set in, `--worktree` included. If `git config core.hooksPath` still prints anything, it fails with a message naming the scope and the value, and never prints "installed". AC20 says so. (user)
 
