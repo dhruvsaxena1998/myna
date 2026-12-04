@@ -10,3 +10,5 @@
 2026-12-04 05:28 enrich: fail (1 questions)
 2026-12-04 05:33 user: answered Q21 (A)
 2026-12-04 05:36 enrich: pass
+2026-12-04 05:36 router: builder opus, prosecutor sonnet, judge opus
+2026-12-04 05:36 foreman: stage build, round 1
