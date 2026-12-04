@@ -10,7 +10,7 @@ created: 2026-12-04
 The repo gets one file of coding rules, `CODE_STANDARDS.md`, with nine starter rules. A new standards prosecutor charges the lines a change adds or changes that break a rule, and a guilty charge against a `must` rule blocks the merge. A trial ends with a retro that can propose new rules, which the user keeps or drops.
 Out: a local rules file, a formatter, the design-token and quote rules (R10, R11), any check of old lines.
 Risk tier: low. The change is skill text, agent text, a new root document and one line of the dashboard.
-28 criteria: 27 `[reading]`, 1 `[test]`. Q16 and Q17 are answered: a disputed `must` rule stops a factory job as `spec-change`, and an unanswered rule proposal stays `pending` for `/factory status`.
+29 criteria: 28 `[reading]`, 1 `[test]`. A disputed `must` rule stops a factory job as `spec-change` (Q16), and an unanswered rule proposal stays `pending` until `/factory status <id>` asks again (Q17).
 
 ## Problem
 
@@ -41,13 +41,13 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 
 ## Acceptance criteria
 
-27 criteria are `[reading]`: the proof is the text of the named file in the job's diff. AC28 is `[test]`. None needs the user.
+28 criteria are `[reading]`: the proof is the text of the named file in the job's diff. AC28 is `[test]`. None needs the user.
 
 ### The rules file
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC1 | [reading] | `CODE_STANDARDS.md` exists at the repo root and is committed. Under `## Rules` it holds R1 to R9 of `research/starter-rules.md`, in that order, each as `### R<n>: <rule>` followed by a `- severity: must` or `- severity: should` line, a `- paths: <globs>` line and an optional `- why:` line, with the severities and paths of the research file. No rule has an `evidence:` line. |
+| AC1 | [reading] | `CODE_STANDARDS.md` exists at the repo root and is committed. Under `## Rules` it holds the nine rules R1 to R9 exactly as written in `design.md`, *`CODE_STANDARDS.md`*, in that order: R1 to R9 of `research/starter-rules.md` with the severities and paths of the research file, R5 narrowed (AC2), and R3's and R8's wording as `design.md` gives it. Each is `### R<n>: <rule>` followed by a `- severity: must` or `- severity: should` line, a `- paths: <globs>` line and an optional `- why:` line. No rule has an `evidence:` line. |
 | AC2 | [reading] | R5's text charges only a `.unwrap()` in non-test Rust code on input that can fail. It says that `.lock().unwrap()`, `.read().unwrap()` and `.write().unwrap()`, and an `.unwrap()` with a comment that says why it cannot fail, are not charged. R5's severity is `should`. |
 | AC3 | [reading] | `CODE_STANDARDS.md` has no rule about design tokens or literal colours, and no rule about quotes or semicolons. |
 | AC4 | [reading] | The file's lead says that a guilty charge against a `must` rule blocks the merge, and that a guilty charge against a `should` rule is recorded, fixed if cheap, and never blocks. |
@@ -72,7 +72,7 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 |---|---|---|
 | AC14 | [reading] | `.claude/skills/trial/SKILL.md`, step 7, says: a guilty `standards` charge whose rule is `must` blocks; a `standards` charge whose rule is `should` never blocks, whatever its ruling and tier; at high tier an unproven `standards` charge whose rule is `must` blocks, as any other unproven charge does. |
 | AC15 | [reading] | `.claude/skills/trial/judge.md` says that a `standards` charge is guilty when the cited line breaks the rule's text, acquitted when the cited line is not one the diff adds or changes, and escalated when the judge can't tell what a `must` rule means for the charge, writing down the readings that would settle it. |
-| AC16 | [reading] | `.claude/skills/trial/SKILL.md`, *Factory mode*, *Ruling*, says an escalated `standards` charge about what a `must` rule means goes to the user at every tier. `.claude/skills/factory/SKILL.md` says the foreman records the user's decision in `questions.md`, and that the same job's diff changes the rule's text in `CODE_STANDARDS.md` to say what the user decided. |
+| AC16 | [reading] | `.claude/skills/trial/SKILL.md`, *Factory mode*, *Ruling*, says an escalated `standards` charge about what a `must` rule means goes to the user at every tier. `.claude/skills/factory/SKILL.md`, step 5, says the foreman stops the job with `waiting: spec-change`, shows the charge to the user, and records the user's decision in `questions.md`; that the next build round changes the rule's text in `CODE_STANDARDS.md` on the job branch to say what the user decided, and fixes the code when the user ruled the charge guilty; and that this round runs even when the user's ruling leaves no blocking charge. |
 
 ### The retro
 
@@ -81,9 +81,10 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 | AC17 | [reading] | `.claude/skills/trial/SKILL.md` has a retro step after the verdict. It drafts a rule proposal only from a guilty `quality` charge about style or idiom, and says that a pattern that is a bug or a race is proposed as a precedent instead. It proposes nothing already in `CODE_STANDARDS.md` or `AGENTS.md`, or enforced by a test, a lint or a formatter. |
 | AC18 | [reading] | The retro step writes a `## Retro` section as the record's last `##`. Each proposal is a `### R<n>: <rule>` entry with `- severity:`, `- paths:`, `- why:`, `- from: C<n>` (the charge it came from) and `- decision: pending`. A trial with no proposals writes `None.` under the heading. |
 | AC19 | [reading] | The trial skill says a proposal never blocks and is never listed in `blocking`. |
-| AC20 | [reading] | `.claude/skills/factory/format.md`, *`trial-<n>.md`*, describes the `## Retro` section and its entries as in AC18, and says `decision` is one of `pending`, `kept`, `dropped`. |
+| AC20 | [reading] | `.claude/skills/factory/format.md`, *`trial-<n>.md`*, describes the `## Retro` section and its entries as in AC18, and says `decision` is one of `pending`, `kept`, `kept as R<m>` (a kept rule whose id changed on `main`), `dropped`. |
 | AC21 | [reading] | `.claude/skills/factory/SKILL.md`, step 7, says: after the merge report, when any of the job's trial records has proposals, the foreman asks the user to keep or drop each one. For a kept proposal it adds the rule to `CODE_STANDARDS.md` on `main` with the next id never used (counting `## Rules` and `## Retired`), and pushes it straight to `main` as an ad-hoc docs commit. It writes `kept` (with the id used, when it differs from the draft's) or `dropped` in the record's `decision` line, and commits the pack to `main`. Nothing in the step makes the merge wait for the answers. |
 | AC22 | [reading] | `.claude/skills/trial/SKILL.md` says that in a trial run by hand, the coordinator lists the proposals with the verdict and asks the user, and a kept rule goes into `CODE_STANDARDS.md` as in AC21. |
+| AC29 | [reading] | `.claude/skills/factory/SKILL.md` says a proposal the user doesn't answer in step 7 keeps `decision: pending`. Its *Status of one job* says: for a `done` job whose trial records have a proposal with `decision: pending`, the foreman asks the user to keep or drop each one and handles each answer as step 7 does; a proposal still unanswered stays `pending`. |
 
 ### Who follows the rules
 

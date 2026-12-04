@@ -1,7 +1,7 @@
 # Context
 
 - [Issue #442](https://github.com/dhruvsaxena1998/myna/issues/442): the job. It asked for a rules file that works like `config.md` and `config.local.md`; Q2 drops the local file.
-- [`questions.md`](questions.md): the authority. Q1 and Q2 place the file, Q3 makes the prosecutor, Q4 sets the severities, Q5 and Q12 say which lines are charged, Q6 the rule form, Q7 and Q9 who follows the rules, Q8 and Q15 the starter rules, Q10 the promote rule, Q11 and Q14 the retro, Q13 a disputed reading. Q16 and Q17 are open.
+- [`questions.md`](questions.md): the authority. Q1 and Q2 place the file, Q3 makes the prosecutor, Q4 sets the severities, Q5 and Q12 say which lines are charged, Q6 the rule form, Q7 and Q9 who follows the rules, Q8 and Q15 the starter rules, Q10 the promote rule, Q11 and Q14 the retro, Q13 and Q16 a disputed reading, Q17 an unanswered rule proposal.
 - [`research/starter-rules.md`](research/starter-rules.md): the drafted rules R1 to R11 and the evidence for each. R1 to R9 go in; R10 and R11 don't (Q15).
 - [ADR 0004: Software factory](../../adr/0004-software-factory.md): the review is `/trial`; a judge agent rules at every tier in factory mode, and the job stops for the user only on spec changes and high-tier security or compatibility charges. This job adds a third stop, the disputed `must` rule.
 - [`.claude/skills/trial/SKILL.md`](../../../.claude/skills/trial/SKILL.md): the trial's steps. Step 4 holds the briefs and the charge schema, step 6 the precedents, step 7 the blocking rule, *Factory mode* the record and ruling rules this job extends.

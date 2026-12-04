@@ -110,3 +110,33 @@ Q14 says the foreman asks about the proposals after the merge report. The job is
 - **(c) It stays `pending`, and nothing asks again.** The user finds it in the record.
 
 Recommendation: (a). It loses nothing, and *Status of one job* already pushes a done job's pack to `main`.
+
+### Q18: Which text of R1 to R9 does AC1 check?
+
+**Answer:** The text in `design.md`, *`CODE_STANDARDS.md`*. AC1 now points there, not at the research file alone. (enrich)
+
+AC1 said "R1 to R9 of `research/starter-rules.md`", but `design.md` gives R5 the narrowed text Q15 asks for, folds R3's note into its `why`, and words R8 as "A new Rust module or Svelte component", which fits Q5 (only new lines are charged). A builder following AC1 to the letter would have copied the research text and broken AC2.
+
+### Q19: How does Q16's answer reach the spec and the design?
+
+**Answer:** AC16 and `design.md` now say it directly: the job stops with `waiting: spec-change`, the decision goes to `questions.md`, and the next build round makes the rule's text clearer, fixing the code when the user ruled guilty. That round runs even when the ruling leaves no blocking charge. (enrich)
+
+Q13 says the rule's text is made clearer in the same job. Step 5 of the factory skill goes to the PR when no blocking charge is left, so without that last sentence an acquitted charge would skip the clarifying round. The `design.md` fallback for an unanswered Q16 or Q17 is removed.
+
+### Q20: How does Q17's answer reach the spec and the design?
+
+**Answer:** A new criterion, AC29, and a `design.md` edit to the factory skill's *Status of one job*: for a `done` job, it asks about each proposal still `pending`, handles answers as step 7 does, and leaves an unanswered one `pending`. Trial records without a `## Retro` have nothing to ask. (enrich)
+
+No criterion covered Q17 before, and `design.md` pointed at the answer instead of saying it.
+
+### Q21: Can `decision` read `kept as R<m>`?
+
+**Answer:** Yes. AC20 now lists `kept as R<m>` with `pending`, `kept` and `dropped`. (enrich)
+
+AC21 and `design.md` write `kept as R<m>` when a kept rule's id changed on `main`, but AC20 allowed only the three plain values.
+
+### Q22: Can a retrial propose the same rule again?
+
+**Answer:** No. The retro skips a rule already proposed in an earlier `## Retro` of the same job. (enrich)
+
+Each round's trial writes its own record, and an unfixed `quality` charge can come back in the next round. Without the skip, the user would be asked about the same draft rule twice.

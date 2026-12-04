@@ -13,7 +13,7 @@ One new root document, one new prosecutor, edits to five skill and agent files, 
 | `.claude/skills/trial/judge.md` | How to rule a `standards` charge. |
 | `.claude/skills/trial/precedents.md` | *Not a copy* names `CODE_STANDARDS.md`. |
 | `.claude/skills/factory/format.md` | Added text only: `## Retro` in *`trial-<n>.md`*, `standards` in the `state.md` `reviews` example. |
-| `.claude/skills/factory/SKILL.md` | Step 5: the escalated rule reading. Step 7: the rule proposals after the merge report. |
+| `.claude/skills/factory/SKILL.md` | Step 5: the escalated rule reading. Step 7: the rule proposals after the merge report. *Status of one job*: the proposals still `pending`. |
 | `.claude/agents/factory-builder.md` | *Read first* names `CODE_STANDARDS.md`. |
 | `AGENTS.md` | The pointer line, and `CODE_STANDARDS.md` in the *Writing* list. |
 | `factory/dashboard/src/lib/api.ts` | One `CHIPS` entry. |
@@ -105,7 +105,7 @@ Keep the skill's numbering and voice. Edit only these places.
 3. **Step 6, precedents.** Add to the precedents bullet: a pattern about style or idiom goes to the retro as a rule proposal (step 8), not to the precedents. Bugs and races stay precedents (Q14).
 4. **Step 7, blocking.** Extend the **Blocking** sentence: a guilty `standards` charge whose rule is `must` blocks. A `standards` charge whose rule is `should` never blocks, whatever its ruling and the tier: fix it if it's cheap. The high-tier rule for unproven charges applies to `must` charges as it does to every other class. In the summary to the user, add the rule proposals to the list of what to tell.
 5. **New step 8, Retro.** Insert it after step 7 and renumber *Retrial* to 9 (check every reference to "step 8" in the trial and factory skills; today none exists outside the heading, but check). The step:
-   - Draft a rule proposal from each guilty `quality` charge about style or idiom: how code is written here. A charge about a bug or a race is a precedent proposal (step 6), never a rule (Q14). Skip anything already in `CODE_STANDARDS.md` or `AGENTS.md`, or that a test, a lint or a formatter could enforce (Q10).
+   - Draft a rule proposal from each guilty `quality` charge about style or idiom: how code is written here. A charge about a bug or a race is a precedent proposal (step 6), never a rule (Q14). Skip anything already in `CODE_STANDARDS.md` or `AGENTS.md`, already proposed in an earlier `## Retro` of the same job, or that a test, a lint or a formatter could enforce (Q10).
    - Write a `## Retro` section as the record's last `##`. One `###` entry per proposal, in the form below. With no proposals, the section holds `None.`.
 
      ```markdown
@@ -123,7 +123,7 @@ Keep the skill's numbering and voice. Edit only these places.
    - Factory mode: leave every `decision` at `pending`. The foreman asks after the merge.
    - Done when: every guilty `quality` charge is a proposal or was skipped for a reason in one line, and the `## Retro` section exists.
 6. **Retrial** (now step 9): it reruns steps 4 to 7, and step 8 for the new round's record.
-7. **Factory mode, Ruling.** Add: an escalated `standards` charge about what a `must` rule means also goes to the user, at every tier.
+7. **Factory mode, Ruling.** Add: an escalated `standards` charge about what a `must` rule means also goes to the user, at every tier. The factory stops for it as for a `spec-change: yes` charge (factory skill, step 5).
 8. **Factory mode, Record.** Add: the `## Retro` section is the record's last `##` (`format.md`, *`trial-<n>.md`*).
 
 ## `risk.md`, *Roster*
@@ -151,15 +151,16 @@ Only add (the file's contract). Change no existing line.
 
 ## The factory skill: `.claude/skills/factory/SKILL.md`
 
-1. **Step 5, Review.** Add a bullet after the `spec-change` bullet: an escalated `standards` charge about what a `must` rule means: stop and show it to the user (the `waiting` value is the answer to [Q16](questions.md)). Record their decision in `questions.md`. Hand it to the builder in the next round, which changes the rule's text in `CODE_STANDARDS.md` on the job branch to say what the user decided, and fixes the code when the user ruled it guilty.
+1. **Step 5, Review.** Add a bullet after the `spec-change` bullet: an escalated `standards` charge about what a `must` rule means: set `waiting: spec-change` (Q16; no new `waiting` value, so `format.md`, the *Notify* need line and the dashboard stay as they are), show the charge to the user and ask them to rule. Record their decision in `questions.md`. Hand it to the builder in the next round with the other spec-change rulings: the builder changes the rule's text in `CODE_STANDARDS.md` on the job branch to say what the user decided, and fixes the code when the user ruled it guilty. That round runs even when the ruling leaves no blocking charge, because the rule's text must still change in this job (Q13).
 2. **Step 7, Merge.** Add a step 7.7 after *Suggest the next job*, so it comes after the merge report:
    - When any of the job's `trial-<n>.md` has proposals in `## Retro` with `decision: pending`, ask the user to keep or drop each one. Show each draft rule and the charge it came from.
    - Kept: in the main checkout, add the rule to `CODE_STANDARDS.md` `## Rules` with the next unused id (after the highest in `## Rules` and `## Retired`, as it is on `origin/main` now). Commit and push straight to `main` as an ad-hoc docs commit (`AGENTS.md`, *Worktrees*: work with no ticket).
    - Write `kept`, `kept as R<m>` when the id changed, or `dropped` in each entry's `decision` line, and push the pack to `main` with it (the pack is on `main` once merged, as *Status of one job* says).
    - Append an `events.md` line per decision, stage `pr`: `<time> [pr] foreman: rule R12 kept`.
-   - A proposal the user doesn't answer: the answer to [Q17](questions.md).
+   - A proposal the user doesn't answer keeps `decision: pending`; *Status of one job* asks about it later (Q17).
    - Nothing here changes the merge: it has already happened.
-3. Update the step 7 *Done when* line to add: every rule proposal is kept, dropped, or as Q17 says.
+3. Update the step 7 *Done when* line to add: the user was asked about every rule proposal, and each is kept, dropped or still `pending`.
+4. **Status of one job.** Add a reconcile item after *`verify.md` rows marked `waiting`*: when the job is `done` and any `trial-<n>.md` has a `## Retro` entry with `decision: pending`, ask the user to keep or drop each one and handle each answer as step 7.7 does. A proposal still unanswered stays `pending`. A trial record with no `## Retro` (trials before #442) has nothing to ask. The existing *Record* item appends the `events.md` lines and pushes the pack to `main`. Add to its *Done when*: every `pending` proposal of a `done` job was asked about (Q17).
 
 ## `factory-builder.md`
 
@@ -182,14 +183,13 @@ The one place that names prosecutors is `CHIPS` in `src/lib/api.ts`, the list of
 - Keep R1 to R9's wording as given above. Don't add, merge or reword rules.
 - Don't touch `prosecutors/architecture.md` or `ui.md`.
 - Don't add a `CODE_STANDARDS.local.md`, or a lookup of one, anywhere.
-- When the user has not yet answered Q16 or Q17 at build time, stop and return `blocked` with `needs: user decision (questions.md Q16, Q17)` rather than choose.
 
 ## Order of steps
 
-1. Read `questions.md` (Q16, Q17 answered), the trial skill files, `format.md`, the factory skill, `factory-builder.md`, `AGENTS.md`.
+1. Read `questions.md`, the trial skill files, `format.md`, the factory skill, `factory-builder.md`, `AGENTS.md`.
 2. Write `CODE_STANDARDS.md`. Read it against AC1 to AC8.
 3. Write `prosecutors/standards.md`, then the trial `SKILL.md`, `risk.md`, `judge.md` and `precedents.md` edits. Read them against AC9 to AC19, AC22 and AC25.
-4. Edit `format.md`; run `git diff main -- .claude/skills/factory/format.md` and check that no line starts with `-` (AC27).
-5. Edit the factory `SKILL.md` (AC16, AC20, AC21), `factory-builder.md` (AC23), `AGENTS.md` (AC24).
+4. Edit `format.md`; run `git diff main -- .claude/skills/factory/format.md` and check that no line starts with `-` (AC20, AC27).
+5. Edit the factory `SKILL.md` (AC16, AC21, AC29), `factory-builder.md` (AC23), `AGENTS.md` (AC24).
 6. Add the `CHIPS` entry (AC26). Run `pnpm test` in `factory/dashboard/` and compare the count with `main` (AC28).
 7. Gate: the Rust and app checks see no change. Run the gate as `config.md` says and record it.

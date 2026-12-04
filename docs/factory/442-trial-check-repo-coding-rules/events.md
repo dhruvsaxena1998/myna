@@ -8,3 +8,6 @@
 2026-12-04 19:41 [spec] foreman: spec written (28 criteria, tier low); waiting on Q16, Q17
 2026-12-04 23:03 [spec] user: answered Q16 (reuse spec-change) and Q17 (pending, asked by /factory status)
 2026-12-04 23:04 [enrich] foreman: stage enrich started
+2026-12-04 23:05 [enrich] enrich: pass
+2026-12-04 23:05 [enrich] router: builder opus, prosecutor sonnet, judge opus
+2026-12-04 23:06 [enrich] foreman: spec passed; stopped before build at the user's request
