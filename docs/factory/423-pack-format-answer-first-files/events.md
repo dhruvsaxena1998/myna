@@ -21,3 +21,6 @@
 2026-12-04 09:30 [trial] trial: round 2 started (retrial of C4, C50, C51, C52)
 2026-12-04 09:35 [trial] trial: round 2 verdict, no blocking charges (C4, C50, C51, C52 acquitted)
 2026-12-04 09:35 [pr] foreman: stage pr
+2026-12-04 09:36 [pr] foreman: PR #435 merged (squash)
+2026-12-04 09:36 [pr] gate: check of main passed (dashboard test 80/80, check, build)
+2026-12-04 09:36 [pr] foreman: stage done
