@@ -1,4 +1,230 @@
-Gate passed in round 2: 7 of 7 checks. Every charge of trial 1 sent to build is fixed (C2, C3, C4, C5, C10, C11, C12, C13, C30, C32, C33, C34, C40), each blocking one with a test. The push hook is now an untracked shared hook that runs `main`'s committed one (Q16). One possible bug seen and left alone: see round 1's Oath, question 7.
+Gate passed in round 3: 7 of 7 checks. The five charges of trial 2 are fixed (C41, C50, C51, C52, C53), each blocking one with a test that failed first. A failed hook install now stops `pnpm install` and worktree setup (Q18).
+
+## Round 3
+
+### What changed
+
+- `scripts/install-hook.sh`: removes a `core.hooksPath` of `.githooks` at worktree, local, global and system scope; when `git config --show-scope --get-all core.hooksPath` still prints anything, it names each scope and value on stderr, exits 1 and never prints "push hook: installed". Outside a git checkout it exits 0 (C53, Q18, AC20).
+- `package.json` `prepare`: `scripts/install-hook.sh && (svelte-kit sync || echo '')`, so a failed install stops `pnpm install` with its message shown; `svelte-kit sync` still runs outside a git checkout (C53).
+- `tests/worktree-setup.node-test.mjs`: setup runs with a sandboxed `HOME` and no system config; new tests for a global value, another local value, and a worktree-scope `.githooks` (C53).
+- `tests/commands.node-test.mjs`: `VARIABLE` is now file -> function -> commands. A non-literal `invoke` passes only inside a listed function (C51); an arguments object written out in it is checked against each listed command (C50). `HELPERS` is gone: the listed functions are the helpers. The positional `act("fix_add", key)` calls join `UNREAD`. New tests for C50, C51 and the record's `go` and `fix_add` cases on the real tree.
+- `scripts/gate.sh`, `.claude/agents/factory-builder.md`: the deadline wrapper sets its handlers before `fork`, resets them in the child, and `stop` starts with `alarm 0` and exits without killing when there is no child yet (C52). Both copies are still identical.
+- `tests/gate.node-test.mjs`: the two wrapper copies must match; INT at 1.5 s of a 3 s deadline must exit 130 (C52).
+- `docs/wiki/testing/coverage.md`: the nyc note moved under the UI table (C41).
+- `AGENTS.md` *Worktrees*: setup and `pnpm install` fail when another `core.hooksPath` is set.
+
+### Oath
+
+1. **Architecture.** Three parts change. (a) `scripts/install-hook.sh`, run by `scripts/worktree-setup.sh` (under `set -e`) and by `prepare`: it first exits 0 outside a git checkout, then for each of `--worktree --local --global --system` reads `core.hooksPath` and unsets it when it is `.githooks`, then reads every remaining value with `git config --show-scope --get-all core.hooksPath`. Any line left: one message per scope and value on stderr, exit 1, no hook written. Otherwise it writes the shared `pre-push` as before. (b) The command check (`tests/commands.node-test.mjs`): `functions(text)` finds named functions (`function f(…) {…}`, `const f = (…) => …`) and their ranges; `calls()` now returns each call's offset. In `check()`, a call whose name isn't a literal looks up its innermost enclosing function in `VARIABLE[path]`; missing: a finding naming the function; listed: the listed names replace the literal names, so the usual AC27/AC28 checks run on a written-out arguments object. The listed functions are also the helpers whose callers are checked like `invoke` (AC64). (c) The perl deadline wrapper: handlers for ALRM, INT, TERM, HUP are set before `fork`; the child resets them to default before `setpgrp` and `exec`; `stop` cancels the alarm first and, with no child yet, exits with its code.
+2. **Why this approach.** The ruling's own fix for C52 (handlers before fork, `alarm 0`), rather than the experiment route, because it removes the window instead of measuring it. The `exit unless $p` guard is mine: with the handlers set before `fork`, a signal before `fork` returns would otherwise run `kill TERM => -0`, the wrapper's own process group, which includes `gate.sh`. For C51 I folded `HELPERS` into `VARIABLE` rather than keep two hand lists, so naming a forwarding function in one place both allows its variable `invoke` and checks its callers. For C53, failing before the hook is written (instead of writing it and then failing) keeps one exit path; the hook would do nothing anyway while another hooks path is set. In `prepare` I chose `&&` over `;` so the install failure stops `pnpm install`, as Q18's "setup fails" reads; the `2>/dev/null` went so the message is seen.
+3. **Assumptions.** `git config --show-scope` exists (git 2.26+; this Mac has 2.54). Without it the `if` sees an error, prints nothing on stdout and the install goes on: a too-old git loses the check, not the install. `git config --worktree` errors when `extensions.worktreeConfig` is off; the loop ignores that. A system-scope `.githooks` can't be unset without root: the unset fails quietly, then the check reports it at system scope and the install fails. The function finder reads `.svelte` and `.ts` source text, not a parse: an arrow function with an expression body that doesn't start with a bracket ends at its line's end (comment in the code). A forwarding function written another way (an object method, `export default function`) isn't found, so its variable `invoke` fails the check as "not a string literal" until the finder learns that shape: a false failure, never a silent pass.
+4. **Races and failure.** `install-hook.sh` edits git config only for a `.githooks` value, one `git config --unset` per scope; a crash between scopes leaves fewer values, and a re-run finishes. A developer with a global `core.hooksPath` (husky, a company hooks folder) now gets a failed `pnpm install` and worktree setup until they unset it: that is Q18 (a). The wrapper: a signal before `fork` returns exits with the signal's code and starts nothing; a signal in the child before `exec` now kills the child by default action, and the parent's handler stops what is left. An INT before the deadline no longer turns into a 124 "stopped at the deadline" when stopping crosses it. No data Myna stores changes.
+5. **Proof.** `pnpm test:unit`: 61 pass. New: `437 AC20, trial-2 C53: another core.hooksPath at global or local scope fails setup…` and `…a .githooks core.hooksPath at worktree scope is removed…` (both failed on round 2's script); `437 AC27, AC28, trial-2 C50…` and `trial-2 C51…` (failed on round 2's check); `437 AC33` now also renames `fix_add`'s `key` (finding `src/lib/Fixes.svelte: invoke("fix_add") passes key, …`) and adds the record's `go` helper to `Meetings.svelte` (finding naming `go`); `trial-2 C52: INT before the deadline exits 130…` gave 124 on round 2's wrapper, 130 now. By hand: Fixes.svelte changed to `invoke<Fix[]>(cmd, { keyy: key })` fails AC33 with four findings naming the file, both commands and `keyy` (file restored). A temp copy of the wrapper with a 1 s pause after `fork`, INT at 0.3 s on `sleep 300`: exit 130, no `sleep 300` left. `install-hook.sh` in an empty temp folder: exit 0. The full gate below passed.
+6. **Blast radius.** `pnpm install` and `scripts/worktree-setup.sh` in every checkout: they now fail when any non-`.githooks` `core.hooksPath` is set, and they may unset a `.githooks` value in the user's global config. Every new variable `invoke` in `src/` must sit in a function named in `VARIABLE`. Every script a builder writes from now on uses the changed wrapper.
+7. **Not tested.** The real `pnpm install` with a global `core.hooksPath` (the shell `&&` is the whole path; the script's exit code is tested). The system-scope case: it needs root or a writable system config. The real repo's `.git/hooks` and git config: untouched; every hook and config test ran in temp repos with a sandboxed `HOME`. The fork-window race in the unchanged code wasn't hit; the new code was checked with a widened window in a temp copy only.
+
+### Gate
+
+The whole gate of `config.md` (no `config.local.md`), run as `scripts/gate.sh` on commit `e4e807d` with a clean tree. It passed, and recorded the pass for tree `a3b0986`.
+
+- app builds: pass, 34 s
+- Rust tests: pass, 30 s
+- clippy: pass, 15 s. No Rust file changed this round; the warnings are those of round 2.
+- frontend types: pass, 5 s
+- unit tests: pass, 27 s
+- extension tests: pass, 1 s
+- UI tests: pass, 87 s
+
+<details><summary>app builds: last lines</summary>
+
+```
+   Compiling tray-icon v0.25.1
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.26 (./src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 29.30s
+       Built application at: ./src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>Rust tests: last lines</summary>
+
+```
+test meeting::tests::a_meeting_written_up_before_echo_is_checked_once_from_its_stored_lines ... ok
+test voice::tests::sounds_are_on_unless_switched_off ... ok
+test voice::tests::the_cleanup_shortcut_starts_unassigned_and_never_equals_the_other ... ok
+test update::tests::settings_default_to_the_builds_channel_and_save_only_valid_choices ... ok
+test session::tests::level_bars_stop_when_the_recording_ends ... ok
+
+test result: ok. 475 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 3.26s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-2ae530deddc2700d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+</details>
+
+<details><summary>clippy: last lines</summary>
+
+```
+
+warning: returning the result of a `let` binding from a block
+    --> src/lib.rs:1180:9
+     |
+1179 | ...   let r = ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut said("chat-stream"), &mut said("chat-step")));
+     |       -------------------------------------------------------------------------------------------------------------------------------------------------- unnecessary `let` binding
+1180 | ...   r
+     |       ^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#let_and_return
+     = note: `#[warn(clippy::let_and_return)]` on by default
+help: return the expression directly
+     |
+1179 ~         
+1180 ~         ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut said("chat-stream"), &mut said("chat-step")))
+     |
+
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.63s
+```
+
+</details>
+
+<details><summary>frontend types: last lines</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [33m[UNRESOLVED_IMPORT] [0mCould not resolve '@tailwindcss/vite' in vite.config.ts
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m vite.config.ts:3:25 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m3 │[0m [38;5;249mi[0m[38;5;249mm[0m[38;5;249mp[0m[38;5;249mo[0m[38;5;249mr[0m[38;5;249mt[0m[38;5;249m [0m[38;5;249mt[0m[38;5;249ma[0m[38;5;249mi[0m[38;5;249ml[0m[38;5;249mw[0m[38;5;249mi[0m[38;5;249mn[0m[38;5;249md[0m[38;5;249mc[0m[38;5;249ms[0m[38;5;249ms[0m[38;5;249m [0m[38;5;249mf[0m[38;5;249mr[0m[38;5;249mo[0m[38;5;249mm[0m[38;5;249m [0m"@tailwindcss/vite"[38;5;249m;[0m
+ [38;5;240m  │[0m                         ─────────┬─────────  
+ [38;5;240m  │[0m                                  ╰─────────── Module not found, treating it as an external dependency
+[38;5;246m───╯[0m
+
+failed to load config from ./factory/dashboard/vite.config.ts
+1796407986223 START "."
+1796407986224 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>unit tests: last lines</summary>
+
+```
+✔ left-out lines collapse into their own row, and an included line never joins ordinary ones (0.096542ms)
+✔ a speaker's clips are their three longest paragraphs, longest first, never a line left out (0.967792ms)
+✔ a left-out run splits where the reason changes: muted, then echo (0.117417ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (613.255875ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (504.102709ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (904.816417ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1297.877ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (612.80075ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (611.939041ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1196.976458ms)
+✔ 437 AC20, trial-2 C53: another core.hooksPath at global or local scope fails setup, naming scope and value (688.02625ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (508.416583ms)
+ℹ tests 61
+ℹ suites 0
+ℹ pass 61
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27624.250958
+```
+
+</details>
+
+<details><summary>extension tests: last lines</summary>
+
+```
+✔ only Teams' and Meet's own https pages are call pages (0.135ms)
+✔ the constants are the fixture's (0.945916ms)
+✔ every message matches the fixture (0.209541ms)
+✔ what the add-on doesn't understand is ignored (0.060291ms)
+✔ frames match the fixture (0.092875ms)
+✔ the bundled file is valid (1.414791ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.280959ms)
+✔ anything off is refused (0.335458ms)
+✔ a selector the page can't compile is refused when the caller can check (0.371375ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.129292ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.099166ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (3.408541ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 221.891167
+```
+
+</details>
+
+<details><summary>UI tests: last lines</summary>
+
+```
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+[WebServer] 11:44:38 pm [vite] (client) [Unhandled rejection] TypeError: undefined is not an object (evaluating 'window.__TAURI_EVENT_PLUGIN_INTERNALS__.unregisterListener')
+[WebServer]  > _unlisten node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:100:44
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:144:37
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+  ✓  398 tests/voice.spec.ts:537:1 › Understand and Write show their rows while voice typing is on (281ms)
+  ✓  399 tests/voice.spec.ts:543:1 › the recorders' right edges line up across Dictate and Dictate with cleanup (327ms)
+  ✓  400 tests/voice.spec.ts:559:1 › Set up and the other end buttons share the shortcut buttons' right edge (304ms)
+  ✓  380 tests/pill.spec.ts:150:3 › wave: tap mode counts down its last 30 s (9.2s)
+  ✓  401 tests/pill.spec.ts:150:3 › card: tap mode counts down its last 30 s (9.2s)
+  ✓  402 tests/pill.spec.ts:160:1 › hold mode never counts down (9.6s)
+  ✓  403 tests/pill.spec.ts:176:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (294ms)
+  ✓  404 tests/pill.spec.ts:188:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (274ms)
+  ✓  405 tests/pill.spec.ts:201:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (372ms)
+  ✓  406 tests/pill.spec.ts:226:1 › a new dictation clears the question (272ms)
+  ✓  407 tests/pill.spec.ts:235:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (461ms)
+
+  407 passed (1.4m)
+```
+
+</details>
+
+Test counts, round 2 -> round 3:
+
+- Rust tests: 475 -> 475 passed (10 ignored both times).
+- Unit tests (`pnpm test:unit`): 55 -> 61.
+- Extension tests: 30 -> 30.
+- UI tests: 407 -> 407.
+
+### Left running
+
+None.
 
 ## Round 2
 
