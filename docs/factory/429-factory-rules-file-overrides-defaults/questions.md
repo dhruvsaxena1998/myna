@@ -1,5 +1,7 @@
 ## Open
 
+## Answered
+
 ### Q21: The check of `main` after a merge, with local gate rows
 
 After each merge the foreman runs the gate on `main` (step 7.3). When it fails, it files a `needs-triage` issue and writes `main.md` with `broken: true`, which the whole team sees. The spec has the foreman take that gate from the merged config (Behaviour 10). So a check that only one person's local config has, or a command they replaced, can fail and file an issue saying `main` is broken, when `config.md`'s gate would have passed. A local row that makes a check weaker can also hide a real break. Which gate should the check of `main` run?
@@ -10,7 +12,31 @@ After each merge the foreman runs the gate on `main` (step 7.3). When it fails, 
 
 Recommended: A. It keeps one gate per machine, and follows Q14: wherever the gate's result is shown to others, it names the checks a local row changed.
 
-## Answered
+Answer: A. The check of `main` runs the merged gate, and when a check came from a local row the issue carries `gate rows from config.local.md: <checks>`. (user)
+
+### Q22: What `readConfig`'s second argument is
+
+Behaviour 13 called the second argument "the folder that holds the local config", which reads as `.claude/factory/`. The first argument is a checkout root. Which is the second?
+
+Answer: a checkout root too. `readConfig` reads `.claude/factory/config.local.md` under it, as `start` does with `root` (AC7), and a root without that file is not an error. Behaviour 13 and AC3 now say so. (enrich)
+
+### Q23: A changed `otlp_port` in sessions and worktrees that already exist
+
+Behaviour 14 had the person change the port in `OTEL_EXPORTER_OTLP_ENDPOINT`. Claude Code reads that variable only when it starts, and `scripts/worktree-setup.sh` copies the `[env]` section into a worktree once. What about open sessions and worktrees made before the change?
+
+Answer: *Usage* says to restart open sessions, as it already does when the section is first added, and to change the endpoint in each worktree made before the change. Behaviour 14 and AC16 now say so. (enrich)
+
+### Q24: ADR 0004's lines that give a setting's value
+
+ADR 0004 says a PR "merges itself at low risk and waits for the user at medium and high", and gives 3 rounds and 30 minutes. A local `auto_merge`, `max_rounds` or `stall_minutes` can differ from those. Does the ADR change?
+
+Answer: only its *Models per stage* line, as the spec had it. The other lines describe `config.md`'s values, which were settings before this job, and Q3 lets the local config change what `config.md` holds. Behaviour 16 now says so. (enrich)
+
+### Q25: Folding Q21 into the spec
+
+Q21's answer was not in `spec.md`. Where does it go, and what about a skipped gate?
+
+Answer: Behaviour 12 gains the check of `main` and says the line is absent when the gate is skipped. AC25 checks `SKILL.md` step 7.3, AC21 checks that *Local overrides* names the issue, and Behaviour 4, *Out of scope*, *Expected risk* and `context.md` name Q21. `main.md` keeps its fields. (enrich)
 
 ### Q15: Checking AC2 without touching the real main checkout
 
