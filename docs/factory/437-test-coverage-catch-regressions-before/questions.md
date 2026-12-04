@@ -2,6 +2,25 @@
 
 ## Answered
 
+### Q17: Does the command check also check the arguments of calls made through a helper, such as `act("folder_rename", { id, name })`?
+
+**Answer:** (a) Yes. The check treats the app's helpers that pass a command name and an arguments object on to `invoke` like `invoke` itself, so a renamed argument behind a helper fails the test. AC64 is new. (user)
+
+Trial 1, C4: renaming `folder_rename`'s `name` argument in `lib.rs` left the check passing, because `Meetings.svelte` and `Meeting.svelte` call it through a helper. *What changes* item 4 promised that case fails.
+
+- (a) Check helper calls like `invoke` calls.
+- (b) Narrow item 4 to direct `invoke` calls.
+
+### Q16: How is the push hook installed, so that no branch can change what runs?
+
+**Answer:** (a) An untracked hook file in the repo's shared hooks folder (`$(git rev-parse --git-common-dir)/hooks/pre-push`) that runs the `.githooks/pre-push` committed on the local `main`. `core.hooksPath` is no longer set. A change to the hook takes effect once it merges to `main`. AC20 and AC21 changed. (user)
+
+Trial 1, C40: a relative `core.hooksPath=.githooks` runs hook files from whatever branch is checked out, so a PR branch of this public repo could add `.githooks/post-checkout` and run it on the owner's Mac. Even with (a), a push still runs the pushed branch's own `scripts/gate.sh` and tests: running the tests means running the branch's code. Don't push a branch you haven't read.
+
+- (a) Untracked hook that runs `main`'s committed hook.
+- (b) Copy `.githooks/pre-push` into `.git/hooks` at install or worktree setup: a worktree set up on a PR branch would copy that branch's hook.
+- (c) No hook; the `AGENTS.md` rule only.
+
 ### Q15: Does the *Agent sandbox* row of `risk.md` match?
 
 **Answer:** Only if the diff changes the `Command::new` line of `open_pane` in `permissions.rs`. The *Risk* table of `spec.md` now has that row, and `design.md` tells the builder to move only the URL text out of the function. The tier stays high either way. (enrich)

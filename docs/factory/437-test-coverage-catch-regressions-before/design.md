@@ -61,14 +61,18 @@ How the builder carries out [`spec.md`](spec.md). The spec is the contract. This
 
 The factory's own pushes never reach step 3. A job branch push has the remote ref `refs/heads/factory/…`. A pack push to `main` (the foreman's `record merge and done` commits, a status reconcile) changes only `docs/factory/`. The merge itself is `gh pr merge`, which runs on GitHub and runs no local hook; step 7.1 is its gate.
 
-**Installing the hook.** `git config core.hooksPath .githooks`, with no `--worktree` flag. The setting lands in the shared config, so one call covers the main checkout and every worktree, and git resolves the relative path in the checkout that pushes. Set it in two places:
+**Installing the hook** ([Q16](questions.md#q16-how-is-the-push-hook-installed-so-that-no-branch-can-change-what-runs)). Never set `core.hooksPath`: a relative one runs hook files from the checked-out branch (trial 1, C40). Instead write an untracked `$(git rev-parse --git-common-dir)/hooks/pre-push`, shared by the main checkout and every worktree, that reads the committed hook from the local `main` (`git show main:.githooks/pre-push`) and runs it with the hook's arguments and stdin, exiting 0 when `main` has none. Remove a `core.hooksPath` of `.githooks` when present. Install it in two places:
 
 - `scripts/worktree-setup.sh`, above the line that exits in the main checkout.
 - the `prepare` script in `package.json`, which `pnpm install` runs. Keep `svelte-kit sync || echo ''` working when the folder is not a git checkout.
 
+The hook still runs the pushed checkout's `scripts/gate.sh` and tests, which is the point of a gate; what it no longer does is let a branch change the hook itself or add other hooks.
+
 A checkout on a commit older than this job has no `.githooks/` folder. Git then runs no hook, which is how those checkouts behave today.
 
-**`AGENTS.md`.** In *Tests*, add the push rule (AC7, AC8). The bullet "Before saying work is done" stays as it is: #438 asks for the whole gate before a push to `main`, not before every report. In *Worktrees*, the copy rules are "written only here": add one line that worktree setup sets the hooks path. The bullet "Work with no GitHub ticket" gains a pointer to the push rule.
+**Helper calls (AC64).** The app calls some commands through helpers that pass a command name and an arguments object on to `invoke` (`act` in `Meetings.svelte` and `Meeting.svelte`). Keep a list of such helpers in the check, and check their calls like `invoke` calls.
+
+**`AGENTS.md`.** In *Tests*, add the push rule (AC7, AC8). The bullet "Before saying work is done" stays as it is: #438 asks for the whole gate before a push to `main`, not before every report. In *Worktrees*, the copy rules are "written only here": add one line that worktree setup installs the push hook. The bullet "Work with no GitHub ticket" gains a pointer to the push rule.
 
 **The release skill.** In `.claude/skills/release/SKILL.md` step 4, add one sentence under the commit and push command: the push runs the gate through the hook, so run it in the background watched by Monitor (AC63, Q8). The command itself stays, and nothing else in the skill changes. Step 3's `docs: README` push changes only `README.md`, and step 6 pushes a tag, so the hook skips both.
 
