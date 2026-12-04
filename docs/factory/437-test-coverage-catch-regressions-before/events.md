@@ -6,3 +6,5 @@
 2026-12-04 18:32 [spec] foreman: Q8 answered (a), Q9 answered by user
 2026-12-04 18:32 [enrich] foreman: stage enrich
 2026-12-04 18:35 [enrich] enrich: pass
+2026-12-04 18:32 [enrich] router: builder opus, prosecutor opus, judge opus
+2026-12-04 18:35 [enrich] foreman: high risk, waiting for the user to confirm the build
