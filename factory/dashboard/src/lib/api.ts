@@ -35,6 +35,7 @@ export type PackTab = {
   nav?: { id: string; title: string; depth: number }[];
   cards?: TrialCard[];
   events?: Omit<Event, "job">[];
+  note?: string;
   images?: string[];
 };
 export type Overview = {
@@ -43,6 +44,7 @@ export type Overview = {
   summary: string | null;
   changes: string | null;
   latest: { when: string; actor: string; what: string }[];
+  note: string | null;
   open: string[];
   stands: { key: string; label: string; value: string; tone: Tone | null; line: string }[];
   more: { key: string; label: string; text: string }[];

@@ -43,7 +43,7 @@ Write the prose of every pack file with [`writing-for-humans`](../writing-for-hu
 - A file that is mostly a table opens with a **lead** above the table: the counts, and the items that need the owner.
 - Every file puts its answer first: the verdict before the testimony, the answer before the discussion, the newest round before the earlier ones.
 
-**Packs before #423.** The packs of jobs before #423 keep the format they were written in. They are not converted, and the dashboard does not read their old forms (a `## Behaviour` section, a plain `Answer:`, a verdict in prose, an event line without a stage): it shows those fields' empty states.
+**Packs before #423.** The packs of jobs before #423 keep the format they were written in. They are not converted, and the dashboard does not read their old forms (a `## Behaviour` section, a plain `Answer:`, a verdict in prose, an event line without a stage): it shows those fields' empty states, and counts the event lines without a stage in the Timeline.
 
 ### `spec.md`
 
@@ -144,7 +144,7 @@ charges:                  # one entry per charge ruled: id to ruling
 ```
 
 - `tier` is one of `low`, `medium`, `high`.
-- `blocking` lists the ids of the blocking charges, `[]` when none. The dashboard shows a trial with no `blocking` as in progress.
+- `blocking` lists the ids of the blocking charges, `[]` when none. The dashboard shows a trial with no `blocking` as in progress, or as `not recorded` when its first `##` is `## Verdict`.
 - `charges` maps each charge ruled to its ruling, one of `guilty`, `unproven`, `acquitted`, `escalated` (the words of `.claude/skills/trial/judge.md`).
 - When #409 moves trial rounds into `trial-<n>/rulings.md`, these three fields keep their names and shapes there.
 
@@ -164,7 +164,7 @@ Format: `YYYY-MM-DD HH:MM [<stage>] <actor>: <what happened>`, local time.
 - `<stage>` is one of `spec`, `enrich`, `build`, `trial`, `pr`, `apply`: the job's `state.md` `stage` when the line is written, with `review` written as `trial`, and `apply` for the lines of an approved apply step. A line written once the job is `done` or `abandoned` carries the stage the job was in before it ended: `pr` for a merged job, the stage it was dropped in for an abandoned one.
 - Actors: `foreman`, `router`, `spec`, `enrich`, `research`, `builder`, `trial`, `gate`, `user`.
 - A milestone is a stage change, a verdict, a gate result, a question asked or answered, a model chosen, a PR opened or merged. Not every tool call.
-- The dashboard skips a line without a stage.
+- The dashboard skips a line without a stage. It counts the skipped lines in the older form `YYYY-MM-DD HH:MM <actor>: <text>` and says how many in the Timeline and under *Latest*.
 
 ## Runtime state: `factory/state/<id>/state.md`
 

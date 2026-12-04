@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import http from "node:http";
 import { safeJoin, loadJobs, readConfig, start, analytics, backlog } from "./server.mjs";
-import { parseEvents, frontmatter } from "./pack.mjs";
+import { parseEvents, olderEvents, frontmatter } from "./pack.mjs";
 
 // #423 AC9: only `<time> [<stage>] <actor>: <text>` lines; an unstaged line and junk are skipped.
 test("#423 AC9: parseEvents reads stage-tagged lines only", () => {
@@ -15,6 +15,8 @@ test("#423 AC9: parseEvents reads stage-tagged lines only", () => {
     { time: "2026-12-02 10:42", stage: "build", actor: "builder", what: "tests red (3 failing)", job: 7 },
     { time: "2026-12-02 10:51", stage: "Odd-Stage2", actor: "foreman", what: "C2 guilty [x]", job: 7 },
   ]);
+  // Q12: the skipped lines in the older form are counted; junk and staged lines are not.
+  assert.equal(olderEvents("2026-12-02 10:42 [build] builder: x\n2026-12-02 10:45 builder: unstaged\njunk\n2026-12-02 10:46 foreman: two\n"), 2);
 });
 
 test("safeJoin refuses escapes", () => {

@@ -182,12 +182,12 @@
                           <div class="mb-2 flex flex-wrap items-center gap-2.5">
                             <b class="text-[15px]">Trial {c.n}</b>
                             {#if c.tier}<span class="chip">{c.tier} tier</span>{/if}
-                            {#if c.blocking === null}<span class="chip chip-amber">in progress</span>
+                            {#if c.blocking === null}<span class="chip {c.verdict === null ? 'chip-amber' : ''}">{c.verdict === null ? "in progress" : "not recorded"}</span>
                             {:else if c.blocking}<span class="chip chip-red">{c.blocking} blocking</span>
                             {:else}<span class="chip chip-green">no blocking charges</span>{/if}
                             {#if c.latest}<span class="chip chip-blue">latest</span>{/if}
                           </div>
-                          {#if c.verdict !== null && c.blocking !== null}<p class="mb-2.5 text-[14.5px] leading-relaxed text-foreground/80">{c.verdict}</p>{/if}
+                          {#if c.verdict !== null}<p class="mb-2.5 text-[14.5px] leading-relaxed text-foreground/80">{c.verdict}</p>{/if}
                           {#if c.charges.length}
                             <table class="charges">
                               <tbody>
@@ -239,6 +239,7 @@
                       {/each}
                     </div>
                   {:else}
+                    {#if t.note}<p class="px-9 pt-7 text-[13px] text-muted-foreground">{t.note}</p>{/if}
                     <ol class="space-y-1 px-9 pt-7 pb-16 font-mono text-xs">
                       {#each [...(t.events ?? [])].reverse() as e}
                         <li><span class="text-muted-foreground">{e.time}</span> <b>{e.actor}</b> {e.what}</li>

@@ -46,6 +46,9 @@ export function parseEvents(text, job) {
     .map(([, time, stage, actor, what]) => ({ time, stage, actor, what, job }));
 }
 
+/** How many lines parseEvents skips that are in the older, stage-less form `<time> <actor>: <text>` (#423 Q12). */
+export const olderEvents = (text) => text.split("\n").filter((l) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [\w-]+: /.test(l)).length;
+
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "");
 const stripFront = (text) => text.replace(/^---\n(?:[\s\S]*?\n)?---(\n|$)/, "");
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
@@ -185,7 +188,7 @@ const headings = (text) => {
 /**
  * A trial's status from its frontmatter and `## Verdict` (#423 AC7, AC8). `all` is every trial file of the job, lowest
  * number first: a charge's title is the first `###` or `####` heading for its id that isn't a ruling. `blocking` is
- * null while the trial has no verdict yet; `verdict` is null without a `## Verdict` as the first `##`.
+ * null without a frontmatter list; `verdict` is null without a `## Verdict` as the first `##`. Both null: no verdict yet.
  */
 export function trialStatus(text, all) {
   const f = packFront(text);
@@ -200,7 +203,7 @@ export function trialStatus(text, all) {
   const blocking = ids(f.blocking)?.length ?? null;
   return {
     tier: TIERS.includes(f.tier) ? f.tier : null,
-    verdict: blocking !== null && para >= 0 ? textOf([first.tokens[para + 1]]) : null, // no blocking list, no verdict yet
+    verdict: para >= 0 ? textOf([first.tokens[para + 1]]) : null,
     charges: ruled.map(([id, ruling]) => ({ id, title: titles.get(id) ?? "", ruling: String(ruling) })),
     blocking,
   };
@@ -264,6 +267,8 @@ export function packView(pack) {
     tabs.push(t);
     if (g.key === "timeline") {
       t.events = parseEvents(text[files[0]], null);
+      const k = olderEvents(text[files[0]]);
+      if (k) t.note = `${k} event lines in an older format aren't shown`;
       continue;
     }
     const nav = [];
@@ -336,6 +341,7 @@ export function packView(pack) {
     summary: has("spec.md") ? sectionHtml(text["spec.md"], "Summary") : null,
     changes: has("spec.md") ? sectionHtml(text["spec.md"], "What changes") : null,
     latest: events.slice(-5).reverse().map((e) => ({ when: e.time.slice(5), actor: e.actor, what: e.what })),
+    note: tab("timeline")?.note ?? null,
     open: openQs.map((q) => q.title),
     stands: [
       {
@@ -343,12 +349,14 @@ export function packView(pack) {
         label: "Evidence",
         value: verify ? verify.text : "—",
         tone: null,
-        line: fails.length ? fails.join(" · ") + (waiting > 0 ? ` · ${waiting} waiting` : "") : verify && n === m ? "Every criterion proved" : verify ? `${m - n} waiting` : "No matrix yet",
+        line: fails.length ? fails.join(" · ") + (waiting > 0 ? ` · ${waiting} waiting` : "") : verify && n === m ? "Every criterion proved" : verify ? `${m - n} waiting` : has("verify.md") ? "Count not recorded" : "No matrix yet",
       },
       !latest
         ? { key: "trials", label: "Latest trial", value: "—", tone: null, line: "Not reviewed yet" }
         : latest.blocking === null
-          ? { key: "trials", label: "Latest trial", value: "in progress", tone: "amber", line: "No verdict yet" }
+          ? latest.verdict === null
+            ? { key: "trials", label: "Latest trial", value: "in progress", tone: "amber", line: "No verdict yet" }
+            : { key: "trials", label: "Latest trial", value: "—", tone: null, line: "Verdict not recorded" }
           : { key: "trials", label: "Latest trial", value: latest.blocking ? `${latest.blocking} blocking` : "clear", tone: latest.blocking ? "red" : "green", line: cut(latest.verdict ?? "", 180) },
       !rendered.questions
         ? { key: "questions", label: "Questions", value: "—", tone: null, line: "None asked" }

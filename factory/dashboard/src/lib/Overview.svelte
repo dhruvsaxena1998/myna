@@ -41,8 +41,9 @@
         <!-- HTML field: markdown-it with raw HTML off (CONTRACT.md). -->
         <div class="lead md">{@html overview.changes}</div>
       {/if}
-      {#if overview.latest.length}
+      {#if overview.latest.length || overview.note}
         <h3>Latest</h3>
+        {#if overview.note}<p class="text-[13px] text-muted-foreground">{overview.note}</p>{/if}
         <div class="evs">
           {#each overview.latest as e}
             <div><span class="font-mono text-xs text-muted-foreground">{e.when}</span><span class="font-medium text-foreground/80">{e.actor}</span><span>{e.what}</span></div>

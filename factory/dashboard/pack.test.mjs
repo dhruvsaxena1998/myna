@@ -139,8 +139,9 @@ test("#423 AC3: evidence count and line from verify.md frontmatter", () => {
   assert.equal(ev(fm("proved: 1/3\nfailing: []")).line, "2 waiting");
   assert.equal(ev(fm("failing: [AC7]")).line, "AC7", "failing ids without a count");
   const none = ev(fm("x: 1"));
-  assert.deepEqual([none.value, none.line, none.count], ["—", "No matrix yet", undefined]);
-  assert.deepEqual([ev(undefined).value, ev(undefined).line], ["—", "No matrix yet"]);
+  assert.deepEqual([none.value, none.line, none.count], ["—", "Count not recorded", undefined], "(e) content but no count (Q12)");
+  assert.deepEqual([ev(undefined).value, ev(undefined).line], ["—", "No matrix yet"], "(d) no verify.md");
+  assert.equal(ev("---\nx: 1\n---\n\n").line, "No matrix yet", "(d) an empty verify.md");
   assert.equal(packView.length, 1, "packView takes no state, so state.md verify is never read");
 });
 
@@ -272,8 +273,13 @@ test("#423 AC8: absent tier, blocking, charges or ## Verdict show their empty st
   const view = (trial) => packView(fixturePack({ "trial-1.md": undefined, "trial-2.md": trial }));
   const card = (trial) => tab(view(trial), "trials").cards[0];
   const noBlocking = "---\ntier: medium\ncharges: { C1: guilty }\n---\n\n## Verdict\n\nNo blocking charges.\n\n### C1: acquitted\n";
-  assert.deepEqual([card(noBlocking).blocking, card(noBlocking).verdict, card(noBlocking).tier], [null, null, "medium"]);
-  assert.deepEqual(stand(view(noBlocking), "trials"), { key: "trials", label: "Latest trial", value: "in progress", tone: "amber", line: "No verdict yet" });
+  // ## Verdict first but no blocking list: the verdict line, and "not recorded" (Q12).
+  assert.deepEqual([card(noBlocking).blocking, card(noBlocking).verdict, card(noBlocking).tier], [null, "No blocking charges.", "medium"]);
+  assert.deepEqual(stand(view(noBlocking), "trials"), { key: "trials", label: "Latest trial", value: "—", tone: null, line: "Verdict not recorded" });
+  // No blocking list and no ## Verdict first: no verdict yet.
+  const pending = "---\ntier: medium\n---\n\n## Charges\n\nx\n\n## Verdict\n\nlate\n";
+  assert.deepEqual([card(pending).blocking, card(pending).verdict], [null, null]);
+  assert.deepEqual(stand(view(pending), "trials"), { key: "trials", label: "Latest trial", value: "in progress", tone: "amber", line: "No verdict yet" });
   const bare = card("## Verdict\n\nTier: high. No blocking charges.\n\n### C1: guilty\n");
   assert.deepEqual([bare.tier, bare.blocking, bare.charges, bare.summary], [null, null, [], null]);
   const noVerdict = "---\nblocking: []\n---\n\n## Charges\n\nx\n";
@@ -298,7 +304,10 @@ test("#423 AC10: the last five events, newest first; the Timeline carries each s
   ]);
   assert.deepEqual(tab(view, "timeline").events.map((e) => e.stage), ["spec", "spec", "enrich", "build", "trial", "build", "pr"]);
   assert.deepEqual(packView(fixturePack({ "events.md": undefined })).overview.latest, []);
-  assert.deepEqual(packView(fixturePack({ "events.md": "2026-12-01 09:00 foreman: unstaged\n" })).overview.latest, []);
+  const older = packView(fixturePack({ "events.md": "2026-12-01 09:00 foreman: unstaged\n" }));
+  assert.deepEqual([older.overview.latest, older.overview.note], [[], "1 event lines in an older format aren't shown"]);
+  assert.deepEqual([tab(older, "timeline").events, tab(older, "timeline").note], [[], "1 event lines in an older format aren't shown"]);
+  assert.deepEqual([packView(fixturePack()).overview.note, tab(packView(fixturePack()), "timeline").note], [null, undefined], "no older lines, no note");
 });
 
 // #423 AC11: every value the dashboard reads from a new field, on the committed fixture pack.
@@ -328,9 +337,9 @@ test("#423 AC11: the committed fixture pack in the new format", () => {
 // #423 AC12: a field of the wrong type, or frontmatter that isn't YAML, is absent; the rest still shows.
 test("#423 AC12: malformed frontmatter fields count as absent", () => {
   const verify = (front) => stand(packView(fixturePack({ "verify.md": `---\n${front}\n---\n\n## Round 1\n\nx\n` })), "verify");
-  for (const front of ["proved: soon", "proved: 7/5", "proved: 3", "proved: 1/3/4"]) assert.deepEqual([verify(front).value, verify(front).line], ["—", "No matrix yet"], front);
+  for (const front of ["proved: soon", "proved: 7/5", "proved: 3", "proved: 1/3/4"]) assert.deepEqual([verify(front).value, verify(front).line], ["—", "Count not recorded"], front);
   assert.equal(verify("proved: 1/3\nfailing: AC7").line, "2 waiting", "failing: AC7 is no list");
-  assert.equal(verify("proved: [unclosed\nfailing: [AC2]").line, "No matrix yet", "bad YAML: every field absent");
+  assert.equal(verify("proved: [unclosed\nfailing: [AC2]").line, "Count not recorded", "bad YAML: every field absent");
   const card = (front) => tab(packView(fixturePack({ "trial-1.md": undefined, "trial-2.md": `---\n${front}\n---\n\n## Verdict\n\nv\n` })), "trials").cards[0];
   assert.equal(card("blocking: yes").blocking, null);
   assert.deepEqual(card("blocking: []\ncharges: [C1]").charges, []);

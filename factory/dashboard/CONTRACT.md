@@ -25,15 +25,16 @@ Every field is either **HTML** (safe to `{@html}`: rendered by markdown-it with 
 | `nav` | `{ id, title, depth }[]`, optional | The table of contents in displayed order: `id` of the element to reveal, `title` text, `depth` 0 or 1 (Research nests each file's `##` under it). Shown when it has more than two entries |
 | `cards` | `TrialCard[]`, optional | Trials only, highest number first |
 | `events` | `{ time, stage, actor, what }[]`, optional | Timeline only, from the `events.md` lines that carry a stage (`YYYY-MM-DD HH:MM [<stage>] <actor>: <text>`; a line without one is skipped); text |
+| `note` | text, optional | Timeline only: `<k> event lines in an older format aren't shown`, when `events.md` has lines of the form `YYYY-MM-DD HH:MM <actor>: <text>`; shown above the list |
 | `images` | text[], optional | Exhibits only: paths under the pack, fetched from `/api/jobs/<id>/file?name=` |
 
 Tabs come in display order; `overview` is always first.
 
 ### `TrialCard`
 
-`n` (number), `tier` (text or null), `blocking` (number, or null while the trial has no verdict yet), `verdict` (text or null), `latest` (boolean), `charges` (`{ id, title, ruling }[]`, text, filled on the latest card only), `summary` (text or null, later cards only), `html` (**HTML**: the folded *Full record*).
+`n` (number), `tier` (text or null), `blocking` (number, or null when frontmatter has no `blocking` list), `verdict` (text or null), `latest` (boolean), `charges` (`{ id, title, ruling }[]`, text, filled on the latest card only), `summary` (text or null, later cards only), `html` (**HTML**: the folded *Full record*).
 
-They come from `trial-<n>.md` alone, never from its prose: `tier` is frontmatter `tier` when it is `low`, `medium` or `high`; `blocking` is the length of frontmatter `blocking` (a list), null when that is absent; `charges` are the entries of frontmatter `charges` (a map of id to ruling) in the order written, ids and rulings as strings; a charge's `title` is the text after `<id>:` in the first `###` or `####` heading for that id across the job's trial records, lowest trial first, skipping a heading that starts with a ruling word, else empty; `verdict` is the first paragraph of `## Verdict` when that is the file's first `##` and `blocking` is not null. `summary` is `<k> charges: <guilty ids> guilty` from `charges`.
+They come from `trial-<n>.md` alone, never from its prose: `tier` is frontmatter `tier` when it is `low`, `medium` or `high`; `blocking` is the length of frontmatter `blocking` (a list), null when that is absent; `charges` are the entries of frontmatter `charges` (a map of id to ruling) in the order written, ids and rulings as strings; a charge's `title` is the text after `<id>:` in the first `###` or `####` heading for that id across the job's trial records, lowest trial first, skipping a heading that starts with a ruling word, else empty; `verdict` is the first paragraph of `## Verdict` when that is the file's first `##`. Both null: the trial has no verdict yet. `summary` is `<k> charges: <guilty ids> guilty` from `charges`.
 
 ### `Overview`
 
@@ -44,8 +45,9 @@ They come from `trial-<n>.md` alone, never from its prose: `tier` is frontmatter
 | `summary` | **HTML** or null | `spec.md`'s `## Summary` as written; null when it is missing or has no content |
 | `changes` | **HTML** or null | `spec.md`'s `## What changes` as written; null when it is missing or has no content |
 | `latest` | `{ when, actor, what }[]` | The last five stage-tagged events, newest first; text |
+| `note` | text or null | The Timeline tab's `note`, shown under *Latest* (which shows even with no events when there is one) |
 | `open` | text[] | The headings under `questions.md` `## Open` |
-| `stands` | `{ key, label, value, tone, line }[]` | *Where it stands*: Evidence, Latest trial, Questions. `key` is the tab it opens; `tone` (`red`, `green`, `amber`) means `value` is a chip; all text. Evidence's `value` (and the Evidence tab's `count`) is `verify.md` frontmatter `proved` (`<n>/<m>`, n ≤ m), else `—`; its `line` is frontmatter `failing` joined with ` · ` (then ` · <k> waiting`), else `Every criterion proved`, `<m − n> waiting` or `No matrix yet`. Latest trial reads the newest `TrialCard`'s values |
+| `stands` | `{ key, label, value, tone, line }[]` | *Where it stands*: Evidence, Latest trial, Questions. `key` is the tab it opens; `tone` (`red`, `green`, `amber`) means `value` is a chip; all text. Evidence's `value` (and the Evidence tab's `count`) is `verify.md` frontmatter `proved` (`<n>/<m>`, n ≤ m), else `—`; its `line` is frontmatter `failing` joined with ` · ` (then ` · <k> waiting`), else `Every criterion proved`, `<m − n> waiting`, `Count not recorded` (`verify.md` has content but no count) or `No matrix yet` (it is missing or empty). Latest trial reads the newest `TrialCard`'s values: `in progress` and `No verdict yet` when `blocking` and `verdict` are both null, `—` and `Verdict not recorded` when only `blocking` is |
 | `more` | `{ key, label, text }[]` | *Read more* cards; text |
 
 ## Markup inside `html`
