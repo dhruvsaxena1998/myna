@@ -91,3 +91,33 @@ The spec asked this because Q9 said "as a missing README update is", but today a
 ### Q17: At which stages does `/factory status <id>` check the wiki?
 
 **Answer:** Only at `pr` (it fixes the pages on the job branch) and `done` (it fixes them on `main`). At earlier stages nothing is built yet, so it skips the check. (user)
+
+### Q18: How does AC18 show that `format.md` only gained lines?
+
+**Answer:** By the deleted-line count of `git diff --numstat`, which must be `0`. (enrich)
+
+AC18 and `design.md` looked for diff lines that start with a single `-`. `format.md` is full of list items, and a removed list item shows in a diff as `-- …`, so that check would pass a removed line. The criterion still says the same thing: lines are added only.
+
+### Q19: Which wiki pages does *Page format* hold?
+
+**Answer:** Feature pages and area pages only. An index (a `README.md`) and the notes that pages link to are not held to it. AC1, AC22 and `design.md` now say so. (enrich)
+
+This job's own `## Wiki pages` list names `docs/wiki/README.md` and `docs/wiki/product/stories/README.md`, and every job that adds a page changes the first of them. AC22 as written told Evidence to charge any listed page that does not follow *Page format*, so it would have filed a blocking charge against an index, which has no `## How it works today`. The glossary in `context.md` already defines *Page format* as the sections of a feature page and an area page, and *Out of scope* already keeps `local-ai/`, `research/` and `product/spec.md` as notes.
+
+### Q20: What does `/factory status <id>` add to an index, or to a page the job changed only in structure?
+
+**Answer:** Nothing. The foreman holds each page to what its `## Wiki pages` entry says the job changes on it, and to the things the job shipped and decided that belong to the page's subject. AC39 and `design.md` now say so. (enrich)
+
+AC39 said each of the job's pages "states what the job shipped, records the job's decisions, and links the pack". Read word for word, `/factory status 443` would then write this job's decisions and a link to its pack onto all 18 feature pages and both indexes, because this job lists them. The entries for those pages say "structure only", and AC7 keeps them at the not-filled marker. Q14 is unchanged: the command still checks the job's pages against its pack and fixes them.
+
+### Q21: May `/factory ask` run a command that only reads?
+
+**Answer:** Yes. It starts no dashboard and no other process that keeps running. A command that only reads, such as `git log`, is allowed. (enrich)
+
+*Must never happen* said `ask` never "starts a process", while AC35 has it compare two files by their last commit date, which `design.md` does with `git log`. The item now names what Q11 rules out: writing, and starting something that keeps running.
+
+### Q22: Is low the right tier?
+
+**Answer:** Yes. No row of `.claude/skills/trial/risk.md` matches a diff of markdown in `docs/`, `.claude/skills/`, `.claude/agents/` and at the repo root. (enrich)
+
+The job changes `AGENTS.md`, two trial prosecutors and the factory skill, and `risk.md` has no row for any of them: its *Low* tier is "everything else", docs included. *Risk* now also says what follows from the tier: low is in `auto_merge`, so the foreman merges this PR itself. To review it first, the owner can set `auto_merge: []` in the local config before the PR step.

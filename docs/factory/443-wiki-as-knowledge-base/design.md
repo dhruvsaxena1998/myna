@@ -85,6 +85,7 @@ Keep the `# Myna wiki` title and the *Local AI* and *Research* lists as they are
 - Empty states. A `### Requirements` or `### Decisions` with no entry holds `None yet.`
 - The not-filled marker, exactly: `Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.` A feature page holds it directly under `## How it works today` until the backfill job fills the page. A job that updates such a page adds its entries, and the `###` headings they need, below the marker and leaves the marker in place.
 - A new page is added to the index on this page, in the list of its folder.
+- The format holds for feature pages and area pages only. An index (a `README.md`) and the notes that pages link to (`local-ai/`, `research/`, `product/spec.md`, `factory/design.md`, `factory/393-factory-analytics-tooling.md`) are not held to it (AC1).
 
 **Index.** In *Product*, call `product/stories/` the feature pages, one per feature, 01 to 18. Replace the *Factory* list with one line per area page (the page, then what it covers), then `factory/design.md` as the design agreed on the first day, kept as history, then the existing line for `393-factory-analytics-tooling.md`.
 
@@ -169,7 +170,7 @@ Under `### context.md`, after its one paragraph, add (lines added only, AC18):
 - The section has at least one entry. The builder updates these pages, the trial checks them (`.claude/skills/trial/prosecutors/evidence.md`, *Wiki*), and `/factory status <id>` checks them again later.
 - A pack from before #443 has no `## Wiki pages`.
 
-Check with `git diff $(git merge-base origin/main HEAD)..HEAD -- .claude/skills/factory/format.md | grep '^-[^-]'`, which must print nothing.
+Check with `git diff --numstat $(git merge-base origin/main HEAD)..HEAD -- .claude/skills/factory/format.md`: the second number, the deleted lines, must be `0`. Don't check with `grep '^-[^-]'` on the diff: a removed list item shows as `-- …`, which that pattern misses.
 
 ## The agents
 
@@ -186,7 +187,7 @@ The check goes to Evidence, for these reasons. Evidence sits on every panel at e
 **`prosecutors/evidence.md`.** Add check 7 to *Your own checks*:
 
 > 7. **Wiki:** check the wiki pages the change must update (`AGENTS.md`, *Shipping*). You read and run `git`; nothing else.
->    - **With a list:** when `<record dir>/context.md` has a `## Wiki pages` section, take its entries. File a charge for each of: a listed page the diff doesn't change; a `new page:` that doesn't exist, or that `docs/wiki/README.md` doesn't link; a page that doesn't say what its entry says the job changes on it; a statement on a listed page that the spec or the code in the diff contradicts; a relative link on a listed page whose target doesn't exist; a listed page that doesn't follow `docs/wiki/README.md`, *Page format*.
+>    - **With a list:** when `<record dir>/context.md` has a `## Wiki pages` section, take its entries. File a charge for each of: a listed page the diff doesn't change; a `new page:` that doesn't exist, or that `docs/wiki/README.md` doesn't link; a page that doesn't say what its entry says the job changes on it; a statement on a listed page that the spec or the code in the diff contradicts; a relative link on a listed page whose target doesn't exist; a listed feature page or area page that doesn't follow `docs/wiki/README.md`, *Page format* (an index or a note isn't held to it).
 >    - **With no list** (a trial by hand, or a pack from before #443): find the pages for what the diff changes through the index in `docs/wiki/README.md`. File a charge when the diff changes what a feature or the dev tooling does, or a decision a page records, and no page in the diff says so. When the diff changes nothing a page states or should state, file no charge and report `wiki: no page affected`, with the reason in one line.
 >    - Each charge: `class: correctness`, `where:` the wiki page (the `context.md` entry when the page doesn't exist), `evidence:` the command output or the page lines that show it.
 
@@ -212,7 +213,7 @@ Nothing else in `.claude/skills/trial/` changes (AC26).
    - With no query, print `/factory ask <query>` and stop (AC37).
    - Read `docs/wiki/README.md`. Read the pages its index names for the query's subject. Follow the links of those pages into packs (`docs/factory/`), ADRs (`docs/adr/`) and `GLOSSARY.md`, as far as the question needs. Answer from these files only (AC30).
    - Answer the question first, then end with `Sources:` and one line per file the answer uses: the path from the repo root, with the section, `Q<n>` or `AC<n>` where the file has one. State only what a listed source says (AC31).
-   - Read only. Write no file, make no commit, create no issue, worktree or job, write no `state.md` or `events.md` line, and don't start the dashboard (AC32).
+   - Read only. Write no file, make no commit, create no issue, worktree or job, write no `state.md` or `events.md` line, and don't start the dashboard or any other process that keeps running. Commands that only read, such as `git log`, are allowed (AC32, AC35).
    - **A gap.** When a pack that a page links holds the answer and the page doesn't state it: answer from the pack, name the page and the pack, and suggest `/factory status <id>` for that pack's id, which fixes the page (AC34). When a page and a pack it links say different things: give both statements with their sources, say which file is newer (`git log -1 --format=%cs -- <file>`), and suggest `/factory status <id>` (AC35).
    - **Not recorded.** When none of these files holds the answer, say the wiki doesn't record it and list the files read. When the subject's page holds the not-filled marker, say the page isn't filled yet. Its *Plan (history)* may be quoted only as the plan, not as what works today (AC36).
    - Done when: the answer and its `Sources:` list are shown, or the user is told the wiki doesn't record it.
@@ -220,7 +221,7 @@ Nothing else in `.claude/skills/trial/` changes (AC26).
 5. **Status of one job.** Add a reconcile item directly above **Record** (AC44):
    - **Wiki pages against the pack.** Only for a job at stage `done` or `pr`. At any other stage, and for an `abandoned` job, skip it and report `wiki: not checked (stage <stage>)`: before `pr` the builder and the trial own the pages (AC41).
    - The job's pages are the entries of `context.md`'s `## Wiki pages`. A pack without that section: the wiki pages that link the pack folder (`grep -rl "<id>-<slug>" docs/wiki`), and when none does, the page `factory-spec` would pick (AC38).
-   - On each page, check against the pack (`spec.md` *What changes*, the answered entries of `questions.md`, the newest rounds of `build.md` and `verify.md`): the page states what the job shipped, records its decisions, and links the pack. Fix a page that lacks one of these or says something different, in the format of `docs/wiki/README.md`, *Page format* (AC39).
+   - On each page, check against the pack (`spec.md` *What changes*, the answered entries of `questions.md`, the newest rounds of `build.md` and `verify.md`): the page says what its `## Wiki pages` entry says the job changes on it; it states each thing the job shipped and each decision of the job that belongs to the page's subject; and each of those statements links the pack. Fix a page that lacks one of these or says something different, in the format of `docs/wiki/README.md`, *Page format*. Add no statement, decision or pack link to an index (a `README.md`), or to a page whose entry says the job changed only its structure (AC39).
    - Leave a statement alone when it links the pack of a job that merged after this one: the later job changed it (AC40).
 6. **Record item.** Extend it: one `events.md` line per page changed (`2026-12-04 10:42 [pr] foreman: status: wiki docs/wiki/factory/trial.md fixed`). The wiki fix goes in the same commit as the pack: on the job branch at stage `pr`, straight to `main` for a `done` job (AC41, AC42).
 7. **Done when** of the section. Add: each of the job's wiki pages agrees with the pack, or the report says why the wiki was not checked.
