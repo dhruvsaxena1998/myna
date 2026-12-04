@@ -100,11 +100,6 @@
     current = tab;
     if (scroller) scroller.scrollTop = 0;
   }
-  async function jump(tab: string, id: string) {
-    show(tab);
-    await tick();
-    go(id);
-  }
 
   const prUrl = $derived(job?.pr && /^https?:\/\//i.test(job.pr) ? job.pr : null);
   const riskTone = { low: "", medium: "chip-amber", high: "chip-red" } as const;
@@ -165,7 +160,7 @@
               {#each tabs as t (t.key)}
                 <Tabs.Content value={t.key} data-tab={t.key}>
                   {#if t.key === "overview"}
-                    <Overview {job} overview={view.overview} {tabs} ontab={show} onjump={(id) => jump("spec", id)} />
+                    <Overview {job} overview={view.overview} {tabs} ontab={show} />
                   {:else if t.cards}
                     <div class="px-9 pt-7 pb-16">
                       {#each t.cards as c (c.n)}

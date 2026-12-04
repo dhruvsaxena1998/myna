@@ -299,7 +299,7 @@ export async function start({ root = mainRoot(), port, otlpPort } = {}) {
       let m = /^\/api\/jobs\/([\w-]+)\/view$/.exec(p);
       if (m) {
         const job = loadJobs(root, cfg.stallMinutes).find((j) => String(j.id) === m[1]);
-        return job ? json(res, 200, packView(job.pack, job)) : json(res, 404, { error: "no such job" });
+        return job ? json(res, 200, packView(job.pack)) : json(res, 404, { error: "no such job" });
       }
       m = /^\/api\/jobs\/([\w-]+)\/analytics$/.exec(p);
       if (m) {

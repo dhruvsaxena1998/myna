@@ -1,10 +1,10 @@
 <script lang="ts">
-  // The Overview tab. Its data is the pack view's `overview` (factory/dashboard/CONTRACT.md); only `problem` is HTML.
+  // The Overview tab. Its data is the pack view's `overview` (factory/dashboard/CONTRACT.md); `summary` and `changes` are HTML.
   import { Button } from "$lib/components/ui/button";
   import type { Job, Overview, PackTab } from "./api";
   import { need } from "./list";
 
-  let { job, overview, tabs, ontab, onjump }: { job: Job; overview: Overview; tabs: PackTab[]; ontab: (key: string) => void; onjump: (id: string) => void } = $props();
+  let { job, overview, tabs, ontab }: { job: Job; overview: Overview; tabs: PackTab[]; ontab: (key: string) => void } = $props();
 
   const ask = $derived(job.column === "needs-you" ? need(job.waiting ?? "", job.id) : null);
   const askLine = $derived(job.waiting === "questions" && overview.open.length ? overview.open.join(" · ") : "The job is paused until you act.");
@@ -31,20 +31,15 @@
     <p class="text-muted-foreground">Nothing in this pack yet. The spec appears here once it's written.</p>
   {:else}
     <div class="ov-l">
-      {#if overview.problem}
-        <h3>The problem</h3>
+      {#if overview.summary}
+        <h3>Summary</h3>
         <!-- HTML field: markdown-it with raw HTML off (CONTRACT.md). -->
-        <div class="lead">{@html overview.problem}</div>
+        <div class="lead">{@html overview.summary}</div>
       {/if}
-      {#if overview.changes.length}
+      {#if overview.changes}
         <h3>What changes</h3>
-        <ul class="changes">
-          {#each overview.changes as c}
-            <li>
-              {#if c.id}<button class="text-left hover:text-blue-600 dark:hover:text-blue-400" onclick={() => onjump(c.id!)}>{c.text}</button>{:else}{c.text}{/if}
-            </li>
-          {/each}
-        </ul>
+        <!-- HTML field: markdown-it with raw HTML off (CONTRACT.md). -->
+        <div class="lead md">{@html overview.changes}</div>
       {/if}
       {#if overview.latest.length}
         <h3>Latest</h3>

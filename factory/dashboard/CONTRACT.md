@@ -4,7 +4,7 @@ The one place that states what `pack.mjs` (the renderer) gives the Svelte side (
 
 ## `GET /api/jobs/<id>/view`
 
-`packView(pack, state)` in `pack.mjs`, from the pack folder and the job's `state.md` (only `verify` is read).
+`packView(pack)` in `pack.mjs`, from the pack folder alone, written in the format of `.claude/skills/factory/format.md`. It reads only that format: a field that is missing or malformed (frontmatter that isn't YAML, a value of the wrong type) shows its empty state, and the packs of jobs before #423 are not read in their old forms.
 
 ```
 { tabs: Tab[], overview: Overview }
@@ -24,7 +24,7 @@ Every field is either **HTML** (safe to `{@html}`: rendered by markdown-it with 
 | `html` | **HTML**, optional | A document tab's content (markup below) |
 | `nav` | `{ id, title, depth }[]`, optional | The table of contents in displayed order: `id` of the element to reveal, `title` text, `depth` 0 or 1 (Research nests each file's `##` under it). Shown when it has more than two entries |
 | `cards` | `TrialCard[]`, optional | Trials only, highest number first |
-| `events` | `{ time, actor, what }[]`, optional | Timeline only; text |
+| `events` | `{ time, stage, actor, what }[]`, optional | Timeline only, from the `events.md` lines that carry a stage (`YYYY-MM-DD HH:MM [<stage>] <actor>: <text>`; a line without one is skipped); text |
 | `images` | text[], optional | Exhibits only: paths under the pack, fetched from `/api/jobs/<id>/file?name=` |
 
 Tabs come in display order; `overview` is always first.
@@ -33,17 +33,19 @@ Tabs come in display order; `overview` is always first.
 
 `n` (number), `tier` (text or null), `blocking` (number, or null while the trial has no verdict yet), `verdict` (text or null), `latest` (boolean), `charges` (`{ id, title, ruling }[]`, text, filled on the latest card only), `summary` (text or null, later cards only), `html` (**HTML**: the folded *Full record*).
 
+They come from `trial-<n>.md` alone, never from its prose: `tier` is frontmatter `tier` when it is `low`, `medium` or `high`; `blocking` is the length of frontmatter `blocking` (a list), null when that is absent; `charges` are the entries of frontmatter `charges` (a map of id to ruling) in the order written, ids and rulings as strings; a charge's `title` is the text after `<id>:` in the first `###` or `####` heading for that id across the job's trial records, lowest trial first, skipping a heading that starts with a ruling word, else empty; `verdict` is the first paragraph of `## Verdict` when that is the file's first `##` and `blocking` is not null. `summary` is `<k> charges: <guilty ids> guilty` from `charges`.
+
 ### `Overview`
 
 | Field | Kind | Meaning |
 |---|---|---|
 | `empty` | boolean | The pack has no file with content |
 | `issue` | text or null | `spec.md` frontmatter `issue` when it is an `http(s)` URL |
-| `problem` | **HTML** or null | The first two paragraphs of `## Problem` |
-| `changes` | `{ text, id }[]` | *What changes*: `id` is the Spec tab element to reveal, or null (no link) |
-| `latest` | `{ when, actor, what }[]` | The last five events, newest first; text |
+| `summary` | **HTML** or null | `spec.md`'s `## Summary` as written; null when it is missing or has no content |
+| `changes` | **HTML** or null | `spec.md`'s `## What changes` as written; null when it is missing or has no content |
+| `latest` | `{ when, actor, what }[]` | The last five stage-tagged events, newest first; text |
 | `open` | text[] | The headings under `questions.md` `## Open` |
-| `stands` | `{ key, label, value, tone, line }[]` | *Where it stands*: Evidence, Latest trial, Questions. `key` is the tab it opens; `tone` (`red`, `green`, `amber`) means `value` is a chip; all text |
+| `stands` | `{ key, label, value, tone, line }[]` | *Where it stands*: Evidence, Latest trial, Questions. `key` is the tab it opens; `tone` (`red`, `green`, `amber`) means `value` is a chip; all text. Evidence's `value` (and the Evidence tab's `count`) is `verify.md` frontmatter `proved` (`<n>/<m>`, n ≤ m), else `—`; its `line` is frontmatter `failing` joined with ` · ` (then ` · <k> waiting`), else `Every criterion proved`, `<m − n> waiting` or `No matrix yet`. Latest trial reads the newest `TrialCard`'s values |
 | `more` | `{ key, label, text }[]` | *Read more* cards; text |
 
 ## Markup inside `html`
@@ -54,6 +56,6 @@ Tabs come in display order; `overview` is always first.
   - `class="i"`: a `###` entry, except on Questions. `<summary><div class="item"><h3>…</h3>[preview]</div></summary><div class="in">…</div>`. The preview is `<span class="pv only-closed">` (first paragraph), shown only while folded.
   - `class="ctx"`: a question's *Context*, id `<question id>-context`: everything the entry says besides its answer. Starts folded.
   - `class="record"`: a trial's *Full record*.
-- **Not folds.** `<div id="…" class="q"><h3>…[chips]</h3>…</div>` (a Questions `###` entry: an answered one holds `<p class="answer"><b>Answer:</b> …</p>` in full, then its `ctx` fold if it says more; an open one holds its whole body); `<div class="empty-sec" id="…"><h2>…</h2><span>None</span></div>` (a `##` with no content); `<section id="…"><h2 class="file">…</h2>…</section>` (one Research file); `<p class="label">` (a `#` heading that isn't the file's title).
-- **Chips.** `<span class="chip">…</span>` (check tags, who answered); `<span class="chip chip-green|chip-red|chip-amber">…</span>` (verdict words on Evidence and Trials, `superseded · Q<n>`). A question's chips sit in its `<h3>`.
+- **Not folds.** `<div id="…" class="q"><h3>…[chips]</h3>…</div>` (a Questions `###` entry: an answered one, whose answer is its first paragraph that starts with a bold `**Answer:**`, holds `<p class="answer"><b>Answer:</b> …</p>` in full, then its `ctx` fold if it says more; an entry with no such paragraph holds its whole body); `<div class="empty-sec" id="…"><h2>…</h2><span>None</span></div>` (a `##` with no content); `<section id="…"><h2 class="file">…</h2>…</section>` (one Research file); `<p class="label">` (a `#` heading that isn't the file's title).
+- **Chips.** `<span class="chip">…</span>` (check tags, who answered); `<span class="chip chip-green|chip-red|chip-amber">…</span>` (verdict words on Evidence and Trials, `superseded · Q<n>`). A question's chips sit in its `<h3>`: who answered, from the `(user)` or `(enrich)` that ends its answer, and `superseded · Q<n>` when the heading ends with `[superseded by Q<n>]`, which the title then drops.
 - **Scope.** A tab's content is wrapped by the Svelte side in an element with `data-tab="<key>"`; *Open all* and *Fold all* act on `details[data-fold]` inside it.
