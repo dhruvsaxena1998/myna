@@ -77,3 +77,17 @@ The other option was one long page for the whole factory.
 **Answer:** `/factory status <id>`. It also checks that job's wiki pages against its pack and fixes them. For a done job it commits to `main`, as it does for the pack today. (user)
 
 The other options were a sweep of all jobs in plain `/factory status` (slow, many tokens) or both. Plain `/factory status` stays a quick list.
+
+### Q15: Does a missing README update block too?
+
+**Answer:** No. A wiki gap is a blocking Evidence charge. The README check stays as it is (a non-blocking `quality` charge from architecture), and this job does not change it. (user)
+
+The spec asked this because Q9 said "as a missing README update is", but today a missing README update does not block.
+
+### Q16: Which commits does the `AGENTS.md` wiki rule cover?
+
+**Answer:** A commit that changes what a feature or the dev tooling does, or changes a decision that a page records. A refactor, a commit with only tests, and a typo fix do not need a wiki update. (user)
+
+### Q17: At which stages does `/factory status <id>` check the wiki?
+
+**Answer:** Only at `pr` (it fixes the pages on the job branch) and `done` (it fixes them on `main`). At earlier stages nothing is built yet, so it skips the check. (user)
