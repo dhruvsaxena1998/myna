@@ -52,6 +52,8 @@ The local gate: every check a build round must pass. Run from the job's worktree
 | extension tests | `pnpm test:extension` | 5 min |
 | UI tests | `pnpm test:ui` (only when the diff touches `src/` or `tests/`) | 10 min |
 
+`scripts/gate.sh` (`pnpm gate`) reads this table: it runs the first backtick span of *Command* and reads "N min" from *Deadline*, so the command must come first in its cell.
+
 A job that changes no code (docs, data, issues only) skips the gate and records "gate skipped: no code changed" in `build.md`.
 
 ## Merge

@@ -25,10 +25,16 @@ if bad=$(printf '%s\n' "$rows" | grep '^ERR	'); then
   exit 1
 fi
 
-# Runs a command in its own process group; at the deadline: TERM to the group, 2 s, KILL, exit 124.
+# Runs a command in its own process group. At the deadline: TERM to the group and to every descendant (one that
+# made its own group too, like Playwright's webServer), 2 s, KILL, exit 124. INT, TERM or HUP to the wrapper (Ctrl-C)
+# stop them the same way and exit 130, 143 or 129. The same wrapper is in .claude/agents/factory-builder.md.
 deadline() {
-  perl -e '$t=shift; $p=fork // die; if(!$p){setpgrp 0,0; exec @ARGV or exit 127} $SIG{ALRM}=sub{kill TERM=>-$p; select undef,undef,undef,2; kill KILL=>-$p; waitpid $p,0; exit 124}; alarm $t; waitpid $p,0; $s=$?; kill KILL=>-$p; exit($s & 127 ? 128+($s & 127) : $s >> 8)' "$@"
+  perl -e '$t=shift; $p=fork // die; if(!$p){setpgrp 0,0; exec @ARGV or exit 127} sub stop{my(%c,@d,@q); for(`ps -A -o pid=,ppid=`){my($i,$j)=split; push @{$c{$j}},$i} @q=($p); while(@q){my $x=shift @q; push @d,$x; push @q,@{$c{$x}||[]}} kill TERM=>-$p,@d; select undef,undef,undef,2; kill KILL=>-$p,@d; waitpid $p,0; exit shift} $SIG{ALRM}=sub{stop(124)}; $SIG{INT}=sub{stop(130)}; $SIG{TERM}=sub{stop(143)}; $SIG{HUP}=sub{stop(129)}; alarm $t; waitpid $p,0; $s=$?; kill KILL=>-$p; exit($s & 127 ? 128+($s & 127) : $s >> 8)' "$@"
 }
+
+# A pass is recorded only for a tree that was clean and unchanged from the first check to the last.
+start_tree=$(git rev-parse 'HEAD^{tree}' 2>/dev/null)
+start_dirty=$(git status --porcelain)
 
 while IFS=$'\t' read -r name cmd min; do
   secs=$(awk -v m="$min" 'BEGIN { s = int(m * 60 + 0.5); print (s < 1 ? 1 : s) }')
@@ -48,8 +54,10 @@ $rows
 EOF
 
 echo "gate passed"
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$start_dirty" ] || [ -n "$(git status --porcelain)" ]; then
   echo "the pass is not recorded: the tree has changes that are not committed (git status --porcelain)"
+elif [ "$(git rev-parse 'HEAD^{tree}')" != "$start_tree" ]; then
+  echo "the pass is not recorded: a commit changed the tree while the checks ran"
 else
-  git rev-parse 'HEAD^{tree}' > "$(git rev-parse --git-path gate-passed)" && echo "the pass is recorded for tree $(git rev-parse --short 'HEAD^{tree}')"
+  echo "$start_tree" > "$(git rev-parse --git-path gate-passed)" && echo "the pass is recorded for tree $(git rev-parse --short "$start_tree")"
 fi

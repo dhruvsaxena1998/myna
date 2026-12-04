@@ -82,7 +82,7 @@ The line counts grow because the tests are in the same files. The lines that are
 
 `pnpm coverage:ui`: 407 tests, 406 passed and 1 skipped (the check that a normal run is not instrumented skips itself in a coverage run). The table has the files that a test loaded. A file that no test loads is not in it.
 
-| Folder or file | Line coverage | Lines not run |
+| Folder or file | Line coverage | Uncovered lines (nyc) |
 |---|--:|---|
 | **All files** | 95.28% | |
 | **`src/lib/`** | 95.52% | |
@@ -158,6 +158,8 @@ The line counts grow because the tests are in the same files. The lines that are
 
 ## Unit tests
 
+The last column is nyc's "Uncovered Line #s". It lists lines that never ran and also lines with a branch that never ran, so a file at 100% line coverage can still list lines there (`Pill.svelte`).
+
 `pnpm coverage:unit`: 49 tests passed. They import one file of `src/`:
 
 | File | Line coverage | Lines not run |
@@ -184,7 +186,10 @@ Ranked by the rows of `.claude/skills/trial/risk.md`: the modules that match a H
 | `markdown.rs` | 95.53% | High: User data loss | **The clean-up after a file write fails.** |
 | `storage.rs` | 95.89% | High: Stored data | The summary counts 9 lines; the per-line report names none. |
 | `pill.rs` | 32.56% | Medium: IPC (`pill_hit`) | The pill's window. |
+| `apple.rs` | 35.71% | Medium: Background work (model loading) | Apple Speech through the Swift bridge, macOS 26+. |
 | `runtime.rs` | 56.27% | Medium: Background work (model loading) | Downloaded models: their tests are `#[ignore]`. |
+| `voz.rs` | 58.33% | Medium: Background work (model loading) | The Voz SDK through the Swift bridge, which downloads and loads the weights. |
+| `who.rs` | 58.82% | Medium: Background work (model loading) | The Who SDK through the Swift bridge, like Voz. |
 | `download.rs` | 81.74% | Medium: Background work (downloads) | The network (`fetch`, `get_text`). **Unpacking an archive (`unpack`) and the check of the unpacked file do not need it.** |
 | `title.rs` | 87.50% | Medium: Background work (titles) | Default methods of the provider trait and two early returns. |
 | `follow_up.rs` | 89.03% | Medium: Background work (summaries, folders) | **The events a folder suggestion sends, and Retry on a suggestion (`file_again`), which run against a fake app.** |

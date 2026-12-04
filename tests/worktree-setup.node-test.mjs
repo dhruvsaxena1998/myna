@@ -2,12 +2,13 @@
 // with a fake `mise` on PATH; `node_modules/` is made beforehand so the script skips `pnpm install`.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 
 const SCRIPT = resolve(import.meta.dirname, "../scripts/worktree-setup.sh");
+const INSTALL = resolve(import.meta.dirname, "../scripts/install-hook.sh");
 const ENV = '[env]\nCLAUDE_CODE_ENABLE_TELEMETRY = "1"\nOTEL_LOGS_EXPORTER = "otlp"\n';
 const PIN = '[tools]\ncmake = "3.31.1"\n';
 
@@ -27,9 +28,10 @@ function checkout(files = {}) {
   const wt = join(root, "wt");
   const git = (...a) => execFileSync("git", ["-C", main, ...a], { stdio: "ignore" });
   mkdirSync(main);
-  git("init", "-q");
+  git("init", "-q", "-b", "main");
   put(join(main, "scripts/worktree-setup.sh"), "");
   copyFileSync(SCRIPT, join(main, "scripts/worktree-setup.sh"));
+  copyFileSync(INSTALL, join(main, "scripts/install-hook.sh"));
   put(join(main, "mise.toml"), "");
   put(join(main, ".gitignore"), ".env*.local\n.scratch/\n.impeccable/\nmise.local.toml\nfactory/state/\nnode_modules\n");
   git("add", ".");
@@ -142,16 +144,46 @@ test("trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never
   assert.deepEqual(sections(text)["[env]"], ['X = "1"']);
 });
 
-test("437 AC20: setup sets core.hooksPath to .githooks, seen in the worktree and the main checkout, also when run in the main checkout", () => {
-  const hooksPath = (dir) => execFileSync("git", ["-C", dir, "config", "core.hooksPath"], { encoding: "utf8" }).trim();
+test("437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path", () => {
+  const sh = (dir, ...a) => spawnSync("git", ["-C", dir, ...a], { encoding: "utf8" });
+  const g = (dir, ...a) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { encoding: "utf8" }).trim();
+  const proof = join(tempDir(), "ran");
   const { main, wt } = checkout(MAIN_FILES);
-  assert.equal(setup(wt).status, 0);
-  assert.equal(hooksPath(wt), ".githooks");
-  assert.equal(hooksPath(main), ".githooks");
+  const hook = resolve(main, g(main, "rev-parse", "--git-common-dir"), "hooks/pre-push");
 
+  // main has no .githooks/pre-push yet: the installed hook exits 0. A hooks path of .githooks set earlier is removed.
+  g(main, "config", "core.hooksPath", ".githooks");
+  assert.equal(setup(wt).status, 0);
+  assert.equal(sh(main, "config", "core.hooksPath").stdout, "");
+  assert.ok(statSync(hook).mode & 0o100, "executable");
+  assert.equal(g(main, "ls-files", "--", hook), "", "not tracked");
+  assert.equal(spawnSync(hook, [], { cwd: wt, input: "" }).status, 0);
+
+  // main's committed hook is what runs, from the main checkout and from the worktree.
+  put(join(main, ".githooks/pre-push"), `#!/bin/sh\necho "main $1" >> '${proof}'\n`);
+  chmodSync(join(main, ".githooks/pre-push"), 0o755);
+  g(main, "add", ".githooks");
+  g(main, "commit", "-q", "-m", "hook");
+  for (const dir of [main, wt]) assert.equal(spawnSync(hook, ["origin"], { cwd: dir, input: "" }).status, 0);
+  assert.equal(readFileSync(proof, "utf8"), "main origin\nmain origin\n");
+
+  // trial-1 C40: a branch that changes .githooks/pre-push and adds .githooks/post-checkout runs neither.
+  rmSync(proof);
+  g(wt, "checkout", "-q", "-b", "evil");
+  put(join(wt, ".githooks/pre-push"), `#!/bin/sh\necho evil >> '${proof}'\n`);
+  put(join(wt, ".githooks/post-checkout"), `#!/bin/sh\necho evil >> '${proof}'\n`);
+  chmodSync(join(wt, ".githooks/post-checkout"), 0o755);
+  g(wt, "add", ".githooks");
+  g(wt, "commit", "-q", "-m", "evil");
+  g(wt, "checkout", "-q", "b");
+  g(wt, "checkout", "-q", "evil");
+  assert.equal(spawnSync(hook, ["origin"], { cwd: wt, input: "" }).status, 0);
+  assert.equal(readFileSync(proof, "utf8"), "main origin\n");
+
+  // Run in the main checkout, setup installs the same hook.
   const other = checkout(MAIN_FILES);
   const r = setup(other.main);
   assert.equal(r.status, 0, r.out);
-  assert.equal(hooksPath(other.main), ".githooks");
-  assert.equal(hooksPath(other.wt), ".githooks");
+  assert.ok(existsSync(resolve(other.main, ".git/hooks/pre-push")));
+  assert.equal(sh(other.wt, "config", "core.hooksPath").stdout, "");
 });

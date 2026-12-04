@@ -66,7 +66,7 @@ Before you push code to `main`, run the whole gate:
 pnpm gate     # every check of .claude/factory/config.md's Gate table, in order; 15 to 30 minutes
 ```
 
-`pnpm install` sets git's hooks path to `.githooks`. Its `pre-push` hook lets a code push to `main` through only when the gate passed on the pushed tree, and runs the gate itself when no pass is recorded. Pushes to other branches, tags, and pushes that change only `docs/` or `.md` files skip it.
+`pnpm install` and worktree setup install a `pre-push` hook that runs `.githooks/pre-push` as committed on your local `main`, so a branch you check out can't change it. That hook lets a code push to `main` through only when the gate passed on the pushed tree, and runs the gate itself when no pass is recorded. Pushes to other branches, tags, and pushes that change only `docs/` or `.md` files skip it.
 
 To see which code the tests run, measure line coverage, one command per layer. Run `mise install` first: `mise.toml` pins `cargo-llvm-cov`. The first Rust run asks to add the `llvm-tools-preview` rustup component.
 

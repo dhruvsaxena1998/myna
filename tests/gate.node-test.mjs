@@ -2,7 +2,7 @@
 // Each temp repo has its own .claude/factory/config.md whose checks are tiny shell commands that log to a file
 // outside the repo, so the tests never run the real gate.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -10,6 +10,7 @@ import test from "node:test";
 
 const GATE = resolve(import.meta.dirname, "../scripts/gate.sh");
 const HOOK = resolve(import.meta.dirname, "../.githooks/pre-push");
+const INSTALL = resolve(import.meta.dirname, "../scripts/install-hook.sh");
 
 const temps = [];
 test.after(() => temps.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -41,6 +42,7 @@ function checkout(cfg) {
   copyFileSync(GATE, join(dir, "scripts/gate.sh"));
   put(join(dir, ".githooks/pre-push"), "");
   copyFileSync(HOOK, join(dir, ".githooks/pre-push"));
+  copyFileSync(INSTALL, join(dir, "scripts/install-hook.sh"));
   put(join(dir, ".gitignore"), "ignored/\n");
   put(join(dir, "src/app.js"), "1\n");
   if (cfg !== null) put(join(dir, ".claude/factory/config.md"), cfg);
@@ -70,7 +72,7 @@ function pushable(pass = true) {
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote], { env: ENV });
   c.git("remote", "add", "origin", remote);
   c.git("push", "-q", "origin", "main"); // before the hook is installed
-  c.git("config", "core.hooksPath", ".githooks");
+  execFileSync(join(c.dir, "scripts/install-hook.sh"), { cwd: c.dir, env: ENV }); // as worktree setup and pnpm install do
   c.remote = (ref = "main") => execFileSync("git", ["-C", remote, "rev-parse", ref], { env: ENV, encoding: "utf8" }).trim();
   c.push = (...a) => {
     const r = spawnSync("git", ["-C", c.dir, "push", "-q", "origin", ...a], { env: ENV, encoding: "utf8" });
@@ -116,6 +118,35 @@ test("AC11: a check past its deadline is stopped with its children and fails", (
   assert.throws(() => process.kill(pid, 0), "the background child is gone");
 });
 
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const until = async (ok, ms = 15000) => { for (const t = Date.now(); !ok(); ) { if (Date.now() - t > ms) return false; await new Promise((r) => setTimeout(r, 100)); } return true; };
+
+test("trial-1 C10: at the deadline a grandchild in its own process group is stopped too", () => {
+  const c = checkout(null);
+  const pidFile = join(dirname(c.dir), "child.pid");
+  // Like Playwright's webServer: a detached child in a new process group, whose parent stays.
+  put(join(c.dir, ".claude/factory/config.md"), config([["slow", `\`perl -e 'setpgrp 0,0; sleep 60' & echo $! > '${pidFile}'; wait\``, "0.05 min"]]));
+  const t = Date.now();
+  const r = gate(c.dir);
+  assert.match(r.out, /slow: fail/);
+  assert.ok(Date.now() - t < 20000, "stopped at the deadline, with nothing left holding the output");
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  assert.ok(!alive(pid), "the detached grandchild is gone");
+});
+
+test("trial-1 C11: Ctrl-C (INT to the gate's group) stops the running check's children and fails the gate", async () => {
+  const c = checkout(null);
+  const pidFile = join(dirname(c.dir), "child.pid");
+  put(join(c.dir, ".claude/factory/config.md"), config([["s", `\`sleep 300 & echo $! > '${pidFile}'; wait\``, "10 min"]]));
+  const g = spawn(join(c.dir, "scripts/gate.sh"), [], { cwd: c.dir, env: ENV, detached: true, stdio: "ignore" });
+  const done = new Promise((r) => g.on("exit", r));
+  assert.ok(await until(() => existsSync(pidFile) && readFileSync(pidFile, "utf8").trim()), "the check started");
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  process.kill(-g.pid, "SIGINT");
+  assert.notEqual(await done, 0);
+  assert.ok(await until(() => !alive(pid), 5000), "the check's child is gone");
+});
+
 test("AC12: a pass on a clean tree records the tree of HEAD", () => {
   const c = checkout(config([["ok", "`true`", "1 min"]]));
   const r = gate(c.dir);
@@ -133,6 +164,14 @@ test("AC13: a pass with an uncommitted change or an untracked file records nothi
     assert.equal(record(c), null, dirty);
     assert.match(r.out, /not recorded/);
   }
+});
+
+test("trial-1 C3: a commit made while the checks run records nothing", () => {
+  const c = checkout(config([["commits", "`sleep 1; echo 2 > src/app.js; git add .; git commit -q -m mid`", "1 min"]]));
+  const r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(record(c), null);
+  assert.match(r.out, /not recorded/);
 });
 
 test("AC62: a missing config, no Gate table, or an unreadable row: nothing runs, no record, exit non-zero naming what is missing", () => {
@@ -228,5 +267,17 @@ test("AC19: a code push to main with no record, not checked out or not clean: re
   assert.notEqual(r.status, 0, r.out);
   assert.match(r.out, /pnpm gate/);
   assert.deepEqual(c.ran(), []);
+  assert.equal(c.remote(), before);
+});
+
+test("trial-1 C2: a code file renamed into docs/ is a code change: the push runs the gate", () => {
+  const c = pushable(false);
+  const before = c.remote();
+  mkdirSync(join(c.dir, "docs"));
+  c.git("mv", "src/app.js", "docs/app.js");
+  c.git("commit", "-q", "-m", "move");
+  const r = c.push("main");
+  assert.notEqual(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ["a"]);
   assert.equal(c.remote(), before);
 });

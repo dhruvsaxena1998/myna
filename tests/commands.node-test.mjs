@@ -15,6 +15,12 @@ export const VARIABLE = {
   "src/routes/pill/+page.svelte": ["call_start", "call_dismiss", "call_keep", "call_stop"],
 };
 
+/** App helpers that pass a command name and an arguments object on to invoke: file -> helper names (AC64). */
+export const HELPERS = {
+  "src/lib/Meetings.svelte": ["act"],
+  "src/lib/Meeting.svelte": ["folderAct"],
+};
+
 const FILLED = /^(tauri::)?(State|AppHandle|Window|WebviewWindow)\b/; // parameters Tauri fills in
 const camel = (s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()); // Tauri's argument names
 
@@ -95,6 +101,15 @@ export function fakes(text) {
     else if (param) reads = [...new Set([...body.matchAll(new RegExp(`\\b${param}\\.(\\w+)`, "g"))].map((r) => r[1]))];
     out.push({ name, reads });
   });
+  // Top-level handlers of a `fakeTauri(page, `{…}`)` written as a method, a function expression or a reference:
+  // their arguments aren't read, but their names are checked (trial-1 C12).
+  for (const m of text.matchAll(/fakeTauri\([^,]+,\s*`\s*\{/g)) {
+    const open = m.index + m[0].length - 1;
+    for (const e of split(text.slice(open + 1, close(text, open) - 1))) {
+      const n = e.match(/^(?:async\s+)?(?:"([^"]+)"|(\w+))\s*(?:\([^)]*\)\s*\{|:\s*(?:async\s+)?function\b|:\s*[A-Za-z_$][\w$.]*$)/);
+      if (n) out.push({ name: n[1] ?? n[2], reads: null });
+    }
+  }
   return out;
 }
 
@@ -105,10 +120,10 @@ export function defaults(text) {
   return [...new Set(names)];
 }
 
-/** An app file's text -> its invoke calls [{names: [name] | null, keys: [key] | null, spread}]. */
-export function calls(text) {
+/** An app file's text -> its calls to invoke and to `helpers` [{via, names: [name] | null, keys: [key] | null, spread}]. */
+export function calls(text, helpers = []) {
   const out = [];
-  for (const m of text.matchAll(/\binvoke\s*(?=[<(])/g)) {
+  for (const m of text.matchAll(new RegExp(`(?<!function\\s+)\\b(${["invoke", ...helpers].join("|")})\\s*(?=[<(])`, "g"))) {
     let at = m.index + m[0].length;
     if (text[at] === "<") at = close(text, at);
     if (text[at] !== "(") continue;
@@ -125,13 +140,13 @@ export function calls(text) {
         else keys.push(e.match(/^["']?(\w+)/)[1]);
       }
     }
-    out.push({ names, keys, spread });
+    out.push({ via: m[1], names, keys, spread });
   }
   return out;
 }
 
-/** The whole check. `tree`: {rust, lib, specs, tauri, src: [{path, text}] (specs and src), variable}. Returns findings. */
-export function check({ rust, lib, specs, tauri, src, variable = VARIABLE }) {
+/** The whole check. `tree`: {rust, lib, specs, tauri, src: [{path, text}] (specs and src), variable, helpers}. Returns findings. */
+export function check({ rust, lib, specs, tauri, src, variable = VARIABLE, helpers = HELPERS }) {
   const cmds = commands(rust);
   const out = [];
   const takes = (c) => [...cmds.get(c).args.keys()].join(", ") || "no arguments";
@@ -151,7 +166,7 @@ export function check({ rust, lib, specs, tauri, src, variable = VARIABLE }) {
   for (const name of defaults(tauri)) if (!skip(name) && !cmds.has(name)) out.push(`tests/tauri.ts: default answer ${name} is not a command`);
 
   for (const { path, text } of src) {
-    for (const { names, keys, spread } of calls(text)) {
+    for (const { via, names, keys, spread } of calls(text, helpers[path])) {
       if (!names) {
         const list = variable[path];
         if (!list) out.push(`${path}: an invoke call passes a command name that is not a string literal; list the names it can pass in VARIABLE in tests/commands.node-test.mjs`);
@@ -160,11 +175,11 @@ export function check({ rust, lib, specs, tauri, src, variable = VARIABLE }) {
       }
       for (const name of names) {
         if (skip(name)) continue;
-        if (!cmds.has(name)) { out.push(`${path}: invoke("${name}"): not a command`); continue; }
+        if (!cmds.has(name)) { out.push(`${path}: ${via}("${name}"): not a command`); continue; }
         if (!keys) continue;
         const args = cmds.get(name).args;
-        for (const k of keys) if (!args.has(k)) out.push(`${path}: invoke("${name}") passes ${k}, which the command does not take (it takes ${takes(name)})`);
-        if (!spread) for (const [a, required] of args) if (required && !keys.includes(a)) out.push(`${path}: invoke("${name}") leaves out the required argument ${a}`);
+        for (const k of keys) if (!args.has(k)) out.push(`${path}: ${via}("${name}") passes ${k}, which the command does not take (it takes ${takes(name)})`);
+        if (!spread) for (const [a, required] of args) if (required && !keys.includes(a)) out.push(`${path}: ${via}("${name}") leaves out the required argument ${a}`);
       }
     }
   }
@@ -188,7 +203,7 @@ fn run() { tauri::Builder::default().invoke_handler(tauri::generate_handler![mee
 `,
 }];
 const LIB = RUST[0].text;
-const tree = (over = {}) => ({ rust: RUST, lib: LIB, specs: [], tauri: "", src: [], variable: {}, ...over });
+const tree = (over = {}) => ({ rust: RUST, lib: LIB, specs: [], tauri: "", src: [], variable: {}, helpers: {}, ...over });
 const spec = (text) => ({ specs: [{ path: "tests/x.spec.ts", text }] });
 const app = (text, path = "src/lib/X.svelte") => ({ src: [{ path, text }] });
 
@@ -243,6 +258,17 @@ test("437 AC29: a call with a variable name fails unless VARIABLE lists the file
   assert.deepEqual(check(tree({ ...app(text), variable: { "src/lib/X.svelte": ["meeting_rename", "nope"] } })), ["src/lib/X.svelte: VARIABLE lists nope, which is not a command"]);
 });
 
+test("437 AC64: a call through a helper that passes a command name and arguments on to invoke is checked like invoke", () => {
+  const text = `async function act(cmd: string, args: object) { await invoke(cmd, args); }\nact("meeting_rename", { id: 1, name: "x" }); act("meeting_rename", { id: 1 }); act("nope", {});`;
+  const over = { ...app(text), variable: { "src/lib/X.svelte": ["meeting_rename"] }, helpers: { "src/lib/X.svelte": ["act"] } };
+  const f = check(tree(over));
+  assert.equal(f.length, 4, f.join("\n"));
+  assert.match(f[0], /^src\/lib\/X\.svelte: act\("meeting_rename"\) passes name,/);
+  assert.equal(f[1], `src/lib/X.svelte: act("meeting_rename") leaves out the required argument title`);
+  assert.equal(f[2], `src/lib/X.svelte: act("meeting_rename") leaves out the required argument title`);
+  assert.equal(f[3], `src/lib/X.svelte: act("nope"): not a command`);
+});
+
 test("437 AC30: a command that is not in generate_handler! fails, naming it", () => {
   const lib = LIB.replace("pill::pill_hit, ", "");
   assert.deepEqual(check(tree({ lib })), ["command pill_hit (src-tauri/src/lib.rs) is not in generate_handler! in lib.rs"]);
@@ -260,6 +286,12 @@ test("437 AC32: a name that starts with plugin: is not checked", () => {
   assert.deepEqual(f, []);
 });
 
+test("trial-1 C12: a fake written as a method, a function expression or a reference still has its name checked", () => {
+  const text = "fakeTauri(page, `{ meeting_renamed() { return null }, meeting_gone: function (a) { return a.x }, meeting_x: handler, meeting_rename: async ({ id }) => null }`)";
+  assert.deepEqual(fakes(text).map((f) => f.name).sort(), ["meeting_gone", "meeting_rename", "meeting_renamed", "meeting_x"]);
+  assert.deepEqual(check(tree(spec(text))).sort(), ["tests/x.spec.ts: fake meeting_gone is not a command", "tests/x.spec.ts: fake meeting_renamed is not a command", "tests/x.spec.ts: fake meeting_x is not a command"]);
+});
+
 // ---- the real tree ----
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -268,13 +300,38 @@ const walk = (dir, ok) => readdirSync(join(ROOT, dir), { recursive: true }).map(
   return { path, text: readFileSync(join(ROOT, path), "utf8") };
 });
 
+/** Fakes and app calls on the real tree whose arguments the check can't read, so only their names are checked (trial-1 C33). */
+const UNREAD = [
+  "tests/ai.spec.ts: fake ai_test",
+  "tests/ai.spec.ts: fake ai_decide",
+  "tests/ai.spec.ts: fake ai_decide",
+  'src/lib/AiProviders.svelte: invoke("ai_decide")',
+  'src/lib/PillLook.svelte: invoke("pill_look_set")',
+];
+
 test("437 AC33: the real commands, fakes, default answers and app calls agree", () => {
   const rust = walk("src-tauri/src", (f) => f.endsWith(".rs"));
   const specs = walk("tests", (f) => !f.includes("/") && f.endsWith(".spec.ts"));
   const src = walk("src", (f) => f.endsWith(".svelte") || f.endsWith(".ts"));
+  const lib = readFileSync(join(ROOT, "src-tauri/src/lib.rs"), "utf8");
   assert.ok(commands(rust).size > 100, "found the commands");
   assert.ok(specs.length > 20 && src.some((s) => calls(s.text).length), "found the specs and the app calls");
-  const f = check({ rust, lib: readFileSync(join(ROOT, "src-tauri/src/lib.rs"), "utf8"), specs, tauri: readFileSync(join(ROOT, "tests/tauri.ts"), "utf8"), src });
+  const real = { rust, lib, specs, tauri: readFileSync(join(ROOT, "tests/tauri.ts"), "utf8"), src };
+  const f = check(real);
   assert.deepEqual(f, [], `\n${f.join("\n")}`);
-  for (const p of Object.keys(VARIABLE)) assert.ok(src.some((s) => relative(ROOT, join(ROOT, s.path)) === p), `VARIABLE names ${p}, which is not in src/`);
+  for (const p of [...Object.keys(VARIABLE), ...Object.keys(HELPERS)]) assert.ok(src.some((s) => s.path === p), `the list names ${p}, which is not in src/`);
+
+  // AC64 on the real tree: renaming folder_rename's `name` argument fails at Meetings.svelte's act call.
+  const renamed = rust.map((r) => ({ ...r, text: r.text.replace(/(fn folder_rename\([^)]*?)\bname:/, "$1title:") }));
+  assert.ok(check({ ...real, rust: renamed }).some((m) => m.startsWith(`src/lib/Meetings.svelte: act("folder_rename") passes name,`)));
+
+  // trial-1 C33: what the check can't read is pinned, so a new unreadable fake or call fails here until listed.
+  const unread = [
+    ...specs.flatMap((s) => fakes(s.text).filter((x) => !x.reads).map((x) => `${s.path}: fake ${x.name}`)),
+    ...src.flatMap((s) => calls(s.text, HELPERS[s.path]).filter((x) => x.names && !x.keys).map((x) => `${s.path}: ${x.via}("${x.names.join('" | "')}")`)),
+  ];
+  assert.deepEqual(unread, UNREAD, `\n${unread.join("\n")}`);
+
+  // trial-1 C34: a spec that imports test from @playwright/test would drop out of coverage:ui.
+  for (const s of specs) assert.match(s.text, /^import \{[^}]*\btest\b[^}]*\} from "\.\/coverage";/m, `${s.path} imports test from "./coverage"`);
 });

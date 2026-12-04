@@ -221,9 +221,21 @@ mod tests {
         let s = server(tmp.path());
         assert!(s.answer("search_meetings", &args(json!({ "query": "standup" }))).unwrap().contains("#1"));
         assert_eq!(s.answer("search_meetings", &JsonObject::new()).unwrap_err(), "Search for some words.");
-        assert!(s.answer("get_transcript", &args(json!({ "id": 1, "from": "00:00:01", "original": true }))).is_ok());
-        let summary = s.answer("get_summary", &args(json!({ "id": 1 })));
-        assert!(!summary.unwrap_or_else(|e| e).contains("no tool"));
+    }
+
+    // trial-1 C13: each of get_transcript and get_summary returns its own text, not the other's.
+    #[test]
+    fn transcript_and_summary_each_reach_their_reader() {
+        let tmp = data(1, true);
+        let db = crate::storage::open(tmp.path()).unwrap();
+        db.execute("INSERT INTO segment(meeting, start_ms, end_ms, speaker, text) VALUES (1, 4000, 8000, 'Me', 'said in the room')", []).unwrap();
+        db.execute("INSERT INTO summary(meeting, template, prompt, provider, model, created, parts, cost, text, edited) VALUES (1, 'Recap', '', 'p', 'm', 1764505000000, 1, '\"unknown\"', 'written afterwards', 0)", []).unwrap();
+        drop(db);
+        let s = server(tmp.path());
+        let t = s.answer("get_transcript", &args(json!({ "id": 1, "from": "00:00:01", "original": true }))).unwrap();
+        assert!(t.contains("said in the room") && !t.contains("written afterwards"), "{t}");
+        let m = s.answer("get_summary", &args(json!({ "id": 1 }))).unwrap();
+        assert!(m.contains("written afterwards") && !m.contains("said in the room"), "{m}");
     }
 
     #[test]

@@ -25,3 +25,5 @@
 2026-12-04 20:11 [trial] trial: rebuttals in (fresh witness)
 2026-12-04 20:14 [trial] trial: verdict high, blocking C2, C3, C4, C10, C11, C40; C4 and C40 to the user (spec-change)
 2026-12-04 23:05 [trial] foreman: user ruled C40 (Q16 a: untracked hook runs main's committed hook) and C4 (Q17 a: helper calls checked, AC64); spec updated
+2026-12-04 23:08 [build] builder: tests red (26 failing)
+2026-12-04 23:15 [build] builder: tests green
