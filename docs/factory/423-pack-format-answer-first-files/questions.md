@@ -1,6 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q4: Which stage does an event line carry once the job is done or abandoned?
+
+**Answer:** (a) The stage the job was in before it ended: `pr` for a merged job, the stage it was dropped in for an abandoned one. AC27 stands as written. (user)
 
 #421's Q12 fixed the stage words as `spec`, `enrich`, `build`, `trial`, `pr`, `apply`, and its Q20 said a line carries the job's `state.md` `stage` when it is written. Neither says what a line carries when that stage is `done` or `abandoned`. Such lines exist: `/factory status <id>` appends one for a finished job, and the foreman may record the merge after it sets `done`.
 
@@ -9,7 +13,6 @@
 
 Recommendation: (a). It keeps the six words of #398 that #406 will draw as lanes. The spec is written with (a), in AC27.
 
-## Answered
 
 ### Q1: Take #421's acceptance criteria as written?
 
