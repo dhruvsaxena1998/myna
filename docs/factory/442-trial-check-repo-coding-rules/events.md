@@ -6,3 +6,5 @@
 2026-12-04 19:34 [spec] user: answered Q14 (rule retro) and Q15 (starter rules R1-R9, R10 and R11 dropped); interview over
 2026-12-04 19:37 [spec] spec: pack written (28 criteria)
 2026-12-04 19:41 [spec] foreman: spec written (28 criteria, tier low); waiting on Q16, Q17
+2026-12-04 23:03 [spec] user: answered Q16 (reuse spec-change) and Q17 (pending, asked by /factory status)
+2026-12-04 23:04 [enrich] foreman: stage enrich started

@@ -1,25 +1,5 @@
 ## Open
 
-### Q16: How does a factory job stop for a disputed `must` rule?
-
-Q13 says that when the judge can't tell what a `must` rule means for a charge, the user decides and the rule's text is made clearer in the same job. In factory mode the job has to stop for that, and `state.md` `waiting` has a fixed list of values. None of the answers say which one, or who then edits the rule's text.
-
-- **(a) Reuse `spec-change`.** The foreman shows the charge and asks the user to rule, as it does for a charge with `spec-change: yes`. The decision goes to `questions.md`, and the builder gets it in the next round, as it gets spec-change rulings today: it fixes the code if the user ruled guilty, and makes the rule's text clearer either way. No new `waiting` value, so `format.md`, the push notification's need lines and the dashboard stay as they are. The cost: the need line reads "A fix would change the spec, rule on it", which is close but not exact.
-- **(b) A new `waiting` value, `rule-reading`.** Exact, but it adds a value to `format.md`, a need line to the factory skill's *Notify* rule, and possibly dashboard handling.
-- **(c) `questions`.** The foreman writes the reading as an open entry in `questions.md`. The need line ("1 open questions") fits, but the job then takes the spec-stage path for a review-stage stop.
-
-Recommendation: (a). The judge's `spec-change: yes` already means "the fix would change the scope", and making a rule clearer in the job's diff is a change of scope. It reuses the path that already hands the user's ruling to the builder.
-
-### Q17: What happens to a rule proposal the user doesn't answer?
-
-Q14 says the foreman asks about the proposals after the merge report. The job is `done` by then, so if the session ends or the user moves on, nothing asks again.
-
-- **(a) It stays `pending`, and `/factory status <id>` asks.** The record keeps `decision: pending`. *Status of one job* asks about any `pending` proposals of a `done` job, as it already reconciles a done job's `waiting` rows.
-- **(b) It counts as dropped.** No answer is a no. Simple, but a proposal can be lost to a closed session.
-- **(c) It stays `pending`, and nothing asks again.** The user finds it in the record.
-
-Recommendation: (a). It loses nothing, and *Status of one job* already pushes a done job's pack to `main`.
-
 ## Answered
 
 ### Q1: Where does the rules file live?
@@ -106,3 +86,27 @@ Mixed style in a file is the cost of moving toward the rule. Q5 leaves the old l
 **Answer:** R1 to R9 from `research/starter-rules.md`, as drafted. R5 is narrowed: the prosecutor charges only a new `.unwrap()` on input that can fail. R10 and R11 are dropped. (user)
 
 R10 (design tokens instead of literal hex colours) is dropped because the ui prosecutor already charges a colour hard-coded instead of a token (`.claude/skills/trial/prosecutors/ui.md`, *Themes*). R11 (quotes and semicolons) is dropped because its evidence is weak and, under Q10, a formatter should own it. A formatter is a separate job. The user's own example was "no semicolons", while the code uses semicolons, so that choice stays open for the formatter job.
+
+### Q16: How does a factory job stop for a disputed `must` rule?
+
+**Answer:** (a) Reuse `spec-change`. The foreman shows the charge to the user, the decision goes to `questions.md`, and the builder fixes the code or makes the rule's text clearer in its next round. (user)
+
+Q13 says that when the judge can't tell what a `must` rule means for a charge, the user decides and the rule's text is made clearer in the same job. In factory mode the job has to stop for that, and `state.md` `waiting` has a fixed list of values. None of the answers say which one, or who then edits the rule's text.
+
+- **(a) Reuse `spec-change`.** The foreman shows the charge and asks the user to rule, as it does for a charge with `spec-change: yes`. The decision goes to `questions.md`, and the builder gets it in the next round, as it gets spec-change rulings today: it fixes the code if the user ruled guilty, and makes the rule's text clearer either way. No new `waiting` value, so `format.md`, the push notification's need lines and the dashboard stay as they are. The cost: the need line reads "A fix would change the spec, rule on it", which is close but not exact.
+- **(b) A new `waiting` value, `rule-reading`.** Exact, but it adds a value to `format.md`, a need line to the factory skill's *Notify* rule, and possibly dashboard handling.
+- **(c) `questions`.** The foreman writes the reading as an open entry in `questions.md`. The need line ("1 open questions") fits, but the job then takes the spec-stage path for a review-stage stop.
+
+Recommendation: (a). The judge's `spec-change: yes` already means "the fix would change the scope", and making a rule clearer in the job's diff is a change of scope. It reuses the path that already hands the user's ruling to the builder.
+
+### Q17: What happens to a rule proposal the user doesn't answer?
+
+**Answer:** (a) The proposal stays `pending`, and `/factory status <id>` asks the user about it later. (user)
+
+Q14 says the foreman asks about the proposals after the merge report. The job is `done` by then, so if the session ends or the user moves on, nothing asks again.
+
+- **(a) It stays `pending`, and `/factory status <id>` asks.** The record keeps `decision: pending`. *Status of one job* asks about any `pending` proposals of a `done` job, as it already reconciles a done job's `waiting` rows.
+- **(b) It counts as dropped.** No answer is a no. Simple, but a proposal can be lost to a closed session.
+- **(c) It stays `pending`, and nothing asks again.** The user finds it in the record.
+
+Recommendation: (a). It loses nothing, and *Status of one job* already pushes a done job's pack to `main`.

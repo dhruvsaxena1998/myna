@@ -10,7 +10,7 @@ created: 2026-12-04
 The repo gets one file of coding rules, `CODE_STANDARDS.md`, with nine starter rules. A new standards prosecutor charges the lines a change adds or changes that break a rule, and a guilty charge against a `must` rule blocks the merge. A trial ends with a retro that can propose new rules, which the user keeps or drops.
 Out: a local rules file, a formatter, the design-token and quote rules (R10, R11), any check of old lines.
 Risk tier: low. The change is skill text, agent text, a new root document and one line of the dashboard.
-28 criteria: 27 `[reading]`, 1 `[test]`. Open questions Q16 (how the foreman stops for a disputed rule) and Q17 (a proposal the user never answers) need the user.
+28 criteria: 27 `[reading]`, 1 `[test]`. Q16 and Q17 are answered: a disputed `must` rule stops a factory job as `spec-change`, and an unanswered rule proposal stays `pending` for `/factory status`.
 
 ## Problem
 
