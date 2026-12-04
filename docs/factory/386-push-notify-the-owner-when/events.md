@@ -5,3 +5,5 @@
 2026-12-04 16:24 [spec] foreman: Q5 answered (a), Q6 answered by user
 2026-12-04 16:24 [enrich] foreman: stage enrich
 2026-12-04 16:27 [enrich] enrich: pass
+2026-12-04 16:25 [enrich] router: builder opus, prosecutor sonnet, judge opus
+2026-12-04 16:26 [build] foreman: enrich passed, stage build round 1
