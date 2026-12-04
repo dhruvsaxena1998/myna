@@ -1,3 +1,74 @@
+## Round 2
+
+Fixes trial 1's C4 and C50 (guilty, quality), and C51 and C52 as the user asked, after Q12 changed AC3, AC8 and AC9.
+
+### What changed
+
+- `factory/dashboard/pack.mjs`: C4: one predicate, `isVerdict` (`title === "Verdict"`), for the trial fold rule and `trialStatus`. C51: Evidence shows `Count not recorded` when `verify.md` has content but no count. A trial with `## Verdict` first but no `blocking` keeps its verdict line, and *Latest trial* shows `—` and `Verdict not recorded`. C52: new `olderEvents` counts the stage-less `<time> <actor>: <text>` lines. The Timeline tab and the Overview get a `note` with that count.
+- `factory/dashboard/src/lib/list.ts`: C50: new `packLink(href, tabKeys)`. It maps `<file>.md#frag` to the tab that shows the file and the fold id of the anchor, else returns null.
+- `factory/dashboard/src/lib/JobSheet.svelte`: C50: a click handler on the sheet's scroll area. A pack link opens its tab and scrolls to the anchor. Any other link opens in a new tab (`noopener`). Links with their own `target` and `#` links behave as before. C51: the card shows a neutral `not recorded` chip and the verdict line. C52: the Timeline shows the note above its list.
+- `factory/dashboard/src/lib/Overview.svelte`: *Latest* shows the note, and shows even with no events when there is one.
+- `factory/dashboard/src/lib/api.ts`, `CONTRACT.md`: the `note` fields and the new empty states.
+- `.claude/skills/factory/format.md`: the trial fold row names `## Verdict` exactly (C4); `blocking` and event-line rules mention `not recorded` and the count (C51, C52).
+- Tests: `pack.test.mjs` (C4 case in AC7; AC3 (d)/(e), AC8, AC10, AC12 updated), `list.test.mjs` (C50 `packLink`), `server.test.mjs` (AC9 count). The fixture pack is unchanged.
+
+### Oath
+
+1. **Architecture:** `GET /api/jobs/<id>/view` → `packView` in `pack.mjs` builds the Timeline tab's `note` (from `olderEvents`) and `overview.note`, the Evidence `line` and the *Latest trial* stand. `trialStatus` now returns `verdict` whatever `blocking` is. On the client, `JobSheet.svelte`'s `follow` takes clicks on the scroll area (Overview and every tab), and calls `packLink` (`list.ts`) with the view's tab keys, then `show(tab)` and `go(id)`. No state is stored.
+2. **Why this approach:** For C50, a pure helper in `list.ts` so Node can test it, the same as the other list logic. I didn't rewrite hrefs in `pack.mjs`: the ruling asked for the fix in JobSheet. For C4, the exact title, as the ruling said, rather than widening `trialStatus` to `/verdict/i`.
+3. **Assumptions:** (a) A link's fragment equals the heading slug `pack.mjs` makes (GitHub-style lowercase-dashed anchors). If it doesn't, for example with punctuation that GitHub keeps or a duplicate heading's `-2`, the tab opens but doesn't scroll. (b) `packLink` repeats `pack.mjs`'s id scheme (`pv-<tab key slug>[-<file>]-<frag>`). If that scheme changes, the scroll target is missed. (c) An unknown `.md` link, or a path with `/` outside `research/`, opens in a new tab on the dashboard's server, which likely shows nothing.
+4. **Races & failure:** `follow` runs after a view is loaded. A live update between the click and `tick()` only re-renders; `go` finds nothing and does nothing. The server side is read-only per request. No Myna data is touched.
+5. **Proof:** `pnpm --dir factory/dashboard test`: 80 pass, 0 fail. Before the code, the new tests were red: 2 failing for C4/C50, then 5 for C51/C52. `pnpm --dir factory/dashboard check`: 0 errors, 0 warnings. `pnpm --dir factory/dashboard build`: `✓ built`. Browser: this worktree's server on a spare port, headless Chromium with Playwright. In job 423's Overview, a click on `context.md#glossary` leaves the URL at `/`, makes Context the active tab, shows `#pv-context-glossary` in view, and the sheet stays open.
+6. **Blast radius:** every job sheet. Old packs now show `Count not recorded`, `Verdict not recorded` or the older-lines note where they showed `No matrix yet`, `in progress` or nothing. Every link in the sheet's content area now either switches tab or opens a new tab; none navigates the page.
+7. **Not tested:** the Spec-tab click and the new-tab path in a browser (unit-tested through `packLink` only); the look of the `not recorded` chip and the two notes (no screenshot). `svelte-ignore` silences two a11y lints on the delegated click: Enter on a link fires click, which I didn't check with a keyboard.
+
+### Gate
+
+The gate is the dashboard's three commands, as in round 1. There is no `config.local.md`.
+
+- dashboard test: pass, 1 s
+- dashboard check: pass, 1 s
+- dashboard build: pass, 2 s
+- tests: 79 before, 80 after, 0 failing.
+
+<details><summary>dashboard test (last lines)</summary>
+
+```
+✔ AC7: start reads the local config from root and config.md from its own checkout
+ℹ tests 80
+ℹ suites 0
+ℹ pass 80
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+```
+
+</details>
+
+<details><summary>dashboard check (last lines)</summary>
+
+```
+$ svelte-check --tsconfig ./tsconfig.json
+COMPLETED 657 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>dashboard build (last lines)</summary>
+
+```
+dist/assets/index-_Y4p6NeU.css   76.77 kB │ gzip: 13.06 kB
+dist/assets/index-DFJxQjJT.js   243.24 kB │ gzip: 80.18 kB
+✓ built in 768ms
+```
+
+</details>
+
+### Left running
+
+None. The browser check's server was stopped.
+
 ## Round 1
 
 ### What changed

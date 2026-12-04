@@ -14,3 +14,7 @@
 2026-12-04 09:25 [trial] trial: verdict, no blocking charges; C4, C50 guilty (quality); C2 (#433), C3 (#434) filed as architecture debt; P4 added
 2026-12-04 09:25 [build] foreman: user asked to fix C4 and C50, stage build round 2
 2026-12-04 09:26 [build] user: fix C51 and C52 too; AC3, AC8, AC9 changed (Q12)
+2026-12-04 09:40 [build] builder: tests red (2 failing, C4 and C50)
+2026-12-04 09:44 [build] builder: tests red (5 failing, C51 and C52)
+2026-12-04 09:48 [build] builder: tests green
+2026-12-04 09:50 [build] builder: gate pass
