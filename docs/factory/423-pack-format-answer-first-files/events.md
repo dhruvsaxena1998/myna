@@ -11,3 +11,5 @@
 2026-12-04 09:10 [build] builder: tests green
 2026-12-04 09:16 [build] builder: gate pass
 2026-12-04 09:16 [trial] trial: round 1 started, tier low (architecture, security, evidence, ui, ux)
+2026-12-04 09:25 [trial] trial: verdict, no blocking charges; C4, C50 guilty (quality); C2 (#433), C3 (#434) filed as architecture debt; P4 added
+2026-12-04 09:25 [build] foreman: user asked to fix C4 and C50, stage build round 2

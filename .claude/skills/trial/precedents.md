@@ -30,4 +30,8 @@ Format, at most 3 lines each:
 
 ### P3: A localhost HTTP listener trusts any `Host` header, or puts raw error text in a response
 - detect: `http.createServer`/`listen` on 127.0.0.1 with no `Host` allow-list before acting on a request (DNS rebinding gets past content-type checks); a response body built from `e.message` or `String(e)`
-- paths: factory/dashboard/**, scripts/**, extension/** | hits: 3 | last: 2026-12-03
+- paths: factory/dashboard/**, scripts/**, extension/** | hits: 4 | last: 2026-12-04
+
+### P4: A charge asks to undo what an acceptance criterion pins, or a scope choice the user made in `questions.md`
+- detect: the fix would change a behaviour an AC states word for word, or reverse an answered question; acquit as matching the spec, and escalate only when the charge shows a case the user didn't foresee
+- paths: ** | hits: 3 | last: 2026-12-04
