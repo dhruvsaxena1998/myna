@@ -9,3 +9,7 @@
 2026-12-04 16:26 [build] foreman: enrich passed, stage build round 1
 2026-12-04 16:26 [build] builder: Notify rule added to SKILL.md, gate skipped: no code changed
 2026-12-04 16:27 [trial] foreman: stage review round 1
+2026-12-04 16:27 [trial] trial: tier low (docs), panel architecture, security, evidence
+2026-12-04 16:28 [trial] trial: verify 10/10 proved
+2026-12-04 16:28 [trial] trial: security no charges
+2026-12-04 16:28 [trial] trial: architecture no charges; verdict low, no blocking charges
