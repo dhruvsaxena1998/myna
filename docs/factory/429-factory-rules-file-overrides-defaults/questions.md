@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q30: Trial 3, C4: a stale `config.local.md overrides:` line
+
+The line is written at step 6.2 and not refreshed if the local config changes while the PR waits. Refresh it at 7.1 (a 4th build round), write the limit down in the spec, or accept it as debt?
+
+Answer: (b) write the limit down. Behaviour 12 and *Out of scope* say the line records the keys as of step 6.2. The C5 `none` wording is added to Behaviour 12 and AC23. No change to the skill. (user)
+
 ### Q27: Trial 2, C1: disclose a local `auto_merge`, `merge` or `max_rounds`
 
 A local file can widen `auto_merge` and nothing records it. Change the spec so the PR body names the overridden keys, refuse widening values, or reject the charge?

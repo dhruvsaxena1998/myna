@@ -33,3 +33,4 @@
 2026-12-04 07:16 foreman: stage review, round 3 (retrial of C1, C3)
 2026-12-04 07:17 trial: retrial, verify 26/26, C1 and C3 closed, new C4, C5, C6 (quality)
 2026-12-04 07:18 trial: retrial verdict, no blocking charges; C1, C3 fixed; C4, C6 guilty (quality, escalated); C5 acquitted
+2026-12-04 07:22 user: ruled C4 (b), spec records the limit (Q30)
