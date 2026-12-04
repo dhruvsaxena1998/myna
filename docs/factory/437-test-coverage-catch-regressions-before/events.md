@@ -36,3 +36,4 @@
 2026-12-04 23:41 [build] builder: tests red (1 failing)
 2026-12-04 23:45 [build] builder: tests green
 2026-12-04 23:45 [build] builder: gate pass
+2026-12-04 23:46 [trial] foreman: build round 3 passed the gate; retrial (trial-3) on C41, C50, C51, C52, C53
