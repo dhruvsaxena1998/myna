@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // Meeting speech-to-text (#45): Local model by default; an Endpoint only once its model passes Test.

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri, MODELS } from "./tauri";
 
 async function open(page: Page, words: { spelling: string; heard: string | null }[], opts: { tidy?: boolean; fails?: boolean; drill?: boolean } = {}) {

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // Every <select class="select"> opens the app's own menu (src/lib/SelectMenu.svelte), not the native one.

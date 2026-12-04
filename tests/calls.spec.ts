@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // The pill's side of call detection (#214): the backend's watcher sends `call`; the buttons answer with commands.

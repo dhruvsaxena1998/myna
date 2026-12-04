@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // Meeting notes' own speech-to-text model (18.7): the same catalog and downloads as voice typing, its own pick.

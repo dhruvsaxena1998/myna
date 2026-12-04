@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 import { overview, select, steps, quantile, type Opts } from "../src/lib/stats";
 import type { Edit, Trace } from "../src/lib/trace";

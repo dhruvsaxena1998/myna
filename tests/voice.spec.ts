@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri, MODELS } from "./tauri";
 
 const BASE = "Fix punctuation, capitals and grammar slips.";

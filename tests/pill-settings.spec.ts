@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 async function open(page: import("@playwright/test").Page, setFails = false) {

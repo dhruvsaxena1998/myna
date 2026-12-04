@@ -15,6 +15,9 @@
     "test:extension": "node --test tests/extension/*.node-test.mjs",
     "test:unit": "node --test tests/*.node-test.mjs",
     "gate": "scripts/gate.sh",
+    "coverage:ui": "rm -rf coverage/ui && MYNA_COVERAGE=1 playwright test; s=$?; nyc report --temp-dir coverage/ui/raw --report-dir coverage/ui --reporter=text --reporter=lcovonly --exclude-after-remap=false; exit $s",
+    "coverage:unit": "node --test --experimental-test-coverage --test-coverage-include='src/**' tests/*.node-test.mjs",
+    "coverage:rust": "mkdir -p coverage/rust && cargo llvm-cov --manifest-path src-tauri/Cargo.toml --lcov --output-path coverage/rust/lcov.info && cargo llvm-cov report --manifest-path src-tauri/Cargo.toml --summary-only",
     "factory:dash": "pnpm --dir factory/dashboard start"
   },
   "license": "MIT",
@@ -29,9 +32,11 @@
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
     "@tauri-apps/cli": "^2",
     "@types/markdown-it": "^14.2.0",
+    "nyc": "18.0.0",
     "svelte": "^5.56.3",
     "svelte-check": "^4.6.0",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vite-plugin-istanbul": "9.0.1"
   }
 }

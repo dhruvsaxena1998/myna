@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./coverage";
 import { fakeTauri } from "./tauri";
 import { minutes, yours } from "../src/lib/yours";
 import type { Trace } from "../src/lib/trace";

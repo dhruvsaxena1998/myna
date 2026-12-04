@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
+import istanbul from "vite-plugin-istanbul";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
 // @ts-expect-error type error without @types/node package
@@ -8,7 +9,8 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
-  plugins: [sveltekit()],
+  // MYNA_COVERAGE is the coverage switch, set only by `pnpm coverage:ui`: without it nothing is instrumented.
+  plugins: [sveltekit(), ...(process.env.MYNA_COVERAGE ? [istanbul({ include: "src/**", extension: [".js", ".ts", ".svelte"] })] : [])],
   // Dev runs label their version with the commit, so About shows which code is running.
   define: { "import.meta.env.VITE_BUILD": JSON.stringify(command === "serve" ? devBuild() : "") },
 

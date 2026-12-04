@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 const NOTES = "## Dictation\n\n- Words appear **faster**.\n- Fixed `the pill`.\n\n[Full changelog](https://github.com/dhruvsaxena1998/myna/releases)";
