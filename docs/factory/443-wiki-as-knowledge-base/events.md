@@ -7,3 +7,5 @@
 2026-12-04 23:28 [enrich] enrich: pass
 2026-12-04 23:29 [enrich] router: builder opus, prosecutor sonnet, judge opus
 2026-12-04 23:30 [enrich] foreman: owner chose auto-merge (Q23); build round 1 starts
+2026-12-04 23:36 [build] builder: round 1 written: 18 feature pages converted, 6 area pages, wiki rule, trial check, /factory ask
+2026-12-04 23:36 [build] builder: gate skipped: no code changed
