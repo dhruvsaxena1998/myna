@@ -1,6 +1,6 @@
 # Myna stories by feature
 
-Each page is a feature page in the format of [`docs/wiki/README.md`](../../README.md#page-format). A job that changes a feature updates its page. The plan that each page started with is under its *Plan (history)*.
+Each page is a feature page in the format of [`docs/wiki/README.md`](../../README.md#page-format). The builder of a job that changes a feature updates its page. The plan that each page started with is under its *Plan (history)*.
 
 | # | Feature | Depends on |
 |---|---|---|
