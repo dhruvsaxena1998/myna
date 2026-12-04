@@ -2,6 +2,18 @@
 
 ## Answered
 
+### Q7: Should AC6's wrapper also stop a child that ignores TERM, and its children?
+
+Trial 1 (C11) showed the wrapper first written in AC6 still blocks past its deadline on a child that ignores `SIGTERM`, and leaves a backgrounded grandchild running. A variant that puts the child in its own process group, sends `TERM` to the group, waits 2 s, then sends `KILL`, returned 124 in 3 s with nothing left running.
+
+Answer: Yes. AC6 now names that variant. (user)
+
+### Q8: Move the defaults to `config.md` so the two agent files can't drift?
+
+Trial 1 (C4) noted the defaults are written out in both `factory-enrich.md` and `factory-builder.md`.
+
+Answer: No. Keep them in both files, as the spec says (AC2, AC5, AC8). (user)
+
 ### Q4: Who makes sure the real run is under `caffeinate -i`?
 
 AC7 put the rule in both agent files, but the script's real run happens at `waiting: apply`, and the foreman starts it (job #258's `events.md`: "foreman: apply.sh --apply started"). The foreman reads `SKILL.md`, not `factory-builder.md`, and AC8 keeps `SKILL.md` out of the diff. So a rule only the builder reads would cover its own dry runs, not the long run.

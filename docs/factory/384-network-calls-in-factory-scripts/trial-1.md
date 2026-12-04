@@ -107,3 +107,12 @@ The author witness is `build.md`. Its oath offers no evidence against C1–C4 or
 - **C4: escalated (architecture-debt), spec-change: yes.** The defaults are in both files (builder:21, enrich:20-21), but the spec puts them there on purpose ("a rule in two agent files… no shared library"), and AC2 and AC5 need them. The judge recommends keeping the duplication: moving them to config.md would contradict AC2, AC5 and AC8.
 
 **Blocking:** C10. C11 would block too, but is escalated because its fix changes AC6.
+
+## User rulings on escalations
+
+- **C11, C2:** the fix is taken. AC6 now names the process-group wrapper (questions.md Q7). C11 blocks.
+- **C4:** rejected. The defaults stay in both files (questions.md Q8).
+
+## Verdict
+
+Tier low. Blocking: C10, C11 (correctness). Quality, cheap, fixed in round 2: C1, C2, C3, C12. Architecture debt: none filed (C4 rejected by the user). Precedents: none proposed.
