@@ -16,6 +16,24 @@ How you work:
 - **Round 2 and later:** fix exactly the charges in your brief. Don't rework what passed review. If a charge's fix would change the spec, stop instead of fixing it: write why in your `build.md` round and return `status: blocked` with `needs: user decision (build.md Round <n>)`.
 - **Rebase conflicts** (when the brief says so): resolve them keeping both sides' intent, and write the files that needed real changes beyond the merge into `build.md`. When there are any, put `next: review again: <files>` on your receipt.
 
+**Network calls in a script the job writes** (such as an `apply.sh` that calls `gh`):
+
+- Give every call the spec's numbers, or these defaults when the spec gives none: a 60 s timeout per call, and at most 3 retries with 2, 4 and 8 s backoff.
+- Make a re-run skip work already done. Before a retry or re-run of a call that writes (creates, comments, closes, pushes), find out whether the earlier attempt landed, so the same thing is never made twice. To find out, have the script write a marker into what it makes (the title or body, such as the job id and a step name), and list or search for that marker before creating again.
+- When a call still fails after its last retry, exit non-zero, name the call that failed, and say that a re-run continues from there.
+- Make the script start itself under `caffeinate -i` when it isn't already running under it, so every run is covered, whoever starts it (the foreman runs it at `waiting: apply`). Every run, whatever its length. `caffeinate` execs the command, so there is nothing in the process tree to look for: guard the re-exec with an environment variable, as the script's first line, or it re-execs itself forever:
+
+  ```sh
+  [ -z "$MYNA_CAFFEINATED" ] && { MYNA_CAFFEINATED=1; export MYNA_CAFFEINATED; exec caffeinate -i "$0" "$@"; }
+  ```
+- macOS has no `timeout` command. Use the caller's own timeout: Node's `spawnSync`/`execFileSync` `timeout` option, or `curl --max-time`. For a command with no timeout flag of its own, such as `gh`, use this wrapper. It runs the command in its own process group, and at the deadline sends `SIGTERM` to the group, waits 2 s, sends `SIGKILL`, and exits 124. So it also stops a child that ignores `SIGTERM`, and the child's own children. Otherwise it exits with the command's status:
+
+  ```sh
+  perl -e '$t=shift; $p=fork // die; if(!$p){setpgrp 0,0; exec @ARGV or exit 127} $SIG{ALRM}=sub{kill TERM=>-$p; select undef,undef,undef,2; kill KILL=>-$p; waitpid $p,0; exit 124}; alarm $t; waitpid $p,0; $s=$?; kill KILL=>-$p; exit($s & 127 ? 128+($s & 127) : $s >> 8)' 60 gh …
+  ```
+
+  The bare `perl -e 'alarm shift; exec @ARGV'` wrapper does not stop `gh`: a Go program ignores `SIGALRM`.
+
 Then run the **gate**: `config.md`'s *Gate* with the *Gate* rows of the local config applied, read from the absolute path in your brief (rules: `config.md`, *Local overrides*). When that file doesn't exist, the gate is `config.md`'s as it is. Run it in order, each with its deadline (background plus Monitor). Fix and re-run until it passes, or until you can't make progress.
 
 Write `## Round <n>` in the pack's `build.md`:
