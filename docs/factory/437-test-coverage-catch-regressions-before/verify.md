@@ -20,6 +20,8 @@ Rows that changed since Round 1, proved by the Evidence agent in trials 2 to 4 o
 | AC49 | `gh issue list --milestone "Test coverage"`; `tickets.md` | All 9 approved entries are open issues #445-#453 in *Test coverage*, with the entry's title and body; `tickets.md` records each number under **Filed:**. | pass |
 | AC50 | `tickets.md`, `gh issue list` | The owner approved every entry, so no unapproved entry exists; no other issue was created. | pass |
 | AC51 | `events.md` | `[apply] user: approved all 9 entries in tickets.md`, then `[apply] foreman: filed #445-#453 …`. | pass |
+| AC62 | `tests/gate.node-test.mjs` "AC62: a missing config, no Gate table, or an unreadable row …" | `node --test --test-name-pattern=AC62`: 1 pass. Missed in Round 1's matrix, checked by the foreman before the PR. | pass |
+| AC63 | `.claude/skills/release/SKILL.md` step 4 | reading: "This push changes code, so the `pre-push` hook runs the gate on it … Run it in the background watched by Monitor"; no `--no-verify` in the skill. Missed in Round 1's matrix, checked by the foreman before the PR. | pass |
 | AC64 | `tests/commands.node-test.mjs` AC64 and the AC33 real-tree assert | Renaming `folder_rename`'s `name` in `lib.rs` fails `pnpm test:unit` naming `Meetings.svelte`; renaming `fix_add`'s `key` names `Fixes.svelte` and `Correct.svelte`. | pass |
 
 ## Round 1
