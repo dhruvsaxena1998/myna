@@ -30,3 +30,4 @@
 2026-12-05 19:09 [build] foreman: build round 2 started for C4 (with C2, C3 fixes)
 2026-12-05 19:12 [build] builder: round 2 rebased on origin/main, wiki pages updated
 2026-12-05 19:16 [build] builder: gate pass
+2026-12-05 19:17 [trial] foreman: build round 2 passed (rebased on main); trial round 2 started on C2, C3, C4 and the new diff
