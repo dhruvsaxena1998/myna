@@ -75,7 +75,7 @@ Tests in `vad.rs` use the file under `CARGO_MANIFEST_DIR` (AC21 to AC23), and th
 
 ### 3. `meeting.rs`: from a stretch of a track to speech pieces, window by window
 
-Named constants beside `CHUNK` and `QUIET`, each with a doc comment: the join gap (2 s), the padding (300 ms), the minimum piece length (1 s, Q16) and the window overlap (1 s). The window is as long as the chunk length (`self.chunk`: 4 minutes in the app, so one `f32` window is about 15 MB; a test that sets a short `chunk` gets short windows). The threshold and the minimum speech are constants in `vad.rs`.
+Named constants beside `CHUNK` and `QUIET`, each with a doc comment: the join gap (2 s), the padding (300 ms), the minimum piece length (0.9 s, Q16 and Q25) and the window overlap (1 s). The window is as long as the chunk length (`self.chunk`: 4 minutes in the app, so one `f32` window is about 15 MB; a test that sets a short `chunk` gets short windows). The threshold and the minimum speech are constants in `vad.rs`.
 
 A small type that walks one stretch, for example `struct Spoken` with a method `next(&mut self, stt: &dyn Stt, samples: &[i16]) -> Option<Vec<(usize, usize)>>`. Each call checks one window and returns the parts that became final, as positions in the stretch. It keeps the reason of the first failed window.
 

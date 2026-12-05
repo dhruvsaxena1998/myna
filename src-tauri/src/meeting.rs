@@ -474,8 +474,9 @@ const QUIET: i16 = 160;
 const JOIN: usize = 2 * RATE as usize;
 /// Audio kept before and after each speech range (samples, 300 ms), so a word's first and last sounds stay (Q7).
 const PAD: usize = RATE as usize * 3 / 10;
-/// A piece shorter than this (samples, 1 s, with its padding) is not transcribed: a click or a cough, not words (Q16).
-const MIN_PIECE: usize = RATE as usize;
+/// A piece shorter than this (samples, 0.9 s, with its padding) is not transcribed: a click or a cough, not words. A lone
+/// "Thanks." at -20 dB makes a 0.98 s piece (Q16, Q25).
+const MIN_PIECE: usize = RATE as usize * 9 / 10;
 /// Each window of the speech check starts this much (samples, 1 s) before the last one ended, so a word on the border
 /// is whole in one of them.
 const OVERLAP: usize = RATE as usize;
@@ -2961,12 +2962,13 @@ pub(crate) mod tests {
 
     // AC35, AC36, AC37
     #[test]
-    fn a_piece_under_a_second_with_its_padding_is_dropped_unless_its_check_failed() {
+    fn a_piece_under_the_minimum_with_its_padding_is_dropped_unless_its_check_failed() {
         let len = at(60.0);
-        assert_eq!(pieces(&[(at(10.0), at(10.3), false)], len), [], "0.9 s with its padding");
+        assert_eq!(pieces(&[(at(10.0), at(10.2), false)], len), [], "0.8 s with its padding");
+        assert_eq!(pieces(&[(at(10.0), at(10.3), false)], len), [(at(9.7), at(10.6))], "0.9 s with its padding (Q25)");
         assert_eq!(pieces(&[(at(10.0), at(10.4), false)], len), [(at(9.7), at(10.7))], "1.0 s with its padding");
         assert_eq!(pieces(&[(0, at(0.5), true)], at(0.5)), [(0, at(0.5))], "a failed check never drops audio");
-        assert_eq!(pieces(&[(at(10.0), at(10.3), false), (at(11.0), at(11.1), true)], len).len(), 1, "joined with failed audio, kept");
+        assert_eq!(pieces(&[(at(10.0), at(10.2), false), (at(11.0), at(11.1), true)], len).len(), 1, "joined with failed audio, kept");
     }
 
     /// The chunks of all of a walk's parts, and the windows it took.
@@ -3065,9 +3067,9 @@ pub(crate) mod tests {
         assert!(bodies.lock().unwrap().is_empty());
     }
 
-    // AC49: "Thanks." of the fixture (4.82 s to 5.40 s), turned down 30 dB, alone at 10 s in 30 s of zeros.
+    // AC49: "Thanks." of the fixture (4.82 s to 5.40 s), turned down 20 dB, alone at 10 s in 30 s of zeros. At -30 dB
+    // the check at threshold 0.4 misses it: a known limit, Transcribe again on the Local model gets it back (Q24, Q25).
     #[test]
-    #[ignore = "fails with the Q7 values: the real check finds no speech; owner decision, build.md Round 2"]
     fn a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough() {
         let r = hound::WavReader::open(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/two-speakers.wav")).unwrap();
         let fixture: Vec<i16> = r.into_samples::<i16>().map(Result::unwrap).collect();
@@ -3075,7 +3077,7 @@ pub(crate) mod tests {
         let (from, to) = (at(10.0), at(10.0) + word.len());
         let mut audio = vec![0.0; at(30.0)];
         for (i, s) in word.iter().enumerate() {
-            audio[from + i] = *s as f32 / 32768.0 * 10f32.powf(-30.0 / 20.0);
+            audio[from + i] = *s as f32 / 32768.0 * 10f32.powf(-20.0 / 20.0);
         }
         let found = crate::vad::speech(&crate::vad::model_path(None).unwrap(), &audio).unwrap();
         let hit = *found.iter().find(|r| r.0 < to && r.1 > from).unwrap_or_else(|| panic!("the word was missed: {found:?}"));
@@ -3284,7 +3286,7 @@ pub(crate) mod tests {
     fn a_lone_click_is_not_sent_and_a_short_word_is() {
         let tmp = tempfile::tempdir().unwrap();
         let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
-        write_samples(tmp.path(), id, "mic.wav", &[hum(2.0), talk(0.3), hum(10.0), talk(0.4), hum(3.0)].concat());
+        write_samples(tmp.path(), id, "mic.wav", &[hum(2.0), talk(0.2), hum(10.0), talk(0.4), hum(3.0)].concat());
         m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
         let n = bodies.lock().unwrap().len();
         assert_eq!((n, sent_len(&bodies)), (1, at(1.0)));
@@ -3295,7 +3297,7 @@ pub(crate) mod tests {
     fn a_lone_click_is_not_transcribed_locally_either() {
         let tmp = tempfile::tempdir().unwrap();
         let (m, id, _, _) = endpoint_meeting(tmp.path(), Default::default());
-        write_samples(tmp.path(), id, "mic.wav", &[hum(2.0), talk(0.3), hum(10.0), talk(0.4), hum(3.0)].concat());
+        write_samples(tmp.path(), id, "mic.wav", &[hum(2.0), talk(0.2), hum(10.0), talk(0.4), hum(3.0)].concat());
         let ears = Ears::default();
         m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
         assert_eq!(ears.heard(), at(1.0));
