@@ -432,6 +432,37 @@ test("AC33, AC27: questions cell and the open questions", () => {
   assert.deepEqual(stand(none, "questions"), { key: "questions", label: "Questions", value: "—", tone: null, line: "None asked" });
 });
 
+const BLOCKING = '<span class="chip chip-red">blocking</span>';
+
+test("#455 AC45: an open entry labelled Blocking: yes has the blocking chip in its <h3>", () => {
+  const [q] = questions(qhtml("## Open\n\n### Q1: Scope?\n\n**Blocking:** yes — it changes scope.\n\nA or B. Recommendation: A.\n"));
+  assert.ok(q.head.includes(BLOCKING), q.head);
+  assert.ok(fs.readFileSync(path.join(HERE, "CONTRACT.md"), "utf8").includes(BLOCKING), "CONTRACT.md describes the chip");
+});
+
+test("#455 AC46: no chip for Blocking: no, no label, or a Blocking: yes under Answered", () => {
+  const qs = questions(
+    qhtml(
+      "## Open\n\n### Q1: Label?\n\n**Blocking:** no — wording only.\n\nRecommendation: A.\n\n### Q2: Old?\n\nNo label here.\n\n## Answered\n\n### Q3: Done?\n\n**Answer:** A. (user)\n\n**Blocking:** yes — it changed scope.\n",
+    ),
+  );
+  assert.equal(qs.length, 3);
+  assert.ok(qs.every((x) => !x.head.includes("blocking")), qs.map((x) => x.head).join("\n"));
+});
+
+test("#455 AC47: the Blocking: and Taken for the build: lines show in full in the body", () => {
+  const [q] = questions(qhtml("## Open\n\n### Q1: Label?\n\n**Blocking:** no — wording only.\n\n**Taken for the build:** (a) the short label.\n\n- (a) short\n- (b) long\n"));
+  assert.match(q.body, /<p><strong>Blocking:<\/strong> no — wording only\.<\/p>/);
+  assert.match(q.body, /<p><strong>Taken for the build:<\/strong> \(a\) the short label\.<\/p>/);
+});
+
+test("#455 AC48: the unchanged fixture pack has no blocking chip and the same counts", () => {
+  const view = packView(FIXTURE);
+  assert.ok(!tab(view, "questions").html.includes(BLOCKING));
+  assert.equal(tab(view, "questions").count, "1");
+  assert.deepEqual([stand(view, "questions").value, stand(view, "questions").line], ["1 open", "4 asked"]);
+});
+
 // AC36: Read more.
 test("AC36: Read more cards in order with reading times", () => {
   const words = (n) => Array.from({ length: n }, () => "w").join(" \n ");
