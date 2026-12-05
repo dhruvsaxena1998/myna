@@ -1,3 +1,34 @@
+## Round 2
+
+Fixes trial 1's two quality charges, C1 and C2. Nothing else changed.
+
+### What changed
+
+- `.claude/skills/factory/trackers/github.md`, *Cut scope*: before `gh issue create`, list open issues in the same milestone whose body starts `Cut from #<n>`. When one exists, use its link and create nothing (C1).
+- `.claude/skills/factory/SKILL.md`, step 3, *The owner approves the cut*: "create one issue, or use the one an earlier session already made" (C1).
+- `.claude/skills/factory/SKILL.md`, *Every step*, *Moved to blocking*: one line. When the entry already has a `**Taken for the build:**` line, the owner's answer goes through *An overridden default* (step 7), and the line stays as the record of what was built (C2).
+- `docs/wiki/factory/stages.md`: both points, in the two lines that describe the cut and the override.
+
+C2 trace: the job is at `waiting: approve`, and Q<n> has a `**Taken for the build:**` line. The owner moves Q<n> to blocking, so *Moved to blocking* rewrites the label and recounts, which gives `blocking_questions` 1. The owner then answers with a different option. *An overridden default* covers it, because it applies "from the start of the first build round until the merge" to any question whose default the builder took. It moves the entry to `## Answered`, updates `spec.md`, and goes to step 4 with a `spec-change: yes` charge. At step 4 the recount gives 0 blocking, because the entry is answered, so the builder starts. The `**Taken for the build:**` line stays: format.md says the entry keeps it until the owner answers, and nothing removes it after that. That matches AC35 (only the builder writes the line, and it writes no `**Answer:**`) and AC47 (an open entry shows both lines). The route existed already, and the new line names it.
+
+### Oath
+
+1. **Architecture:** Only text that agents read changed. The foreman reads `trackers/github.md` *Cut scope* at step 3 when the owner approves a cut. It now runs `gh issue list` before `gh issue create`. The *Moved to blocking* bullet in `SKILL.md` now sends an answer on an entry with a taken default to *An overridden default*. No code, state file or dashboard path changed.
+2. **Why this approach:** For C1, I search by the `Cut from #<n>` marker that the body already starts with. A new marker would mean a format change. For C2, I point to the existing override path, because a new path would repeat it. Removing the `**Taken for the build:**` line was the other option, but it would lose the record of what was built and break format.md's rule that lines are only added.
+3. **Assumptions:** that `gh issue list --search "\"Cut from #<n>\" in:body"` finds a fresh issue. GitHub's search index can lag a few seconds behind a create. If a session dies and resumes within that window, a second issue can still be made. The body-starts check filters out issues that only mention the phrase.
+4. **Races & failure:** C1 is about a crash between `gh issue create` and the `questions.md` write. On resume the foreman finds the issue and records its link. Two sessions that approve the same cut at the same moment could both create one. The factory runs one session per job, so I left that open.
+5. **Proof:** by reading. `grep -n "Cut from" .claude/skills/factory/trackers/github.md` shows the search before the create. `grep -n "Taken for the build" .claude/skills/factory/SKILL.md` shows the new line in *Moved to blocking*. The C2 trace above walks SKILL.md line by line.
+6. **Blast radius:** every later factory job's cut-scope step and its handling of moved questions. No code reads these files. `.claude/hooks/factory-resume.sh` names `SKILL.md` only in a comment.
+7. **Not tested:** I ran neither `gh issue list` command against GitHub, and I took no real job through the C2 path. Both are text for agents to follow.
+
+### Gate
+
+gate skipped: no code changed. This round touches only `SKILL.md`, `trackers/github.md` and a wiki page. No test or script reads them (`git grep` over `*.mjs`, `*.ts`, `*.js`, `*.rs`, `*.sh` finds only a comment in `factory-resume.sh`). Tests 84 -> 84 (dashboard, from round 1).
+
+### Left running
+
+None.
+
 ## Round 1
 
 ### What changed

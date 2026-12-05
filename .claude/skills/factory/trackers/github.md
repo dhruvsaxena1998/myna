@@ -12,7 +12,7 @@ Issues live in this repo's GitHub Issues. Use `gh`. Triage roles are labels with
 | Abandoned | `gh issue edit <n> --remove-label in-factory`, and a comment saying why with a link to the pack |
 | Close | the PR body says `Closes #<n>`; merging closes it |
 | Split into child jobs | one `gh issue create` per child, each body starting `Part of #<n>`, same milestone |
-| Cut scope | one `gh issue create --label needs-triage` holding the dropped part, its body starting `Cut from #<n>`, same milestone |
+| Cut scope | first `gh issue list --state open --milestone "<milestone>" --search "\"Cut from #<n>\" in:body" --json number,url,body` and keep only the issues whose body starts `Cut from #<n>`; when one is left, an earlier session made it: use its link and create nothing. Otherwise one `gh issue create --label needs-triage` holding the dropped part, its body starting `Cut from #<n>`, same milestone |
 | Backlog (dashboard) | `gh issue list --state open --limit 500 --json number,title,labels,milestone,updatedAt` |
 
 Issue bodies are public. Never paste local paths, secrets, or anything from local files (`.scratch/`, `factory/state/`) that the user hasn't seen in the issue text first.
