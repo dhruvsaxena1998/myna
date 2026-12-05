@@ -1,13 +1,23 @@
 ---
-proved: 59/63
-failing: [AC17]
+proved: 61/64
+failing: []
 ---
 
-59/63 proved
+61/64 proved
 
-- AC17 fails: a push to `main` that moves a code file into `docs/` (or renames it to `.md`) skips the gate. `git diff --name-only` folds the rename into its new path, so the hook sees only `docs/…`. Trial charge C2.
+AC49, AC50 and AC51 wait for the apply step. Every other criterion passes after build round 4 and trials 2 to 4.
 
-AC49, AC50 and AC51 wait for the apply step.
+## Round 2
+
+Rows that changed since Round 1, proved by the Evidence agent in trials 2 to 4 on the round 4 code (`4c9d909`). Every other row stands as in Round 1.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC17 | `tests/gate.node-test.mjs` "trial-1 C2"; temp repo | `git mv src/app.ts docs/app.ts` pushed to `main` with a failing gate: the gate ran, `push refused`. Removing `--no-renames` turns the test red. | pass |
+| AC20 | `tests/worktree-setup.node-test.mjs` "437 AC20 …"; temp repos, sandboxed HOME | Untracked hook in the common `hooks` folder runs `main`'s `pre-push`; a branch changing `pre-push` and adding `post-checkout` runs neither. Local and worktree `.githooks` removed; global `.githooks` or any other value: exit 1 naming scope and value, no hook, value left set (Q19). | pass |
+| AC21 | `git ls-files -s .githooks/pre-push`; `package.json` `prepare` | reading: `100755`; `prepare` runs `scripts/install-hook.sh`; nothing sets `core.hooksPath`. | pass |
+| AC22 | `README.md` development section; `AGENTS.md` *Worktrees* | reading: `pnpm gate`, the installed hook runs the gate on a code push to `main`; setup installs the push hook. | pass |
+| AC64 | `tests/commands.node-test.mjs` AC64 and the AC33 real-tree assert | Renaming `folder_rename`'s `name` in `lib.rs` fails `pnpm test:unit` naming `Meetings.svelte`; renaming `fix_add`'s `key` names `Fixes.svelte` and `Correct.svelte`. | pass |
 
 ## Round 1
 

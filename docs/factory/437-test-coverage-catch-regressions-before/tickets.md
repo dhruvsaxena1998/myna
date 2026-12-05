@@ -1,4 +1,4 @@
-Seven tickets proposed, one per important gap left after #441's tests. Each is a module that matches a High or Medium row of `.claude/skills/trial/risk.md` and has lines that a test can run without hardware or a downloaded model. The foreman files only the ones the owner approves, in the milestone *Test coverage*.
+Nine tickets proposed: seven for the important gaps left after #441's tests, and two bugs found while building and gating this job. Each is a module that matches a High or Medium row of `.claude/skills/trial/risk.md` and has lines that a test can run without hardware or a downloaded model. The foreman files only the ones the owner approves, in the milestone *Test coverage*.
 
 ## Test how agent.rs builds an agent's sandbox and arguments
 
@@ -86,3 +86,27 @@ Part of #437.
 Part of #437.
 
 `follow_up.rs` sends `meeting-folder` after a folder suggestion, also when the suggestion fails, and `file_again` is Retry on a failed suggestion. No test runs them. `FollowUp` takes its app as a trait object, so a test can pass a fake that records the events.
+
+## Cancel can't stop a model download started twice
+
+**Report line:** found while building #441 (`build.md` Round 1, *Not tested*; trial 1, lead L11). Not a coverage gap.
+
+**Body:**
+
+Part of #437.
+
+`model_download` in `src-tauri/src/lib.rs` stores a new cancel flag for the model before it checks whether that model is already downloading. A second start of the same download therefore replaces the running download's flag, and Cancel then sets a flag the running download never reads, so the download carries on.
+
+Check for a running download first and keep its flag, then add a test that starts the same download twice and cancels it.
+
+## Three UI tests fail every night between midnight and 6 a.m.
+
+**Report line:** found by the gate in build round 4 (`build.md` Round 4). Not a coverage gap.
+
+**Body:**
+
+Part of #437.
+
+`tests/history.spec.ts:34` and `tests/traces.spec.ts:76` and `:98` build their fixtures relative to now and expect "Today" for 1 hour ago and "Yesterday" for 30 hours ago. Between 00:00 and 06:00 local time those dates fall on a different day, so the tests fail and the gate fails with them. The browser ignores `TZ`, so setting it doesn't help.
+
+Fix the clock in these tests (Playwright's `page.clock`) to a time of day where the labels are certain, and check they pass when the machine's clock is between midnight and 6 a.m.
