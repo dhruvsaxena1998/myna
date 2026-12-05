@@ -14,3 +14,4 @@
 2026-12-05 18:53 [build] foreman: build round 1 started at the user's request
 2026-12-05 18:55 [build] builder: tests green (dashboard 80/80, all criteria [reading] but AC28)
 2026-12-05 19:03 [build] builder: gate pass
+2026-12-05 19:04 [trial] foreman: build round 1 passed; trial round 1 started
