@@ -2,6 +2,17 @@
 
 ## Answered
 
+### Q26: Does AC49 test that the quiet word is missed?
+
+**Answer:** (a) Yes. The AC49 test also asserts that the word is missed at -25 dB, where trial 2's sweep found the miss starts (-24 dB still passes). The wiki states the same limit. (user)
+
+Trial 2 charge C211. AC49 said the word at -30 dB is missed, but only a comment recorded it, and `verify.md` marked AC49 proved. Charge C200 found the wiki's "about -30 dB" wrong: the miss starts at -25 dB.
+
+- (a) Assert the miss at -25 dB. AC49 is proved as written, and a more sensitive check would fail the test and prompt a wiki update.
+- (b) Reword AC49 so the miss is only recorded.
+
+Recommendation: (a). One line, and it keeps the wiki true.
+
 ### Q25: What happens to a lone, quiet short word?
 
 **Answer:** (a) The minimum piece length drops to 0.9 s, and AC49 tests the word at -20 dB. A lone short word at -30 dB stays a known limit: Transcribe again with the Local model is the way back. The threshold stays 0.4. (user)

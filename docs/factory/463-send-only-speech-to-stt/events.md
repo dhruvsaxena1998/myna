@@ -65,3 +65,4 @@
 2026-12-06 02:13 [trial] trial: C200 guilty (correctness, wiki wording)
 2026-12-06 02:13 [trial] trial: C210 guilty (quality)
 2026-12-06 02:13 [trial] trial: C211 guilty, escalated to the owner (spec-change)
+2026-12-06 04:01 [trial] foreman: owner chose Q26 (a): AC49 asserts the miss at -25 dB
