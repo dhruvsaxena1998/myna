@@ -26,3 +26,22 @@
 2026-12-05 22:10 [trial] trial: mutation checks done on 47 criteria
 2026-12-05 22:12 [trial] trial: verify 46/47 proved, failing AC42
 2026-12-05 22:11 [trial] foreman: phase one started (7 prosecutors)
+2026-12-05 22:13 [trial] trial: ui filed 1 charge (C80)
+2026-12-05 22:13 [trial] trial: standards filed no charges
+2026-12-05 22:14 [trial] trial: security filed 1 charge (C60)
+2026-12-05 22:14 [trial] trial: compatibility filed 3 charges (C20-C22)
+2026-12-05 22:14 [trial] trial: architecture filed 4 charges (C40-C43)
+2026-12-05 22:14 [trial] trial: ux filed 4 charges (C100-C103)
+2026-12-05 22:16 [trial] trial: correctness filed 1 charge (C1)
+2026-12-05 22:16 [trial] foreman: phase two started (Evidence experiments)
+2026-12-05 22:39 [trial] trial: evidence ran C1 (panic in an upload worker): hangs at 60 s on the job, fails in 0.07 s on b127b44; proven
+2026-12-05 22:39 [trial] trial: evidence ran C40 (0.6 s track, default speech, Local model): not transcribed and no note on the job, transcribed on b127b44; proven
+2026-12-05 22:39 [trial] trial: evidence ran C80 (Transcribed by line wrap): breaks inside "34 of 240 min sent", NBSP moves it to a dot; proven
+2026-12-05 22:39 [trial] trial: evidence ran C100 (real VAD and Parakeet, fixture at 0 to -45 dB): no words lost down to -40 dB; not proven
+2026-12-05 22:39 [trial] trial: evidence ran C101 (silence note text): raw path and "Whisper returned a null pointer." on the page; proven
+2026-12-05 22:39 [trial] trial: evidence ran C102 (line wrap at 720 px, long model name): breaks between "34" and "of 240"; proven
+2026-12-05 22:39 [trial] trial: evidence ran C103 (sentText(15000, 20000)): "<1 of <1 min sent"; proven
+2026-12-05 22:39 [trial] trial: evidence filed 0 charges in phase two (C141 onward unused)
+2026-12-05 22:39 [trial] foreman: phase two done (6 of 7 experiments proved the charge); rebuttal started
+2026-12-05 22:42 [trial] trial: rulings: C1 guilty (correctness), C140 guilty (correctness), C60 escalated (security), C100 escalated (spec-change), C103 acquitted, rest guilty (quality) or architecture-debt (C43)
+2026-12-05 22:42 [trial] foreman: asked the owner to rule on C60 and C100
