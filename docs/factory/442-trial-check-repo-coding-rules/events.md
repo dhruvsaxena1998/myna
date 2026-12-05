@@ -31,3 +31,9 @@
 2026-12-05 19:12 [build] builder: round 2 rebased on origin/main, wiki pages updated
 2026-12-05 19:16 [build] builder: gate pass
 2026-12-05 19:17 [trial] foreman: build round 2 passed (rebased on main); trial round 2 started on C2, C3, C4 and the new diff
+2026-12-05 19:17 [trial] security: no new charges
+2026-12-05 19:17 [trial] architecture: C2, C3 fixed; C5 filed (quality)
+2026-12-05 20:10 [trial] evidence: verify 29/29
+2026-12-05 19:19 [trial] trial: C2 acquitted (quality), C3 acquitted (architecture-debt), C4 acquitted (correctness)
+2026-12-05 19:19 [trial] trial: C5 guilty (quality)
+2026-12-05 19:19 [trial] trial: verdict tier low, no blocking charges
