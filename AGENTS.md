@@ -60,7 +60,7 @@ Code you write or change follows `CODE_STANDARDS.md`. The trial checks the lines
 
 ### Factory
 
-- `/factory <request | issue>` takes a job through spec (interviewing the user), enrich, build, `/trial`, PR and merge (`.claude/skills/factory/SKILL.md`, `docs/adr/0004-software-factory.md`). Low risk merges itself; medium and high wait for `/factory approve <id>`.
+- `/factory <request | issue>` takes a job through spec (interviewing the user), enrich, build, `/trial`, PR and merge (`.claude/skills/factory/SKILL.md`, `docs/adr/0004-software-factory.md`). Low risk merges itself, unless the builder took defaults for open questions: such a job waits for `/factory approve <id>` too, as medium and high do.
 - Project settings (tracker, models per stage, the local gate, merge rules) live in `.claude/factory/config.md`.
 - One person's overrides of `config.md` for their machine go in `.claude/factory/config.local.md`: local, gitignored, read from the main checkout (rules: `config.md`, *Local overrides*).
 - The job files the dashboard reads are defined in `.claude/skills/factory/format.md`.

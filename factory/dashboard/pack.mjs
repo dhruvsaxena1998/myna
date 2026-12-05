@@ -133,13 +133,17 @@ function renderFile(text, { prefix, nav, depth, ids, rules }) {
     const sup = SUPERSEDED.exec(p.title)?.[1];
     const title = sup ? p.title.replace(SUPERSEDED, "") : p.title;
     const id = uid(`${sec}-${title}`);
-    const bold = (c = []) => {
+    // The index of the first token after a bold `<label>` that opens a paragraph's inline children, else -1.
+    const bold = (c = [], label) => {
       const k = c.findIndex((x) => !(x.type === "text" && x.content === "")); // markdown-it opens with an empty text token
-      return c[k]?.type === "strong_open" && c[k + 1]?.type === "text" && c[k + 1].content === "Answer:" && c[k + 2]?.type === "strong_close";
+      return c[k]?.type === "strong_open" && c[k + 1]?.type === "text" && c[k + 1].content === label && c[k + 2]?.type === "strong_close" ? k + 3 : -1;
     };
-    const at = p.tokens.findIndex((t, i) => t.type === "inline" && p.tokens[i - 1]?.type === "paragraph_open" && bold(t.children));
+    const para = (label) => p.tokens.findIndex((t, i) => t.type === "inline" && p.tokens[i - 1]?.type === "paragraph_open" && bold(t.children, label) >= 0);
+    const at = para("Answer:");
     const who = at >= 0 && /\((user|enrich)\)$/.exec(textOf([p.tokens[at]]))?.[1];
-    const chips = (who ? ` <span class="chip">${who}</span>` : "") + (sup ? ` <span class="chip chip-amber">superseded · ${sup}</span>` : "");
+    const lb = sec === "Open" ? para("Blocking:") : -1; // #455: the label the file holds, open entries only
+    const blocking = lb >= 0 && /^\s*yes\b/.test(p.tokens[lb].children[bold(p.tokens[lb].children, "Blocking:")]?.content ?? "");
+    const chips = (who ? ` <span class="chip">${who}</span>` : "") + (sup ? ` <span class="chip chip-amber">superseded · ${sup}</span>` : "") + (blocking ? ' <span class="chip chip-red">blocking</span>' : "");
     const head = `<h3>${inline(p).replace(SUPERSEDED, "")}${chips}</h3>`;
     if (at < 0) return { id, title, html: `<div id="${id}" class="q">${head}${render(p.tokens)}</div>` };
     const answer = render(p.tokens.slice(at - 1, at + 2)).replace(/^<p><strong>Answer:<\/strong>\s*/, '<p class="answer"><b>Answer:</b> ').replace(/\s*\((user|enrich)\)<\/p>/, "</p>"); // the chip says who
