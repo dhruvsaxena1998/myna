@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q22: Do uploads go on while the later windows are checked?
 
-**Blocking:** no — it changes how long a write-up takes and not what is sent or stored, the builder can take (a), and a later change touches one function.
+**Answer:** (a) Uploads go on from a queue while later windows are checked, 3 at once as today. The transcript's order must not change when uploads finish out of order: AC47. (user)
 
 Today Myna uploads 3 chunks at once (`PARALLEL` in `meeting.rs`). Q10 sends each piece as soon as its window is checked. That leaves two ways to order the work. Both send the same chunks and write the same `endpoint.json`.
 
@@ -10,8 +12,6 @@ Today Myna uploads 3 chunks at once (`PARALLEL` in `meeting.rs`). Q10 sends each
 - (b) One window at a time: check it, upload its chunks (3 at once), wait for them, then check the next window. Less code. A meeting where people talk without pauses gives one chunk for each window, so its uploads run one after the other and the write-up can take up to 3 times as long as today.
 
 Recommendation: (a). It keeps today's speed, and it is what "as soon as its check ends" says for a piece whose window is checked while an earlier upload still runs. `design.md` step 4 describes (a).
-
-## Answered
 
 ### Q16: Is a very short piece of speech sent?
 

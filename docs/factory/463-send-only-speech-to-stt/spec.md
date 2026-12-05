@@ -10,7 +10,7 @@ created: 2026-12-05
 Myna checks a meeting's audio for speech window by window, and transcribes only the speech, each piece as soon as its window is checked. This holds for a speech-to-text Endpoint and for the Local model. The meeting shows how many minutes of audio went to the Endpoint.
 Out: a setting to turn the check off, a download for the VAD model, a time limit for the check, any change to how voices are told apart or how echo is judged.
 Risk tier: high. The diff touches the write-up of a meeting and its upload threads, a lock around the VAD model, and the meeting's stored `stt` record.
-46 criteria: 38 `[test]`, 7 `[reading]`, 1 `[screenshot]`.
+47 criteria: 38 `[test]`, 7 `[reading]`, 1 `[screenshot]`.
 No open question is blocking. Q22 (uploads while later windows are checked) is open and non-blocking.
 
 ## Problem
@@ -46,6 +46,7 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 
 - Speech is lost because the speech check failed. A check that can't run means the audio is transcribed as today. Criteria: [AC15](#when-the-speech-check-cant-run), [AC16](#when-the-speech-check-cant-run), [AC17](#when-the-speech-check-cant-run), [AC37](#when-the-speech-check-cant-run). Questions: [Q3](questions.md), [Q18](questions.md).
 - A possibly-muted stretch of the mic goes to an Endpoint. Criteria: [AC4](#which-audio-is-transcribed), [AC8](#which-audio-is-transcribed). No question: this guarantee exists today and the job keeps it.
+- The transcript's lines come out in a different order because uploads finished out of order. Criterion: [AC47](#the-order-of-work). Question: [Q22](questions.md).
 - A line of the transcript shows the wrong time because the audio before it was skipped. Criteria: [AC5](#which-audio-is-transcribed), [AC22](#the-vad-model). No question: it follows from the issue.
 - A build of Myna from before the change can't open a meeting that this build wrote. Criteria: [AC29](#the-minutes-sent), [AC32](#stored-data). Rule: `AGENTS.md`, *Compatibility*.
 - A whole track is copied into memory as `f32` for the speech check. Criterion: [AC11](#which-audio-is-transcribed). No question: the issue sets it.
@@ -85,6 +86,7 @@ The tests of the first three groups run with a fake speech check that returns th
 | AC40 | [test] | Given an Endpoint, and a track three chunk lengths long that the speech check says is all speech, where the fake speech check of the last window waits (5 s at most) until the Endpoint has received a chunk, when the meeting is written up, then the wait ends because a chunk arrived: one long piece gives up its full chunks before the piece ends. The chunks uploaded are the same chunks that cutting the whole piece at once gives. |
 | AC41 | [test] | Given an Endpoint, a mic track with speech outside any possibly-muted stretch in its first window and speech inside a possibly-muted stretch in a later window, and a Local model that returns an error, when the meeting is written up, then the meeting's state is `failed` with the Local model's error, and `endpoint.json` holds the chunk that was uploaded. When the meeting is then retried with a Local model that works, that chunk is not uploaded again. |
 | AC42 | [test] | Given the Local model and a track of two windows with speech in the middle of each, when the meeting is written up, then the values that `progress` gets never go down, each one is at least 0 and under 1, and one above 0 arrives before the speech check is called on the second window. |
+| AC47 | [test] | Given an Endpoint, and Me and Them tracks with speech in several windows, where the fake Endpoint answers the chunks in the reverse of the order they were sent, when the meeting is written up, then the saved transcript lines are in the same order, with the same times and text, as when the Endpoint answers in the order sent ([Q22](questions.md)). |
 
 ### When the speech check can't run
 
