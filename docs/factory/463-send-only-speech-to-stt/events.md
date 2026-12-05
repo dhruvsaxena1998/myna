@@ -59,3 +59,5 @@
 2026-12-06 01:59 [build] builder: tests red (2 failing)
 2026-12-06 02:00 [build] builder: tests green
 2026-12-06 02:04 [build] builder: gate fail: UI tests (only the date fixtures history.spec.ts:34 and traces.spec.ts:76, outside this diff)
+2026-12-06 02:05 [build] foreman: build round 3 passed: 49/49; gate red only on the two date-fixture UI tests
+2026-12-06 02:05 [trial] foreman: trial round 2 started: Evidence, correctness, standards on C1, C140, C60 and the new diff
