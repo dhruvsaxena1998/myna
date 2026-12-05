@@ -52,3 +52,4 @@
 2026-12-05 10:27 [pr] foreman: rebased on origin/main (68b46ae), clean; gate failed: UI tests, 5 page.goto timeouts with load average 14 (Rust tests 643 s against 30 s usually); rerunning the gate once the load dropped
 2026-12-05 18:22 [pr] foreman: gate rerun failed: unit tests (the C10 deadline test); the Mac slept partway through (app builds 674 s, unit tests 2132 s); running it again awake
 2026-12-05 18:25 [pr] foreman: gate passed (7 of 7) on the rebased branch, Mac awake; pass recorded for tree ce357e6
+2026-12-05 18:26 [pr] foreman: opened PR #454; waiting for /factory approve 437
