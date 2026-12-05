@@ -30,7 +30,7 @@ There are two kinds of page. A feature page is one feature of the app, in `produ
 
 - `## How it works today` is the first `##`. It holds, in this order, the list items that each state one thing that works today, then `### Requirements`, then `### Decisions`.
 - A feature page ends with `## Plan (history)`: the plan the page had before it became a feature page. Nobody updates it. An area page has no `## Plan (history)`.
-- Every list item under `## How it works today`, `### Requirements` and `### Decisions` ends with at least one link to its source: a pack file (`docs/factory/<id>-<slug>/spec.md`, `questions.md`), a PR, an ADR or an issue.
+- Every list item under `## How it works today`, `### Requirements` and `### Decisions` ends with at least one link to its source: a pack file (`docs/factory/<id>-<slug>/spec.md`, `questions.md`), a PR, an ADR, an issue or a commit.
 - A page states each thing in one line. The full reasons stay in the source: don't copy or reword its text.
 - A word that `GLOSSARY.md` defines is linked there, not defined on the page.
 - A decision is one list item: the decision in bold, then `Why:` and one sentence, then `Why not <option>:` and one sentence for each option that was turned down, then the links to its sources. A decision with no other option has no `Why not`.

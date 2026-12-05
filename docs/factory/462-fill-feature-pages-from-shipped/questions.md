@@ -4,6 +4,8 @@
 
 **Blocking:** no — it decides where one line sits on a page, and moving it later is a small docs edit.
 
+**Taken for the build:** (a) Leave it out of `### Decisions`, and state the behaviour it led to as a "works today" line.
+
 The page format asks each decision for a `Why:` sentence, and Q4 limits where it may come from. Some app decisions shipped as plain commits with no reason written anywhere.
 
 - (a) Leave it out of `### Decisions`, and state the behaviour it led to as a "works today" line.
@@ -14,6 +16,8 @@ Recommendation: (a). It keeps every `Why:` backed by a source, and the behaviour
 ### Q9: What does the tracking line say when a feature has no milestone at all?
 
 **Blocking:** no — wording of one line in a lead, and a later change is one line.
+
+**Taken for the build:** (a) Keep the line as it is: "no milestone yet; see the milestones".
 
 Q5 replaces "no milestone yet" with the feature's milestone and its related ones. Some features (for example 02, 08, 15) may have neither.
 
