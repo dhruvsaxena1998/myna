@@ -21,3 +21,6 @@
 2026-12-05 20:50 [build] foreman: build round 2 started (C2 blocking, C1 cheap fix)
 2026-12-05 20:52 [build] builder: C1 and C2 fixed; design checks clean
 2026-12-05 20:52 [build] builder: gate skipped: no code changed
+2026-12-05 20:53 [trial] foreman: build round 2 passed (gate skipped); trial 2 started on C1, C2
+2026-12-05 20:54 [trial] trial: C1 acquitted; C2 acquitted
+2026-12-05 20:54 [trial] foreman: trial 2 verdict: tier low, no blocking charges; verify 24/24

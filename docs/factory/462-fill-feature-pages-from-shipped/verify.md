@@ -1,12 +1,24 @@
 ---
-proved: 22/24
-failing: [AC10, AC17]
+proved: 24/24
+failing: []
 ---
 
-22/24 proved.
+24/24 proved.
 
-- AC10 fails: five list items repeat a clause or sentence of their source almost word for word (C1).
-- AC17 fails: one `Why not` (04, the listen-only tap) is recorded in none of the item's links (C2).
+## Round 2
+
+Checks run from the worktree against `git diff 55e8e98..HEAD -- docs/wiki`: four changed lines, in `04-dictation.md` and `10-ai-providers.md`. Rows for the criteria the new diff affects; every other row stands as in round 1.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC4 | design.md *Plan (history)* check on pages 04 and 10 | both `ok`, byte-equal to `f358d0c` | pass |
+| AC10 | 4-word to 7-word shingle match of the three reworded lines against issue 372, commit 8107236 and ADR 0003 | no 5-word run in any; the longest shared runs are 4 words ("the first key and", "the keychain sign in"); each line still says what its source says | pass |
+| AC17 | 04 line 54 read against its links | the new link `blob/e55013d…/src-tauri/src/fnkey.rs#L1-L3` shows "a listen-only tap would need Input Monitoring" at line 3; `e55013d` is an ancestor of `origin/main`; the other two reworded decisions (04 second key, 10 Seatbelt) keep their sources' meaning | pass |
+
+### Notes
+
+- C2: the blob link is not a `/commit/` URL, but the item keeps its commit link, and the blob is an extra link to the file as that commit added it. The format lists a commit as a source and a commit's content records the reason. Accepted.
+- C1: 04:40 keeps the rule (a word that might have been meant stays) without the issue's sentence; 04:59 keeps the older-build reading (it finds the first key, ignores the second); 10:39 keeps both reasons (CLI does not run in a microVM, Keychain sign-in out of reach, so Myna installs CLIs and holds long-lived tokens). The two short-phrase lines (15:22, 10:42) stay, as the ruling called them optional.
 
 ## Round 1
 
