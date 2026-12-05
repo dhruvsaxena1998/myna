@@ -32,6 +32,28 @@ The issue asks how long the VAD takes on a track of 2 hours. Nobody has measured
 
 Recommendation: (a). A 2-hour meeting has two tracks, so the write-up waits at most 2 minutes before the first chunk. If the builder measures more, it stops and reports the time instead of changing the design.
 
+### Q11: What happens on a Retry when the speech check's result changed since the failed try?
+
+**Blocking:** yes — one option adds stored data, and the spec's guarantee and the design disagree until it is answered.
+
+*Must never happen* in `spec.md` says a finished chunk is never sent again on a Retry made with the same build. The design cannot keep this in one case: the speech check fails on one try (all the audio is cut the old way) and runs on the next (the audio is cut into speech pieces), or the other way round. The positions differ, so the chunks kept in `endpoint.json` are not found and the Endpoint is paid for them a second time. Q4 accepted a resend only across the update. With the bundled model on the CPU, the same audio gives the same ranges, so this happens only when the check's failure comes or goes between two tries.
+
+- (a) Accept it. The guarantee becomes: a finished chunk is not sent again on a Retry with the same build when the speech check gives the same result (AC12 already says this). No new stored data.
+- (b) Keep the guarantee. Myna saves the pieces of the first try in the meeting's folder (a new field in `endpoint.json` or a new file), and a Retry uses them instead of running the check again. This adds stored data and one or two criteria.
+
+Recommendation: (a). The case needs a check that fails on one try and works on the next, the model is inside the app, and the cost is one more upload of the chunks already done.
+
+### Q12: Does the app ship the VAD model's licence notice?
+
+**Blocking:** no — one small text file beside the model; adding or removing it later is cheap.
+
+Silero VAD has the MIT licence, which asks that its copyright notice goes with each copy. The VAD model is the first third-party model file inside the app bundle: the other models are downloaded. The repo has no notices file today.
+
+- (a) Add the MIT notice as a text file beside the model in `src-tauri/resources/`, and list it in `bundle.resources`.
+- (b) Ship no notice.
+
+Recommendation: (a). The builder checks the licence text on the model's Hugging Face page (`ggml-org/whisper-vad`) and on `snakers4/silero-vad` before it copies it.
+
 ## Answered
 
 ### Q1: Skip silence for local Parakeet too?
@@ -75,3 +97,21 @@ The fallback in Q3 covers a VAD that fails. A setting adds UI for an edge case.
 **Answer:** Threshold 0.4, minimum speech 250 ms, speech runs closer than 2 s joined into one piece, 300 ms padding each side. The builder can tune them against test recordings with typing and quiet speech. (user)
 
 Hex uses threshold 0.4 so that quiet speech passes.
+
+### Q13: In which order are speech ranges joined and padded?
+
+**Answer:** Join first (gap under 2 s, measured between the ranges as the check returned them), then pad by 300 ms, then cut at the ends of the stretch. `design.md` step 3 listed the padding before the join and corrected itself in the next sentence; it now gives the one order. (enrich)
+
+AC6 measures the gap between speech ranges, and Q7 says "speech runs closer than 2 s". Joining padded ranges would join gaps of up to 2.6 s.
+
+### Q14: What does the speech check do with a stretch that has no samples?
+
+**Answer:** Nothing: no call to the check, no piece and no reason for the note. `design.md` step 3 says so now. (enrich)
+
+Today `runs` returns one empty run for an empty track (a meeting with no `them.wav`), and `cuts` turns it into one empty piece that the `QUIET` rule skips. Without the rule, the real check could return an error for zero samples, and a meeting with no Them track would get the note `Silence wasn't skipped` for no reason (AC10, AC18).
+
+### Q15: Does the VAD run on the CPU or the GPU?
+
+**Answer:** On the CPU, which is the default of `WhisperVadContextParams` in `whisper-rs` 0.16 (`use_gpu: false`). `design.md` step 2 says to keep the default. (enrich)
+
+AC12 needs the same audio to give the same speech ranges on a Retry. The builder must not turn the GPU on to pass the time limit of Q10 without asking.

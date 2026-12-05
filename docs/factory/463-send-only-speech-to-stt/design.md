@@ -36,7 +36,7 @@ Not changed: `storage.rs` (no migration), `ai.rs`, `echo.rs`, `speakers.rs`, the
 - **Keep the `QUIET` rule.** A piece whose samples are all below `QUIET` is still skipped. With a failed check this gives the behaviour of today (AC15, AC16).
 - **Locks.** The VAD context sits behind one `Mutex`. Hold it only for the call into `whisper-rs`. Never hold it, or the database lock, while calling code that takes the other (`AGENTS.md`, *Tests*).
 - **Compatibility.** `sent_ms` is one more key in the JSON that `write_up` builds with `serde_json::json!`. Rust reads the record back as a `serde_json::Value`, so an old record with no `sent_ms` loads as before. If you turn the record into a struct, the field gets `#[serde(default)]` and the struct has no `deny_unknown_fields`. `endpoint.json` stays as it is.
-- **Open questions.** Q8, Q9 and Q10 are non-blocking. Take the recommended option of each one that is still open, and record it as `format.md` says (*`questions.md`*, *Rounds*).
+- **Open questions.** Q8, Q9, Q10 and Q12 are non-blocking. Take the recommended option of each one that is still open, and record it as `format.md` says (*`questions.md`*, *Rounds*). Q11 is blocking: the build starts after its answer.
 - Code follows `CODE_STANDARDS.md`. Keep the file's style: short functions with a doc comment that says what, and a `shortcut:` comment where you take one.
 
 ## Order of steps
@@ -58,7 +58,7 @@ Record the file's SHA-256 in `build.md`.
 
 One public function, for example `pub fn speech(model: &Path, audio: &[f32]) -> Result<Vec<(usize, usize)>, String>`.
 
-- It loads `WhisperVadContext::new(path, WhisperVadContextParams::new())` on first use and keeps it in a `static` behind a `Mutex`. A failed load is not kept: the next call tries again. The error text names the file (AC21).
+- It loads `WhisperVadContext::new(path, WhisperVadContextParams::new())` on first use. The default parameters run the VAD on the CPU (`use_gpu: false`): keep that, so the same audio gives the same ranges on every try (AC12). It keeps the context in a `static` behind a `Mutex`. A failed load is not kept: the next call tries again. The error text names the file (AC21).
 - It calls `segments_from_samples` with a `WhisperVadParams` that has the threshold (0.4) and the minimum speech (250 ms) of Q7. Leave the VAD's own padding and minimum silence at their defaults: Myna pads and joins in step 3, where a fake can test it.
 - `whisper-rs` documents the segment times as centiseconds (`whisper_vad.rs`: "in centiseconds (10s of milliseconds)"). So a sample position is `time × 160` at 16 kHz. AC22 proves it. If AC22 fails, fix the unit; don't loosen the test.
 - Clamp each range to `0..audio.len()` and drop empty ones.
@@ -74,7 +74,9 @@ A function, for example `fn spoken(stt: &dyn Stt, samples: &[i16]) -> (Vec<(usiz
 
 1. Walk the stretch in windows. Each window starts one overlap before the end of the last one, so a short word on a border is whole in one of them (AC14). Convert only the window to `f32` (AC11).
 2. Call `stt.speech(&window)`. On `Err`, the range is the whole window, and the reason is kept.
-3. Move the ranges to positions in the stretch. Sort them. Widen each by the padding, cut at the ends of the stretch (AC7, AC8). Join ranges that overlap or have a gap under 2 s (AC6). Joining after the padding would join gaps of up to 2.6 s, so measure the gap before the padding.
+3. Move the ranges to positions in the stretch and sort them. Then, in this order: join the ranges that overlap or have a gap under 2 s (AC6, AC14); widen each joined range by the padding; cut it at the ends of the stretch (AC7, AC8). The join comes before the padding, because joining padded ranges would join gaps of up to 2.6 s.
+
+A stretch with no samples (a missing Them track, an empty run) gets no call to `stt.speech` and gives no piece and no reason.
 
 The joining and padding is a pure function of ranges and a length. Test it alone, as `runs` and `cuts` are tested.
 
@@ -93,7 +95,7 @@ for (a, b, private) in runs(…) {
 - `runs` still comes first, so a speech piece never crosses the border of a possibly-muted stretch, and the padding stops at it (AC4, AC8).
 - This runs for both tracks and for every transcriber: Local, Endpoint and Unavailable (AC2, AC3).
 - With no speech on a track, the track gives no piece. Check that the progress maths (`steps = pieces.len() + 1`) and the rest of `write_up` hold with zero pieces (AC10).
-- The same audio and the same ranges give the same pieces, so the lookup in `kept.chunks` by `(who, from, to)` still finds them on a Retry (AC12). An old `endpoint.json` has other positions: its chunks are not found, and the new pieces are sent (AC13, Q4). Known limit, accepted with Q4's reasoning: when the check fails on one try and works on the next, the pieces differ and the chunks of the failed try are sent one more time.
+- The same audio and the same ranges give the same pieces, so the lookup in `kept.chunks` by `(who, from, to)` still finds them on a Retry (AC12). An old `endpoint.json` has other positions: its chunks are not found, and the new pieces are sent (AC13, Q4). When the check fails on one try and works on the next, the pieces differ and the kept chunks are not found: what Myna does then is [Q11](questions.md), which is open and blocking.
 - **The note.** Keep the first reason from any stretch. `note` is built new in each write-up, so add `Silence wasn't skipped: <reason>` to it once, joined to a note about voices with ` · `, before `echo_note` adds its part (AC15 to AC20). Check that `echo_note` keeps the part: it drops only the parts that start with its own words.
 - **`sent_ms`.** Where `stt_record` is built: the sum of `to - from` over the `used` chunks of `kept`, in ms (`× 1000 / RATE`). Add it to the JSON as `"sent_ms"` (AC28).
 - **The assert.** Beside `CHUNK`:

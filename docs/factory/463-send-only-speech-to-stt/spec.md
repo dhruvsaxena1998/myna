@@ -11,7 +11,7 @@ Myna checks each meeting track for speech before it transcribes, and transcribes
 Out: a setting to turn the check off, a download for the VAD model, any change to how voices are told apart or how echo is judged.
 Risk tier: high. The diff touches the write-up of a meeting, a lock around the VAD model, and the meeting's stored `stt` record.
 34 criteria: 26 `[test]`, 7 `[reading]`, 1 `[screenshot]`.
-Two questions are open and non-blocking: Q8 (where the minutes show) and Q9 (what the minutes are counted against). Q10, also non-blocking, sets the time limit of AC25.
+One open question is blocking: Q11 (a Retry after the speech check's result changed). Q8, Q9, Q10 and Q12 are open and non-blocking.
 
 ## Problem
 
@@ -46,7 +46,7 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 - A line of the transcript shows the wrong time because the audio before it was skipped. Criteria: [AC5](#which-audio-is-transcribed), [AC22](#the-vad-model). No question: it follows from the issue.
 - A build of Myna from before the change can't open a meeting that this build wrote. Criteria: [AC29](#the-minutes-sent), [AC32](#stored-data). Rule: `AGENTS.md`, *Compatibility*.
 - A whole track is copied into memory as `f32` for the speech check. Criterion: [AC11](#which-audio-is-transcribed). No question: the issue sets it.
-- A finished chunk is sent again on a Retry made with the same build. Criterion: [AC12](#which-audio-is-transcribed). Question: [Q4](questions.md), which accepts the resend only across the update.
+- A finished chunk is sent again on a Retry made with the same build. Criterion: [AC12](#which-audio-is-transcribed). Questions: [Q4](questions.md), which accepts the resend only across the update, and [Q11](questions.md), which asks about a Retry where the speech check's result changed.
 
 ## Acceptance criteria
 
