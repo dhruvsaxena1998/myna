@@ -1,17 +1,10 @@
 ## Open
 
-### Q9: Does a low-tier job with defaults taken still merge itself?
-
-**Blocking:** yes — the answer changes when a PR merges without the owner's review.
-
-The issue says the PR body lists the defaults "so the owner can override any in review", and Q7 makes an override a charge before the merge. A low-tier PR merges itself (`auto_merge: [low]`), so the owner gets no review. With no blocking question in the job, the owner may also never have been asked anything before the merge.
-
-- (a) It waits. A job whose PR body has a `Defaults taken` list waits for `/factory approve <id>`, whatever its tier.
-- (b) It merges itself. The PR body and the foreman's report list the defaults, and an override after the merge is a new issue.
-
-Recommendation: (a). The build is never held up, and the owner gets the review that Q7 relies on. The spec is written with (a): AC40 and AC41. With (b), AC40 says the tier rule stays as it is, and AC41 is removed.
+## Answered
 
 ### Q10: Does the foreman list the non-blocking questions when enrich passes with no blocking question?
+
+**Answer:** (a) Yes: the foreman's message on `pass` lists the non-blocking questions with their recommended options, and the job goes on without a wait. (user)
 
 **Blocking:** no — it is one chat message with no wait, and a later change is one sentence in the skill.
 
@@ -22,7 +15,18 @@ Q3 says the foreman lists the non-blocking questions when it asks the blocking o
 
 Recommendation: (a). The spec is written with (a): AC20. With (b), AC20 says the foreman goes on and lists nothing.
 
-## Answered
+### Q9: Does a low-tier job with defaults taken still merge itself?
+
+**Answer:** (a) It waits: a job whose PR body has a `Defaults taken` list waits for `/factory approve <id>`, whatever its tier. (user)
+
+**Blocking:** yes — the answer changes when a PR merges without the owner's review.
+
+The issue says the PR body lists the defaults "so the owner can override any in review", and Q7 makes an override a charge before the merge. A low-tier PR merges itself (`auto_merge: [low]`), so the owner gets no review. With no blocking question in the job, the owner may also never have been asked anything before the merge.
+
+- (a) It waits. A job whose PR body has a `Defaults taken` list waits for `/factory approve <id>`, whatever its tier.
+- (b) It merges itself. The PR body and the foreman's report list the defaults, and an override after the merge is a new issue.
+
+Recommendation: (a). The build is never held up, and the owner gets the review that Q7 relies on. The spec is written with (a): AC40 and AC41. With (b), AC40 says the tier rule stays as it is, and AC41 is removed.
 
 ### Q8: What form does "cut the scope" take at the cap?
 
