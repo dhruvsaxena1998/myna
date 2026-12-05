@@ -54,3 +54,4 @@
 2026-12-06 00:32 [build] builder: tests green
 2026-12-06 00:32 [build] builder: gate fail: UI tests (history and traces date fixtures, 00:00 to 01:00 only; re-run after 01:00)
 2026-12-06 01:06 [build] builder: gate fail: UI tests (history.spec.ts:34, traces.spec.ts:76: date fixtures that fail on main too until 06:00)
+2026-12-06 01:07 [build] foreman: AC49 fails with the real model; waiting on the owner (spec-change)
