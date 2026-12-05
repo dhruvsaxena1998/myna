@@ -18,8 +18,12 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ### Writing
 
-- Write text for people with `.claude/skills/writing-for-humans/SKILL.md`. That text is `README.md`, PR bodies, release notes, wiki pages, GitHub issues, factory pack files, commit messages, ADRs and `GLOSSARY.md`.
+- Write text for people with `.claude/skills/writing-for-humans/SKILL.md`. That text is `README.md`, PR bodies, release notes, wiki pages, GitHub issues, factory pack files, commit messages, ADRs, `GLOSSARY.md` and `CODE_STANDARDS.md`.
 - Write a document that an agent reads with `.claude/skills/writing-for-agents/SKILL.md`. That document is a skill, `AGENTS.md`, `CLAUDE.md` or an agent definition.
+
+### Code standards
+
+Code you write or change follows `CODE_STANDARDS.md`. The trial checks the lines a change adds or changes against it.
 
 ### Worktrees
 

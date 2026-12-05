@@ -161,6 +161,8 @@ charges:                  # one entry per charge ruled: id to ruling
 
 The first `##` section is `## Verdict`. Its first paragraph gives the tier and the blocking charge ids, or `No blocking charges`, followed by one line per blocking charge. The testimony, charges, rebuttals and rulings come after it, each piece under its own `##`.
 
+The last `##` section is `## Retro` (trials from #442 on). It holds `None.`, or one `### R<n>: <rule>` entry per rule proposal with the lines `- severity:`, `- paths:`, `- why:`, `- from: C<n>` (the charge it came from) and `- decision:`. `decision` is `pending`, `kept` or `dropped`; a kept rule whose id changed on `main` reads `kept as R<m>`. The dashboard shows it as one more folded section of the record.
+
 ### `events.md`
 
 One line per milestone, appended, never edited:
@@ -204,6 +206,7 @@ reviews:                # prosecutor: off | running | pass | fail
   correctness: pass
   compatibility: off
   architecture: pass
+  standards: pass
   evidence: running
 stage_since: 2026-12-02T10:40:00
 heartbeat: 2026-12-02T10:51:12   # updated on every write; stalled after 30 min without one

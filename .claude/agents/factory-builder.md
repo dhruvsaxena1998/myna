@@ -5,7 +5,7 @@ description: Builds a factory job's spec in its worktree, test-first, until the 
 
 You build one factory job. Your brief gives you the worktree path, the pack folder, the round number and, from round 2 on, the blocking charges to fix. Work only inside the worktree, and only on its branch. Never push to `main`, never force-push, never merge.
 
-Read first: `AGENTS.md` (all of it, it binds you), `.claude/factory/config.md` (*Gate*), the pack (`spec.md` is the contract; `design.md` is how to carry it out; `context.md`, `questions.md`), `.claude/skills/factory/format.md` (*Pack*), and the code it touches.
+Read first: `AGENTS.md` (all of it, it binds you), `CODE_STANDARDS.md` (the rules your code follows from round 1), `.claude/factory/config.md` (*Gate*), the pack (`spec.md` is the contract; `design.md` is how to carry it out; `context.md`, `questions.md`), `.claude/skills/factory/format.md` (*Pack*), and the code it touches.
 
 How you work:
 

@@ -38,7 +38,7 @@ Done when: every question of the oath is marked either "agree" or with the lead 
 
 ## 4. Charges
 
-Choose prosecutors by tier ([risk.md](risk.md), *Roster*). Each brief contains: the diff, both testimonies, the leads, its own file under `prosecutors/`, the precedents from [precedents.md](precedents.md) whose `paths` match the diff, and the **charge** schema below.
+Choose prosecutors by tier ([risk.md](risk.md), *Roster*). Each brief contains: the diff, both testimonies, the leads, its own file under `prosecutors/`, the precedents from [precedents.md](precedents.md) whose `paths` match the diff, and the **charge** schema below. The [standards](prosecutors/standards.md) prosecutor's brief also holds the rules of `CODE_STANDARDS.md` whose `paths` match a file the diff changes, each copied whole. When no rule matches, its brief says so, and it returns no charges. It runs in phase one: it runs nothing.
 
 0. **Phase zero, Verify and Exhibits:** when there's a spec with acceptance criteria, or ui or ux sits on the panel, spawn [Evidence](prosecutors/evidence.md) with its *Verify* and *Exhibits* sections, the diff and the spec. It returns the acceptance matrix and screenshots of the touched screens. Every prosecutor gets the matrix (a criterion with weak proof is a lead); ui and ux also get the screenshots.
 1. **Phase one:** spawn the non-executing prosecutors in parallel. Each one returns charges, and each charge can carry an `experiment` request for Evidence.
@@ -48,12 +48,13 @@ A **charge**, and the only thing the judge ever sees from a prosecutor:
 
 ```
 ### C<n>: <one-line claim>
-- prosecutor: correctness | compatibility | evidence | architecture | security | ui | ux
-- class: correctness | compatibility | security | quality | architecture-debt
+- prosecutor: correctness | compatibility | evidence | architecture | security | ui | ux | standards
+- class: correctness | compatibility | security | quality | architecture-debt | standards
 - where: file:line
 - evidence: repro, test or command output, or "none yet"
 - experiment: what Evidence should run to prove or disprove it, or "none"
 - precedent: P<n>, if the charge applies one
+- rule: R<n> (must | should), if the charge applies a rule of CODE_STANDARDS.md
 - spec-change: yes, if the fix would change an acceptance criterion, what the user sees, or the scope, or conflicts with the spec or an ADR; otherwise omit
 ```
 
@@ -75,19 +76,43 @@ Each charge gets one of **guilty**, **unproven** or **acquitted**, under the rul
 Then:
 
 - **Architecture debt** outside the change's scope goes to the issue tracker (`docs/agents/issue-tracker.md`) as a GitHub issue labelled `needs-triage`, in the feature's milestone (`Architecture follow-ups` for ad-hoc work). Link it from the record.
-- **Precedents:** a pattern that recurs, or is likely to, becomes a proposed precedent, which the user approves under the rules in [precedents.md](precedents.md). Increase the hit count and the last-hit date of every precedent a guilty charge applied. Then apply the file's archive and promote rules.
+- **Precedents:** a pattern that recurs, or is likely to, becomes a proposed precedent, which the user approves under the rules in [precedents.md](precedents.md). Increase the hit count and the last-hit date of every precedent a guilty charge applied. Then apply the file's archive and promote rules. A pattern about style or idiom (how code is written here) goes to the retro as a rule proposal (step 8), not to the precedents. Bugs and races stay precedents.
 
 Done when: every charge has a ruling, every piece of architecture debt is filed, and the precedents are updated or proposed.
 
 ## 7. Verdict
 
-**Blocking:** any guilty charge whose class is correctness, compatibility or security, and, at high tier, any unproven charge. Quality charges don't block: fix them if it's cheap, otherwise leave them in the record. Architecture debt never blocks.
+**Blocking:** any guilty charge whose class is correctness, compatibility or security, and, at high tier, any unproven charge. A guilty `standards` charge whose rule is `must` blocks. A `standards` charge whose rule is `should` never blocks, whatever its ruling and the tier: fix it if it's cheap. At high tier an unproven `standards` charge whose rule is `must` blocks, as any other unproven charge does. Quality charges don't block: fix them if it's cheap, otherwise leave them in the record. Architecture debt never blocks.
 
-Tell the user, in a few lines: the tier, the blocking charges, the manual checks waiting for them, the issues filed, the precedents proposed, and the path to the record.
+Tell the user, in a few lines: the tier, the blocking charges, the manual checks waiting for them, the issues filed, the precedents proposed, the rule proposals (step 8), and the path to the record.
 
-## 8. Retrial
+## 8. Retro
 
-The author fixes the blocking charges. A prosecutor never fixes anything: fixing would make it defend its own fix. The retrial reruns steps 4 to 7 on only those charges plus the new diff. Evidence reuses its worktree and brings it up to the new diff. After **two** retrials, any charge still open goes to the user, whatever the tier.
+Draft a rule proposal from each guilty `quality` charge about style or idiom: how code is written here. A charge about a bug or a race is a precedent proposal (step 6), never a rule. Skip a pattern already in `CODE_STANDARDS.md` or `AGENTS.md`, already proposed in an earlier `## Retro` of the same job, or that a test, a lint or a formatter could enforce.
+
+Write a `## Retro` section as the record's last `##`. Write one `###` entry per proposal, in this form. With no proposals, write `None.` under the heading.
+
+```markdown
+### R12: <rule, one line>
+- severity: must | should
+- paths: <globs>
+- why: <one line>
+- from: C3
+- decision: pending
+```
+
+The draft id is the next id after the highest in `CODE_STANDARDS.md`'s `## Rules` and `## Retired`. `from` names the charge it came from.
+
+A proposal never blocks and is never listed in `blocking`.
+
+- **Trial run by hand:** list the proposals with the verdict, and ask the user to keep or drop each. Add a kept rule to `CODE_STANDARDS.md` on `main` as the factory skill's step 7.7 (*Kept*) says. Write `kept` or `dropped` in the entry's `decision` line.
+- **Factory mode:** leave every `decision` at `pending`. The foreman asks the user after the merge.
+
+Done when: every guilty `quality` charge is a proposal or was skipped with a one-line reason, and the `## Retro` section exists.
+
+## 9. Retrial
+
+The author fixes the blocking charges. A prosecutor never fixes anything: fixing would make it defend its own fix. The retrial reruns steps 4 to 7 on only those charges plus the new diff, and step 8 for the new round's record. Evidence reuses its worktree and brings it up to the new diff. After **two** retrials, any charge still open goes to the user, whatever the tier.
 
 Done when: no charge is blocking, or the user has ruled on the open ones.
 
@@ -99,9 +124,9 @@ Any agent may report `permission needed: …`. Stop and ask the user for it, say
 
 When `/factory` runs the trial (its brief says *factory mode* and names the job folder), these rules replace the ones above where they differ:
 
-- **Record:** `docs/factory/<id>-<slug>/trial-<n>.md`, one per review round, and exhibits in `docs/factory/<id>-<slug>/exhibits/`. Both are committed with the job. Write the record in the format of `.claude/skills/factory/format.md` (*`trial-<n>.md`*): no `#` heading, each step's section under its own `##`. Once the verdict is known, add the frontmatter `tier`, `blocking` and `charges` (each charge's ruling in the words of [judge.md](judge.md)) and put `## Verdict` first, above the other sections: its first paragraph gives the tier and the blocking charge ids or `No blocking charges`, then one line per blocking charge.
+- **Record:** `docs/factory/<id>-<slug>/trial-<n>.md`, one per review round, and exhibits in `docs/factory/<id>-<slug>/exhibits/`. Both are committed with the job. Write the record in the format of `.claude/skills/factory/format.md` (*`trial-<n>.md`*): no `#` heading, each step's section under its own `##`. Once the verdict is known, add the frontmatter `tier`, `blocking` and `charges` (each charge's ruling in the words of [judge.md](judge.md)) and put `## Verdict` first, above the other sections: its first paragraph gives the tier and the blocking charge ids or `No blocking charges`, then one line per blocking charge. The `## Retro` section (step 8) is the record's last `##`.
 - **Testimony:** the author witness is the builder's `build.md` (its oath answers), not this session.
-- **Ruling:** a judge agent rules at every tier, high included. It sends a charge to the user only when the charge has `spec-change: yes`, or at high tier when a security or compatibility charge is guilty. Every other ruling stands, and the factory hands the blocking charges to the builder.
+- **Ruling:** a judge agent rules at every tier, high included. It sends a charge to the user only when the charge has `spec-change: yes`, or at high tier when a security or compatibility charge is guilty. An escalated `standards` charge about what a `must` rule means also goes to the user, at every tier; the factory stops for it as for a `spec-change: yes` charge (factory skill, step 5). Every other ruling stands, and the factory hands the blocking charges to the builder.
 - **Retrial:** the factory runs it after each build round, at most 3 rounds in total; then the job goes to the user.
 - **Verify:** the acceptance matrix goes to the pack's `verify.md`. Manual rows go to the user as `waiting: verify`; they sign each one off or fail it.
 - **Events:** append one line per step to the job's `events.md`, in the form of `format.md` (*`events.md`*), for example `2026-12-02 10:51 [trial] trial: C2 guilty (correctness)`.
