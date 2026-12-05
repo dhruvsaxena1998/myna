@@ -12,3 +12,4 @@
 2026-12-05 19:42 [build] builder: gate pass
 2026-12-05 19:43 [trial] foreman: build round 1 passed the gate (4th run; runs 1-3 failed on timing tests under load from other sessions); trial 1, tier low
 2026-12-05 19:45 [trial] evidence: verify 53/53
+2026-12-05 19:47 [trial] trial: verdict low, no blocking charges; C1 guilty (quality), C2 unproven (quality); both to a short build round 2
