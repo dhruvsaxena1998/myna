@@ -1,8 +1,16 @@
 ## Open
 
+## Answered
+
+### Q16: Is a very short piece of speech sent?
+
+**Answer:** No. A piece shorter than a minimum length is not sent. The minimum is a named constant that starts at 1 s and is tuned against the test recordings. (user)
+
+The owner asked for it with Q10. The length is measured after the 300 ms padding of Q7, so a lone "yes" (about 0.4 s of speech, about 1 s with padding) is not lost. The builder sets the constant so that the test recording's shortest word is still sent.
+
 ### Q8: Where and how does the meeting show the minutes sent?
 
-**Blocking:** no — wording and placement only, and a later change is one line of UI.
+**Answer:** (a) Add it to the existing line under the transcript: `Transcribed by <model> · <provider> · 34 of 240 min sent · <cost>`. (user)
 
 - (a) Add it to the existing line under the transcript: `Transcribed by <model> · <provider> · 34 of 120 min sent · <cost>`. Show it only when an Endpoint transcribed the meeting and its `stt` record has the new field.
 - (b) A separate line or a tooltip.
@@ -11,7 +19,7 @@ Recommendation: (a). The line already names the Endpoint and the cost, so the mi
 
 ### Q9: What are the minutes sent counted against?
 
-**Blocking:** no — it changes one number in a line of UI text; the stored field is the same for every option.
+**Answer:** (b) Against the audio of both tracks: `34 of 240 min sent`. (user)
 
 Myna sends the Me track and the Them track separately, and the provider bills both. So the minutes sent are the sum over both tracks, and they can be more than the meeting's length: a 2-hour meeting where both sides talk all the time sends 240 minutes.
 
@@ -23,7 +31,7 @@ Recommendation: (b). It is the number the provider would bill with no silence sk
 
 ### Q10: How long may the speech check take on a 2-hour track?
 
-**Blocking:** no — it is a limit for one measurement (AC25); the builder reports the time it measured, and a slower result stops the build round instead of shipping.
+**Answer:** No limit for a whole track. The speech check runs on each piece and that piece goes to the Endpoint (or the local model) as soon as its check ends, so the length of the recording does not matter. The time to measure is the check on one piece. (user)
 
 The issue asks how long the VAD takes on a track of 2 hours. Nobody has measured it. The check runs before the first chunk is transcribed, and the progress bar stays at 0% while it runs.
 
@@ -34,7 +42,7 @@ Recommendation: (a). A 2-hour meeting has two tracks, so the write-up waits at m
 
 ### Q12: Does the app ship the VAD model's licence notice?
 
-**Blocking:** no — one small text file beside the model; adding or removing it later is cheap.
+**Answer:** (a) Add the MIT notice as a text file beside the model and bundle it. (user)
 
 Silero VAD has the MIT licence, which asks that its copyright notice goes with each copy. The VAD model is the first third-party model file inside the app bundle: the other models are downloaded. The repo has no notices file today.
 
@@ -42,8 +50,6 @@ Silero VAD has the MIT licence, which asks that its copyright notice goes with e
 - (b) Ship no notice.
 
 Recommendation: (a). The builder checks the licence text on the model's Hugging Face page (`ggml-org/whisper-vad`) and on `snakers4/silero-vad` before it copies it.
-
-## Answered
 
 ### Q11: What happens on a Retry when the speech check's result changed since the failed try?
 

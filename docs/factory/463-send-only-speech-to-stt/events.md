@@ -6,3 +6,5 @@
 2026-12-05 20:52 [enrich] enrich: fail (1 blocking, 5 open)
 2026-12-05 20:52 [enrich] foreman: enrich cycle 1 failed; Q11 blocking, asked the owner
 2026-12-05 20:56 [enrich] user: Q11 answered (a)
+2026-12-05 21:00 [enrich] user: Q8, Q9, Q12 answered with the recommendation; Q10 answered (check per piece, pipelined); Q16 added (minimum piece length)
+2026-12-05 21:00 [enrich] foreman: enrich cycle 2 of 3 started
