@@ -17,6 +17,11 @@
 - [`.claude/skills/writing-for-humans/SKILL.md`](../../../.claude/skills/writing-for-humans/SKILL.md) and [`.claude/skills/writing-for-agents/SKILL.md`](../../../.claude/skills/writing-for-agents/SKILL.md): `CODE_STANDARDS.md` is text for people (Q9); the skill, prosecutor and agent edits are read by agents.
 - `GLOSSARY.md`: has no factory or trial terms. The words below come from the trial and factory skills.
 
+## Wiki pages
+
+- `docs/wiki/factory/trial.md`: the standards prosecutor, `CODE_STANDARDS.md`, `must` versus `should` blocking, the escalation of an unclear `must` rule, the retro and factory step 7.7
+- `docs/wiki/factory/stages.md`: the rule proposals asked about after the merge (step 7.7)
+
 ## Glossary
 
 | Word | Meaning |

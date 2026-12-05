@@ -105,7 +105,7 @@ The draft id is the next id after the highest in `CODE_STANDARDS.md`'s `## Rules
 
 A proposal never blocks and is never listed in `blocking`.
 
-- **Trial run by hand:** list the proposals with the verdict, and ask the user to keep or drop each. Add a kept rule to `CODE_STANDARDS.md` on `main` as the factory skill's step 7 does: the next unused id, an ad-hoc docs commit pushed straight to `main`. Write `kept` or `dropped` in the entry's `decision` line.
+- **Trial run by hand:** list the proposals with the verdict, and ask the user to keep or drop each. Add a kept rule to `CODE_STANDARDS.md` on `main` as the factory skill's step 7.7 (*Kept*) says. Write `kept` or `dropped` in the entry's `decision` line.
 - **Factory mode:** leave every `decision` at `pending`. The foreman asks the user after the merge.
 
 Done when: every guilty `quality` charge is a proposal or was skipped with a one-line reason, and the `## Retro` section exists.
