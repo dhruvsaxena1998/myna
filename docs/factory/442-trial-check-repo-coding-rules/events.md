@@ -28,3 +28,5 @@
 2026-12-05 19:09 [trial] trial: C4 guilty (correctness)
 2026-12-05 19:09 [trial] trial: verdict tier low, blocking C4; round 2 next
 2026-12-05 19:09 [build] foreman: build round 2 started for C4 (with C2, C3 fixes)
+2026-12-05 19:12 [build] builder: round 2 rebased on origin/main, wiki pages updated
+2026-12-05 19:16 [build] builder: gate pass
