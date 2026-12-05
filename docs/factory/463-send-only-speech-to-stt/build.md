@@ -40,7 +40,199 @@ None.
 
 ### Gate
 
-GATE_PLACEHOLDER
+- app builds: pass (31s)
+- Rust tests: pass (30s)
+- clippy: pass (16s)
+- frontend types: pass (4s)
+- unit tests: pass (31s)
+- extension tests: pass (0s)
+- UI tests: fail (82s, exit 1)
+
+Test counts: Rust 503 passed, 11 ignored → 505 passed, 12 ignored. Unit 66 → 66. Extension 30 → 30. UI 411 → 413 (411 passed, 2 failed).
+
+UI tests fail on two tests this job doesn't touch, `tests/history.spec.ts:34` and `tests/traces.spec.ts:76`. Their fixtures are dated 1 h and 30 h before now and expect `Today` and `Yesterday`, so they fail between 00:00 and 06:00 local time. Both fail the same way on `main` (b127b44), run at 01:06. Earlier runs this round: the first failed Rust tests on `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting`, a 40 ms timing test of the menu clock that passed 5 of 5 alone and in the next two full runs; the second, before 01:00, failed UI tests on the same date fixtures plus `tests/traces.spec.ts:98`. Every check of this job's own passes. No clippy warning is in a line this round changed.
+
+<details><summary>app builds</summary>
+
+```
+   Compiling tauri-runtime v2.12.2
+   Compiling tray-icon v0.25.1
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.26 (./src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 27.35s
+       Built application at: ./src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>Rust tests</summary>
+
+```
+test voice::tests::missing_unknown_and_invalid_saved_values_fall_back ... ok
+test voz::tests::errors_and_segments_come_through ... ok
+test voz::tests::an_empty_folder_is_not_installed_and_wont_load ... ok
+test who::tests::errors_and_turns_come_through ... ok
+test who::tests::an_empty_folder_is_not_installed_and_wont_load ... ok
+test voice::tests::saving_writes_every_key_as_text_and_an_unset_key_as_empty ... ok
+test voice::tests::settings_from_a_build_without_second_keys_still_load ... ok
+test voice::tests::the_cleanup_shortcut_starts_unassigned_and_never_equals_the_other ... ok
+test voice::tests::sounds_are_on_unless_switched_off ... ok
+test vad::tests::silence_has_no_speech_and_no_error ... ok
+test session::tests::level_bars_stop_when_the_recording_ends ... ok
+test vad::tests::speech_placed_at_ten_seconds_is_found_there_in_samples ... ok
+test meeting::tests::an_endpoint_gets_only_the_padded_speech_of_a_noisy_track ... ok
+test result: ok. 505 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 3.93s
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-2ae530deddc2700d)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests myna_lib
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+</details>
+
+<details><summary>clippy</summary>
+
+```
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+warning: returning the result of a `let` binding from a block
+    --> src/lib.rs:1181:9
+     |
+1180 | ...   let r = ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut said("chat-stream"), &mut said("chat-step")));
+     |       -------------------------------------------------------------------------------------------------------------------------------------------------- unnecessary `let` binding
+1181 | ...   r
+     |       ^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#let_and_return
+     = note: `#[warn(clippy::let_and_return)]` on by default
+help: return the expression directly
+     |
+1180 ~         
+1181 ~         ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut said("chat-stream"), &mut said("chat-step")))
+     |
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.58s
+```
+
+</details>
+
+<details><summary>frontend types</summary>
+
+```
+gate: frontend types: pnpm check
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' in vite.config.ts
+   ╭─[ vite.config.ts:3:25 ]
+   │
+ 3 │ import tailwindcss from "@tailwindcss/vite";
+   │                         ─────────┬─────────  
+   │                                  ╰─────────── Module not found, treating it as an external dependency
+───╯
+failed to load config from ./factory/dashboard/vite.config.ts
+1796499216940 START "."
+1796499216941 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>unit tests</summary>
+
+```
+✔ each number is rounded to whole minutes and the second is never in hours (AC44) (0.054667ms)
+✔ without the meeting's length only the minutes sent show (AC45) (0.067792ms)
+✔ a record from before #463 has no minutes text (0.042625ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (1288.146459ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (415.140542ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (837.09175ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1121.766875ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (792.333334ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (555.290084ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1277.536792ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (958.000041ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (443.444542ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29977.438917
+```
+
+</details>
+
+<details><summary>extension tests</summary>
+
+```
+✔ only Teams' and Meet's own https pages are call pages (0.196958ms)
+✔ the constants are the fixture's (1.198709ms)
+✔ every message matches the fixture (0.366458ms)
+✔ what the add-on doesn't understand is ignored (0.075791ms)
+✔ frames match the fixture (0.334291ms)
+✔ the bundled file is valid (2.085834ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.510333ms)
+✔ anything off is refused (0.74125ms)
+✔ a selector the page can't compile is refused when the caller can check (0.722416ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.212334ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.123667ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (2.479583ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 191.208666
+```
+
+</details>
+
+<details><summary>UI tests</summary>
+
+```
+    Timeout: 5000ms
+    Call log:
+      - Expect "toContainText" getByRole('list', { name: 'Dictations' }).getByRole('button').nth(1) with timeout 5000ms
+      - waiting for getByRole('list', { name: 'Dictations' }).getByRole('button').nth(1)
+        14 × locator resolved to <button class="row svelte-uh6e79">…</button>
+           - unexpected value "Send the deck to Priya before…Mail · 4 Dec 19:04 · Tap 1.71 s · 0 edits Pasted"
+      82 |   await expect(rows.nth(0)).toContainText("Slack · Today");
+      83 |   await expect(rows.nth(0)).toContainText("Pasted");
+    > 84 |   await expect(rows.nth(1)).toContainText("Mail · Yesterday");
+         |                             ^
+      85 |   await expect(rows.nth(4)).toContainText("Didn’t hear anything");
+      86 |   await expect(rows.nth(5)).toContainText("Nothing heard");
+      87 |   await expect(rows.nth(5)).toContainText("Failed");
+        at ./tests/traces.spec.ts:84:29
+    Error Context: test-results/traces-lists-traces-newest-4b567--title-app-time-and-outcome/error-context.md
+  2 failed
+    tests/history.spec.ts:34:1 › lists what was said, newest first; dictations that left no text aren't there 
+    tests/traces.spec.ts:76:1 › lists traces newest first with title, app, time and outcome ────────
+  411 passed (1.4m)
+[ELIFECYCLE] Command failed with exit code 1.
+```
+
+</details>
+
 
 ### Left running
 
