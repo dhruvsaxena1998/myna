@@ -579,13 +579,9 @@ fn piece((a, b, failed): (usize, usize, bool), len: usize) -> Option<(usize, usi
     (failed || b - a >= MIN_PIECE).then_some((a, b))
 }
 
-/// The pieces of a stretch `len` long, from all its speech ranges at once.
-fn pieces(ranges: &[(usize, usize, bool)], len: usize) -> Vec<(usize, usize)> {
-    join(ranges.to_vec()).into_iter().filter_map(|r| piece(r, len)).collect()
-}
-
 /// Walks one stretch of a track through the speech check window by window, giving the parts of its pieces that no
-/// later window can change. All the parts together cut into the same chunks as `pieces` of every window's ranges.
+/// later window can change. All the parts together cut into the same chunks as `join` and `piece` give for every window's
+/// ranges at once.
 struct Spoken {
     len: usize,
     /// The most new audio in one window: the chunk length.
@@ -1214,7 +1210,7 @@ impl Meetings {
             }
         };
         // Each chunk's words by the order the chunks were made, so uploads that end out of order change nothing (AC47).
-        let mut got: Vec<(&str, usize, usize, Vec<(f32, f32, String)>)> = vec![];
+        let mut got = vec![]; // (who, from, to, words)
         let (mut answers, mut used, mut sent, mut waiting, mut checked, mut silence) = (vec![], vec![], 0, 0, 0, None);
         let words = |segs: Vec<Segment>| segs.into_iter().map(|s| (s.start, s.end, s.text)).collect::<Vec<_>>();
         let done = self.uploading(endpoint, |jobs, back| {
@@ -2866,6 +2862,11 @@ pub(crate) mod tests {
     }
 
     // ---- only speech is transcribed (#463) ----
+
+    /// The pieces of a stretch `len` long, from all its speech ranges at once.
+    fn pieces(ranges: &[(usize, usize, bool)], len: usize) -> Vec<(usize, usize)> {
+        join(ranges.to_vec()).into_iter().filter_map(|r| piece(r, len)).collect()
+    }
 
     const S: usize = RATE as usize;
     /// Room noise and typing: louder than `QUIET`, and no speech to the fake check.
