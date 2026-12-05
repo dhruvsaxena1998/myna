@@ -8,3 +8,4 @@
 2026-12-05 19:14 [enrich] router: builder opus, prosecutor sonnet, judge opus
 2026-12-05 19:14 [build] foreman: spec passed; build round 1
 2026-12-05 19:15 [build] builder: tests red (1 failing)
+2026-12-05 19:16 [build] builder: tests green

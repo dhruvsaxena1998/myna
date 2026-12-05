@@ -116,6 +116,30 @@ The reasoning, the options and the recommendation come after the answer.
 - An open entry has no answer paragraph: the question, the options and the recommendation.
 - When a later answer replaces an entry, the entry gets ` [superseded by Q<n>]` at the end of its heading, naming the entry that replaces it: `### Q1: Keep the old list view? [superseded by Q3]`. Its own text stays as it was.
 
+**The blocking label.** From #455 on, an open entry has `**Blocking:** yes — <reason>` or `**Blocking:** no — <reason>` as the first line under its heading. The reason is one line. A label the owner set ends with `(user)`: `**Blocking:** yes — moved by the owner (user)`.
+
+The labelling rule, kept only here: a question is **blocking** when its answer changes scope, behaviour, stored data or risk, so that a build without the answer could build the wrong thing. A question is **non-blocking** when it is about wording, defaults or small UI details, the builder can take the recommended option, and a later change is cheap.
+
+- An open entry with no `**Blocking:**` line counts as blocking.
+- A non-blocking entry names one recommended option.
+- When the builder takes the recommended option of a non-blocking entry, it adds `**Taken for the build:** <the option taken>` under the `**Blocking:**` line. The entry stays under `## Open`, with no answer paragraph, until the owner answers it.
+- Each of the two lines is a paragraph of its own, with an empty line after it, as `**Answer:**` is. Without the empty line, GitHub and the dashboard join the lines into one.
+
+```markdown
+### Q7: Call the button "Retry" or "Try again"?
+
+**Blocking:** no — wording only, and a later change is one string.
+
+**Taken for the build:** (a) "Retry".
+
+- (a) "Retry".
+- (b) "Try again".
+
+Recommendation: (a), it fits the narrow pill.
+```
+
+A pack from before #455 has no `**Blocking:**` lines and no `### Defaults taken` entry.
+
 ### Rounds
 
 `build.md` and `verify.md` hold every round under `## Round <n>`, round 1 included. The newest round comes first in the file: a new round goes above the earlier ones.
@@ -123,6 +147,7 @@ The reasoning, the options and the recommendation come after the answer.
 A build round has these `###` entries, in this order:
 
 - `### What changed`: one line per file or group.
+- `### Defaults taken`: one line per open question whose recommended option the builder took, `Q<n>: <title>: <the option taken>`, or `None.` (from #455 on).
 - `### Oath`: the answers to `.claude/skills/trial/oath.md`.
 - `### Gate`: one line per check (pass or fail, duration), the last lines of each check's output, and the test counts before and after.
 - `### Left running`: every process the builder left running, or `None.`
@@ -192,6 +217,7 @@ waiting: null           # null, or why it waits on the user: questions | spec-ch
 risk: medium            # low | medium | high, once known
 round: 2                # build round, 1-3
 open_questions: 0
+blocking_questions: 0   # open questions that are blocking; an open entry with no label counts (from #455 on)
 worktree: /abs/path/to/myna.factory-142-dark-mode-for-the-pill
 branch: factory/142-dark-mode-for-the-pill
 pr: https://github.com/<owner>/<repo>/pull/150   # once opened
