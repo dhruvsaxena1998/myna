@@ -10,3 +10,5 @@
 2026-12-05 21:00 [enrich] foreman: enrich cycle 2 of 3 started
 2026-12-05 21:05 [enrich] enrich: pass (1 non-blocking open)
 2026-12-05 21:06 [enrich] foreman: enrich cycle 2 passed (46 criteria, tier high)
+2026-12-05 21:06 [enrich] router: builder opus, prosecutor opus, judge opus
+2026-12-05 21:06 [enrich] foreman: high risk, asked the owner to confirm the build start
