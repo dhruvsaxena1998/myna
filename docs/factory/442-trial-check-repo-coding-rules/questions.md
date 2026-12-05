@@ -140,3 +140,9 @@ AC21 and `design.md` write `kept as R<m>` when a kept rule's id changed on `main
 **Answer:** No. The retro skips a rule already proposed in an earlier `## Retro` of the same job. (enrich)
 
 Each round's trial writes its own record, and an unfixed `quality` charge can come back in the next round. Without the skip, the user would be asked about the same draft rule twice.
+
+### Q23: The step 7.1 gate failed on a Rust test this job doesn't touch. Back to build, or rerun?
+
+**Answer:** File the flaky test as an issue, run the gate once more, and merge if it passes. (user)
+
+`meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting` failed (4 refreshes, expected 3) while another job's gate ran on the same machine. This job changes no Rust, the same tree passed the full gate 10 minutes earlier, and the test passed 15 of 15 runs alone. The factory's rule would have sent the job to its last build round to change unrelated Rust. Filed as #460.
