@@ -1,6 +1,6 @@
 # 01: App shell and menubar
 
-Tracked in GitHub: [milestone “01 · App shell”](https://github.com/dhruvsaxena1998/myna/milestone/1) and [#30](https://github.com/dhruvsaxena1998/myna/issues/30).
+Tracked in GitHub: [milestone “01 · App shell”](https://github.com/dhruvsaxena1998/myna/milestone/1) and [#30](https://github.com/dhruvsaxena1998/myna/issues/30); related: [milestone “18 · Settings v2”](https://github.com/dhruvsaxena1998/myna/milestone/15) and [milestone “UI polish (unslop)”](https://github.com/dhruvsaxena1998/myna/milestone/8).
 **GitHub:** milestone "01 · App shell"
 **Spec stories:** 1–5
 **Depends on:** none
@@ -9,7 +9,31 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- Myna runs in the menu bar with no Dock icon. It shows in the Dock only while the main window or setup is open. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d494b002f1c4f5979d2f979b88725a248ae34df8), [commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))
+- A left click or a right click on the menu bar icon opens a native macOS menu, which ends with Open Myna, Settings… ⌘, and Quit Myna ⌘Q. ([commit](https://github.com/dhruvsaxena1998/myna/commit/5b50b1d863dc22cbd732b2c37bcd9f42883bdf91), [commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))
+- Settings opens in its own window. ([PR #38](https://github.com/dhruvsaxena1998/myna/pull/38))
+- When you close the main window or Settings, the window hides and Myna stays in the menu bar. ([commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))
+- At first launch, Myna makes its data folder, `~/Library/Application Support/Myna`, with its database in it. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d494b002f1c4f5979d2f979b88725a248ae34df8))
+- Settings › General › Your data shows the data folder's path, with a Show in Finder button. ([commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))
+- When the database can't open, Settings opens at launch and shows the error. ([PR #38](https://github.com/dhruvsaxena1998/myna/pull/38))
+- Settings › General › Appearance sets the theme (Auto, Light or Dark), one of 8 accent colours, and a Clear or Tinted window tint. A change shows in every window at once and stays after a restart. ([commit](https://github.com/dhruvsaxena1998/myna/commit/1519fed8658553ce03a663c7c6303dd9dbfc7dd1), [commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))
+- The theme you pick also sets the look of the menu bar menu and the Settings sidebar. ([commit](https://github.com/dhruvsaxena1998/myna/commit/1519fed8658553ce03a663c7c6303dd9dbfc7dd1))
+- On macOS 26 or later, the Experimental page has a Liquid Glass switch, off by default, that puts macOS's own glass behind the pill and the Settings window. The page shows only while Use experimental features in General is on. ([commit](https://github.com/dhruvsaxena1998/myna/commit/91e6878664c2867c17faa430c2010b90ccc39844), [commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))
+- A Glass opacity slider under Liquid Glass goes from clear to tinted. It is dimmed while Liquid Glass is off. ([commit](https://github.com/dhruvsaxena1998/myna/commit/16daaf0b996c66156faaf2c14cb5e22ef720a5cb))
+
+### Requirements
+
+- Myna must never fail silently when its database can't open: the error must show in Settings. ([PR #38](https://github.com/dhruvsaxena1998/myna/pull/38))
+- Every window must apply the saved look before its first paint, so the default look never flashes. ([commit](https://github.com/dhruvsaxena1998/myna/commit/1519fed8658553ce03a663c7c6303dd9dbfc7dd1))
+- An older Myna must still open a database that a newer Myna wrote. ([commit](https://github.com/dhruvsaxena1998/myna/commit/eae5f7736d6b8c6b8824d5575a5e2eefb9e3f852))
+
+### Decisions
+
+- **Both clicks on the menu bar icon open a native menu.** Why: the native menu matches macOS and gives highlight, keyboard use and accessibility with no extra work. Why not a custom popover panel: the prototype panel looked worse than the native menu. ([commit](https://github.com/dhruvsaxena1998/myna/commit/5b50b1d863dc22cbd732b2c37bcd9f42883bdf91), [PR #38](https://github.com/dhruvsaxena1998/myna/pull/38))
+- **Dev builds use their own data folder, `Myna Dev`, copied once from `Myna`.** Why: dev runs migrated the installed app's database, and older installed builds then refused to open it. ([commit](https://github.com/dhruvsaxena1998/myna/commit/e10cee8fbd3d4f7cc64b1c23dcf1ab12ffd3a71a))
+- **Liquid Glass puts its own `NSGlassEffectView` behind each area a page asks for.** Why: the pill's glass can then fit the pill and not its wider window, so nothing moves when the pill changes. Why not `window-vibrancy`: it keeps one glass view per window and puts it under the window's vibrancy. ([commit](https://github.com/dhruvsaxena1998/myna/commit/91e6878664c2867c17faa430c2010b90ccc39844))
+- **While Liquid Glass is on, the Settings window hides its sidebar vibrancy.** Why: glass on top of the vibrancy showed only the vibrancy, which was near-white in light mode. ([commit](https://github.com/dhruvsaxena1998/myna/commit/91e6878664c2867c17faa430c2010b90ccc39844))
+- **The Glass opacity slider changes Myna's own frosted fill, not the glass.** Why: macOS glass has no opacity scale, only a Regular or Clear style and a tint. ([commit](https://github.com/dhruvsaxena1998/myna/commit/16daaf0b996c66156faaf2c14cb5e22ef720a5cb))
 
 ## Plan (history)
 

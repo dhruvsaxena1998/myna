@@ -1,6 +1,6 @@
 # 03: Model catalog and downloads
 
-Tracked in GitHub: [milestone “03 · Models”](https://github.com/dhruvsaxena1998/myna/milestone/2) and [#39](https://github.com/dhruvsaxena1998/myna/issues/39).
+Tracked in GitHub: [milestone “03 · Models”](https://github.com/dhruvsaxena1998/myna/milestone/2) and [#39](https://github.com/dhruvsaxena1998/myna/issues/39); related: [milestone “Speech-to-text catalog”](https://github.com/dhruvsaxena1998/myna/milestone/30), [milestone “Quality of life”](https://github.com/dhruvsaxena1998/myna/milestone/27).
 **GitHub:** milestone "03 · Models"
 **Spec stories:** 13, 14, 39, 61, 65
 **Depends on:** 01 (the Endpoint option for meeting speech-to-text needs 10)
@@ -9,7 +9,37 @@ One place to see, download, verify, pick and delete the on-device models for eac
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- Settings lists the speech-to-text models Myna offers, each with its maker and download size: Parakeet TDT v3, marked Recommended, Parakeet Unified (English), Apple Speech, Desert Ant Voz, and Whisper small, medium, large-v3, large-v3-turbo and Hinglish (Apex). ([commit](https://github.com/dhruvsaxena1998/myna/commit/f15fcb890fa042e11cc6582346353f4cf491008e), [commit](https://github.com/dhruvsaxena1998/myna/commit/b67b93237170fc689b9d0269ab3643b24799eeae), [commit](https://github.com/dhruvsaxena1998/myna/commit/b0f3555e36f16063e7be4c62a7279aef228c02ba), [commit](https://github.com/dhruvsaxena1998/myna/commit/3e7feecfc3779449a2c80978d346182e2006afdb))
+- A model downloads only when you press Download, with a progress bar, a stop button, and Retry after a failure. ([commit](https://github.com/dhruvsaxena1998/myna/commit/f15fcb890fa042e11cc6582346353f4cf491008e))
+- Remove asks first, with Keep or Delete. When the removed model was in use, Myna picks another, the recommended one first. ([commit](https://github.com/dhruvsaxena1998/myna/commit/c8c3c095a79c41ec787041aba6ac2290587996e0), [commit](https://github.com/dhruvsaxena1998/myna/commit/bb6161fd7e699c406469a23f389f88d84caf3c0c))
+- Apple Speech is built into macOS 26 and later and listens in the Mac's language. macOS downloads its files, so its row has no stop button and no Remove. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d18d67ecb4b704e7bad014c0c938d94c64f3b357))
+- Desert Ant Voz and Desert Ant Who need macOS 15 or later, and their own SDK downloads and checks them. ([commit](https://github.com/dhruvsaxena1998/myna/commit/b8eb4831dfa0cedd4867ebaed6ea95bc5c486e7f), [commit](https://github.com/dhruvsaxena1998/myna/commit/cb65004ed281c8fb6acb6ca30f9f8a5cca42f649))
+- Parakeet and Sortformer bring ONNX Runtime with their first download, one copy for both, shown in one combined size. It goes when you remove the last model that needs it. ([commit](https://github.com/dhruvsaxena1998/myna/commit/085a75f645fcfcd9ec394b18e2fe2fb1cd8e4265), [commit](https://github.com/dhruvsaxena1998/myna/commit/4fa67155e799108e2aa5d6c1156f0cfc460699d8))
+- The speech-to-text list has a search box that finds a model through typos, and the chosen model always stays in the list. ([commit](https://github.com/dhruvsaxena1998/myna/commit/95fbe34d7fc2e266e4dc929f9434bde7ca71ec21), [commit](https://github.com/dhruvsaxena1998/myna/commit/581911ede3b73450c5c7f5bab530a22e8f9292d5))
+- Voice typing and meeting notes each pick their own speech-to-text model from the same downloads. Meeting notes uses the voice typing model until you pick another. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d27f11d92556f38133813a5b921ded08014e4038))
+- The speaker diarization list offers Desert Ant Who, marked Recommended, and Sortformer. A meeting uses a downloaded Sortformer when Who can't load. ([commit](https://github.com/dhruvsaxena1998/myna/commit/cb65004ed281c8fb6acb6ca30f9f8a5cca42f649))
+- Advanced, under each model list, adds your own Whisper, Parakeet or Sortformer model from a path on this Mac or a Hugging Face repo. A model that won't load says why and can't be picked. ([commit](https://github.com/dhruvsaxena1998/myna/commit/83e9e904e7c9ccc3e082f614df83b333229c6b18), [commit](https://github.com/dhruvsaxena1998/myna/commit/8d2add6e283947abfb1984698c75eeaad35186e4))
+- Meeting notes can send its audio to an [Endpoint](../../../../GLOSSARY.md#ai) after the meeting in place of the local model. The Endpoint's model must first pass a Test on a 5 s clip and send back timestamps. ([commit](https://github.com/dhruvsaxena1998/myna/commit/e8d3c0128cbb001b0cdd61cb817528d1b8c7e447), [commit](https://github.com/dhruvsaxena1998/myna/commit/fc0c7356382e607960caccf52bf47d6b304751cf))
+- When an Endpoint leaves a meeting's transcription incomplete after its retries, the meeting offers Try again and Transcribe locally, and keeps the parts that worked. ([commit](https://github.com/dhruvsaxena1998/myna/commit/e8d3c0128cbb001b0cdd61cb817528d1b8c7e447))
+
+### Requirements
+
+- A download that fails or that you stop leaves nothing in the models folder. ([commit](https://github.com/dhruvsaxena1998/myna/commit/f15fcb890fa042e11cc6582346353f4cf491008e))
+- Remove never deletes a model of your own that lives elsewhere on this Mac. ([commit](https://github.com/dhruvsaxena1998/myna/commit/83e9e904e7c9ccc3e082f614df83b333229c6b18))
+- A missing or broken ONNX Runtime shows as an error, never as a crash. ([commit](https://github.com/dhruvsaxena1998/myna/commit/085a75f645fcfcd9ec394b18e2fe2fb1cd8e4265))
+- An Endpoint transcribes a meeting only after it ends, never while it runs. ([commit](https://github.com/dhruvsaxena1998/myna/commit/e8d3c0128cbb001b0cdd61cb817528d1b8c7e447), [note](../../local-ai/issues/13-cloud-stt-endpoint.md))
+- The mic's possibly-muted stretches never go to an Endpoint. Myna transcribes them on this Mac. ([commit](https://github.com/dhruvsaxena1998/myna/commit/e8d3c0128cbb001b0cdd61cb817528d1b8c7e447))
+- When you remove the Endpoint's provider, new meetings wait, say so and upload nothing. ([commit](https://github.com/dhruvsaxena1998/myna/commit/e8d3c0128cbb001b0cdd61cb817528d1b8c7e447))
+
+### Decisions
+
+- **With no saved pick, Apple Speech is the model in use until Parakeet TDT v3 is downloaded.** Why: a new user can dictate without waiting for a download. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d18d67ecb4b704e7bad014c0c938d94c64f3b357))
+- **ONNX Runtime is a download, not part of the app.** Why: only Parakeet and Sortformer use it, so people on Whisper or Apple Speech never get it. Why not link it into the app: it was 12.6 MiB of the 27 MiB app binary. ([commit](https://github.com/dhruvsaxena1998/myna/commit/085a75f645fcfcd9ec394b18e2fe2fb1cd8e4265), [plan](#plan-history))
+- **ONNX Runtime comes from Microsoft's package on NuGet, pinned by sha256.** Why: that package is Microsoft's own and does not change. Why not Microsoft's GitHub release: its download URL started to answer 404. ([commit](https://github.com/dhruvsaxena1998/myna/commit/4fa67155e799108e2aa5d6c1156f0cfc460699d8))
+- **Meeting notes with no pick of its own uses the voice typing model.** Why: installs from before the split keep working, with no database change. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d27f11d92556f38133813a5b921ded08014e4038))
+- **Transcribe with offers no [Agent](../../../../GLOSSARY.md#ai).** Why: an Agent takes no audio. ([commit](https://github.com/dhruvsaxena1998/myna/commit/2d625bb899e99587efdfc338f12d20b30dc3fa3f))
+- **Whisper medium and large-v3 download as q5_0 files.** Why: these files are a third of the full size. ([commit](https://github.com/dhruvsaxena1998/myna/commit/b67b93237170fc689b9d0269ab3643b24799eeae))
+- **Whisper Hinglish (Apex) is told to transcribe in English.** Why: it then writes Hindi in Latin letters, as its model card says. ([commit](https://github.com/dhruvsaxena1998/myna/commit/3e7feecfc3779449a2c80978d346182e2006afdb))
 
 ## Plan (history)
 

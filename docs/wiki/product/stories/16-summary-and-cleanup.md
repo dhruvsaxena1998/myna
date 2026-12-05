@@ -1,6 +1,6 @@
 # 16: Summary and transcript cleanup
 
-Tracked in GitHub: [milestone “16 · Summary”](https://github.com/dhruvsaxena1998/myna/milestone/16) and [#218](https://github.com/dhruvsaxena1998/myna/issues/218).
+Tracked in GitHub: [milestone “16 · Summary”](https://github.com/dhruvsaxena1998/myna/milestone/16) and [#218](https://github.com/dhruvsaxena1998/myna/issues/218); related: [milestone “Quality of life”](https://github.com/dhruvsaxena1998/myna/milestone/27) and [milestone “Meeting notes settings overview”](https://github.com/dhruvsaxena1998/myna/milestone/24).
 **GitHub:** milestone "16 · Summary", #218
 **Spec stories:** 43–45, 52, 57
 **Depends on:** 10
@@ -9,7 +9,35 @@ After a meeting is transcribed, Myna can clean the transcript and write a Summar
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- When a meeting's notes are written, Myna writes its Summary on the Summary model, which uses the [Main model](../../../../GLOSSARY.md#ai) until you pick another. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/f42369460249a3d9824780ee0993f4efbc426ef8))
+- Settings › Meeting notes › Summary has "Summarize when a meeting finishes", on by default, the Summary model and the [Summary template](../../../../GLOSSARY.md#ai) to use. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/a3b4bf59e2f6b84f4414245944a283127183bbe5))
+- The templates drill-in has Recap, the default, Action items and Decisions. You can edit them, reset them to the default and add your own, and an edited template shows when a newer default ships. ([PR #216](https://github.com/dhruvsaxena1998/myna/pull/216), [commit](https://github.com/dhruvsaxena1998/myna/commit/a3b4bf59e2f6b84f4414245944a283127183bbe5))
+- The Summary is the meeting page's document. Each `[hh:mm:ss]` time in it opens the transcript panel at that line, and Copy copies the Summary. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/4119db302c7a315220570837f01977404aca7e61))
+- The Summary appears on the page while the model writes it. ([commit](https://github.com/dhruvsaxena1998/myna/commit/dcd2552933d6d56ada42e52fdc63004e2d043c08))
+- Under the Summary, a line gives its cost, template, model and the number of parts it read. A failed run gives the reason and Try again. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/4119db302c7a315220570837f01977404aca7e61))
+- Each run adds a version. The versions menu shows a version or deletes it after you confirm, and the last version stays. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/3890dc7c51eb5d54673a7e4ad6400ed36c2b2345))
+- Edit opens the Markdown of the version that shows, and Save adds an Edited version. ⌘↩ saves and esc cancels. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/ddb66dcd0174d42551e302e8a18c303edbbab5c1))
+- Regenerate opens a dialog with the template, its instructions for this run only, a model from any provider and, above $1, the estimated cost. The model you pick there does not change the setting. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/17a3591103c7c8779d166227ca73b41d13fb7bce))
+- With no model for the Summary, the page asks you to set a Main model or a Summary model, and nothing runs. When Myna can't read the AI providers, the Summary area says why. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/3f40540f200aaa71c07f5cd886b6245a3a84d2cc))
+- [LLM cleanup](../../../../GLOSSARY.md#ai) of the transcript is off by default. Settings › Meeting notes › Transcript cleanup has its switch, its model, which uses the [Fast model](../../../../GLOSSARY.md#ai) by default, and its instructions. ([commit](https://github.com/dhruvsaxena1998/myna/commit/8b47650ab7367204cc5c34fecf566ddbebdbcb8a), [commit](https://github.com/dhruvsaxena1998/myna/commit/413cff6a8bffd34d921741f16186b4052fa90eb1))
+- Transcript cleanup runs after transcription and before the Summary, and the Summary reads the cleaned lines. ([commit](https://github.com/dhruvsaxena1998/myna/commit/8b47650ab7367204cc5c34fecf566ddbebdbcb8a), [PR #225](https://github.com/dhruvsaxena1998/myna/pull/225))
+- The transcript panel shows the cleaned lines with each changed word underlined, the heard word on hover, and the cleanup's model and cost. Show original shows the lines as heard, and Copy copies what the panel shows. ([commit](https://github.com/dhruvsaxena1998/myna/commit/413cff6a8bffd34d921741f16186b4052fa90eb1))
+- A speaker you rename gets the new name in every Summary version of the meeting. ([commit](https://github.com/dhruvsaxena1998/myna/commit/37aa5ef86aac887c5f6545dfb370778e4b35f6ad))
+
+### Requirements
+
+- A line hidden from the transcript, such as possibly muted speech, never goes into a Summary request or a cleanup request. ([PR #216](https://github.com/dhruvsaxena1998/myna/pull/216), [PR #225](https://github.com/dhruvsaxena1998/myna/pull/225))
+- Myna never writes over a Summary version. Regenerate adds a new version and leaves an Edited one as it is. ([PR #216](https://github.com/dhruvsaxena1998/myna/pull/216))
+- When a cleaned line comes back missing, extra, empty or too far from what was said, the line keeps what Myna heard. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225))
+- When transcript cleanup fails, the transcript stays as heard and the Summary still runs. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225))
+- When you remove the provider of the Summary model or the cleanup model, that model becomes Not set. Myna never uses the Main or Fast model in its place. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/f42369460249a3d9824780ee0993f4efbc426ef8))
+
+### Decisions
+
+- **[Chunk notes](../../../../GLOSSARY.md#ai) do not depend on the template, and the template applies only when the notes are merged.** Why: a change of template then runs only the merge again. ([PR #216](https://github.com/dhruvsaxena1998/myna/pull/216), [Summary templates and chat persistence](../../local-ai/issues/33-summary-templates-chat-persistence.md))
+- **Chunk notes are kept under a hash of what was sent.** Why: a changed line, a newly included line, a cleanup run or a renamed speaker changes the hash, so only those parts run again. ([PR #216](https://github.com/dhruvsaxena1998/myna/pull/216), [plan](#plan-history))
+- **Notes too big for the model's window are combined in batches first.** Why: a very long meeting on a small local model needs it. ([PR #216](https://github.com/dhruvsaxena1998/myna/pull/216), [plan](#plan-history))
+- **Speaker names go to the AI as the transcript shows them.** Why: a Summary needs them to say who owns an action item. ([commit](https://github.com/dhruvsaxena1998/myna/commit/3cdea783430f8e1af2ead3194ec195a6f2eef8a0), [plan](#plan-history))
 
 ## Plan (history)
 

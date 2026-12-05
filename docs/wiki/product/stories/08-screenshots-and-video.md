@@ -10,7 +10,15 @@ Screenshots of the meeting window every 15 s with duplicates dropped, or window 
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+Nothing of this feature has shipped yet. It has no milestone or issue of its own; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
+
+### Requirements
+
+None yet.
+
+### Decisions
+
+None yet.
 
 ## Plan (history)
 

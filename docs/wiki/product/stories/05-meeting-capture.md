@@ -1,6 +1,6 @@
 # 05: Meeting recording
 
-Tracked in GitHub: [milestone “05 · Meetings”](https://github.com/dhruvsaxena1998/myna/milestone/9) and [#145](https://github.com/dhruvsaxena1998/myna/issues/145).
+Tracked in GitHub: [milestone “05 · Meetings”](https://github.com/dhruvsaxena1998/myna/milestone/9) and [#145](https://github.com/dhruvsaxena1998/myna/issues/145); related: [milestone “Meeting playback”](https://github.com/dhruvsaxena1998/myna/milestone/23), [milestone “Save meetings as Markdown”](https://github.com/dhruvsaxena1998/myna/milestone/22), [milestone “Echo bleed”](https://github.com/dhruvsaxena1998/myna/milestone/20), [milestone “Meeting notes settings overview”](https://github.com/dhruvsaxena1998/myna/milestone/24) and [milestone “Quality of life”](https://github.com/dhruvsaxena1998/myna/milestone/27).
 **GitHub:** milestone "05 · Meetings"
 **Spec stories:** 16–18, 29
 **Depends on:** 01, 03
@@ -9,7 +9,38 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- With meeting notes on in Settings › Meeting notes, a [shortcut](../../../../GLOSSARY.md#shortcuts) (⌃⌥M until the user picks another) or Start meeting notes in the menu bar starts and stops a recording. ([PR #151](https://github.com/dhruvsaxena1998/myna/pull/151), [commit](https://github.com/dhruvsaxena1998/myna/commit/3826d72cfae5e328f7730a3386a7cd083b47fcc2))
+- Myna records the mic and the other side of the call as two tracks, and takes the other side from the apps that use the mic. ([PR #152](https://github.com/dhruvsaxena1998/myna/pull/152))
+- When Myna can't hear the other people on the call, the pill says so, and the mic keeps recording. ([PR #152](https://github.com/dhruvsaxena1998/myna/pull/152))
+- When Slack, Teams, Gather or a browser holds the mic for a call, the pill offers to start notes, and when the call's app lets go of the mic, Myna stops after a 30 second countdown. Two switches in Settings turn these off. ([PR #215](https://github.com/dhruvsaxena1998/myna/pull/215), [commit](https://github.com/dhruvsaxena1998/myna/commit/5b9f8eebd4f4d59dbb6ceb92464f1e4a83ba9f08))
+- While a meeting records, the pill, the menu bar and the live card in the Meetings list show the time, with Pause, Resume and Stop. ([commit](https://github.com/dhruvsaxena1998/myna/commit/bf41f3858f0db0c7cb71e224cc6037f5c5977f2c), [commit](https://github.com/dhruvsaxena1998/myna/commit/795a3902b2c3b977d2c3d9a5cc0377b6d77137ed), [commit](https://github.com/dhruvsaxena1998/myna/commit/2eed6233c607835f36bb43c38fefac1fb9bf7de3))
+- The switch Show the recording pill hides the pill while recording, and the menu bar still shows the recording. ([PR #233](https://github.com/dhruvsaxena1998/myna/pull/233))
+- After Stop, Myna transcribes both tracks into one transcript, the mic as Me and the call as Them, on the local model or an [Endpoint](../../../../GLOSSARY.md#ai) picked under Transcribe with. ([PR #153](https://github.com/dhruvsaxena1998/myna/pull/153), [commit](https://github.com/dhruvsaxena1998/myna/commit/e8d3c0128cbb001b0cdd61cb817528d1b8c7e447))
+- While Myna writes up a meeting, the pill and the Meetings list show "Writing up your notes…" with its progress, and a failed write-up shows the reason and Try again. ([PR #153](https://github.com/dhruvsaxena1998/myna/pull/153), [PR #154](https://github.com/dhruvsaxena1998/myna/pull/154))
+- A meeting that a quit or a crash cut off keeps its audio, and Myna writes it up at the next launch. ([PR #153](https://github.com/dhruvsaxena1998/myna/pull/153))
+- The Meetings list in the main window groups meetings by day, and Recent in the menu bar opens the last three. ([PR #154](https://github.com/dhruvsaxena1998/myna/pull/154))
+- The Meetings list searches titles, what was said, speaker names and summaries. ([commit](https://github.com/dhruvsaxena1998/myna/commit/c3da4005682ceec9eca358f8a0d646cbd21134a5))
+- The user can rename and delete a meeting from the list or from its page, and Clear all deletes every meeting with its audio. ([commit](https://github.com/dhruvsaxena1998/myna/commit/f222162838e79010cb7a8dc9e59e12533e5f4b69), [commit](https://github.com/dhruvsaxena1998/myna/commit/686260932fe6e2a1cf5d200f2b8fe979014fd3e6), [commit](https://github.com/dhruvsaxena1998/myna/commit/ee6af91a1d9f95113cd183f4e1ca5107be686b47))
+- A meeting's page shows the transcript in paragraphs, and plays the meeting's audio with the paragraph being said marked; a click on a paragraph's time plays from there, and Space plays and pauses. ([commit](https://github.com/dhruvsaxena1998/myna/commit/26ed85bc0face677a23ea1f2da08c284592f61de), [commit](https://github.com/dhruvsaxena1998/myna/commit/9564abcc585a5478e5141cb5b165d41ad1f071bd), [commit](https://github.com/dhruvsaxena1998/myna/commit/9897787c0c43cbad3f0127ecc53a94be11cca83f))
+- When the call plays on the Mac's speakers, the lines the mic heard from the speakers are left out of Me and shown as one row with Include. Meetings recorded before this were checked once. ([PR #231](https://github.com/dhruvsaxena1998/myna/pull/231), [commit](https://github.com/dhruvsaxena1998/myna/commit/8ef13b3c8f7a6ad1a60f251e1a852c879a962250))
+- Transcribe again writes a meeting's transcript again from its saved audio, on a model picked for that meeting only. ([commit](https://github.com/dhruvsaxena1998/myna/commit/b58508335a2f65c542570027e02543ec91c76944))
+- Save each meeting as Markdown writes each finished meeting, with its summary and transcript, to a folder the user picks, and keeps the file up to date. ([PR #254](https://github.com/dhruvsaxena1998/myna/pull/254))
+
+### Requirements
+
+- A crash or a quit must keep the audio recorded until then: each track goes to disk while it records. ([PR #151](https://github.com/dhruvsaxena1998/myna/pull/151))
+- Myna must never start a recording on its own when it sees a call: it only offers. ([PR #215](https://github.com/dhruvsaxena1998/myna/pull/215))
+- Lines heard from the speakers, unless the user includes them, must stay out of Copy, the Summary, transcript cleanup and all text sent to an AI provider. ([PR #231](https://github.com/dhruvsaxena1998/myna/pull/231))
+- Myna must never write over a Markdown file that the user changed. ([PR #254](https://github.com/dhruvsaxena1998/myna/pull/254))
+
+### Decisions
+
+- **The other side of the call comes from Core Audio process taps.** Why: macOS 14.2, the lowest version Myna runs on, has process taps. Why not a ScreenCaptureKit fallback or a virtual audio driver: with 14.2 as the lowest version, Myna needs neither. ([PR #152](https://github.com/dhruvsaxena1998/myna/pull/152), [plan](#plan-history))
+- **The tap takes only the apps that use the mic, never the whole Mac.** Why: music in another app stays out of the call's track. ([PR #152](https://github.com/dhruvsaxena1998/myna/pull/152))
+- **Stop on the pill asks once before it ends the meeting.** Why: one stray click must not end a meeting. ([commit](https://github.com/dhruvsaxena1998/myna/commit/2eed6233c607835f36bb43c38fefac1fb9bf7de3))
+- **Pause records silence on the mic and leaves out the call's audio and captions.** Why: the meeting's clock keeps its time. ([PR #229](https://github.com/dhruvsaxena1998/myna/pull/229))
+- **Lines heard from the speakers are left out of the notes, as muted lines are.** Why: with the call on the speakers, each line of the call also showed as Me. ([PR #231](https://github.com/dhruvsaxena1998/myna/pull/231))
+- **Playback mutes the mic on the lines that echo the call.** Why: with both tracks summed, each word of the call played twice, about 135 ms apart. ([commit](https://github.com/dhruvsaxena1998/myna/commit/b58508335a2f65c542570027e02543ec91c76944))
 
 ## Plan (history)
 
