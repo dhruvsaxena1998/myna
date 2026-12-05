@@ -66,3 +66,5 @@
 2026-12-06 02:13 [trial] trial: C210 guilty (quality)
 2026-12-06 02:13 [trial] trial: C211 guilty, escalated to the owner (spec-change)
 2026-12-06 04:01 [trial] foreman: owner chose Q26 (a): AC49 asserts the miss at -25 dB
+2026-12-06 04:02 [build] builder: round 4 started (C200, C210, Q26 a)
+2026-12-06 04:03 [build] builder: tests green

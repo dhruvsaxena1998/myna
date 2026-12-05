@@ -5,6 +5,15 @@ failing: []
 
 49/49 proved
 
+## Round 4
+
+The builder's own checks after trial 2 (C200, C210) and the owner's Q26 answer. Rows not listed here are as in Rounds 1 to 3.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC49 | `meeting::tests::a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough` (real model) | As in Round 3 at -20 dB, and it now also asserts that the same word at -25 dB is not found (Q26). Assert mutated to -24 dB → red (the word is found); put back → green. | pass |
+| AC34 | reading `docs/wiki/product/stories/05-meeting-capture.md`, `README.md`, `03-models.md` | The entry says a lone short word is missed at about -25 dB and quieter and cites trial 2's sweep (passes -20 to -24 dB); the decision says why not a lower threshold for -25 dB and quieter, and that the AC49 test asserts the miss. Both link Q26. README and `03-models.md` state no dB level, so they are unchanged. | pass |
+
 ## Round 3
 
 The builder's own checks after the owner's Q25 answer: `MIN_PIECE` is 0.9 s, and AC24, AC35, AC36 and AC49 were rewritten to match. Rows not listed here are as in Rounds 1 and 2. Each test below was run with `MIN_PIECE` mutated, then put back.

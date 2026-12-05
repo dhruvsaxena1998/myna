@@ -1,3 +1,75 @@
+## Round 4
+
+Fixes trial 2's C200 and C210 and carries out the owner's Q26 answer (a). The AC49 test now also asserts that the lone "Thanks." at -25 dB is missed. The wiki says the miss starts at about -25 dB and cites the sweep. The comment on the `catch_unwind` in `upload` now says it holds in dev and test builds only, and what a release build does instead. All 49 criteria pass. `pnpm gate` was not run: the round ran at 04:00, and before 06:00 the two UI tests with date fixtures (`tests/history.spec.ts:34`, `tests/traces.spec.ts:76`) fail on `main` too.
+
+### What changed
+
+- `src-tauri/src/meeting.rs`: the AC49 test checks the word at a given gain through a closure. It asserts the -20 dB case as before, and that the word at -25 dB is not found (Q26). Its comment states the -25 dB limit and that -24 dB passes. The comment on the `catch_unwind` in `upload` says it is for dev and test builds. A release build aborts (`panic = "abort"`, `Cargo.toml:62`), the meeting stays `transcribing`, and the next launch writes it up again (C210).
+- `docs/wiki/product/stories/05-meeting-capture.md`: the entry says a lone short word at about -25 dB and quieter is missed, and cites the sweep (passes from -20 dB to -24 dB, missed at -25 dB). The decision says why not a lower threshold for -25 dB and quieter, and that the AC49 test asserts the miss. Both link Q26 (C200).
+- `README.md` and `docs/wiki/product/stories/03-models.md`: checked. Neither states a dB level, so they are unchanged.
+- `verify.md`: Round 4, 49/49.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture.** No production code path changed. The AC49 test in `meeting.rs` calls `vad::speech` (real model) twice, at -20 dB and at -25 dB. Only a comment changed in `upload`, the worker loop that `write_up` feeds from the queue. The data flow is as in Round 3: `MeetingSession::write_up` → `Meetings::transcribe` → `write_up` → `Spoken::next` → `pieces` → the upload queue.
+2. **Why this approach.** Q26 (a) was the owner's choice, over (b), a limit recorded but not tested. For C210 I checked the code before writing the comment, and it confirms the judge's line with one correction. `UNFINISHED` (`meeting.rs:752`) includes `transcribing`. At launch, `lib.rs:1811` calls `MeetingSession::resume`, which runs `write_up(id, None, true)` for every unfinished meeting. So the meeting is written up again. But `endpoint.json` is written only after every answer is in (`meeting.rs` after the drain loop). So chunks that this run uploaded before the abort are not kept, and they are sent again. The comment says so.
+3. **Assumptions.** The real VAD finds nothing for the word at -25 dB in every run. It is deterministic on the CPU, and trial 2's sweep and my runs agree. If a later `ort`, model or threshold change finds the word, the -25 dB assert goes red. That is intended (Q26): the wiki's limit gets updated with it. The release-build behaviour after an abort comes from reading the code. I didn't run it.
+4. **Races and failure.** None new: a test and two comments changed. No stored format changed, so an older build reads the same data.
+5. **Proof.** `cargo test --lib -- meeting::tests::a_lone` (in `src-tauri`): 3 passed. With the assert set to -24 dB it fails ("the word at -25 dB is found", since the word is found at -24 dB). Put back, it passes. Full `cargo test`: 506 passed, 11 ignored. `cargo clippy --all-targets`: no warning in a changed line. `pnpm check`: 0 errors, 0 warnings.
+6. **Blast radius.** Test time grows by one more VAD pass over 30 s of audio (under 0.3 s). The wiki entry and decision on page 05 now state -25 dB. Nothing calls a comment.
+7. **Not tested.** A release build that aborts mid write-up, and its resume at the next launch (read from the code, not run). Levels between -24 dB and -25 dB. `pnpm gate`, because of the 00:00 to 06:00 date-fixture failures on `main`. Nothing under `src/` or `tests/` changed this round.
+
+### Gate
+
+`pnpm gate` was skipped: run at 04:00 local time, when `tests/history.spec.ts:34` and `tests/traces.spec.ts:76` fail on `main` too. The foreman reruns it after 06:00. These checks were run on their own:
+
+- Rust tests: pass (14 s)
+- clippy: pass (14 s), no warning in a line this round changed. The warnings left are those on `main`
+- frontend types (`pnpm check`): pass (5 s)
+
+Test counts: Rust 506 passed, 11 ignored → 506 passed, 11 ignored (AC49's test gained an assert, not a test).
+
+<details><summary>Rust tests</summary>
+
+```
+test result: ok. 506 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 3.85s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+</details>
+
+<details><summary>clippy</summary>
+
+```
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.05s
+```
+</details>
+
+<details><summary>pnpm check</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' in vite.config.ts
+failed to load config from factory/dashboard/vite.config.ts
+COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+</details>
+
+### Left running
+
+None.
+
 ## Round 3
 
 Carries out the owner's answer to Q25 (a), which settled the AC49 failure of Round 2. `MIN_PIECE` drops from 1 s to 0.9 s, and AC49 now tests "Thanks." at -20 dB, where the real check finds it and its piece (0.98 s) is long enough. The threshold stays 0.4; no other Q7 value changed. A lone short word at -30 dB is a known limit: Transcribe again with the Local model gets it back. All 49 criteria pass. The gate fails only on the two UI tests with date fixtures that also fail on `main` between 00:00 and 06:00 (see *Gate*).

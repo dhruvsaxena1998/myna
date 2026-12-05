@@ -658,7 +658,7 @@ fn uploading<'a, T>(send: Option<impl Fn(usize, &[i16]) -> Answer + Sync>, work:
             s.spawn(move || crate::ai_log::about(about, || loop {
                 // The lock is held only to take the next chunk, never while sending it.
                 let Ok((i, n, chunk)) = queue.lock().unwrap().recv() else { break };
-                // A panic answers its chunk too: the write-up waits for every answer (trial-1 C1).
+                // Dev and test builds: a panic answers its chunk too, as the write-up waits for every answer (trial-1 C1). A release build aborts (`panic = "abort"`): the meeting stays "transcribing" and the next launch writes it up again, sending this run's chunks again.
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| send(n, chunk))).unwrap_or_else(|_| Err(format!("Myna crashed sending chunk {n}")));
                 let _ = tx.send((i, r));
             }));
@@ -3067,23 +3067,29 @@ pub(crate) mod tests {
         assert!(bodies.lock().unwrap().is_empty());
     }
 
-    // AC49: "Thanks." of the fixture (4.82 s to 5.40 s), turned down 20 dB, alone at 10 s in 30 s of zeros. At -30 dB
-    // the check at threshold 0.4 misses it: a known limit, Transcribe again on the Local model gets it back (Q24, Q25).
+    // AC49: "Thanks." of the fixture (4.82 s to 5.40 s), turned down 20 dB, alone at 10 s in 30 s of zeros. At -25 dB
+    // the check at threshold 0.4 misses it (-24 dB passes): a known limit, Transcribe again on the Local model gets it back (Q24-Q26).
     #[test]
     fn a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough() {
         let r = hound::WavReader::open(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/two-speakers.wav")).unwrap();
         let fixture: Vec<i16> = r.into_samples::<i16>().map(Result::unwrap).collect();
         let word = &fixture[at(4.82)..at(5.40)];
         let (from, to) = (at(10.0), at(10.0) + word.len());
-        let mut audio = vec![0.0; at(30.0)];
-        for (i, s) in word.iter().enumerate() {
-            audio[from + i] = *s as f32 / 32768.0 * 10f32.powf(-20.0 / 20.0);
-        }
-        let found = crate::vad::speech(&crate::vad::model_path(None).unwrap(), &audio).unwrap();
-        let hit = *found.iter().find(|r| r.0 < to && r.1 > from).unwrap_or_else(|| panic!("the word was missed: {found:?}"));
-        let (a, b) = piece((hit.0, hit.1, false), audio.len()).unwrap_or_else(|| panic!("{hit:?} makes a piece under MIN_PIECE"));
+        let at_db = |db: f32| {
+            let mut audio = vec![0.0; at(30.0)];
+            for (i, s) in word.iter().enumerate() {
+                audio[from + i] = *s as f32 / 32768.0 * 10f32.powf(db / 20.0);
+            }
+            let found = crate::vad::speech(&crate::vad::model_path(None).unwrap(), &audio).unwrap();
+            (found.into_iter().find(|r| r.0 < to && r.1 > from), audio.len())
+        };
+        let (hit, len) = at_db(-20.0);
+        let hit = hit.expect("the word was missed at -20 dB");
+        let (a, b) = piece((hit.0, hit.1, false), len).unwrap_or_else(|| panic!("{hit:?} makes a piece under MIN_PIECE"));
         assert!(a <= from && b >= to, "the piece {:?} doesn't cover the word {:?}", (a, b), (from, to));
         assert!(b - a >= MIN_PIECE);
+        // Q26: a check that finds it now gets the wiki's limit (05-meeting-capture.md) updated with this line.
+        assert_eq!(at_db(-25.0).0, None, "the word at -25 dB is found");
     }
 
     // AC48
