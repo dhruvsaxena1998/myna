@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // Fresh install: macOS hasn't asked for the mic, Accessibility is off. `permission_ask` grants what it's asked for.

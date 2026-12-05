@@ -28,10 +28,11 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
   - The `[env]` section of `mise.local.toml` (the usage export, `.claude/skills/factory/SKILL.md` *Usage*) is copied, once.
   - The cmake pin in `mise.local.toml` and `node_modules/` (`pnpm install`) are made fresh.
   - `.scratch/`, `.impeccable/`, `factory/state/` (the factory's job state, main checkout only), `.claude/factory/config.local.md` (the factory's local config, read from the main checkout only) and `.secrets/` (signing keys, releases only) are not copied.
+  - The push hook is installed (`scripts/install-hook.sh`): an untracked `pre-push` in the hooks folder shared by the main checkout and every worktree, which runs `.githooks/pre-push` as committed on the local `main`. `pnpm install` installs it as well. Never set `core.hooksPath`: a relative one runs hooks from whatever branch is checked out. Setup and `pnpm install` remove a `core.hooksPath` of `.githooks` from the repo's own config only. They fail when any other `core.hooksPath` is set, a global or system `.githooks` included, because git would skip the hook.
   - `.scratch/` and `.impeccable/` are tmp: each checkout makes its own when something writes there, nothing is copied back on `wt remove`, and they are lost with the worktree. Put nothing there that must last.
 - A worktree is done when its work is on `main` (PR merged, or ad-hoc commit pushed). Remove it in the same turn: `wt remove <branch> -y --reap --foreground` from the main checkout. `--reap` kills its leftover test runs, dev servers and watchers. Each worktree has its own `src-tauri/target/` (10+ GB), so a forgotten one fills the disk.
 - Before ending a session that used worktrees, and before every release: run `wt list`, then `wt step prune -y --foreground` to remove merged ones older than a day (the default `--min-age`; a younger one may be another session's fresh worktree). Report any worktree you leave behind, and why.
-- Work with no GitHub ticket (ad-hoc fixes): commit and push straight to `main`, no PR.
+- Work with no GitHub ticket (ad-hoc fixes): commit and push straight to `main`, no PR. A code push runs the gate first (*Tests*).
 
 ### Toolchain
 
@@ -44,6 +45,8 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - A test must never hold the database `Mutex` (or any lock) while calling code that takes the same lock, such as `markdown::sync`. That deadlocks `cargo test` forever.
 - A subagent's report lists every process it leaves running (test runs, dev servers, release panes). When asked what is still running, check with `ps` before answering.
 - Before saying work is done: Rust tests, `pnpm check` (svelte-check) and clippy with no new warnings.
+- Before a code push to `main` (any changed file not under `docs/` and not ending in `.md`), run every check of the gate with `pnpm gate`. The checks are the rows of `.claude/factory/config.md` *Gate*, all of them. Run it on the commit you push, with a clean tree, so it records the pass for that tree.
+- The `pre-push` hook (`.githooks/pre-push`) enforces this: with no recorded pass for the pushed tree, it runs the gate itself, 15 to 30 minutes. Run `pnpm gate`, and any push to `main` that can run the gate, in the background watched by Monitor. Never push to `main` with `--no-verify`.
 
 ### Review
 

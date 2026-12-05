@@ -4,6 +4,8 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
+# The push hook, shared by the main checkout and every worktree.
+scripts/install-hook.sh
 [ "$main" != "$PWD" ] || { echo "this is the main checkout, nothing to do"; exit 0; }
 
 if [ -e .env.local ]; then echo ".env.local: present"

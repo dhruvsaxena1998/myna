@@ -202,8 +202,9 @@ Done when: the trial has no blocking charges and the user has ruled on every esc
 ## 6. PR
 
 1. `git -C <worktree> fetch origin && git -C <worktree> rebase origin/main`. On conflict, start `factory-builder` to resolve it. Run the gate again either way. If its receipt has `next: review again: <files>`, go back to step 5.
+   - When a check of this gate run fails, open no PR. Go to step 4 (Build) with the failing check's name and its output as the blocking charge (*A failing gate at step 6.1 or 7.1*).
 2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix of `verify.md`'s newest round (its first `## Round <n>`); then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output, and the line `gate rows from config.local.md: <checks>` naming the checks of your own gate run in step 6.1 that came from a local *Gate* row (replaced or added), checks only, absent when none did; take it from that run, not from `build.md`, since the local config can change after the last build round; the line `config.local.md overrides: <keys>` naming each of `auto_merge`, `merge` and `max_rounds` that came from the local config, keys only, never values, absent when none did; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
-3. `gh pr create --base main --head <branch>`. Record `pr` in `state.md`.
+3. `gh pr create --base main --head <branch>`. Record `pr` in `state.md`. When the job reaches this step with a PR already open (it went back to build from step 6.1 or 7.1), update that PR's body with `gh pr edit <pr> --body-file <file>` and create no second PR.
 4. If the tier is in `auto_merge`, go to step 7. Otherwise set `waiting: approve` and tell the user the PR is ready for their review.
 
 Done when: the PR is open, and either merging or waiting for the user.
@@ -213,17 +214,20 @@ Done when: the PR is open, and either merging or waiting for the user.
 On `approve`, or straight from step 6 for an auto-merge tier:
 
 1. Run the gate once more in the worktree (`main` may have moved: rebase first if it did). If the checks of this run that came from a local *Gate* row differ from those the PR body names (step 6.2), add this run's line `gate rows from config.local.md: <checks>` (or `gate rows from config.local.md: none`) to the PR as a comment (`gh pr comment <pr>`) before merging.
+   - When a check of this gate run fails, do not run `gh pr merge`. Leave the PR open and go to step 4 (Build) with the failing check's name and its output as the blocking charge (*A failing gate at step 6.1 or 7.1*).
 2. `gh pr merge <pr> --squash --delete-branch`. Check it merged with `gh pr view <pr> --json state`.
 3. **Check `main`:** jobs merged one after another can break `main` together even when each passed alone. In the job's worktree (its build cache is warm): `git fetch origin && git checkout --detach origin/main`, then run the gate: the merged gate, as in every other gate run. If it fails, create a `needs-triage` issue (tracker *Create*) naming this PR and the PRs merged since this branch was cut, with the failing output and, when a check of that run came from a local *Gate* row (replaced or added, failing or not), the line `gate rows from config.local.md: <checks>` naming those checks only; with no such check, leave the line out. Then write `factory/state/main.md` in the main checkout with `broken: true`, the issue link and the time. If it passes and `main.md` says broken, set `broken: false`.
 4. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
 5. `state.md` stage `done` with its `steps` entry (*Every step*), `waiting: null`, and delete the handoff (*Handoff*).
 6. **Suggest the next job:** end your report with `/factory <next>`, where `<next>` is the lowest-numbered open issue in this job's milestone (tracker *Backlog*) labelled `ready-for-agent`, not `in-factory`, not the milestone's parent issue (its spec or map), and with every issue under its *Blocked by* closed. Name its title beside it. If the milestone has none, say so and suggest the oldest such issue from the whole backlog, or nothing if there is none.
 
+**A failing gate at step 6.1 or 7.1.** Append `<time> [pr] foreman: gate fail: <check>` to `events.md`. The build round this starts counts toward `max_rounds`. When the rounds are used up, set `waiting: rounds-exhausted` with the failing check as the open charge. Otherwise the job goes through step 5 (review) and step 6 again, so a medium or high job waits for `/factory approve` again. A job that changes no code skips the gate here too, as at every gate run (*Jobs that change no code*).
+
 Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, and the next job is suggested.
 
 ## Jobs that change no code
 
-A job whose output is data, docs or issues (for example, a migration) still runs every stage. Its build produces a reviewable artefact instead of code (such as `migration.md`), the gate is skipped and says so, and the trial looks for mistakes and leaks in the artefact. Anything that publishes or can't be undone (creating issues, posting, deleting) happens only after the user approves, as `waiting: apply`, whatever the tier.
+A job whose output is data, docs or issues (for example, a migration) still runs every stage. Its build produces a reviewable artefact instead of code (such as `migration.md`), the gate is skipped and says so (at steps 6.1 and 7.1 too), and the trial looks for mistakes and leaks in the artefact. Anything that publishes or can't be undone (creating issues, posting, deleting) happens only after the user approves, as `waiting: apply`, whatever the tier.
 
 ## Abandoning
 

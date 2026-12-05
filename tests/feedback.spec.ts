@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri, MODELS } from "./tauri";
 
 const ROWS = `[{ id: 4, started: Date.now() - 3600e3, app: "Slack", outcome: "pasted", rating: null, heard: "Mina is here", text: "Mina is here" },

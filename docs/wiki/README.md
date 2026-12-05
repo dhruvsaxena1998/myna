@@ -63,6 +63,10 @@ There are two kinds of page. A feature page is one feature of the app, in `produ
 - [factory/design.md](factory/design.md): the design agreed on the first day (2026-12-02), kept as history. [ADR 0004](../adr/0004-software-factory.md) holds what lasted.
 - [factory/393-factory-analytics-tooling.md](factory/393-factory-analytics-tooling.md): which tool measures time, tokens, cost and agents per step (#393).
 
+## Testing
+
+- [testing/coverage.md](testing/coverage.md): line coverage of the Rust, UI and unit tests, the least covered modules that matter most, and how to measure again (#440).
+
 ## Research
 
 - [research/hex/](research/hex/): how Hex (and Granola) do speed, accuracy, audio, output and call detection.

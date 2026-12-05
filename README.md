@@ -60,6 +60,24 @@ pnpm run test:ui                             # UI tests in headless WebKit, Taur
 - `pnpm run test:ui` runs Playwright against its own Vite server on port 1430. Install the browser once with `pnpm exec playwright install webkit`.
 - `cargo test` skips the tests that need downloaded speech models (they are marked `#[ignore]`).
 
+Before you push code to `main`, run the whole gate:
+
+```sh
+pnpm gate     # every check of .claude/factory/config.md's Gate table, in order; 15 to 30 minutes
+```
+
+`pnpm install` and worktree setup install a `pre-push` hook that runs `.githooks/pre-push` as committed on your local `main`, so a branch you check out can't change it. That hook lets a code push to `main` through only when the gate passed on the pushed tree, and runs the gate itself when no pass is recorded. Pushes to other branches, tags, and pushes that change only `docs/` or `.md` files skip it.
+
+To see which code the tests run, measure line coverage, one command per layer. Run `mise install` first: `mise.toml` pins `cargo-llvm-cov`. The first Rust run asks to add the `llvm-tools-preview` rustup component.
+
+```sh
+pnpm coverage:rust   # Rust tests, per .rs file; builds a second, instrumented copy of the app
+pnpm coverage:ui     # UI tests in WebKit, per .svelte and .ts file they load
+pnpm coverage:unit   # Node unit tests, per src/lib file they import
+```
+
+The output goes to `coverage/`, which git ignores. No coverage number fails the gate. The last measurement and its gaps are in [docs/wiki/testing/coverage.md](docs/wiki/testing/coverage.md).
+
 In a git worktree, run `scripts/worktree-setup.sh` first. See [AGENTS.md](AGENTS.md).
 
 ## Repo map

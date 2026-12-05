@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // Meetings on this fake day: two today, one yesterday, one three days ago, and one whose notes failed.

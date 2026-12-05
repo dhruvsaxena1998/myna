@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // The Settings shell: sidebar order, ‹ › history across pages and drill-ins, the Experimental listing.

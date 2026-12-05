@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // The stage path heading Listen, Understand and Write: Listen, Understand, Write, each with what it does now.

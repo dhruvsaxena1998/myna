@@ -26,10 +26,10 @@ How you work:
   ```sh
   [ -z "$MYNA_CAFFEINATED" ] && { MYNA_CAFFEINATED=1; export MYNA_CAFFEINATED; exec caffeinate -i "$0" "$@"; }
   ```
-- macOS has no `timeout` command. Use the caller's own timeout: Node's `spawnSync`/`execFileSync` `timeout` option, or `curl --max-time`. For a command with no timeout flag of its own, such as `gh`, use this wrapper. It runs the command in its own process group, and at the deadline sends `SIGTERM` to the group, waits 2 s, sends `SIGKILL`, and exits 124. So it also stops a child that ignores `SIGTERM`, and the child's own children. Otherwise it exits with the command's status:
+- macOS has no `timeout` command. Use the caller's own timeout: Node's `spawnSync`/`execFileSync` `timeout` option, or `curl --max-time`. For a command with no timeout flag of its own, such as `gh`, use this wrapper. It runs the command in its own process group, and at the deadline sends `SIGTERM` to the group and to every descendant, waits 2 s, sends `SIGKILL`, and exits 124. So it also stops a child that ignores `SIGTERM`, the child's own children, and a descendant that made its own process group. `SIGINT`, `SIGTERM` or `SIGHUP` to the wrapper (Ctrl-C) stops them the same way and exits 130, 143 or 129. `scripts/gate.sh` uses the same wrapper. Otherwise it exits with the command's status:
 
   ```sh
-  perl -e '$t=shift; $p=fork // die; if(!$p){setpgrp 0,0; exec @ARGV or exit 127} $SIG{ALRM}=sub{kill TERM=>-$p; select undef,undef,undef,2; kill KILL=>-$p; waitpid $p,0; exit 124}; alarm $t; waitpid $p,0; $s=$?; kill KILL=>-$p; exit($s & 127 ? 128+($s & 127) : $s >> 8)' 60 gh …
+  perl -e 'use POSIX; $t=shift; sub stop{alarm 0; exit $_[0] unless $p; my(%c,@d,@q); for(`ps -A -o pid=,ppid=`){my($i,$j)=split; push @{$c{$j}},$i} @q=($p); while(@q){my $x=shift @q; push @d,$x; push @q,@{$c{$x}||[]}} kill TERM=>-$p,@d; select undef,undef,undef,2; kill KILL=>-$p,@d; waitpid $p,0; exit shift} $SIG{ALRM}=sub{stop(124)}; $SIG{INT}=sub{stop(130)}; $SIG{TERM}=sub{stop(143)}; $SIG{HUP}=sub{stop(129)}; $m=POSIX::SigSet->new(SIGINT,SIGTERM,SIGHUP); sigprocmask(SIG_BLOCK,$m); $p=fork // die; if(!$p){$SIG{$_}="DEFAULT" for qw(ALRM INT TERM HUP); sigprocmask(SIG_UNBLOCK,$m); setpgrp 0,0; exec @ARGV or exit 127} sigprocmask(SIG_UNBLOCK,$m); alarm $t; waitpid $p,0; $s=$?; kill KILL=>-$p; exit($s & 127 ? 128+($s & 127) : $s >> 8)' 60 gh …
   ```
 
   The bare `perl -e 'alarm shift; exec @ARGV'` wrapper does not stop `gh`: a Go program ignores `SIGALRM`.

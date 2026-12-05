@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // The #247 contract: ai_log_list -> Summary[] (newest first), ai_log_get -> Entry | null, ai_log_clear, event "ai-log" with a Summary.

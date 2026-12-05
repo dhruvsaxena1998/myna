@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // `meeting_set` fails for Ctrl+Alt+N, like a shortcut another app holds, and for a key a voice typing shortcut has (the backend's message). Asking for System Audio allows it.

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 const model = (id: string, extra = {}) => ({
@@ -23,8 +23,9 @@ async function toVoices(page: import("@playwright/test").Page) {
   await page.getByRole("listitem").filter({ hasText: "Speaker diarization" }).getByRole("button", { name: "All models" }).click();
 }
 
-async function open(page: import("@playwright/test").Page, select = "() => null", extra = "") {
-  await fakeTauri(page, `{ storage_status: () => "/tmp/Myna", models_list: () => (${tasks}), model_select: ${select}, meeting_get: () => ({ on: true, key: "Ctrl+Alt+KeyM", keep_teams: false }), ${extra} }`);
+// `extra` handlers come last, so one named in it replaces the default above it.
+async function open(page: import("@playwright/test").Page, extra = "") {
+  await fakeTauri(page, `{ storage_status: () => "/tmp/Myna", models_list: () => (${tasks}), model_select: () => null, meeting_get: () => ({ on: true, key: "Ctrl+Alt+KeyM", keep_teams: false }), ${extra} }`);
   await page.goto("/settings");
   await toModels(page);
 }
@@ -74,7 +75,7 @@ test("picking a model saves it", async ({ page }) => {
 });
 
 test("a failed save reverts the pick and says why, without moving the rows", async ({ page }) => {
-  await open(page, `() => { throw "Couldn't save the chosen model: disk full" }`);
+  await open(page, `model_select: () => { throw "Couldn't save the chosen model: disk full" }`);
   const voz = page.getByRole("radio", { name: /voz/ });
   const before = await voz.boundingBox();
   await page.getByRole("radio", { name: /whisper/ }).click(); // .check() would insist it stays checked
@@ -92,7 +93,7 @@ test("a failed model list shows the error, not a blank page", async ({ page }) =
 
 test("a model list that fails to reload while its drill-in is open says why, not a blank page", async ({ page }) => {
   // Adding a model reloads the lists; this time the read fails.
-  await open(page, undefined, `model_add: () => { window.__broken = true; return { id: "custom-x", installed: true }; }`);
+  await open(page, `model_add: () => { window.__broken = true; return { id: "custom-x", installed: true }; }`);
   await page.evaluate(() => {
     const t = (window as any).__TAURI_INTERNALS__, invoke = t.invoke;
     t.invoke = (cmd: string, args: unknown) => ((window as any).__broken && cmd === "models_list" ? Promise.reject("Couldn't read the chosen models: locked") : invoke(cmd, args));
@@ -111,7 +112,7 @@ const layout = (page: import("@playwright/test").Page) =>
   stt(page).getByRole("listitem").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(), s = e.querySelector(".mstate")!.getBoundingClientRect(); return [r.top, r.height, s.left, s.width]; }));
 
 test("download shows progress, then Installed, without moving the row", async ({ page }) => {
-  await open(page, undefined, "model_download: () => null");
+  await open(page, "model_download: () => null");
   const before = await layout(page);
   await row(page).getByRole("button", { name: "Download parakeet" }).click();
   expect(await calls(page, "model_download")).toEqual([["model_download", { id: "parakeet" }]]);
@@ -125,7 +126,7 @@ test("download shows progress, then Installed, without moving the row", async ({
 });
 
 test("stopping a download offers Retry", async ({ page }) => {
-  await open(page, undefined, "model_download: () => null, model_cancel: () => null");
+  await open(page, "model_download: () => null, model_cancel: () => null");
   await row(page).getByRole("button", { name: "Download parakeet" }).click();
   await row(page).getByRole("button", { name: "Stop downloading parakeet" }).click();
   expect(await calls(page, "model_cancel")).toEqual([["model_cancel", { id: "parakeet" }]]);
@@ -134,7 +135,7 @@ test("stopping a download offers Retry", async ({ page }) => {
 });
 
 test("a failed download says why in its own row, on one line, and can be retried", async ({ page }) => {
-  await open(page, undefined, "model_download: () => null");
+  await open(page, "model_download: () => null");
   const before = await layout(page);
   await row(page).getByRole("button", { name: "Download parakeet" }).click();
   const msg = "parakeet didn't download correctly (the checksum didn't match). Try again.";
@@ -149,14 +150,14 @@ test("a failed download says why in its own row, on one line, and can be retried
 });
 
 test("a download that can't start says why and stays a Download button", async ({ page }) => {
-  await open(page, undefined, `model_download: () => { throw "parakeet is already downloading." }`);
+  await open(page, `model_download: () => { throw "parakeet is already downloading." }`);
   await row(page).getByRole("button", { name: "Download parakeet" }).click();
   await expect(page.getByText("already downloading")).toBeVisible();
   await expect(row(page).getByRole("progressbar")).toHaveCount(0);
 });
 
 test("Remove asks before deleting a downloaded model, then uninstalls it", async ({ page }) => {
-  await open(page, undefined, "model_delete: () => null");
+  await open(page, "model_delete: () => null");
   const whisper = stt(page).getByRole("listitem").nth(2);
   await whisper.getByRole("button", { name: "Remove whisper" }).click();
   await whisper.getByRole("button", { name: "Keep" }).click();
@@ -168,7 +169,7 @@ test("Remove asks before deleting a downloaded model, then uninstalls it", async
 });
 
 test("removing the chosen model selects the one that takes over", async ({ page }) => {
-  await open(page, undefined, `model_delete: () => "parakeet"`);
+  await open(page, `model_delete: () => "parakeet"`);
   await page.getByRole("radio", { name: /whisper/ }).check();
   await page.getByRole("button", { name: "Remove whisper" }).click();
   await page.getByRole("button", { name: /^Delete whisper/ }).click();
@@ -195,7 +196,7 @@ test("a model with no downloadable files says coming soon (Desert Ant, until tic
 });
 
 test("download progress survives switching to another page and back", async ({ page }) => {
-  await open(page, undefined, "model_download: () => null");
+  await open(page, "model_download: () => null");
   await row(page).getByRole("button", { name: "Download parakeet" }).click();
   await emit(page, { id: "parakeet", state: "progress", pct: 30 });
   await page.getByRole("option", { name: "General" }).click();
@@ -209,7 +210,7 @@ test("download progress survives switching to another page and back", async ({ p
 });
 
 test("Stop and Retry respond at once, before the backend answers", async ({ page }) => {
-  await open(page, undefined, "model_download: () => new Promise(() => {}), model_cancel: () => new Promise(() => {})");
+  await open(page, "model_download: () => new Promise(() => {}), model_cancel: () => new Promise(() => {})");
   await row(page).getByRole("button", { name: "Download parakeet" }).click();
   await expect(row(page).getByRole("button", { name: "Stop downloading parakeet" })).toBeVisible();
   await row(page).getByRole("button", { name: "Stop downloading parakeet" }).click();
@@ -219,7 +220,7 @@ test("Stop and Retry respond at once, before the backend answers", async ({ page
 });
 
 test("unload time shows the saved choice, saves a new one, and reverts a failed save", async ({ page }) => {
-  await open(page, "() => null", `stt_unload_get: () => 900, stt_unload_set: ({ secs }) => { if (secs === -1) throw "Couldn't save when to unload the model: locked" }`);
+  await open(page, `stt_unload_get: () => 900, stt_unload_set: ({ secs }) => { if (secs === -1) throw "Couldn't save when to unload the model: locked" }`);
   await page.getByRole("button", { name: "Back" }).click(); // the unload row is on Understand itself
   const unload = page.getByLabel("Unload model when idle");
   await expect(unload).toHaveValue("900");
