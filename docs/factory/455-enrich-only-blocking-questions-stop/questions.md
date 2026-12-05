@@ -2,6 +2,60 @@
 
 ## Answered
 
+### Q19: How does enrich tell an approved `Cut scope` entry from a declined one, and how are the two new lines laid out?
+
+**Answer:** The foreman starts the answer of a `Cut scope: …?` entry with `Approved` or `Declined`. The `**Blocking:**` line and the `**Taken for the build:**` line are each a paragraph of their own, with an empty line after them. Both rules are in `design.md` (steps 1, 3 and 5). (enrich)
+
+AC27, AC28 and AC30 gave no fixed word for the two outcomes, and enrich reads the entry literally. Two lines with no empty line between them render as one line on GitHub and in the dashboard, which AC47 would not catch.
+
+### Q18: Which values does AC48 check?
+
+**Answer:** The tab's count is `1`, and the Overview's *Questions* cell is `1 open` with the line `4 asked`. (enrich)
+
+AC48 said "the values they had before this job". The values come from the fixture pack and from the tests that `factory/dashboard/pack.test.mjs` already has for them.
+
+### Q17: ADR 0004 and the `approve` command say that a low-risk PR merges itself. Do they change?
+
+**Answer:** Yes. ADR 0004 gains one consequence that names #455 (AC51), and the *Commands* row of `/factory approve <id>` names a job with defaults taken (AC40). (enrich)
+
+The owner's answer to Q9 makes a low-tier job with defaults taken wait. ADR 0004 says a PR "merges itself at low risk", and the pack said that the ADR does not change. Earlier jobs (#405, #443) added their consequence to this ADR in the same way. The ADR's other sentences stay.
+
+### Q16: Does a job at `waiting: approve` merge when the owner confirms the last default?
+
+**Answer:** No. `stage` and `waiting` stay as they are, so the job still waits for `/factory approve <id>` (AC44). (enrich)
+
+AC44 said only that no build round starts. Q9 makes such a job wait for the owner's approval, and a confirmed default is not an approval of the PR.
+
+### Q15: What happens when the owner answers a non-blocking question after enrich passed and before the first build round?
+
+**Answer:** The foreman records the answer under `## Answered` with `(user)`, updates `spec.md` when the answer changes a criterion, and starts the build from the updated pack. It files no charge and starts no enrich cycle (AC50). (enrich)
+
+AC42 and AC44 start "after the build has started". The time before that had no rule, and it can be long while the job is at `waiting: high-risk-start`. The answer follows AC42: there, too, the foreman updates the spec itself. No charge is needed, because no build has taken the default yet.
+
+### Q14: May the foreman read `questions.md` when a receipt says `needs: none`?
+
+**Answer:** Yes. *Receipts* in `SKILL.md` says so (AC49). (enrich)
+
+*Receipts* lets the foreman open a file only when `needs` is not `none`. AC14 makes it count the entries under `## Open` after each change, and AC20 makes it list the non-blocking questions on `pass`, when `needs` is `none`.
+
+### Q13: Does the spec agent's receipt name the non-blocking questions?
+
+**Answer:** No. `needs` names only the blocking ones, and is `none` when the spec agent wrote no blocking question (AC3). (enrich)
+
+`design.md` had this rule and no criterion held it. It is the rule AC11 gives enrich's receipt.
+
+### Q12: Does an open question with no label get the `blocking` chip?
+
+**Answer:** No. The chip shows the label that the file holds: `**Blocking:** yes` on an open entry. *What changes* and *Out of scope* in `spec.md` now say so. (enrich)
+
+AC46 and AC48 already said this. *What changes* said "each open blocking question", and the Glossary counts an entry with no label as blocking, so the two disagreed. The foreman still counts such an entry as blocking (AC14). The open questions of packs from before #455 have no label and would all turn red otherwise.
+
+### Q11: Which text went stale when the owner answered Q9 and Q10?
+
+**Answer:** The *Summary* line that called Q9 and Q10 open, the words "the recommended option of" in AC20, AC40 and AC41, the builder's rule in `design.md` to read `questions.md` for another answer, and the line in `context.md`. They now name the owner's answers. (enrich)
+
+The owner answered both with option (a), the option the rows were written with, after the spec agent had written the pack.
+
 ### Q10: Does the foreman list the non-blocking questions when enrich passes with no blocking question?
 
 **Answer:** (a) Yes: the foreman's message on `pass` lists the non-blocking questions with their recommended options, and the job goes on without a wait. (user)

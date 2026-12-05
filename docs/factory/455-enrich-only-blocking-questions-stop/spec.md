@@ -9,8 +9,8 @@ created: 2026-12-05
 
 Each open question gets a blocking label. Enrich passes when no blocking question is open, the builder takes the recommended option of each non-blocking question, and the PR body lists what it took. At the enrich cap the job stops and offers two ways on: answer the questions, or cut the scope.
 Out: any change to how answered questions are recorded, to the dashboard's counts of open questions, and to the trial.
-Risk tier: low. The diff is agent and skill text, wiki pages and the dashboard's pack renderer.
-48 criteria: 44 `[reading]`, 4 `[test]`. Two questions are open (Q9 blocking, Q10 non-blocking), and AC20, AC40 and AC41 are written with their recommended options.
+Risk tier: low. The diff is agent and skill text, one line of ADR 0004, wiki pages and the dashboard's pack renderer.
+51 criteria: 47 `[reading]`, 4 `[test]`. No question is open: the owner answered Q9 and Q10 with the options that AC20, AC40 and AC41 were written with.
 
 ## Problem
 
@@ -29,7 +29,7 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 - The builder takes the recommended option of each non-blocking question that is still open. The question stays under `## Open` with a line that says what was taken. `build.md` lists the defaults taken in each round, and the PR body lists them.
 - The owner can override a default before the merge. The override is a blocking charge with `spec-change: yes`, and the job goes back to build.
 - At the enrich cap with a blocking question open, the job stops with `waiting: questions`. The foreman's message offers two ways on: answer the questions, or approve the `Cut scope: …?` question that enrich wrote. Each way gives enrich a fresh set of cycles. The cut part becomes a new `needs-triage` issue.
-- The dashboard's Questions tab shows a red `blocking` chip on each open blocking question. A non-blocking question has no chip.
+- The dashboard's Questions tab shows a red `blocking` chip on each open question labelled `**Blocking:** yes`. An open question labelled `no`, or with no label, has no chip.
 
 ## Must never happen
 
@@ -48,7 +48,7 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 |---|---|---|
 | AC1 | [reading] | `.claude/skills/factory/format.md`, *`questions.md`*, says that an open entry has, as the first line under its heading, `**Blocking:** yes — <reason>` or `**Blocking:** no — <reason>`, where the reason is one line. |
 | AC2 | [reading] | `format.md`, *`questions.md`*, states the labelling rule once. A question is blocking when its answer changes scope, behaviour, stored data or risk, so that a build without the answer could build the wrong thing. A question is non-blocking when it is about wording, defaults or small UI details, the builder can take the recommended option, and a later change is cheap. `factory-spec.md` and `factory-enrich.md` point to this rule and do not restate it. |
-| AC3 | [reading] | `.claude/agents/factory-spec.md` tells the spec agent to write the `**Blocking:**` line on each open question it writes. |
+| AC3 | [reading] | `.claude/agents/factory-spec.md` tells the spec agent to write the `**Blocking:**` line on each open question it writes, and to name only the blocking ones on its receipt's `needs` line, which is `none` when it wrote no blocking question. |
 | AC4 | [reading] | `.claude/agents/factory-enrich.md` tells enrich to write the `**Blocking:**` line on each open question it writes, and to check the label of every entry under `## Open` against the rule, also the entries it did not write. Enrich corrects a wrong label and adds a missing one. |
 | AC5 | [reading] | `factory-enrich.md` tells enrich to leave unchanged a `**Blocking:** yes` line that ends with `(user)`. |
 | AC6 | [reading] | `factory-enrich.md` says that a non-blocking entry names one recommended option, and that enrich labels an open entry with no recommended option as blocking. |
@@ -75,9 +75,10 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 | AC17 | [reading] | `SKILL.md` says that the foreman does not ask the owner to confirm a label, and does not wait for an answer to a non-blocking question. |
 | AC18 | [reading] | `SKILL.md` says that when the owner moves a question to blocking, the foreman rewrites its line to `**Blocking:** yes — <the owner's reason, or "moved by the owner"> (user)` and counts the questions again. |
 | AC19 | [reading] | `SKILL.md`, step 2, says that after `factory-spec` returns, the foreman asks as in AC16 when a blocking question is open, and starts enrich without a wait when every open question is non-blocking. |
-| AC20 | [reading] | `SKILL.md`, step 3, says that on `pass` with non-blocking questions open, the foreman lists them with their recommended options in its chat message, does not set `waiting: questions`, and goes on. This row follows the recommended option of [Q10](questions.md). |
+| AC20 | [reading] | `SKILL.md`, step 3, says that on `pass` with non-blocking questions open, the foreman lists them with their recommended options in its chat message, does not set `waiting: questions`, and goes on. This row follows the owner's answer to [Q10](questions.md). |
 | AC21 | [reading] | `SKILL.md`, step 3, *Done when*, reads "no blocking question is open" in place of "no questions are open". |
 | AC22 | [reading] | `SKILL.md`, step 4, says that before it starts the builder in any round, the foreman counts the questions again from `questions.md`. With `blocking_questions` above 0 it starts no builder, sets `waiting: questions` and asks as in AC16. |
+| AC49 | [reading] | `SKILL.md`, *Receipts*, says that the foreman reads `## Open` of `questions.md` also when a receipt's `needs` is `none`: to count the questions (AC14) and to list the non-blocking ones (AC16, AC20). |
 
 ### The cap
 
@@ -110,11 +111,13 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 | AC37 | [reading] | `SKILL.md`, step 6.2, says that the PR body has a `Defaults taken` list: one line per entry under `## Open`, `Q<n>: <title>: <the option taken>`, then one line that says the owner can override any of them with `/factory <id>` before the merge. The list is absent when no entry is open. |
 | AC38 | [reading] | `SKILL.md`, step 6.2, says that when an entry under `## Open` has no line in `### Defaults taken` of `build.md`'s newest round, the foreman opens no PR and goes to step 4 with the missing record as the blocking charge. |
 | AC39 | [reading] | `SKILL.md`, step 6, says that with `blocking_questions` above 0 the foreman opens no PR, sets `waiting: questions` and asks as in AC16. |
-| AC40 | [reading] | `SKILL.md`, step 6.4, says that a job whose PR body has a `Defaults taken` list is not merged by the foreman itself, whatever its tier: the foreman sets `waiting: approve`. This row follows the recommended option of [Q9](questions.md). |
-| AC41 | [reading] | `AGENTS.md`, *Factory*, says that a low-risk job with defaults taken also waits for `/factory approve <id>`. This row follows the recommended option of [Q9](questions.md). |
+| AC40 | [reading] | `SKILL.md`, step 6.4, says that a job whose PR body has a `Defaults taken` list is not merged by the foreman itself, whatever its tier: the foreman sets `waiting: approve`. The *Commands* row of `/factory approve <id>` names such a job too. This row follows the owner's answer to [Q9](questions.md). |
+| AC41 | [reading] | `AGENTS.md`, *Factory*, says that a low-risk job with defaults taken also waits for `/factory approve <id>`. This row follows the owner's answer to [Q9](questions.md). |
 | AC42 | [reading] | `SKILL.md` says that when, after the build has started and before the merge, the owner gives an answer that differs from a default taken, the foreman moves the entry to `## Answered` with `**Answer:** <answer> (user)`, updates `spec.md` when the answer changes a criterion, appends `<time> [<stage>] foreman: default overridden: Q<n>` to `events.md`, and goes to step 4 with a blocking charge that has `spec-change: yes` and names the question, the default taken and the owner's answer. The foreman sets no `waiting: spec-change` for it, because the owner has ruled. |
 | AC43 | [reading] | `SKILL.md` says that the build round of AC42 counts toward `max_rounds`, that the job then goes through step 5 and step 6 again, and that an open PR gets its body updated with `gh pr edit` so the `Defaults taken` list matches `questions.md`. |
-| AC44 | [reading] | `SKILL.md` says that when the owner's answer is the default taken, the foreman moves the entry to `## Answered` with `(user)`, updates the open PR's body, and starts no build round. |
+| AC44 | [reading] | `SKILL.md` says that when the owner's answer is the default taken, the foreman moves the entry to `## Answered` with `(user)`, updates the open PR's body, and starts no build round. `stage` and `waiting` stay as they are, so a job at `waiting: approve` still waits for `/factory approve <id>`. |
+| AC50 | [reading] | `SKILL.md` says that when the owner answers a non-blocking question after enrich has passed and before the first build round starts, the foreman moves the entry to `## Answered` with `**Answer:** <answer> (user)`, updates `spec.md` when the answer changes a criterion, and starts the build from the updated pack. It files no charge and starts no enrich cycle for it. |
+| AC51 | [reading] | `docs/adr/0004-software-factory.md` has one new consequence that names #455: only a blocking question stops a build, the builder takes the recommended option of the others, a PR with defaults taken waits for the owner at every tier, and the enrich cap never starts a build. No other sentence of the ADR changes. |
 
 ### The dashboard
 
@@ -123,11 +126,12 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 | AC45 | [test] | Given a `questions.md` with an entry under `## Open` whose body starts with `**Blocking:** yes — <reason>`, the Questions tab's html has `<span class="chip chip-red">blocking</span>` inside that entry's `<h3>`, and `factory/dashboard/CONTRACT.md` describes the chip. |
 | AC46 | [test] | Given an open entry with `**Blocking:** no — <reason>`, an open entry with no `**Blocking:**` line, and an entry under `## Answered` whose body holds `**Blocking:** yes — <reason>`, none of the three `<h3>` elements has a `blocking` chip. |
 | AC47 | [test] | Given an open entry with a `**Blocking:**` line and a `**Taken for the build:**` line, the entry's html shows both lines in full in its body. |
-| AC48 | [test] | Given the fixture pack of `factory/dashboard/fixtures/pack/`, unchanged, the Questions tab's html has no `blocking` chip, and the tab's count and the Overview's *Questions* cell have the values they had before this job. |
+| AC48 | [test] | Given the fixture pack of `factory/dashboard/fixtures/pack/`, unchanged, the Questions tab's html has no `blocking` chip, the tab's count is `1`, and the Overview's *Questions* cell is `1 open` with the line `4 asked`. These are the values from before this job. |
 
 ## Out of scope
 
 - The dashboard's counts. The Questions tab's count, the Overview's *Questions* cell and the job row's `open questions` chip still count every open entry, so a job with defaults taken shows open questions after it merges. The dashboard does not read `blocking_questions`.
+- A chip on an open entry with no label. The foreman counts such an entry as blocking (AC14). The dashboard shows only the label that the file holds, so the open questions of packs from before #455 get no chip (AC46, AC48).
 - A way to move a question from blocking to non-blocking. The owner answers a blocking question, or says that the recommended option is the answer, which is an answer with `(user)`.
 - A fixed line for the recommended option. An open entry names it in prose, as today.
 - A check in the builder for an open blocking question. The foreman holds that rule (AC22).
@@ -140,6 +144,6 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 
 Tier: **low**. No row of [`.claude/skills/trial/risk.md`](../../../.claude/skills/trial/risk.md) matches.
 
-- The diff changes agent and skill text, `AGENTS.md`, one tracker file and three wiki pages: the *Low* row (docs).
+- The diff changes agent and skill text, `AGENTS.md`, one tracker file, one line of ADR 0004 and three wiki pages: the *Low* row (docs).
 - `factory/dashboard/pack.mjs`, its test and `CONTRACT.md` are dev tooling. They are not in `src/lib/`, they are no `.svelte` file, and they store nothing, so no *High* or *Medium* row matches and the ui and ux prosecutors are not added.
 - Nothing the app stores changes. `state.md` and the pack format gain fields and lines only, and `format.md` is add-only by its own rule (AC8).

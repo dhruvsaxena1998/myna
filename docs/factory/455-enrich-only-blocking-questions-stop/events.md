@@ -3,3 +3,4 @@
 2026-12-05 18:58 [spec] foreman: interview done: 8 questions answered (Q1-Q3 from chat before intake, Q4-Q8 interview)
 2026-12-05 19:05 [spec] spec: pack written (48 criteria)
 2026-12-05 19:07 [spec] foreman: owner answered Q9 (a) and Q10 (a); spec already written with both
+2026-12-05 19:12 [enrich] enrich: pass
