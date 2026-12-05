@@ -846,4 +846,12 @@ for (const theme of ["light", "dark"]) {
     await expect(transcribedBy(page)).toContainText("Transcribed by whisper-large-v3 · OpenRouter · 34 of 240 min sent · ");
     await page.screenshot({ path: `test-results/meeting-stt-sent-${theme}.png` });
   });
+
+  test(`at the narrowest window the line breaks only between its parts, in ${theme} (trial-1 C80, C102)`, async ({ page }) => {
+    await page.setViewportSize({ width: 720, height: 800 });
+    await sttPage(page, { ...STT, model: "openai/gpt-4o-mini-transcribe", sent_ms: 2050000 }, theme);
+    const sent = transcribedBy(page).locator(".part", { hasText: "34 of 240 min sent" });
+    expect(await sent.evaluate((e) => e.getClientRects().length)).toBe(1);
+    await page.screenshot({ path: `test-results/meeting-stt-sent-720-${theme}.png` });
+  });
 }

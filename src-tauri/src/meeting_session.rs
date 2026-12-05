@@ -560,6 +560,9 @@ mod tests {
             }
             if self.fail.load(std::sync::atomic::Ordering::SeqCst) { Err("The model fell over.".into()) } else { Ok(vec![]) }
         }
+        fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+            Ok(vec![(0, audio.len())])
+        }
     }
     impl Voices for Scripted {
         fn diarize(&self, _: &[f32]) -> Result<Vec<Turn>, String> {

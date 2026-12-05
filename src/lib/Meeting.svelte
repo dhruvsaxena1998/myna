@@ -609,7 +609,7 @@
       <div class="transcript">
         {#if cleanup?.state === "reading"}<p class="tmeta" role="status">Cleaning up the transcript: part {cleanup.n} of {cleanup.of}…</p>
         {:else if cleanup?.state === "failed"}<p class="tmeta fail" role="status">Couldn’t clean up the transcript: {cleanup.error}</p>{/if}
-        {#if page.stt?.cost}<p class="tmeta">Transcribed by {[page.stt.model, page.stt.provider, sentText(page.stt.sent_ms, page.duration_ms), price(page.stt.cost)].filter(Boolean).join(" · ")}</p>{/if}
+        {#if page.stt?.cost}<p class="tmeta">Transcribed by {#each [page.stt.model, page.stt.provider, sentText(page.stt.sent_ms, page.duration_ms), price(page.stt.cost)].filter(Boolean) as part, i}{i ? " · " : ""}<span class="part">{part}</span>{/each}</p>{/if}
         {#if echoed.length}<p class="tmeta left"><span>{echoed.length} line{echoed.length === 1 ? "" : "s"} heard from your speakers left out</span><button class="btn small" onclick={() => oninclude(echoed.map((l) => l.id))}>Include</button></p>{/if}
         {#if cleaned}<p class="tmeta">{orig ? "What Myna heard, before cleanup." : `Cleaned up by ${page.cleanup?.model ?? "AI"}${page.cleanup ? ` · ${price(page.cleanup.cost)}` : ""}. Point at an underlined word to see what Myna heard.`}</p>{/if}
         {#each rows as g}
@@ -692,6 +692,7 @@
   p.left { display: flex; align-items: center; gap: var(--sp-2); color: var(--text-3); font-size: var(--fs-footnote); }
   .btn.small { height: 24px; padding: 0 10px; font-size: var(--fs-footnote); }
   .tmeta { margin: 0 0 var(--sp-2); color: var(--text-3); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+  .tmeta .part { white-space: nowrap; } /* "34 of 240 min sent" never breaks after the number */
   .chg { background: none; color: inherit; text-decoration: underline dotted var(--accent-text); text-decoration-thickness: 1.5px; text-underline-offset: 3px; cursor: help; }
   .mark { display: block; color: var(--text-3); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
   .say { margin: var(--sp-4) 0 var(--sp-3); color: var(--text-2); }

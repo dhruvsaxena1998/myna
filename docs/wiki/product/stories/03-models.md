@@ -43,7 +43,7 @@ One place to see, download, verify, pick and delete the on-device models for eac
 - **Transcribe with offers no [Agent](../../../../GLOSSARY.md#ai).** Why: an Agent takes no audio. ([commit](https://github.com/dhruvsaxena1998/myna/commit/2d625bb899e99587efdfc338f12d20b30dc3fa3f))
 - **The VAD model is bundled in the app.** Why: it is always there, with no download screen and no failure state for a missing file. Why not a download in the Models list: that adds both for a file under 1 MB. ([Q2](../../../factory/463-send-only-speech-to-stt/questions.md))
 - **The meeting page shows the minutes sent to an Endpoint.** Why: the owner can see why a bill is high. Why not the AI log: it is not where the owner looks for this. ([Q5](../../../factory/463-send-only-speech-to-stt/questions.md))
-- **There is no setting to turn silence skipping off.** Why: a check that can't run already transcribes as before. ([Q6](../../../factory/463-send-only-speech-to-stt/questions.md))
+- **There is no setting to turn silence skipping off.** Why: a check that can't run already transcribes as before, and Transcribe again with the local model skips the check. ([Q6](../../../factory/463-send-only-speech-to-stt/questions.md), [Q24](../../../factory/463-send-only-speech-to-stt/questions.md))
 - **Whisper medium and large-v3 download as q5_0 files.** Why: these files are a third of the full size. ([commit](https://github.com/dhruvsaxena1998/myna/commit/b67b93237170fc689b9d0269ab3643b24799eeae))
 - **Whisper Hinglish (Apex) is told to transcribe in English.** Why: it then writes Hindi in Latin letters, as its model card says. ([commit](https://github.com/dhruvsaxena1998/myna/commit/3e7feecfc3779449a2c80978d346182e2006afdb))
 

@@ -19,6 +19,7 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 - After Stop, Myna checks each track for speech window by window and transcribes only the speech, each piece as soon as its window is checked, on the local model and on an Endpoint alike. Each line keeps its time in the recording. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q1](../../../factory/463-send-only-speech-to-stt/questions.md), [Q10](../../../factory/463-send-only-speech-to-stt/questions.md))
 - A piece of speech shorter than 1 s with its padding is not transcribed. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q16](../../../factory/463-send-only-speech-to-stt/questions.md))
 - When the speech check can't run, Myna transcribes that audio as before, and the meeting's note says `Silence wasn't skipped: <reason>`. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q3](../../../factory/463-send-only-speech-to-stt/questions.md))
+- Transcribe again with the local model skips the speech check and transcribes all audio that isn't silent, as before, so speech the check missed can be got back. Retry, Transcribe locally and Transcribe again with an Endpoint keep the check. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q24](../../../factory/463-send-only-speech-to-stt/questions.md))
 - While Myna writes up a meeting, the pill and the Meetings list show "Writing up your notes…" with its progress, and a failed write-up shows the reason and Try again. ([PR #153](https://github.com/dhruvsaxena1998/myna/pull/153), [PR #154](https://github.com/dhruvsaxena1998/myna/pull/154))
 - A meeting that a quit or a crash cut off keeps its audio, and Myna writes it up at the next launch. ([PR #153](https://github.com/dhruvsaxena1998/myna/pull/153))
 - The Meetings list in the main window groups meetings by day, and Recent in the menu bar opens the last three. ([PR #154](https://github.com/dhruvsaxena1998/myna/pull/154))
@@ -35,6 +36,7 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 - Myna must never start a recording on its own when it sees a call: it only offers. ([PR #215](https://github.com/dhruvsaxena1998/myna/pull/215))
 - Lines heard from the speakers, unless the user includes them, must stay out of Copy, the Summary, transcript cleanup and all text sent to an AI provider. ([PR #231](https://github.com/dhruvsaxena1998/myna/pull/231))
 - A speech check that fails must never lose speech: that audio is transcribed as before. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q3](../../../factory/463-send-only-speech-to-stt/questions.md))
+- Speech that the speech check missed must be possible to get back: Transcribe again with the local model transcribes all audio that isn't silent. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q24](../../../factory/463-send-only-speech-to-stt/questions.md))
 - Myna must never write over a Markdown file that the user changed. ([PR #254](https://github.com/dhruvsaxena1998/myna/pull/254))
 
 ### Decisions
@@ -48,6 +50,7 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 - **The speech check starts at threshold 0.4, minimum speech 250 ms, ranges closer than 2 s joined and 300 ms of padding each side.** Why: quiet speech passes, and a pause inside a sentence stays in. ([Q7](../../../factory/463-send-only-speech-to-stt/questions.md))
 - **Each piece is transcribed as soon as its window is checked, with no time limit for the check.** Why: the length of the recording doesn't delay the first piece. Why not check a whole track first: a long meeting would wait before anything is transcribed. ([Q10](../../../factory/463-send-only-speech-to-stt/questions.md), [Q17](../../../factory/463-send-only-speech-to-stt/questions.md))
 - **A piece under 1 s with its padding is not transcribed.** Why: a click or a cough is not words, and a lone short word still passes with its padding. ([Q16](../../../factory/463-send-only-speech-to-stt/questions.md))
+- **Transcribe again with the local model skips the speech check.** Why: it costs nothing, and speech the check missed comes back. Why not a setting to turn the check off: a meeting on an Endpoint still sends only speech, with no new setting. ([Q24](../../../factory/463-send-only-speech-to-stt/questions.md))
 - **Playback mutes the mic on the lines that echo the call.** Why: with both tracks summed, each word of the call played twice, about 135 ms apart. ([commit](https://github.com/dhruvsaxena1998/myna/commit/b58508335a2f65c542570027e02543ec91c76944))
 
 ## Plan (history)

@@ -454,9 +454,7 @@ pub trait Stt: Send + Sync {
     /// `model`: a downloaded local model's id; none is meeting notes' own.
     fn transcribe(&self, audio: &[f32], model: Option<&str>) -> Result<Vec<Segment>, String>;
     /// The stretches of `audio` (one window, 16 kHz mono) that hold speech, as sample ranges. Err says why it couldn't tell.
-    fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
-        Ok(vec![(0, audio.len())])
-    }
+    fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String>;
 }
 
 /// Tells the voices apart in the Them track, as turns in seconds from its start. The app's picks the active diarization
@@ -497,7 +495,8 @@ pub const INCOMPLETE: &str = "Transcription incomplete";
 /// What an Endpoint sent back for one chunk: its words and what it cost, or why it failed.
 type Answer = Result<(Vec<Segment>, crate::ai::Cost), String>;
 
-/// What an Endpoint sent back for a meeting's chunks, kept in its folder so Retry and Transcribe locally never resend one.
+/// What an Endpoint sent back for a meeting's chunks, kept in its folder: Retry and Transcribe locally reuse a chunk
+/// whose `(who, from, to)` is unchanged instead of sending it again.
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 struct Kept {
     provider: String,
@@ -1947,6 +1946,9 @@ pub(crate) mod tests {
             }
             Ok(vec![Segment { start: 0.1, end: 0.2, text: format!(" {} ", calls.len()) }])
         }
+        fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+            Ok(vec![(0, audio.len())])
+        }
     }
 
     /// Tells voices apart by script.
@@ -1962,6 +1964,9 @@ pub(crate) mod tests {
     impl Stt for Script {
         fn transcribe(&self, _: &[f32], _: Option<&str>) -> Result<Vec<Segment>, String> {
             Ok(self.0.lock().unwrap().remove(0))
+        }
+        fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+            Ok(vec![(0, audio.len())])
         }
     }
 
