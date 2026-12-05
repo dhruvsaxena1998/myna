@@ -16,6 +16,9 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 - While a meeting records, the pill, the menu bar and the live card in the Meetings list show the time, with Pause, Resume and Stop. ([commit](https://github.com/dhruvsaxena1998/myna/commit/bf41f3858f0db0c7cb71e224cc6037f5c5977f2c), [commit](https://github.com/dhruvsaxena1998/myna/commit/795a3902b2c3b977d2c3d9a5cc0377b6d77137ed), [commit](https://github.com/dhruvsaxena1998/myna/commit/2eed6233c607835f36bb43c38fefac1fb9bf7de3))
 - The switch Show the recording pill hides the pill while recording, and the menu bar still shows the recording. ([PR #233](https://github.com/dhruvsaxena1998/myna/pull/233))
 - After Stop, Myna transcribes both tracks into one transcript, the mic as Me and the call as Them, on the local model or an [Endpoint](../../../../GLOSSARY.md#ai) picked under Transcribe with. ([PR #153](https://github.com/dhruvsaxena1998/myna/pull/153), [commit](https://github.com/dhruvsaxena1998/myna/commit/e8d3c0128cbb001b0cdd61cb817528d1b8c7e447))
+- After Stop, Myna checks each track for speech window by window and transcribes only the speech, each piece as soon as its window is checked, on the local model and on an Endpoint alike. Each line keeps its time in the recording. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q1](../../../factory/463-send-only-speech-to-stt/questions.md), [Q10](../../../factory/463-send-only-speech-to-stt/questions.md))
+- A piece of speech shorter than 1 s with its padding is not transcribed. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q16](../../../factory/463-send-only-speech-to-stt/questions.md))
+- When the speech check can't run, Myna transcribes that audio as before, and the meeting's note says `Silence wasn't skipped: <reason>`. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q3](../../../factory/463-send-only-speech-to-stt/questions.md))
 - While Myna writes up a meeting, the pill and the Meetings list show "Writing up your notes…" with its progress, and a failed write-up shows the reason and Try again. ([PR #153](https://github.com/dhruvsaxena1998/myna/pull/153), [PR #154](https://github.com/dhruvsaxena1998/myna/pull/154))
 - A meeting that a quit or a crash cut off keeps its audio, and Myna writes it up at the next launch. ([PR #153](https://github.com/dhruvsaxena1998/myna/pull/153))
 - The Meetings list in the main window groups meetings by day, and Recent in the menu bar opens the last three. ([PR #154](https://github.com/dhruvsaxena1998/myna/pull/154))
@@ -31,6 +34,7 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 - A crash or a quit must keep the audio recorded until then: each track goes to disk while it records. ([PR #151](https://github.com/dhruvsaxena1998/myna/pull/151))
 - Myna must never start a recording on its own when it sees a call: it only offers. ([PR #215](https://github.com/dhruvsaxena1998/myna/pull/215))
 - Lines heard from the speakers, unless the user includes them, must stay out of Copy, the Summary, transcript cleanup and all text sent to an AI provider. ([PR #231](https://github.com/dhruvsaxena1998/myna/pull/231))
+- A speech check that fails must never lose speech: that audio is transcribed as before. ([spec](../../../factory/463-send-only-speech-to-stt/spec.md), [Q3](../../../factory/463-send-only-speech-to-stt/questions.md))
 - Myna must never write over a Markdown file that the user changed. ([PR #254](https://github.com/dhruvsaxena1998/myna/pull/254))
 
 ### Decisions
@@ -40,6 +44,10 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 - **Stop on the pill asks once before it ends the meeting.** Why: one stray click must not end a meeting. ([commit](https://github.com/dhruvsaxena1998/myna/commit/2eed6233c607835f36bb43c38fefac1fb9bf7de3))
 - **Pause records silence on the mic and leaves out the call's audio and captions.** Why: the meeting's clock keeps its time. ([PR #229](https://github.com/dhruvsaxena1998/myna/pull/229))
 - **Lines heard from the speakers are left out of the notes, as muted lines are.** Why: with the call on the speakers, each line of the call also showed as Me. ([PR #231](https://github.com/dhruvsaxena1998/myna/pull/231))
+- **The same speech check runs before the local model and before an Endpoint.** Why: locally it saves time, and the model doesn't write words over silence. ([Q1](../../../factory/463-send-only-speech-to-stt/questions.md))
+- **The speech check starts at threshold 0.4, minimum speech 250 ms, ranges closer than 2 s joined and 300 ms of padding each side.** Why: quiet speech passes, and a pause inside a sentence stays in. ([Q7](../../../factory/463-send-only-speech-to-stt/questions.md))
+- **Each piece is transcribed as soon as its window is checked, with no time limit for the check.** Why: the length of the recording doesn't delay the first piece. Why not check a whole track first: a long meeting would wait before anything is transcribed. ([Q10](../../../factory/463-send-only-speech-to-stt/questions.md), [Q17](../../../factory/463-send-only-speech-to-stt/questions.md))
+- **A piece under 1 s with its padding is not transcribed.** Why: a click or a cough is not words, and a lone short word still passes with its padding. ([Q16](../../../factory/463-send-only-speech-to-stt/questions.md))
 - **Playback mutes the mic on the lines that echo the call.** Why: with both tracks summed, each word of the call played twice, about 135 ms apart. ([commit](https://github.com/dhruvsaxena1998/myna/commit/b58508335a2f65c542570027e02543ec91c76944))
 
 ## Plan (history)

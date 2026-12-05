@@ -1188,7 +1188,7 @@ pub(crate) mod tests {
     }
 
     /// One request off `s`: its head, lowercased, and its body.
-    fn request(s: &mut std::net::TcpStream) -> (String, Vec<u8>) {
+    pub(crate) fn request(s: &mut std::net::TcpStream) -> (String, Vec<u8>) {
         let mut buf = Vec::new();
         let mut chunk = [0u8; 4096];
         let head_end = loop {

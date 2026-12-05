@@ -26,7 +26,7 @@
   import HostPill from "./HostPill.svelte";
   import { press } from "./press";
   import type { Model as LocalModel, Task } from "./models";
-  import { changes, clips, clock, dayHead, groups, hm, meta, writing, type CleanupRun, type Cost, type Folder, type Page, type Progress, type SttPick, type SummaryRun, type Version } from "./meetings";
+  import { changes, clips, clock, dayHead, groups, hm, meta, sentText, writing, type CleanupRun, type Cost, type Folder, type Page, type Progress, type SttPick, type SummaryRun, type Version } from "./meetings";
 
   // `onreload`: the page's lines changed in the backend (a speaker renamed), so it reads them again.
   // `error`: why something the main window did for this page (Include, Try again, a reload) failed.
@@ -609,7 +609,7 @@
       <div class="transcript">
         {#if cleanup?.state === "reading"}<p class="tmeta" role="status">Cleaning up the transcript: part {cleanup.n} of {cleanup.of}…</p>
         {:else if cleanup?.state === "failed"}<p class="tmeta fail" role="status">Couldn’t clean up the transcript: {cleanup.error}</p>{/if}
-        {#if page.stt?.cost}<p class="tmeta">Transcribed by {page.stt.model} · {page.stt.provider} · {price(page.stt.cost)}</p>{/if}
+        {#if page.stt?.cost}<p class="tmeta">Transcribed by {[page.stt.model, page.stt.provider, sentText(page.stt.sent_ms, page.duration_ms), price(page.stt.cost)].filter(Boolean).join(" · ")}</p>{/if}
         {#if echoed.length}<p class="tmeta left"><span>{echoed.length} line{echoed.length === 1 ? "" : "s"} heard from your speakers left out</span><button class="btn small" onclick={() => oninclude(echoed.map((l) => l.id))}>Include</button></p>{/if}
         {#if cleaned}<p class="tmeta">{orig ? "What Myna heard, before cleanup." : `Cleaned up by ${page.cleanup?.model ?? "AI"}${page.cleanup ? ` · ${price(page.cleanup.cost)}` : ""}. Point at an underlined word to see what Myna heard.`}</p>{/if}
         {#each rows as g}

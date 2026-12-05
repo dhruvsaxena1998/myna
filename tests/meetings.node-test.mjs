@@ -1,7 +1,7 @@
 // Run with `pnpm test:unit`. Node strips the types from meetings.ts itself.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changes, clips, groups } from "../src/lib/meetings.ts";
+import { changes, clips, groups, sentText } from "../src/lib/meetings.ts";
 
 const marked = (heard, clean) => changes(heard, clean).filter((c) => c.heard !== undefined).map((c) => [c.text, c.heard]);
 const shown = (heard, clean) => changes(heard, clean).map((c) => c.text).join(" ");
@@ -57,4 +57,22 @@ test("a left-out run splits where the reason changes: muted, then echo", () => {
   const l = (id, extra) => ({ id, speaker: "Me", start_ms: id * 1000, end_ms: id * 1000 + 500, text: "", clean: null, muted: false, included: false, hidden: true, ...extra });
   const rows = groups([l(1, { muted: true }), l(2, { muted: true }), l(3, { echo: true }), l(4, { echo: true }), l(5, { muted: true })]);
   assert.deepEqual(rows.map((r) => r.left.map((x) => x.id)), [[1, 2], [3, 4], [5]]);
+});
+
+// #463: the minutes an Endpoint got, out of the audio of both tracks.
+test("under a minute sent shows as <1 (AC43)", () => {
+  assert.equal(sentText(30_000, 3_600_000), "<1 of 120 min sent");
+});
+
+test("each number is rounded to whole minutes and the second is never in hours (AC44)", () => {
+  assert.equal(sentText(2_050_000, 7_190_000), "34 of 240 min sent");
+});
+
+test("without the meeting's length only the minutes sent show (AC45)", () => {
+  assert.equal(sentText(2_040_000, null), "34 min sent");
+  assert.equal(sentText(30_000, null), "<1 min sent");
+});
+
+test("a record from before #463 has no minutes text", () => {
+  assert.equal(sentText(undefined, 3_600_000), undefined);
 });

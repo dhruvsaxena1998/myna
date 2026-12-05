@@ -21,7 +21,7 @@ The app is in beta. Voice typing works today. Meeting notes are planned and not 
 
 Not built yet. The stories are in [`docs/wiki/product/stories/`](docs/wiki/product/stories/README.md); what's open is in the GitHub milestones and issues.
 
-- Meeting recording and notes, including mute-aware capture
+- Meeting recording and notes, including mute-aware capture. Meeting notes transcribe only the speech, and only speech goes to a speech-to-text Endpoint
 - Speakers and transcripts
 - Browser extension for Google Meet and Teams
 - Screenshots and window video

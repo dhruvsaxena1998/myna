@@ -36,6 +36,7 @@ mod title;
 mod trace;
 mod transcript;
 mod update;
+mod vad;
 mod voice;
 mod voz;
 mod who;

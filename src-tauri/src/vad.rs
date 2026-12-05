@@ -1,0 +1,114 @@
+//! The speech check: the bundled Silero VAD model finds the speech in one window of a meeting's track, so only speech
+//! is transcribed (#463).
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use whisper_rs::{WhisperVadContext, WhisperVadContextParams, WhisperVadParams};
+
+/// The model file, bundled beside the app's other resources.
+pub const MODEL: &str = "ggml-silero-v5.1.2.bin";
+/// Speech probability above this counts as speech: low, so quiet speech passes (Q7).
+const THRESHOLD: f32 = 0.4;
+/// Speech shorter than this (ms) is a click or a cough, not speech (Q7).
+const MIN_SPEECH_MS: i32 = 250;
+/// Samples per centisecond at 16 kHz: whisper-rs gives the VAD's times in centiseconds.
+const PER_CS: f32 = 160.0;
+
+/// The loaded model, the first time it is needed; a failed load is not kept, so the next window tries again.
+static VAD: Mutex<Option<(PathBuf, WhisperVadContext)>> = Mutex::new(None);
+
+/// The model's path: the source folder in a debug build, the app's resources otherwise (as `addon_folder` in `lib.rs`).
+pub fn model_path(resources: Option<PathBuf>) -> Result<PathBuf, String> {
+    if cfg!(debug_assertions) {
+        return Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("resources").join(MODEL));
+    }
+    resources.map(|r| r.join(MODEL)).ok_or_else(|| "no resource folder".to_string())
+}
+
+/// The stretches of `audio` (one window, 16 kHz mono) that hold speech, as sample ranges, with the model at `model`.
+/// Err says why it couldn't tell.
+pub fn speech(model: &Path, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+    let mut vad = VAD.lock().unwrap();
+    if vad.as_ref().is_none_or(|(p, _)| p != model) {
+        *vad = None;
+        let path = model.to_str().filter(|_| model.is_file()).ok_or_else(|| format!("no model at {}", model.display()))?;
+        // The default runs on the CPU, so the same audio gives the same ranges on every try (Q15).
+        let ctx = WhisperVadContext::new(path, WhisperVadContextParams::new()).map_err(|e| format!("couldn't load {}: {e}", model.display()))?;
+        *vad = Some((model.to_path_buf(), ctx));
+    }
+    let (_, ctx) = vad.as_mut().expect("loaded above");
+    let mut params = WhisperVadParams::new();
+    params.set_threshold(THRESHOLD);
+    params.set_min_speech_duration(MIN_SPEECH_MS);
+    let found = ctx.segments_from_samples(params, audio).map_err(|e| format!("the speech check failed: {e}"))?;
+    let at = |cs: f32| ((cs * PER_CS).max(0.0) as usize).min(audio.len());
+    Ok(found.map(|s| (at(s.start), at(s.end))).filter(|(a, b)| a < b).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn model() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("resources").join(MODEL)
+    }
+
+    /// The fixture's speech, as f32.
+    fn fixture() -> Vec<f32> {
+        let r = hound::WavReader::open(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/two-speakers.wav")).unwrap();
+        r.into_samples::<i16>().map(|s| s.unwrap() as f32 / 32768.0).collect()
+    }
+
+    // AC21
+    #[test]
+    fn a_missing_model_is_an_error_that_names_the_file() {
+        let err = speech(Path::new("/nowhere/ggml-silero-v5.1.2.bin"), &[0.0; 16_000]).unwrap_err();
+        assert!(err.contains("/nowhere/ggml-silero-v5.1.2.bin"), "{err}");
+    }
+
+    // AC22
+    #[test]
+    fn speech_placed_at_ten_seconds_is_found_there_in_samples() {
+        let said = fixture();
+        let mut audio = vec![0.0; 30 * 16_000];
+        let at = 10 * 16_000;
+        audio[at..at + said.len()].copy_from_slice(&said);
+        let found = speech(&model(), &audio).unwrap();
+        assert!(!found.is_empty());
+        let end = at + said.len() + 16_000;
+        assert!(found.iter().all(|&(a, b)| a >= 9 * 16_000 && b <= end), "{found:?}");
+        let covered: usize = found.iter().map(|(a, b)| b - a).sum();
+        assert!(covered * 10 >= said.len() * 8, "{covered} of {}: {found:?}", said.len());
+    }
+
+    // AC23
+    #[test]
+    fn silence_has_no_speech_and_no_error() {
+        assert_eq!(speech(&model(), &vec![0.0; 30 * 16_000]), Ok(vec![]));
+    }
+
+    // AC26, AC46
+    #[test]
+    fn the_model_and_its_licence_are_bundled() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(std::fs::metadata(model()).unwrap().len() < 1_000_000);
+        let licence = std::fs::read_to_string(dir.join("resources/silero-vad-LICENSE.txt")).unwrap();
+        assert!(licence.contains("MIT License") && licence.lines().any(|l| l.starts_with("Copyright")));
+        let conf: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("tauri.conf.json")).unwrap()).unwrap();
+        let res = &conf["bundle"]["resources"];
+        assert!(res.get("resources/ggml-silero-v5.1.2.bin").is_some() && res.get("resources/silero-vad-LICENSE.txt").is_some(), "{res}");
+    }
+
+    // AC25: one full window, timed. Run: cargo test --release --manifest-path src-tauri/Cargo.toml -- --ignored one_window_is_timed --nocapture
+    #[test]
+    #[ignore]
+    fn one_window_is_timed() {
+        let said = fixture();
+        let window = 4 * 60 * 16_000;
+        let audio: Vec<f32> = said.iter().copied().chain(std::iter::repeat_n(0.0, 3 * 16_000)).cycle().take(window).collect();
+        speech(&model(), &[0.0; 16_000]).unwrap(); // load the model first: the time is the check's
+        let t = std::time::Instant::now();
+        let found = speech(&model(), &audio).unwrap();
+        eprintln!("one 4-minute window: {:?}, {} ranges", t.elapsed(), found.len());
+    }
+}
