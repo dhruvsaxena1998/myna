@@ -32,17 +32,6 @@ The issue asks how long the VAD takes on a track of 2 hours. Nobody has measured
 
 Recommendation: (a). A 2-hour meeting has two tracks, so the write-up waits at most 2 minutes before the first chunk. If the builder measures more, it stops and reports the time instead of changing the design.
 
-### Q11: What happens on a Retry when the speech check's result changed since the failed try?
-
-**Blocking:** yes — one option adds stored data, and the spec's guarantee and the design disagree until it is answered.
-
-*Must never happen* in `spec.md` says a finished chunk is never sent again on a Retry made with the same build. The design cannot keep this in one case: the speech check fails on one try (all the audio is cut the old way) and runs on the next (the audio is cut into speech pieces), or the other way round. The positions differ, so the chunks kept in `endpoint.json` are not found and the Endpoint is paid for them a second time. Q4 accepted a resend only across the update. With the bundled model on the CPU, the same audio gives the same ranges, so this happens only when the check's failure comes or goes between two tries.
-
-- (a) Accept it. The guarantee becomes: a finished chunk is not sent again on a Retry with the same build when the speech check gives the same result (AC12 already says this). No new stored data.
-- (b) Keep the guarantee. Myna saves the pieces of the first try in the meeting's folder (a new field in `endpoint.json` or a new file), and a Retry uses them instead of running the check again. This adds stored data and one or two criteria.
-
-Recommendation: (a). The case needs a check that fails on one try and works on the next, the model is inside the app, and the cost is one more upload of the chunks already done.
-
 ### Q12: Does the app ship the VAD model's licence notice?
 
 **Blocking:** no — one small text file beside the model; adding or removing it later is cheap.
@@ -55,6 +44,17 @@ Silero VAD has the MIT licence, which asks that its copyright notice goes with e
 Recommendation: (a). The builder checks the licence text on the model's Hugging Face page (`ggml-org/whisper-vad`) and on `snakers4/silero-vad` before it copies it.
 
 ## Answered
+
+### Q11: What happens on a Retry when the speech check's result changed since the failed try?
+
+**Answer:** (a) Accept it. A finished chunk is not sent again on a Retry with the same build when the speech check gives the same result. No new stored data. (user)
+
+*Must never happen* in `spec.md` says a finished chunk is never sent again on a Retry made with the same build. The design cannot keep this in one case: the speech check fails on one try (all the audio is cut the old way) and runs on the next (the audio is cut into speech pieces), or the other way round. The positions differ, so the chunks kept in `endpoint.json` are not found and the Endpoint is paid for them a second time. Q4 accepted a resend only across the update. With the bundled model on the CPU, the same audio gives the same ranges, so this happens only when the check's failure comes or goes between two tries.
+
+- (a) Accept it. The guarantee becomes: a finished chunk is not sent again on a Retry with the same build when the speech check gives the same result (AC12 already says this). No new stored data.
+- (b) Keep the guarantee. Myna saves the pieces of the first try in the meeting's folder (a new field in `endpoint.json` or a new file), and a Retry uses them instead of running the check again. This adds stored data and one or two criteria.
+
+Recommendation: (a). The case needs a check that fails on one try and works on the next, the model is inside the app, and the cost is one more upload of the chunks already done.
 
 ### Q1: Skip silence for local Parakeet too?
 
