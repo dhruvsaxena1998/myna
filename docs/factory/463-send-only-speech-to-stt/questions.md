@@ -2,6 +2,19 @@
 
 ## Answered
 
+### Q25: What happens to a lone, quiet short word?
+
+**Answer:** (a) The minimum piece length drops to 0.9 s, and AC49 tests the word at -20 dB. A lone short word at -30 dB stays a known limit: Transcribe again with the Local model is the way back. The threshold stays 0.4. (user)
+
+Build round 2 found AC49 failing with the real model. "Thanks." (0.58 s), cut from `two-speakers.wav`, alone in 30 s of silence: at -20 dB the check finds it but the piece is 0.98 s, under the 1 s minimum. At -30 dB the check finds nothing at threshold 0.4. It finds it at 0.2 (a 0.95 s piece) and at 0.1 (1.27 s). Continuous speech was caught down to -40 dB in trial 1.
+
+- (a) Minimum piece 0.9 s, AC49 at -20 dB, -30 dB is a known limit.
+- (b) Also threshold 0.2, so AC49 passes at -30 dB. More noise counts as speech and more minutes are sent.
+- (c) Threshold 0.1.
+- (d) Keep the values. AC49 becomes a recorded limit.
+
+Recommendation: (a). The threshold changes what every meeting sends, and that cost can't be measured without real recordings. If real Hinglish meetings lose words, (b) is a small follow-up.
+
 ### Q24: Can speech that the speech check misses be got back?
 
 **Answer:** (b) Transcribe again with the Local model skips the speech check and transcribes all audio that isn't silent, as before this change: AC48. Add a test with a lone short word at -30 dB: AC49. The owner notes that the Local model can't transcribe Hinglish well, so this is a fallback, not a full fix. (user)
@@ -36,7 +49,7 @@ Today Myna uploads 3 chunks at once (`PARALLEL` in `meeting.rs`). Q10 sends each
 
 Recommendation: (a). It keeps today's speed, and it is what "as soon as its check ends" says for a piece whose window is checked while an earlier upload still runs. `design.md` step 4 describes (a).
 
-### Q16: Is a very short piece of speech sent?
+### Q16: Is a very short piece of speech sent? [superseded by Q25]
 
 **Answer:** No. A piece shorter than a minimum length is not sent. The minimum is a named constant that starts at 1 s and is tuned against the test recordings. (user)
 
