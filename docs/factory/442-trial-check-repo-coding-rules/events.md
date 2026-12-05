@@ -42,3 +42,6 @@
 2026-12-05 19:29 [pr] foreman: gate fail: Rust tests (meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting, 4 != 3; passes 15/15 alone, another gate was running at the same time)
 2026-12-05 19:30 [pr] user: answered Q23 (flaky test filed as #460; rerun the gate, merge if it passes)
 2026-12-05 19:37 [pr] foreman: gate rerun pass (7 checks); merging PR #459
+2026-12-05 19:46 [pr] foreman: PR #459 merged (d9852c9); issue #442 closed
+2026-12-05 19:46 [pr] foreman: main passed the gate at d9852c9 (7 checks)
+2026-12-05 19:46 [pr] foreman: worktree already removed by gh pr merge --delete-branch; no retro proposals (trials ran before this change); done
