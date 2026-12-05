@@ -222,7 +222,7 @@ const FIXTURE_JOB = { sessions: [FIXTURE_SESSION], steps: [["spec", at("37")], [
 // AC11, AC12, AC13, AC15, AC17, AC19, AC20, AC21: the recorded session against a state.md.
 test("analytics on the fixture: foreman, steps, nested agents, totals", () => {
   const a = analytics(analyticsRoot({ 7: FIXTURE_JOB }), "7");
-  assert.deepEqual(Object.keys(a).sort(), ["cost_usd", "foreman", "measured", "shared_with", "steps", "subagents", "tokens", "wall_ms"]);
+  assert.deepEqual(Object.keys(a).sort(), ["by_minute", "cost_usd", "foreman", "measured", "shared_with", "steps", "subagents", "tokens", "wall_ms"]);
   assert.equal(a.measured, true);
   assert.equal(a.wall_ms, 7000);
   // AC15: the three main-session requests, one of them at 14:01:40.796 inside Build r1, are the foreman's.
@@ -242,6 +242,11 @@ test("analytics on the fixture: foreman, steps, nested agents, totals", () => {
   near(build1.cost_usd, 0.00256568);
   // AC21: steps with no request record are null, never 0.
   for (const s of [spec, review1, build2]) assert.deepEqual([s.tokens, s.cost_usd, s.agents, s.agent_rows], [null, null, null, []]);
+  // The foreman's three requests, each in the step whose span holds it; review r1 has none.
+  assert.deepEqual(build1.foreman.tokens, tok(2, 225, 20319, 1112));
+  assert.equal(review1.foreman, null);
+  assert.equal(spec.foreman.tokens.total + build1.foreman.tokens.total + build2.foreman.tokens.total, a.foreman.tokens.total);
+  near(spec.foreman.cost_usd + build1.foreman.cost_usd + build2.foreman.cost_usd, a.foreman.cost_usd);
   // AC12, AC20: totals add up.
   assert.deepEqual(a.tokens, tok(12, 694, 57249, 32148));
   assert.equal(a.tokens.total, a.foreman.tokens.total + build1.tokens.total);
@@ -249,6 +254,11 @@ test("analytics on the fixture: foreman, steps, nested agents, totals", () => {
   near(a.cost_usd, a.foreman.cost_usd + build1.cost_usd);
   assert.equal(a.subagents, 2);
   assert.deepEqual(a.shared_with, []);
+  // All the fixture's requests fall in the minute 14:01, so its one bucket holds the totals.
+  assert.equal(a.by_minute.length, 1);
+  assert.equal(a.by_minute[0][0], Date.parse("2026-12-03T14:01:00Z"));
+  assert.equal(a.by_minute[0][1], a.tokens.total);
+  near(a.by_minute[0][2], a.cost_usd);
 });
 
 // AC16: records of other sessions, and records outside the window, change nothing.
@@ -349,7 +359,7 @@ test("analytics: no records means measured false and nulls", () => {
 test("analytics: a state.md without sessions or steps", () => {
   const root = analyticsRoot({ 7: {} });
   assert.deepEqual(Object.keys(loadJobs(root)[0]).sort(), ["column", "events", "id", "pack", "slug", "stage", "stalled", "waiting"]);
-  assert.deepEqual(analytics(root, "7"), { measured: false, wall_ms: null, tokens: null, cost_usd: null, subagents: null, foreman: null, steps: [], shared_with: [] });
+  assert.deepEqual(analytics(root, "7"), { measured: false, wall_ms: null, tokens: null, cost_usd: null, subagents: null, foreman: null, steps: [], by_minute: [], shared_with: [] });
 });
 
 // AC9: the step 10 shape parses, with start kept as the local-time string.

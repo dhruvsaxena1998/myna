@@ -6,12 +6,16 @@
   import { Button } from "$lib/components/ui/button";
   import StageBar from "./StageBar.svelte";
   import Overview from "./Overview.svelte";
-  import { api, stored, type Job, type PackView } from "./api";
+  import Gantt from "./Gantt.svelte";
+  import Analytics from "./Analytics.svelte";
+  import { api, stored, type Job, type PackView, type Usage } from "./api";
   import { packLink, readStored, rulingChip } from "./list";
 
   let { job, version, onclose }: { job: Job | null; version: number; onclose: () => void } = $props();
 
   let view = $state<PackView | null>(null);
+  let usage = $state<Usage | null>(null); // the Timeline chart's usage table shows only when this is measured
+  let chart = $state(stored.get("factory.timeline") !== "raw"); // the Timeline tab: Gantt chart or raw events
   let error = $state("");
   let current = $state("overview");
   let scroller = $state<HTMLElement | null>(null);
@@ -51,10 +55,12 @@
       shownJob = j.id;
       opened.clear();
       view = null;
+      usage = null;
       error = "";
       current = "overview";
     }
     const n = ++request;
+    api.usage(j.id).then((u) => n === request && (usage = u), () => {}); // no usage only means no usage table
     api.view(j.id).then(
       async (r) => {
         if (n !== request) return;
@@ -116,6 +122,7 @@
   const prUrl = $derived(job?.pr && /^https?:\/\//i.test(job.pr) ? job.pr : null);
   const riskTone = { low: "", medium: "chip-amber", high: "chip-red" } as const;
   const tabs = $derived(view?.tabs ?? []);
+  const setChart = (on: boolean) => (chart = on, stored.set("factory.timeline", on ? null : "raw"));
   const firstMore = $derived(tabs.findIndex((t) => t.more));
 </script>
 
@@ -239,12 +246,27 @@
                       {/each}
                     </div>
                   {:else}
-                    {#if t.note}<p class="px-9 pt-7 text-[13px] text-muted-foreground">{t.note}</p>{/if}
-                    <ol class="space-y-1 px-9 pt-7 pb-16 font-mono text-xs">
-                      {#each [...(t.events ?? [])].reverse() as e}
-                        <li><span class="text-muted-foreground">{e.time}</span> <b>{e.actor}</b> {e.what}</li>
-                      {/each}
-                    </ol>
+                    {@const canChart = (t.events?.length ?? 0) > 1}
+                    {#if canChart}
+                      <div class="flex px-9 pt-6" role="group" aria-label="Timeline view">
+                        <Button variant={chart ? "secondary" : "ghost"} size="xs" aria-pressed={chart} onclick={() => setChart(true)}>Chart</Button>
+                        <Button variant={chart ? "ghost" : "secondary"} size="xs" aria-pressed={!chart} onclick={() => setChart(false)}>Raw</Button>
+                      </div>
+                    {/if}
+                    {#if t.note}<p class="px-9 pt-5 text-[13px] text-muted-foreground">{t.note}</p>{/if}
+                    {#if canChart && chart}
+                      <div class="space-y-7 px-9 pt-4 pb-16">
+                        {#if usage?.measured}<Analytics {usage} part="head" />{/if}
+                        <Gantt events={t.events ?? []} byMinute={usage?.measured ? usage.by_minute : undefined} />
+                        {#if usage?.measured}<Analytics {usage} part="table" />{/if}
+                      </div>
+                    {:else}
+                      <ol class="space-y-1 px-9 pt-5 pb-16 font-mono text-xs">
+                        {#each [...(t.events ?? [])].reverse() as e}
+                          <li><span class="text-muted-foreground">{e.time}</span> <b>{e.actor}</b> {e.what}</li>
+                        {/each}
+                      </ol>
+                    {/if}
                   {/if}
                 </Tabs.Content>
               {/each}
@@ -255,3 +277,9 @@
     {/if}
   </Sheet.Content>
 </Sheet.Root>
+
+<style>
+  /* The reference categorical palette in fixed order, one slot per Timeline phase (#398); Analytics groups reuse it. */
+  :global(:root) { --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; }
+  :global(.dark) { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; }
+</style>
