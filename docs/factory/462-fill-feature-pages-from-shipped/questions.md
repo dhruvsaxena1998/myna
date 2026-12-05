@@ -1,5 +1,27 @@
 ## Open
 
+### Q8: What does a page do with a decision whose reason no source records?
+
+**Blocking:** no — it decides where one line sits on a page, and moving it later is a small docs edit.
+
+The page format asks each decision for a `Why:` sentence, and Q4 limits where it may come from. Some app decisions shipped as plain commits with no reason written anywhere.
+
+- (a) Leave it out of `### Decisions`, and state the behaviour it led to as a "works today" line.
+- (b) List it under `### Decisions` with `Why: not recorded.`
+
+Recommendation: (a). It keeps every `Why:` backed by a source, and the behaviour still shows on the page.
+
+### Q9: What does the tracking line say when a feature has no milestone at all?
+
+**Blocking:** no — wording of one line in a lead, and a later change is one line.
+
+Q5 replaces "no milestone yet" with the feature's milestone and its related ones. Some features (for example 02, 08, 15) may have neither.
+
+- (a) Keep the line as it is: "no milestone yet; see the milestones".
+- (b) Link the feature's issue in its place, when it has one.
+
+Recommendation: (a). The line stays true, and Q3 already has a not-shipped page link its issue under `## How it works today`.
+
 ## Answered
 
 ### Q1: What does a statement link when the work shipped only as a commit?
