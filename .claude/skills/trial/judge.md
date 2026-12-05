@@ -14,6 +14,12 @@ Weigh only evidence. A rebuttal that only argues ("this can't happen because..."
 
 **Spec change:** keep a charge's `spec-change: yes`, and add it yourself when the fix you'd write in `next` would change an acceptance criterion, what the user sees, or the scope. Those go to the user, not back to the author.
 
+**Standards charges:** read the rule's text in `CODE_STANDARDS.md` and the cited line before ruling.
+
+- **Guilty:** the cited line breaks the words of the rule the charge names.
+- **Acquitted:** the cited line is not one the diff adds or changes, or the line keeps to the rule's text.
+- **Escalate:** you can't tell what a `must` rule means for this line. Write down the readings and the ruling each one gives. The user decides, and the rule's text is made clearer in the same job.
+
 Output, one per charge:
 
 ```

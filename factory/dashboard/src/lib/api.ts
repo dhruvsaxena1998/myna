@@ -75,6 +75,7 @@ export const CHIPS = [
   ["corr", "correctness"],
   ["compat", "compatibility"],
   ["arch", "architecture"],
+  ["std", "standards"],
   ["evid", "evidence"],
 ] as const;
 

@@ -36,6 +36,8 @@ Everything else: UI copy and styling in a single component, docs, tests only, co
 
 Add **ui** and **ux** at any tier when the diff touches `src/routes/`, any `.svelte` file, or `extension/`.
 
+Add **standards** to every panel, at every tier, when `CODE_STANDARDS.md` has at least one rule under `## Rules`.
+
 Security sits on every panel. When neither the *Agent sandbox* nor the *Permissions & signing* row matched, its brief says so, and it hunts only the general list (input from the webview, extension or model reaching commands, paths or HTML; secrets in logs).
 
-A high trial with a UI change runs at most 7 prosecutors plus the fresh witness and the judge: 9 agents.
+A high trial with a UI change runs at most 8 prosecutors plus the fresh witness and the judge: 10 agents.

@@ -12,3 +12,4 @@
 2026-12-04 23:05 [enrich] router: builder opus, prosecutor sonnet, judge opus
 2026-12-04 23:06 [enrich] foreman: spec passed; stopped before build at the user's request
 2026-12-05 18:53 [build] foreman: build round 1 started at the user's request
+2026-12-05 18:55 [build] builder: tests green (dashboard 80/80, all criteria [reading] but AC28)

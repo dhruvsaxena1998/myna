@@ -40,9 +40,10 @@ Read the job's `state.md`, pack and handoff. Then reconcile, so the files say wh
    - On each page, check against the pack (`spec.md` *What changes*, the answered entries of `questions.md`, the newest rounds of `build.md` and `verify.md`): the page says what its `## Wiki pages` entry says the job changes on it; it states each thing the job shipped and each decision of the job that belongs to the page's subject; and each of those statements links the pack. Fix a page that lacks one of these or says something different, in the format of `docs/wiki/README.md`, *Page format*.
    - Add no statement, decision or pack link to an index (a `README.md`), or to a page whose entry says the job changed only its structure.
    - Leave a statement alone when it links the pack of a job that merged after this one: the later job changed it.
-4. **Record:** append one `events.md` line naming each change (`2026-12-04 10:42 [pr] foreman: status: AC37 waiting to pass`), and one line for each wiki page changed (`2026-12-04 10:42 [pr] foreman: status: wiki docs/wiki/factory/trial.md fixed`). Commit and push the pack, and the wiki fixes in the same commit: on the job branch while the job is active, or straight to `main` once the job is `done` or `abandoned`, because the pack is already on `main` then.
+4. **Rule proposals still `pending`:** when the job is `done` and any `trial-<n>.md` has a `## Retro` entry with `decision: pending`, ask the user to keep or drop each one, and handle each answer as step 7.7 does. A proposal still unanswered stays `pending`. A trial record with no `## Retro` (trials before #442) has nothing to ask.
+5. **Record:** append one `events.md` line naming each change (`2026-12-04 10:42 [pr] foreman: status: AC37 waiting to pass`), and one line for each wiki page changed (`2026-12-04 10:42 [pr] foreman: status: wiki docs/wiki/factory/trial.md fixed`). Commit and push the pack, and the wiki fixes in the same commit: on the job branch while the job is active, or straight to `main` once the job is `done` or `abandoned`, because the pack is already on `main` then.
 
-Done when: every `waiting` row whose event has happened holds `pass` or `fail`, each of the job's wiki pages agrees with the pack or the report says why the wiki was not checked, and the job's line and a list of the changes (or "no changes") are shown.
+Done when: every `waiting` row whose event has happened holds `pass` or `fail`, each of the job's wiki pages agrees with the pack or the report says why the wiki was not checked, every `pending` rule proposal of a `done` job was asked about, and the job's line and a list of the changes (or "no changes") are shown.
 
 ### Changing a `verify.md` row
 
@@ -194,6 +195,7 @@ Run `/trial` (the `trial` skill) in **factory mode**: the target is `$(git -C <w
 - Manual rows in `verify.md`: set `waiting: verify`, show the user each checklist, and record their sign-off or failure in the row (*Changing a `verify.md` row*). A failed row is a blocking charge.
 
 - Charges with `spec-change: yes`, or guilty security or compatibility charges at high tier: set `waiting: spec-change`, show them to the user, and ask them to rule (change the spec, reject the charge, or edit it). Update `spec.md` and `questions.md` with their decision.
+- An escalated `standards` charge about what a `must` rule means: set `waiting: spec-change`, show the charge to the user and ask them to rule. Record their decision in `questions.md`. Hand it to the builder in the next round with the other spec-change rulings: the builder changes the rule's text in `CODE_STANDARDS.md` on the job branch to say what the user decided, and fixes the code when the user ruled the charge guilty. Run that round even when the ruling leaves no blocking charge: the rule's text must still change in this job.
 - Any blocking charges left: next round, step 4. After `max_rounds`, set `waiting: rounds-exhausted` with the open charges.
 - None: step 6. The tier the trial set is the job's `risk`.
 
@@ -220,10 +222,14 @@ On `approve`, or straight from step 6 for an auto-merge tier:
 4. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
 5. `state.md` stage `done` with its `steps` entry (*Every step*), `waiting: null`, and delete the handoff (*Handoff*).
 6. **Suggest the next job:** end your report with `/factory <next>`, where `<next>` is the lowest-numbered open issue in this job's milestone (tracker *Backlog*) labelled `ready-for-agent`, not `in-factory`, not the milestone's parent issue (its spec or map), and with every issue under its *Blocked by* closed. Name its title beside it. If the milestone has none, say so and suggest the oldest such issue from the whole backlog, or nothing if there is none.
+7. **Rule proposals:** after the merge report, when any of the job's `trial-<n>.md` has entries in `## Retro` with `decision: pending`, ask the user to keep or drop each one. Show each draft rule and the charge it came from. Nothing here changes the merge: it has already happened.
+   - Kept: in the main checkout, add the rule to `CODE_STANDARDS.md` `## Rules` with the next id never used (after the highest in `## Rules` and `## Retired`, as they are on `origin/main` now). Commit and push it straight to `main` as an ad-hoc docs commit (`AGENTS.md`, *Worktrees*: work with no ticket).
+   - Write `kept`, `kept as R<m>` when the id differs from the draft's, or `dropped` in each entry's `decision` line. Append one `events.md` line per decision, stage `pr` (`2026-12-04 10:42 [pr] foreman: rule R12 kept`), and push the pack to `main` with it.
+   - A proposal the user doesn't answer keeps `decision: pending`; *Status of one job* asks about it later.
 
 **A failing gate at step 6.1 or 7.1.** Append `<time> [pr] foreman: gate fail: <check>` to `events.md`. The build round this starts counts toward `max_rounds`. When the rounds are used up, set `waiting: rounds-exhausted` with the failing check as the open charge. Otherwise the job goes through step 5 (review) and step 6 again, so a medium or high job waits for `/factory approve` again. A job that changes no code skips the gate here too, as at every gate run (*Jobs that change no code*).
 
-Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, and the next job is suggested.
+Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, the next job is suggested, and the user was asked about every rule proposal, each now kept, dropped or still `pending`.
 
 ## Jobs that change no code
 
