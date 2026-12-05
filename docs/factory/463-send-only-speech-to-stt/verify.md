@@ -1,13 +1,30 @@
 ---
-proved: 46/47
-failing: [AC42]
+proved: 48/49
+failing: [AC49]
 ---
 
-46/47 proved
+48/49 proved
 
 | AC | Proof | How it was checked | Result |
 |---|---|---|---|
-| AC42 | `meeting::tests::the_local_model_gets_a_windows_speech_before_the_next_window_is_checked_and_progress_moves_on` | The order clause can't fail. With the progress call inside the window loop removed, the test stays green: it compares two `Option`s, and `None < Some(_)` is true, so "no progress at all" passes. The code itself holds: the same assertion with `.expect` passes on the job's code and goes red under that mutation. The "never goes down" clause bites. | fail |
+| AC49 | `meeting::tests::a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough` (real model, `#[ignore]`) | "Thanks." of the fixture (4.82 s to 5.40 s, 0.58 s), turned down 30 dB, alone at 10 s in 30 s of zeros: the real check returns no range. With the Q7 values the word is lost. Turned down 20 dB it is found (10.05 s to 10.43 s), but its piece is 0.98 s, under `MIN_PIECE`. Only threshold 0.1 covers it at -30 dB. No value was tuned: the owner decides (build.md Round 2). | fail |
+
+## Round 2
+
+The builder's own checks, at the round's last commit, before trial 2. Rows not listed here are as in Round 1: the code they test did not change. Full Rust suite: 505 passed, 12 ignored.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC26 | `vad::tests::the_model_and_its_licence_are_bundled` | Now also asserts the model's SHA-256 equals `29940d98…a2cf`, the value in build.md Round 1 (Q23). Any other file fails the assert. | pass |
+| AC34 | reading `README.md`, `docs/wiki/product/stories/03-models.md`, `05-meeting-capture.md` | README and both pages also say that Transcribe again with the local model skips the check (Q24), in page format, linked to the pack. | pass |
+| AC42 | `meeting::tests::the_local_model_gets_a_windows_speech_before_the_next_window_is_checked_and_progress_moves_on` | Both positions now unwrapped with `.expect`. The in-loop `report(checked - waiting)` removed → red ("progress above 0"); restored → green. | pass |
+| AC48 | `meeting::tests::transcribe_again_on_the_local_model_skips_the_speech_check_and_nothing_else_does` | A fake check that misses all speech. Before the change: Transcribe again on the Local model called the check and the model got nothing → red. After: no check call, the model gets all 20 s; Transcribe again with an Endpoint, Retry and Transcribe locally still call the check. | pass |
+| AC49 | same test as in the lead (real model, `#[ignore]`) | Missed at -30 dB; see the lead. | fail |
+
+Trial-1 charges with their own tests (not criteria):
+
+- C1: `meeting::tests::an_upload_that_panics_answers_its_chunk_and_the_others_go_on`. Before the `catch_unwind`: timed out after 10 s (the hang). After: passes at once.
+- C80, C102: the Playwright test "at the narrowest window the line breaks only between its parts" (light and dark, 720 px, `openai/gpt-4o-mini-transcribe`). Red before the `nowrap` parts, green after. Screenshots: `exhibits/meeting-stt-sent-720-light.png`, `exhibits/meeting-stt-sent-720-dark.png`; the AC30 screenshots were taken again.
 
 ## Round 1
 

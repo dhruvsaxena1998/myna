@@ -1,3 +1,51 @@
+## Round 2
+
+Fixes the blocking charges C1, C140 and C60 of trial 1, and adds the owner's Q24 (AC48, AC49). Also fixes the non-blocking C20, C21, C22, C40, C80 and C102. Left as they were: C41 (the walk's nesting), C42 in part, C101, and C43 (#470).
+
+**AC49 fails with the real model.** "Thanks." cut from `two-speakers.wav` (4.82 s to 5.40 s, 0.58 s), turned down 30 dB and placed alone at 10 s in 30 s of zeros: the real check returns no range at all, so the word goes to no model (except through Transcribe again on the Local model, AC48). No Q7 value was tuned (AC24). What a sweep of the VAD's own settings on that clip showed:
+
+| Clip | Threshold 0.4 (Q7) | 0.3 | 0.2 | 0.1 |
+|---|---|---|---|---|
+| 0.58 s at -30 dB | nothing | nothing (10.05-10.24 s with minimum speech 100 ms) | 10.05-10.40 s, piece 0.95 s, under `MIN_PIECE` | 10.05-10.72 s, piece 1.27 s, covers the word |
+| 0.75 s ("Thanks." with its "s") at -30 dB | nothing (10.08-10.30 s with minimum speech 100 ms) | nothing | 10.08-10.49 s | 10.05-10.94 s |
+| 0.58 s at -20 dB | 10.05-10.43 s, piece 0.98 s, under `MIN_PIECE` | | | |
+| 0.58 s at 0 and -10 dB | 10.05-10.65 s and 10.05-10.69 s, pieces over 1 s | | | |
+
+So with the Q7 values, a lone short word is lost from about -20 dB down (at -20 dB by 20 ms of `MIN_PIECE`). The test is in the code, marked `#[ignore]` with the reason, so it can be run: `cargo test --manifest-path src-tauri/Cargo.toml --lib -- --ignored a_lone_quiet_word`. The owner decides: lower `THRESHOLD` (0.1 covers it, and lets more noise through as speech), lower `MIN_PIECE`, change AC49, or accept it with Transcribe again on the Local model as the way back. The Q16 decision on the wiki ("a lone short word still passes with its padding") holds only for a word at normal loudness.
+
+### What changed
+
+- `src-tauri/src/meeting.rs`: `uploading` is a free function that takes the send step as a closure; workers start only when there is one (C42, the unreachable `None` arm is gone). Each worker runs the send under `catch_unwind` and answers a panic with `Err("Myna crashed sending chunk <n>")`, so the write-up never waits for an answer that can't come (C1). `Spoken::next` takes `Option<&dyn Stt>`: with none, the whole window counts as before #463, with no silence note. `write_up` passes none on Transcribe again with the Local model (`local`), so that path skips the check (Q24, AC48). `speech` is a required `Stt` method (C40); `Count` and `Script` say all is speech. The `Kept` comment now says what is reused (C22). Tests: AC48, AC49 (ignored, see above), C1; the AC42 test unwraps both positions with `.expect` (C140); the tests that run the fake check with the Local model now pass `keep_done` true, as a first write-up does.
+- `src-tauri/src/vad.rs`: the AC26 test also checks the model's SHA-256 against the value in Round 1 (C60, Q23).
+- `src-tauri/src/session.rs`: `Session::speech` returns an error, so a write-up given a bare `Session` transcribes everything with the silence note (Q3). The app passes `Mac`, which runs the real check. `src-tauri/src/meeting_session.rs`: `Scripted::speech`.
+- `src-tauri/src/storage.rs`, `src-tauri/src/ai.rs`: comments name `sent_ms` and `chunk 3` (C20, C21).
+- `src/lib/Meeting.svelte`: each part of the `Transcribed by` line sits in a `white-space: nowrap` span, so `34 of 240 min sent` never breaks after the number (C80, C102). The text is unchanged.
+- `tests/meetings.spec.ts`: the line at 720 px with `openai/gpt-4o-mini-transcribe`, light and dark; red before the spans. Screenshots: `exhibits/meeting-stt-sent-720-light.png`, `-720-dark.png`, and the AC30 pair taken again.
+- `README.md`, `docs/wiki/product/stories/05-meeting-capture.md`, `03-models.md`: Transcribe again with the local model skips the speech check (Q24), as an entry, a requirement and a decision.
+- `verify.md`: Round 2, 48/49, AC49 failing.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture.** Entry unchanged: `MeetingSession::write_up` → `Meetings::transcribe` → `write_up`. `write_up` now picks `check = (!local).then_some(stt)`, where `local` is the Local model with `keep_done` false, which only `MeetingSession::again` (Transcribe again) sends. Retry (`retry`), Transcribe locally (`retry_local`) and the write-up after Stop send `keep_done` true, so they keep the check. With no check, `Spoken::next` returns the whole window as a range marked failed, which `piece` neither pads nor drops; `cuts` and the `QUIET` skip then give the chunks the build before #463 gave (the same path AC15 and AC16 prove), with no note. Uploads: `uploading(send, work)` starts `PARALLEL` scoped threads only when `send` is `Some`; each takes `(index, n, samples)` from the shared queue, runs `send` under `catch_unwind`, and always sends back `(index, answer)`. State is where Round 1 put it.
+2. **Why this approach.** For C1 the judge offered `catch_unwind`, or dropping `jobs` before the drain, or a liveness check. `catch_unwind` keeps one answer per chunk, so the drain's count stays right and the other chunks go on; dropping `jobs` early would stop the queue for chunks not yet sent. Making `uploading` take a closure was the smallest way to reach a panic from a test without a test-only field in `Meetings`. For Q24, an `Option` on `Spoken::next` reuses the failed-check path, which already gives the old chunks; a second walk would repeat it. For C40 I made `speech` required rather than defaulting to `Err`, because a default `Err` would add the silence note to every older test.
+3. **Assumptions.** Release builds use `panic = "abort"` (`src-tauri/Cargo.toml`), so there a panic ends the app and `catch_unwind` does nothing; the hang was in dev and test builds. If a panic left the queue's `Mutex` poisoned, the other workers' `lock().unwrap()` would panic too: it can't, because the send runs after the lock is let go. `keep_done` false means Transcribe again only: true today (`meeting_session.rs`, the four calls); a new caller with false and the Local model would also skip the check. The AC49 numbers are from the debug build on an Apple M4; the VAD runs on the CPU, so I expect the release build to match, but I didn't run it there.
+4. **Races and failure.** A worker that panics answers its chunk with an error, so the meeting fails with `Transcription incomplete (… ): Myna crashed sending chunk <n>`, `endpoint.json` keeps the chunks that finished, and Retry sends only the failed ones. The `job` lock is let go as on any other failure. The panic text still goes to stderr through the panic hook. Transcribe again on the Local model writes no `endpoint.json` and no `stt` record, as before. No stored format changed in this round.
+5. **Proof.** `cargo test --manifest-path src-tauri/Cargo.toml`: 505 passed, 12 ignored. The C1 test timed out after 10 s before the `catch_unwind` and passes after. The AC48 test was red before the change (`left: 1, right: 0` checks). The AC42 test goes red with the in-loop `report(checked - waiting)` removed. The 720 px Playwright test was red with `Meeting.svelte` put back, green after. AC49: `cargo test --manifest-path src-tauri/Cargo.toml --lib -- --ignored a_lone_quiet_word` fails with `the word was missed: []`.
+6. **Blast radius.** Every write-up through `uploading` (Endpoint and Unavailable). Transcribe again on the Local model now transcribes all audio louder than `QUIET`, slower than with the check. Every `Stt` must now write `speech`: `Mac`, `Session`, and the fakes in `meeting.rs` and `meeting_session.rs`. The `Transcribed by` line's markup (spans); its text is the same.
+7. **Not tested.** A panic in the real `SttEndpoint::send` (the test panics in the closure given to `uploading`, not through `write_up`). The release build: AC49's numbers and the abort on panic. Transcribe again on the Local model with the real Parakeet model and a real meeting. AC49 itself fails, as above. The 720 px check covers the minutes part only; other parts can still wrap between themselves, which is meant.
+
+### Gate
+
+GATE_PLACEHOLDER
+
+### Left running
+
+None.
+
 ## Round 1
 
 ### What changed

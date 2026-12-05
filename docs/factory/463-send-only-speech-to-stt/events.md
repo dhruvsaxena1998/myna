@@ -51,3 +51,5 @@
 2026-12-06 00:16 [trial] foreman: trial 1 verdict: blocking C1, C140, C60
 2026-12-06 00:17 [build] foreman: build round 2 started: C1, C140, C60, Q24 (AC48, AC49)
 2026-12-06 00:22 [build] builder: tests red (3 failing)
+2026-12-06 00:32 [build] builder: tests green
+2026-12-06 00:32 [build] builder: gate fail: UI tests (history and traces date fixtures, 00:00 to 01:00 only; re-run after 01:00)
