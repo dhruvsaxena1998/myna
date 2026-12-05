@@ -18,3 +18,6 @@
 2026-12-05 20:50 [trial] trial: C2 guilty (correctness)
 2026-12-05 20:50 [trial] trial: A1 acquitted; filed #465
 2026-12-05 20:50 [trial] foreman: trial 1 verdict: tier low, blocking C2
+2026-12-05 20:50 [build] foreman: build round 2 started (C2 blocking, C1 cheap fix)
+2026-12-05 20:52 [build] builder: C1 and C2 fixed; design checks clean
+2026-12-05 20:52 [build] builder: gate skipped: no code changed
