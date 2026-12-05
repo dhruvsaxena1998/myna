@@ -10,8 +10,8 @@ created: 2026-12-05
 Myna checks a meeting's audio for speech window by window, and transcribes only the speech, each piece as soon as its window is checked. This holds for a speech-to-text Endpoint and for the Local model. The meeting shows how many minutes of audio went to the Endpoint.
 Out: a setting to turn the check off, a download for the VAD model, a time limit for the check, any change to how voices are told apart or how echo is judged.
 Risk tier: high. The diff touches the write-up of a meeting and its upload threads, a lock around the VAD model, and the meeting's stored `stt` record.
-47 criteria: 38 `[test]`, 7 `[reading]`, 1 `[screenshot]`.
-No open question is blocking. Q22 (uploads while later windows are checked) is open and non-blocking.
+47 criteria: 39 `[test]`, 7 `[reading]`, 1 `[screenshot]`.
+No question is open.
 
 ## Problem
 
