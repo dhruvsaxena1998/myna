@@ -15,3 +15,15 @@
 2026-12-05 18:55 [build] builder: tests green (dashboard 80/80, all criteria [reading] but AC28)
 2026-12-05 19:03 [build] builder: gate pass
 2026-12-05 19:04 [trial] foreman: build round 1 passed; trial round 1 started
+2026-12-05 19:04 [trial] trial: tier low (no risk row matched); roster architecture, security, evidence
+2026-12-05 19:20 [trial] evidence: verify 29/29
+2026-12-05 19:05 [trial] trial: testimonies in, 10 leads
+2026-12-05 19:06 [trial] security: no charges
+2026-12-05 19:07 [trial] architecture: 3 charges (C1, C2 quality; C3 architecture-debt)
+2026-12-05 19:08 [trial] evidence: C4 filed (correctness, wiki); 4 charges in total
+2026-12-05 19:08 [trial] author: rebuttals in (C1 AC11, C2 partial, C3 and C4 none)
+2026-12-05 19:09 [trial] trial: C1 acquitted (quality, P4)
+2026-12-05 19:09 [trial] trial: C2 guilty (quality)
+2026-12-05 19:09 [trial] trial: C3 unproven (architecture-debt)
+2026-12-05 19:09 [trial] trial: C4 guilty (correctness)
+2026-12-05 19:09 [trial] trial: verdict tier low, blocking C4; round 2 next
