@@ -122,7 +122,7 @@ warning: `myna` (lib test) generated 13 warnings (9 duplicates)
 
 ```
 $ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
-1796477579316 START "/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.factory-442-trial-check-repo-coding-rules"
+1796477579316 START "."
 1796477579317 COMPLETED 295 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
 ```
 
