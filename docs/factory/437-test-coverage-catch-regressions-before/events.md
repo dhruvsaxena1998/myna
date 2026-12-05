@@ -53,3 +53,4 @@
 2026-12-05 18:22 [pr] foreman: gate rerun failed: unit tests (the C10 deadline test); the Mac slept partway through (app builds 674 s, unit tests 2132 s); running it again awake
 2026-12-05 18:25 [pr] foreman: gate passed (7 of 7) on the rebased branch, Mac awake; pass recorded for tree ce357e6
 2026-12-05 18:26 [pr] foreman: opened PR #454; waiting for /factory approve 437
+2026-12-05 18:36 [pr] foreman: approved by the owner; pre-merge gate passed (7 of 7); merging PR #454
