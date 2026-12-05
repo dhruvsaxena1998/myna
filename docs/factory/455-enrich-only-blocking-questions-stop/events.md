@@ -16,3 +16,4 @@
 2026-12-05 19:48 [build] builder: round 2 (C1, C2), gate skipped: no code changed
 2026-12-05 19:49 [trial] trial: retrial verdict low, no blocking charges (C1, C2 cured)
 2026-12-05 19:50 [pr] builder: rebased on main (#442), conflict in SKILL.md merged; gate pass
+2026-12-05 19:54 [pr] foreman: rebased on origin/main (97e33a9, #442) with the SKILL.md conflict resolved; gate passed (7 of 7)
