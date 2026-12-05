@@ -10,7 +10,7 @@ created: 2026-12-05
 Each open question gets a blocking label. Enrich passes when no blocking question is open, the builder takes the recommended option of each non-blocking question, and the PR body lists what it took. At the enrich cap the job stops and offers two ways on: answer the questions, or cut the scope.
 Out: any change to how answered questions are recorded, to the dashboard's counts of open questions, and to the trial.
 Risk tier: low. The diff is agent and skill text, one line of ADR 0004, wiki pages and the dashboard's pack renderer.
-51 criteria: 47 `[reading]`, 4 `[test]`. No question is open: the owner answered Q9 and Q10 with the options that AC20, AC40 and AC41 were written with.
+53 criteria: 49 `[reading]`, 4 `[test]`. No question is open: the owner answered Q9 and Q10 with the options that AC20, AC40 and AC41 were written with.
 
 ## Problem
 
@@ -94,6 +94,8 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 | AC30 | [reading] | `factory-enrich.md` says that when a `Cut scope: …?` entry is approved under `## Answered`, enrich removes the named criteria from `spec.md` and what serves them from `design.md`, adds the dropped part to `## Out of scope` with the link of the new issue, and leaves the ids of the other criteria as they are. |
 | AC31 | [reading] | `factory-enrich.md` says that enrich moves each open question about a dropped part to `## Answered`, with an `**Answer:**` paragraph that names the `Cut scope` entry and ends with `(enrich)`. |
 | AC32 | [reading] | `SKILL.md`, step 3, says that while the owner takes neither way, the job stays at `waiting: questions` and the foreman starts nothing. |
+| AC52 | [reading] | `SKILL.md`, step 3, says that when the owner answers only some of the blocking questions after the cap, the foreman records those answers and starts enrich again as `cycle 1 of <max_rounds>`. A blocking question left unanswered stays open, and the job stops again only if it is still open at the next cap. This row follows the owner's answer to [Q18](questions.md). |
+| AC53 | [reading] | `factory-enrich.md` says that when no part can be cut in the last cycle, enrich writes no `Cut scope: …?` question and says why in its receipt; `SKILL.md`, step 3, says that the foreman's stop then offers only "answer them" and gives that reason. This row follows the owner's answer to [Q19](questions.md). |
 
 ### The build
 

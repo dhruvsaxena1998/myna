@@ -2,6 +2,24 @@
 
 ## Answered
 
+### Q19: What happens at the cap when no part of the job can be cut?
+
+**Answer:** (a) The stop offers only "answer them", and says why no scope cut is proposed. AC53. (user)
+
+Enrich named this case as not covered in cycle 1.
+
+- (a) Only "answer them", with the reason.
+- (b) Offer "drop the job" (abandon) as the second way instead.
+
+### Q18: What happens when the owner answers only some of the blocking questions at the cap?
+
+**Answer:** (a) Enrich runs again with a fresh set of cycles. A blocking question left unanswered stays open, and the job stops again only if it is still open at the next cap. AC52. (user)
+
+Enrich named this case as not covered in cycle 1.
+
+- (a) Fresh cycles; the unanswered ones stay open.
+- (b) Keep waiting until every blocking question is answered.
+
 ### Q19: How does enrich tell an approved `Cut scope` entry from a declined one, and how are the two new lines laid out?
 
 **Answer:** The foreman starts the answer of a `Cut scope: …?` entry with `Approved` or `Declined`. The `**Blocking:**` line and the `**Taken for the build:**` line are each a paragraph of their own, with an empty line after them. Both rules are in `design.md` (steps 1, 3 and 5). (enrich)
