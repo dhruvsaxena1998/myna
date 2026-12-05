@@ -68,3 +68,4 @@
 2026-12-06 04:01 [trial] foreman: owner chose Q26 (a): AC49 asserts the miss at -25 dB
 2026-12-06 04:02 [build] builder: round 4 started (C200, C210, Q26 a)
 2026-12-06 04:03 [build] builder: tests green
+2026-12-06 04:04 [trial] foreman: trial round 3 started: Evidence on C200, C211, C210
