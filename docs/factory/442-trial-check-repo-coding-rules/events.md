@@ -37,3 +37,4 @@
 2026-12-05 19:19 [trial] trial: C2 acquitted (quality), C3 acquitted (architecture-debt), C4 acquitted (correctness)
 2026-12-05 19:19 [trial] trial: C5 guilty (quality)
 2026-12-05 19:19 [trial] trial: verdict tier low, no blocking charges
+2026-12-05 19:19 [pr] foreman: rebased on origin/main (no new commits); gate run before PR started
