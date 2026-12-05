@@ -2,6 +2,8 @@ Nine tickets proposed: seven for the important gaps left after #441's tests, and
 
 ## Test how agent.rs builds an agent's sandbox and arguments
 
+**Filed:** #445
+
 **Report line:** `agent.rs` | 36.96% | High: Agent sandbox (`docs/wiki/testing/coverage.md`, *Least covered modules that matter most*).
 
 **Body:**
@@ -16,6 +18,8 @@ Part of #437.
 Move the argument and path building out of `run` into a function that takes the kind, the home folder and the model and returns them, and test it and `profile` with a temporary folder. Leave the `Command::new` line where it is.
 
 ## Test what the meeting session tells the user when a start or a save fails
+
+**Filed:** #446
 
 **Report line:** `meeting_session.rs` | 83.37% | High: Concurrency (meeting session lifecycle).
 
@@ -33,6 +37,8 @@ Add the cases to the existing fake world tests. They need no microphone.
 
 ## Test Session::busy and the messages for a model that isn't installed
 
+**Filed:** #447
+
 **Report line:** `session.rs` | 89.73% | High: Concurrency (dictation lifecycle).
 
 **Body:**
@@ -45,6 +51,8 @@ Part of #437.
 - the errors for a system model whose language is not downloaded, and for an unknown model id.
 
 ## Test the folder errors for a folder or meeting that is gone, and suggest_on
+
+**Filed:** #448
 
 **Report line:** `folders.rs` | 91.30% | High: User data loss.
 
@@ -59,6 +67,8 @@ Part of #437.
 
 ## Test the clean-up after a Markdown file write fails
 
+**Filed:** #449
+
 **Report line:** `markdown.rs` | 95.53% | High: User data loss.
 
 **Body:**
@@ -68,6 +78,8 @@ Part of #437.
 When writing a meeting's Markdown file fails, `markdown.rs` removes its partial file. No test makes the write fail. A test can do it with a target folder that it makes read-only, and check that no partial file is left.
 
 ## Test unpacking a downloaded archive
+
+**Filed:** #450
 
 **Report line:** `download.rs` | 81.74% | Medium: Background work (downloads).
 
@@ -79,6 +91,8 @@ Part of #437.
 
 ## Test what a folder suggestion tells the windows
 
+**Filed:** #451
+
 **Report line:** `follow_up.rs` | 89.03% | Medium: Background work (summaries, folders).
 
 **Body:**
@@ -88,6 +102,8 @@ Part of #437.
 `follow_up.rs` sends `meeting-folder` after a folder suggestion, also when the suggestion fails, and `file_again` is Retry on a failed suggestion. No test runs them. `FollowUp` takes its app as a trait object, so a test can pass a fake that records the events.
 
 ## Cancel can't stop a model download started twice
+
+**Filed:** #452
 
 **Report line:** found while building #441 (`build.md` Round 1, *Not tested*; trial 1, lead L11). Not a coverage gap.
 
@@ -100,6 +116,8 @@ Part of #437.
 Check for a running download first and keep its flag, then add a test that starts the same download twice and cancels it.
 
 ## Three UI tests fail every night between midnight and 6 a.m.
+
+**Filed:** #453
 
 **Report line:** found by the gate in build round 4 (`build.md` Round 4). Not a coverage gap.
 

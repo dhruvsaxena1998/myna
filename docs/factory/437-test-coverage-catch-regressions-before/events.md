@@ -47,3 +47,5 @@
 2026-12-05 06:10 [trial] foreman: build round 4 passed the gate; retrial (trial-4) on C60, C61
 2026-12-05 06:14 [trial] trial: verdict high, no blocking charges (C60, C61 cured)
 2026-12-05 06:14 [trial] foreman: verify 61/64 (AC49-AC51 wait for apply); tickets.md now 9 (download cancel flag, night-time UI tests)
+2026-12-05 09:41 [apply] user: approved all 9 entries in tickets.md
+2026-12-05 09:41 [apply] foreman: filed #445-#453 in milestone Test coverage, one per approved entry

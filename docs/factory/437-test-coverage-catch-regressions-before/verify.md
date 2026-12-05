@@ -1,11 +1,11 @@
 ---
-proved: 61/64
+proved: 64/64
 failing: []
 ---
 
-61/64 proved
+64/64 proved
 
-AC49, AC50 and AC51 wait for the apply step. Every other criterion passes after build round 4 and trials 2 to 4.
+Every criterion passes after build round 4, trials 2 to 4 and the apply step.
 
 ## Round 2
 
@@ -17,6 +17,9 @@ Rows that changed since Round 1, proved by the Evidence agent in trials 2 to 4 o
 | AC20 | `tests/worktree-setup.node-test.mjs` "437 AC20 …"; temp repos, sandboxed HOME | Untracked hook in the common `hooks` folder runs `main`'s `pre-push`; a branch changing `pre-push` and adding `post-checkout` runs neither. Local and worktree `.githooks` removed; global `.githooks` or any other value: exit 1 naming scope and value, no hook, value left set (Q19). | pass |
 | AC21 | `git ls-files -s .githooks/pre-push`; `package.json` `prepare` | reading: `100755`; `prepare` runs `scripts/install-hook.sh`; nothing sets `core.hooksPath`. | pass |
 | AC22 | `README.md` development section; `AGENTS.md` *Worktrees* | reading: `pnpm gate`, the installed hook runs the gate on a code push to `main`; setup installs the push hook. | pass |
+| AC49 | `gh issue list --milestone "Test coverage"`; `tickets.md` | All 9 approved entries are open issues #445-#453 in *Test coverage*, with the entry's title and body; `tickets.md` records each number under **Filed:**. | pass |
+| AC50 | `tickets.md`, `gh issue list` | The owner approved every entry, so no unapproved entry exists; no other issue was created. | pass |
+| AC51 | `events.md` | `[apply] user: approved all 9 entries in tickets.md`, then `[apply] foreman: filed #445-#453 …`. | pass |
 | AC64 | `tests/commands.node-test.mjs` AC64 and the AC33 real-tree assert | Renaming `folder_rename`'s `name` in `lib.rs` fails `pnpm test:unit` naming `Meetings.svelte`; renaming `fix_add`'s `key` names `Fixes.svelte` and `Correct.svelte`. | pass |
 
 ## Round 1
