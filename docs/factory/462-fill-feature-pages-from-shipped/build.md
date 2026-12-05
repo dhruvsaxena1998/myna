@@ -1,5 +1,37 @@
 # Build
 
+## Round 2
+
+### What changed
+
+- `04-dictation.md`, the fn event tap decision (C2): the item now also links `fnkey.rs` at commit e55013d, lines 1 to 3. That commit's message gives the why (the tap's permission is Accessibility). The why-not (a listen-only tap needs Input Monitoring) is in the file header that the same commit adds, not in its message. `git log -S 'Input Monitoring' -- src-tauri/src/fnkey.rs` finds only e55013d, and no commit message, PR, issue or note records it. The new link points into that commit, so it doesn't add a code file as a source of its own.
+- `04-dictation.md`, the rules cleanup requirement (C1): the second sentence is reworded so it no longer copies issue 372.
+- `04-dictation.md`, the second key decision (C1): the why is reworded so it no longer copies commit 8107236.
+- `10-ai-providers.md`, the Seatbelt decision (C1): the why-not is reworded so it no longer copies ADR 0003. The two short-phrase matches the charge called optional (`15-branding.md:22`, `10-ai-providers.md:42`) are left as they are.
+
+### Defaults taken
+
+- Q8: What does a page do with a decision whose reason no source records?: (a) Leave it out of `### Decisions`, and state the behaviour it led to as a "works today" line.
+- Q9: What does the tracking line say when a feature has no milestone at all?: (a) Keep the line as it is: "no milestone yet; see the milestones".
+
+### Oath
+
+1. **Architecture:** No code changed. Four list items on two wiki pages changed.
+2. **Why this approach:** For C2 I kept the why-not and linked the record of it in the commit, because e55013d is the commit that wrote it down. The other option was to drop the why-not, which would lose a reason the code records. For C1 I reworded only the three lines the charge names.
+3. **Assumptions:** that a link to a file as one commit left it counts as that commit for AC17. If the reviewer rules it doesn't, the fix is to drop the why-not's sentence.
+4. **Races & failure:** none. Docs only.
+5. **Proof:** I ran every check in `design.md`, *Checks*, with `base=$(git merge-base origin/main HEAD)`. AC4 prints `ok` 18 times. AC5, AC7, AC8 and AC21 (with `blob/` shas also checked to be on `origin/main`), AC23 and the AC3 marker grep print nothing.
+6. **Blast radius:** `/factory ask` answers from the two reworded pages. Nothing else reads them.
+7. **Not tested:** I didn't run the app. I compared the reworded lines to their sources by reading, with no tool.
+
+### Gate
+
+gate skipped: no code changed. The diff is markdown under `docs/` only. Tests: not run (no code changed).
+
+### Left running
+
+None.
+
 ## Round 1
 
 ### What changed
