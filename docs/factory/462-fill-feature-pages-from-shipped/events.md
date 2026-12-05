@@ -27,3 +27,6 @@
 2026-12-05 20:55 [pr] foreman: rebased on origin/main (up to date); gate skipped: no code changed
 2026-12-05 20:55 [pr] foreman: PR opened https://github.com/dhruvsaxena1998/myna/pull/467; waiting for approve (defaults taken: Q8, Q9)
 2026-12-05 20:57 [pr] foreman: approved by the owner; rebased on origin/main (no conflict); gate skipped: no code changed
+2026-12-05 20:58 [pr] foreman: PR #467 merged (9f01b36)
+2026-12-05 20:58 [pr] foreman: check of main: gate skipped: no code changed
+2026-12-05 20:58 [pr] foreman: worktree removed; job done
