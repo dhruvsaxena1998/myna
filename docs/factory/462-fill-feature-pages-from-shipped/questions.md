@@ -65,3 +65,15 @@ The change is docs only and low risk, so one trial reviews all 18 pages. Splitti
 **Answer:** User-visible behaviour: one line per thing a user can see or do, with the requirements and decisions behind them. Code internals only when a decision is about them. (user)
 
 The details stay behind the links. The other option was every fix and change, internals included, which reads like a changelog.
+
+### Q10: Is the not-shipped line a list item?
+
+**Answer:** No. It is one plain line, as `None yet.` is, so it may link a milestone, and AC13 does not apply to it. (enrich)
+
+The page format's source rule (AC7) accepts a pack file, a PR, an ADR, an issue or a commit at the end of each list item, and a milestone is none of those. Q3 has a not-shipped page link its milestone, and features such as 06, 13 and 15 may have no issue at all. As a list item, that line would break AC7 and the trial's wiki check; as a plain line, like `None yet.` and the not-filled marker before it, it does not. AC14 and `design.md`, *Not shipped*, now say so.
+
+### Q11: What is the text of a milestone link?
+
+**Answer:** `milestone “<title>”`, the form the pages already use (for example `[milestone “01 · App shell”](…/milestone/1)`). (enrich)
+
+AC21 asked for link text equal to the milestone's title, but the design keeps the links already on pages 01, 03, 04, 05, 07, 10, 14, 16 and 18, whose text is `milestone “<title>”`. AC21 and `design.md`, *The tracking line*, now ask for that one form on every page.

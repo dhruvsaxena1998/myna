@@ -65,13 +65,13 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 |---|---|---|
 | AC11 | [reading] | For each page, Evidence picks at least two "works today" lines (all of them when the page has fewer) and finds the behaviour in the code on `main`, starting from the code areas that `build.md` names for that page. Each picked line holds. |
 | AC12 | [reading] | No "works today" line states a behaviour that a later commit on `main` removed or changed. For each page, `build.md` names the code areas the builder read to confirm its lines. |
-| AC13 | [reading] | Each "works today" line links at least one commit, PR or pack that shipped the behaviour, not only a plan, a wiki note or an issue. |
+| AC13 | [reading] | Each "works today" line links at least one commit, PR or pack that shipped the behaviour, not only a plan, a wiki note or an issue. The not-shipped line of AC14 is not a "works today" line. |
 
 ### Features that have not shipped
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC14 | [reading] | A page whose feature has nothing on `main` holds one line under `## How it works today` that says nothing has shipped yet and links the feature's milestone, or its issue when it has no milestone. Its `### Requirements` and `### Decisions` each hold `None yet.` `build.md` names these pages. |
+| AC14 | [reading] | A page whose feature has nothing on `main` holds one plain line (not a list item, as `None yet.` is not one) under `## How it works today` that says nothing has shipped yet and links the feature's milestone, or its issue when it has no milestone (Q10). Its `### Requirements` and `### Decisions` each hold `None yet.` `build.md` names these pages. |
 | AC15 | [reading] | No line under `## How it works today`, `### Requirements` or `### Decisions` describes a plan item that is not on `main`. On a page whose feature shipped in part, the lines describe only the shipped part. |
 
 ### Decisions
@@ -88,7 +88,7 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 | AC | Check | Criterion |
 |---|---|---|
 | AC20 | [reading] | No page whose feature has a milestone, or a related milestone, still says "no milestone yet". Its `Tracked in GitHub:` line links those milestones. |
-| AC21 | [reading] | Every milestone a page links exists in this repo, and the link text is the milestone's title. The check in [`design.md`, *Checks*](design.md#checks) prints no failure. |
+| AC21 | [reading] | Every milestone a page links exists in this repo, and the link text is `milestone “<title>”` with the milestone's title, as the links already on the pages read (Q11). The check in [`design.md`, *Checks*](design.md#checks) prints no failure. |
 | AC22 | [reading] | The `Tracked in GitHub:` line of `05-meeting-capture.md` links the milestones *05 · Meetings*, *Meeting playback* and *Save meetings as Markdown*. `build.md` lists, for each page, the milestones its tracking line links. |
 
 ### Scope

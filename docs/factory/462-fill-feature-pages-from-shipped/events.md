@@ -3,3 +3,4 @@
 2026-12-05 20:22 [spec] foreman: interview done, Q1 to Q7 answered
 2026-12-05 20:26 [spec] spec: pack written (24 criteria)
 2026-12-05 20:26 [enrich] foreman: spec written (24 criteria, 2 open, 0 blocking); enrich cycle 1 of 3
+2026-12-05 20:28 [enrich] enrich: pass (2 non-blocking open)
