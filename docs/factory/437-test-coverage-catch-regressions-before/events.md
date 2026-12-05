@@ -44,3 +44,4 @@
 2026-12-05 00:07 [build] builder: gate fail: UI tests
 2026-12-05 01:13 [build] builder: gate fail: UI tests
 2026-12-05 06:09 [build] builder: gate pass
+2026-12-05 06:10 [trial] foreman: build round 4 passed the gate; retrial (trial-4) on C60, C61
