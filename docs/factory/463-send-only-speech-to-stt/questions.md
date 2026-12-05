@@ -1,5 +1,16 @@
 ## Open
 
+### Q22: Do uploads go on while the later windows are checked?
+
+**Blocking:** no — it changes how long a write-up takes and not what is sent or stored, the builder can take (a), and a later change touches one function.
+
+Today Myna uploads 3 chunks at once (`PARALLEL` in `meeting.rs`). Q10 sends each piece as soon as its window is checked. That leaves two ways to order the work. Both send the same chunks and write the same `endpoint.json`.
+
+- (a) The upload threads take chunks from a queue while the write-up checks the next windows. 3 uploads still run at once, as today. `upload` changes from a finished list to a queue.
+- (b) One window at a time: check it, upload its chunks (3 at once), wait for them, then check the next window. Less code. A meeting where people talk without pauses gives one chunk for each window, so its uploads run one after the other and the write-up can take up to 3 times as long as today.
+
+Recommendation: (a). It keeps today's speed, and it is what "as soon as its check ends" says for a piece whose window is checked while an earlier upload still runs. `design.md` step 4 describes (a).
+
 ## Answered
 
 ### Q16: Is a very short piece of speech sent?
@@ -121,3 +132,33 @@ Today `runs` returns one empty run for an empty track (a meeting with no `them.w
 **Answer:** On the CPU, which is the default of `WhisperVadContextParams` in `whisper-rs` 0.16 (`use_gpu: false`). `design.md` step 2 says to keep the default. (enrich)
 
 AC12 needs the same audio to give the same speech ranges on a Retry. The builder must not turn the GPU on to pass the time limit of Q10 without asking.
+
+### Q17: What does the speech check run on, and when is a piece ready to go?
+
+**Answer:** The check runs on one window (at most the chunk length, 4 minutes, plus 1 s of overlap). This is the "piece" of Q10's answer. A piece of speech goes to the transcriber when no later window can change it: it ends at least the join gap plus the overlap before the end of the window just checked, or its stretch has no more windows. Speech that runs on over many windows gives up its full chunks as soon as it is longer than the chunk length. The pieces are the same ones that checking the whole track first would give. AC25 now measures one window and has no limit to pass. (enrich)
+
+`context.md` defines a piece as what the check finds, so the check cannot run "on a piece". The unit the check gets is the window. Speech across a window border must stay one piece (AC14), and a Retry must find the same chunks (AC12), so the order of the work may not change where a piece starts or ends. `spec.md` gained the group *The order of work* (AC38 to AC40), and `design.md` steps 3 and 4 were rewritten.
+
+### Q18: Where does the minimum piece length of Q16 apply?
+
+**Answer:** To every piece that the speech check found, for an Endpoint and for the Local model alike (Q1). The length is measured after the padding and after the cut at the ends of the stretch. It applies to a piece, not to the chunks of a long piece. It never drops audio of a window whose check failed (Q3). The constant is named in AC24, and the rule is AC35 to AC37. (enrich)
+
+Q1 says the same check runs before both transcribers, so both get the same pieces. Q3 says a check that can't run must never lose speech, so a short stretch whose check failed is still transcribed. Speech of under 0.4 s at the very start or end of a track, or just after a possibly-muted stretch, gets less than 600 ms of padding and can fall under the minimum: the builder tunes the constant with this in view (Q16).
+
+### Q19: What does the progress bar show, now that the number of chunks is not known at the start?
+
+**Answer:** It moves by the audio dealt with, window by window, and never goes back. The out-of-scope line "the progress bar stays at 0% until the check of both tracks is done" is gone, because no such wait exists any more. AC42 holds the rule, and `design.md` step 4 gives the sum. (enrich)
+
+Today the bar counts chunks out of a total that `write_up` knows before it starts. With Q10 the chunks appear as the windows are checked.
+
+### Q20: What happens to uploaded chunks when the Local model fails later in the same write-up?
+
+**Answer:** They are kept. The write-up waits for the uploads that run, writes `endpoint.json`, and then fails with the Local model's error, so a Retry does not send those chunks again (AC41). A chunk that an Endpoint fails on does not stop the other chunks, as today, and the failure text keeps its form `Transcription incomplete (<done> of <all>): <why>`. A quit or a crash during a write-up keeps no chunk, as today: this is in *Out of scope*. (enrich)
+
+Today the Local model does its chunks before the first upload, so its error can lose nothing. With Q10 the work goes by position in the track, and an upload can come before a possibly-muted stretch that the Local model does. Without the rule, the guarantee of Q4 and Q11 (no second upload on a Retry with the same build and the same check result) would break.
+
+### Q21: Do the two wiki pages still hold the not-filled marker?
+
+**Answer:** On this branch, yes. On `main`, no: #467 filled all 18 feature pages. `design.md` step 6 now tells the builder to bring the branch up to `main` first, and gives the rule for both cases. (enrich)
+
+`design.md` said that both pages hold the marker and that the entries go below it. After #467 that would put the entries in the wrong place.

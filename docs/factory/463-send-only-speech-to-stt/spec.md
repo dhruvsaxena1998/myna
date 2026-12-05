@@ -7,11 +7,11 @@ created: 2026-12-05
 
 ## Summary
 
-Myna checks each meeting track for speech before it transcribes, and transcribes only the speech. This holds for a speech-to-text Endpoint and for the Local model. The meeting shows how many minutes of audio went to the Endpoint.
-Out: a setting to turn the check off, a download for the VAD model, any change to how voices are told apart or how echo is judged.
-Risk tier: high. The diff touches the write-up of a meeting, a lock around the VAD model, and the meeting's stored `stt` record.
-34 criteria: 26 `[test]`, 7 `[reading]`, 1 `[screenshot]`.
-One open question is blocking: Q11 (a Retry after the speech check's result changed). Q8, Q9, Q10 and Q12 are open and non-blocking.
+Myna checks a meeting's audio for speech window by window, and transcribes only the speech, each piece as soon as its window is checked. This holds for a speech-to-text Endpoint and for the Local model. The meeting shows how many minutes of audio went to the Endpoint.
+Out: a setting to turn the check off, a download for the VAD model, a time limit for the check, any change to how voices are told apart or how echo is judged.
+Risk tier: high. The diff touches the write-up of a meeting and its upload threads, a lock around the VAD model, and the meeting's stored `stt` record.
+46 criteria: 38 `[test]`, 7 `[reading]`, 1 `[screenshot]`.
+No open question is blocking. Q22 (uploads while later windows are checked) is open and non-blocking.
 
 ## Problem
 
@@ -29,28 +29,31 @@ The meeting page shows the Endpoint's model and its cost. It does not show how m
 
 The words used here are defined in [`context.md`, *Glossary*](context.md#glossary). How the builder makes the change is in [`design.md`](design.md).
 
-- Before a meeting is transcribed, the speech check runs on both tracks. Only the pieces with speech are transcribed. Audio with no speech is sent nowhere and is given to no model.
+- The speech check runs on one window of a track at a time. Only the pieces with speech are transcribed. Audio with no speech is sent nowhere and is given to no model.
+- A piece is transcribed as soon as the check of its window ends: the write-up does not check a whole track first, so the first piece goes out after one window's check, whatever the meeting's length ([Q10](questions.md), [Q17](questions.md)).
+- A piece shorter than the minimum piece length (1 s to start with, measured with its padding) is not transcribed ([Q16](questions.md), [Q18](questions.md)).
 - This is the same for an Endpoint and for the Local model ([Q1](questions.md)).
 - A possibly-muted stretch of the mic still never goes to an Endpoint. Its speech goes to the Local model, as today.
 - Each line of the transcript keeps its true time in the recording, also when the audio before it was skipped.
 - The VAD model is inside the app. There is no download and no new row in the Models list ([Q2](questions.md)).
 - When the speech check can't run, Myna transcribes the audio as it does today, and the meeting gets the note `Silence wasn't skipped: <reason>` ([Q3](questions.md)).
-- When an Endpoint transcribed the meeting, the line under the transcript also says how many minutes of audio were sent ([Q5](questions.md), [Q8](questions.md), [Q9](questions.md)). A meeting transcribed before the change shows the line as today.
+- When an Endpoint transcribed the meeting, the line under the transcript also says how many minutes of audio were sent, out of the audio of both tracks: `34 of 240 min sent` ([Q5](questions.md), [Q8](questions.md), [Q9](questions.md)). A meeting transcribed before the change shows the line as today.
 - There is no setting for any of this ([Q6](questions.md)).
+- The app ships Silero VAD's MIT licence notice beside the VAD model ([Q12](questions.md)).
 - A chunk for an Endpoint can never be larger than the 25 MB that OpenRouter accepts: the build fails if the chunk length is raised past it.
 
 ## Must never happen
 
-- Speech is lost because the speech check failed. A check that can't run means the audio is transcribed as today. Criteria: [AC15](#when-the-speech-check-cant-run), [AC16](#when-the-speech-check-cant-run), [AC17](#when-the-speech-check-cant-run). Question: [Q3](questions.md).
+- Speech is lost because the speech check failed. A check that can't run means the audio is transcribed as today. Criteria: [AC15](#when-the-speech-check-cant-run), [AC16](#when-the-speech-check-cant-run), [AC17](#when-the-speech-check-cant-run), [AC37](#when-the-speech-check-cant-run). Questions: [Q3](questions.md), [Q18](questions.md).
 - A possibly-muted stretch of the mic goes to an Endpoint. Criteria: [AC4](#which-audio-is-transcribed), [AC8](#which-audio-is-transcribed). No question: this guarantee exists today and the job keeps it.
 - A line of the transcript shows the wrong time because the audio before it was skipped. Criteria: [AC5](#which-audio-is-transcribed), [AC22](#the-vad-model). No question: it follows from the issue.
 - A build of Myna from before the change can't open a meeting that this build wrote. Criteria: [AC29](#the-minutes-sent), [AC32](#stored-data). Rule: `AGENTS.md`, *Compatibility*.
 - A whole track is copied into memory as `f32` for the speech check. Criterion: [AC11](#which-audio-is-transcribed). No question: the issue sets it.
-- A finished chunk is sent again on a Retry made with the same build. Criterion: [AC12](#which-audio-is-transcribed). Questions: [Q4](questions.md), which accepts the resend only across the update, and [Q11](questions.md), which asks about a Retry where the speech check's result changed.
+- A finished chunk is sent again on a Retry made with the same build, when the speech check gives the same result on both tries. This holds also when the write-up stopped on an error of the Local model after chunks were uploaded. Criteria: [AC12](#which-audio-is-transcribed), [AC41](#the-order-of-work). Questions: [Q4](questions.md), which accepts the resend across the update, [Q11](questions.md), which accepts it when the check's result changed between the tries, and [Q20](questions.md).
 
 ## Acceptance criteria
 
-The tests of the first two groups run with a fake speech check that returns the speech ranges the test gives it, so they need no model file and no real speech. The tests of *The VAD model* run the real model.
+The tests of the first three groups run with a fake speech check that returns the speech ranges the test gives it, so they need no model file and no real speech. The tests of *The VAD model* run the real model.
 
 ### Which audio is transcribed
 
@@ -70,6 +73,18 @@ The tests of the first two groups run with a fake speech check that returns the 
 | AC12 | [test] | Given an Endpoint that failed on one chunk of a meeting, when the meeting is retried with the same audio and the same speech ranges, then only the failed chunk is uploaded: the chunks kept in `endpoint.json` match by track and position. |
 | AC13 | [test] | Given an `endpoint.json` written by a build from before the change, whose chunks sit at positions the new pieces do not have, when the meeting is retried, then the file loads with no error, the new pieces are uploaded, and the meeting's state is `done`. |
 | AC14 | [test] | Given speech that lies across the border of two windows, the speech check's result for the track holds it as one range, and it is transcribed once. |
+| AC35 | [test] | Given an Endpoint and a track where the speech check finds two speech ranges 10 s apart, one of 0.3 s (0.9 s with its padding) and one of 0.4 s (1.0 s with its padding), when the meeting is written up, then only the second one is uploaded, and the uploaded samples are 1.0 s long in total. |
+| AC36 | [test] | The same track as AC35 with the Local model: the Local model receives 1.0 s of audio in total. |
+
+### The order of work
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC38 | [test] | Given the Local model and a track of two windows with speech in the middle of each, when the meeting is written up, then the Local model receives the first window's speech before the speech check is called on the second window. |
+| AC39 | [test] | Given an Endpoint, and a track of two windows with speech in the middle of each, where the fake speech check of the second window waits (5 s at most) until the Endpoint has received a chunk, when the meeting is written up, then the wait ends because the first window's chunk arrived, and the meeting's state is `done`. |
+| AC40 | [test] | Given an Endpoint, and a track three chunk lengths long that the speech check says is all speech, where the fake speech check of the last window waits (5 s at most) until the Endpoint has received a chunk, when the meeting is written up, then the wait ends because a chunk arrived: one long piece gives up its full chunks before the piece ends. The chunks uploaded are the same chunks that cutting the whole piece at once gives. |
+| AC41 | [test] | Given an Endpoint, a mic track with speech outside any possibly-muted stretch in its first window and speech inside a possibly-muted stretch in a later window, and a Local model that returns an error, when the meeting is written up, then the meeting's state is `failed` with the Local model's error, and `endpoint.json` holds the chunk that was uploaded. When the meeting is then retried with a Local model that works, that chunk is not uploaded again. |
+| AC42 | [test] | Given the Local model and a track of two windows with speech in the middle of each, when the meeting is written up, then the values that `progress` gets never go down, each one is at least 0 and under 1, and one above 0 arrives before the speech check is called on the second window. |
 
 ### When the speech check can't run
 
@@ -82,6 +97,7 @@ The tests of the first two groups run with a fake speech check that returns the 
 | AC19 | [test] | Given a meeting with the note of AC15, when it is transcribed again and the speech check runs, then the note no longer contains `Silence wasn't skipped`. |
 | AC20 | [test] | Given a meeting that gets the silence note and one more note (voices or echo), its note holds both, joined with ` · `. |
 | AC21 | [test] | Given the model file is not where Myna looks for it, the real speech check returns an error whose text names the file, and it does not panic. |
+| AC37 | [test] | Given a track 0.5 s long that is louder than `QUIET`, and a speech check that fails, when the meeting is written up, then all 0.5 s is transcribed: the minimum piece length never drops audio of a window whose check failed. |
 
 ### The VAD model
 
@@ -89,9 +105,10 @@ The tests of the first two groups run with a fake speech check that returns the 
 |---|---|---|
 | AC22 | [test] | Given the real model and 30 s of audio that is zeros except for the speech of `src-tauri/tests/fixtures/two-speakers.wav` placed at 10.0 s, the real speech check returns ranges that all lie between 9.0 s and the end of the speech plus 1.0 s, and that cover at least 80% of the fixture's length. This proves that Myna reads the VAD's times in the right unit. |
 | AC23 | [test] | Given the real model and 30 s of zeros, the real speech check returns no range and no error. |
-| AC24 | [reading] | The speech check uses the values of [Q7](questions.md): threshold 0.4, minimum speech 250 ms, ranges closer than 2 s joined, 300 ms of padding each side. Each one is a named constant. If the builder tuned a value, `build.md` names the value, the recording it was tuned on and the result. |
-| AC25 | [reading] | `build.md` records how long the real speech check takes on one track of 2 hours (16 kHz, release build, the builder's Mac), measured by a test marked `#[ignore]` that the builder ran. The time is under the limit of [Q10](questions.md). |
+| AC24 | [reading] | The speech check uses the values of [Q7](questions.md): threshold 0.4, minimum speech 250 ms, ranges closer than 2 s joined, 300 ms of padding each side. The minimum piece length is the 1 s of [Q16](questions.md). Each one is a named constant. If the builder tuned a value, `build.md` names the value, the recording it was tuned on and the result. |
+| AC25 | [reading] | `build.md` records how long the real speech check takes on one full window (4 minutes at 16 kHz, release build, the builder's Mac), measured by a test marked `#[ignore]` that the builder ran. There is no limit to pass ([Q10](questions.md), [Q17](questions.md)): the criterion holds when the time and the command that gave it are in `build.md`. |
 | AC26 | [test] | `src-tauri/resources/ggml-silero-v5.1.2.bin` exists, is smaller than 1 MB, and `bundle.resources` of `src-tauri/tauri.conf.json` lists it. |
+| AC46 | [test] | `src-tauri/resources/silero-vad-LICENSE.txt` exists, contains `MIT License` and a line that starts with `Copyright`, and `bundle.resources` of `src-tauri/tauri.conf.json` lists it ([Q12](questions.md)). |
 | AC27 | [reading] | The change adds no model to the Models list, no download, no setting and no file in the models folder. |
 
 ### The minutes sent
@@ -100,8 +117,11 @@ The tests of the first two groups run with a fake speech check that returns the 
 |---|---|---|
 | AC28 | [test] | Given an Endpoint transcribed chunks of 20 s on the Me track and 40 s on the Them track, when the meeting is written up, then its `stt` record has `sent_ms` of 60 000. Chunks kept from an earlier try count. Audio that the Local model did does not count. |
 | AC29 | [test] | Given a meeting whose `stt` record has no `sent_ms` (written before the change), the meeting page loads and shows `Transcribed by <model> · <provider> · <cost>` with no minutes. |
-| AC30 | [screenshot] | The meeting page of a meeting that an Endpoint transcribed, with the line `Transcribed by <model> · <provider> · <n> of <m> min sent · <cost>`, in light and dark. The numbers follow [Q9](questions.md). |
+| AC30 | [screenshot] | The meeting page of a meeting that an Endpoint transcribed, with the line `Transcribed by <model> · <provider> · <n> of <m> min sent · <cost>`, in light and dark. `n` is the minutes of `sent_ms` and `m` is the minutes of two times the meeting's length ([Q8](questions.md), [Q9](questions.md)). |
 | AC31 | [test] | A meeting that the Local model transcribed alone has no `stt` record and shows no `Transcribed by` line, as today. |
+| AC43 | [test] | Given `sent_ms` of 30 000 and a meeting length of 60 minutes, the minutes text is `<1 of 120 min sent`: an amount above zero and under one minute shows as `<1`. |
+| AC44 | [test] | Given `sent_ms` of 2 050 000 and a meeting length of 7 190 000 ms, the minutes text is `34 of 240 min sent`: each number is rounded to the nearest whole minute, and the second one is always in minutes, never in hours. |
+| AC45 | [test] | Given `sent_ms` of 2 040 000 and a meeting whose `duration_ms` is null, the minutes text is `34 min sent`. Given `sent_ms` of 30 000 and a null `duration_ms`, it is `<1 min sent`. |
 
 ### Stored data
 
@@ -128,7 +148,10 @@ The tests of the first two groups run with a fake speech check that returns the 
 - Chunks that an old build finished and the new build sends one more time after the update ([Q4](questions.md)). The job does nothing to prevent it.
 - Voice typing. The speech check runs for meetings only.
 - How voices are told apart, and how echo is judged. Both still read the whole tracks.
-- Progress during the speech check. The progress bar stays at 0% until the check of both tracks is done.
+- A time limit for the speech check. The builder measures one window and records the time (AC25, [Q10](questions.md)).
+- The exact numbers the progress bar shows. It moves by the audio dealt with, window by window, and never goes back (AC42, [Q19](questions.md)).
+- Keeping finished chunks when Myna quits or crashes during a write-up. `endpoint.json` is written when the write-up ends or fails, as today.
+- Tuning the minimum piece length per language or per speaker. It is one constant.
 - Sending the pieces in a smaller format (FLAC, Opus).
 - Counting audio that was uploaded more than once (a chunk that failed and was tried again). `sent_ms` counts each transcribed chunk one time.
 - Reading the tracks from disk in parts. Both tracks still sit in memory as 16-bit samples, as today.
@@ -139,7 +162,7 @@ Tier: **high**. Rows of [`.claude/skills/trial/risk.md`](../../../.claude/skills
 
 | Tier | Row | Why |
 |---|---|---|
-| High | Concurrency | The change is in the meeting write-up, which is part of the meeting session lifecycle. The VAD model is loaded once and used behind a lock. |
+| High | Concurrency | The change is in the meeting write-up, which is part of the meeting session lifecycle. The VAD model is loaded once and used behind a lock. The upload threads now take their chunks while the write-up still checks later windows ([Q22](questions.md)). |
 | High | Stored data | The meeting's saved `stt` record gains a field. |
 | Medium | Background work | The write-up runs off the UI and now loads a model. |
 | Medium | IPC | The meeting page's payload gains `stt.sent_ms`. |
