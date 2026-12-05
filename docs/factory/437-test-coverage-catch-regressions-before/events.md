@@ -54,3 +54,5 @@
 2026-12-05 18:25 [pr] foreman: gate passed (7 of 7) on the rebased branch, Mac awake; pass recorded for tree ce357e6
 2026-12-05 18:26 [pr] foreman: opened PR #454; waiting for /factory approve 437
 2026-12-05 18:36 [pr] foreman: approved by the owner; pre-merge gate passed (7 of 7); merging PR #454
+2026-12-05 18:40 [pr] foreman: merged PR #454 (b995274); gate on main passed (7 of 7); pnpm install in the main checkout installed the push hook
+2026-12-05 18:40 [pr] foreman: worktrees removed; job done
