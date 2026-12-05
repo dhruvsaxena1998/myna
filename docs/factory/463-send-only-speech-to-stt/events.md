@@ -49,3 +49,5 @@
 2026-12-06 00:16 [trial] foreman: owner ruled C100 option (b): Transcribe again on the Local model skips the check (Q24, AC48, AC49)
 2026-12-06 00:16 [trial] foreman: C43 filed as #470
 2026-12-06 00:16 [trial] foreman: trial 1 verdict: blocking C1, C140, C60
+2026-12-06 00:17 [build] foreman: build round 2 started: C1, C140, C60, Q24 (AC48, AC49)
+2026-12-06 00:22 [build] builder: tests red (3 failing)

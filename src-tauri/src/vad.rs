@@ -91,7 +91,11 @@ mod tests {
     #[test]
     fn the_model_and_its_licence_are_bundled() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        assert!(std::fs::metadata(model()).unwrap().len() < 1_000_000);
+        let bin = std::fs::read(model()).unwrap();
+        assert!(bin.len() < 1_000_000);
+        // The hash recorded in the pack's build.md (Q23): a changed model file fails here.
+        use sha2::{Digest, Sha256};
+        assert_eq!(format!("{:x}", Sha256::digest(&bin)), "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf");
         let licence = std::fs::read_to_string(dir.join("resources/silero-vad-LICENSE.txt")).unwrap();
         assert!(licence.contains("MIT License") && licence.lines().any(|l| l.starts_with("Copyright")));
         let conf: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("tauri.conf.json")).unwrap()).unwrap();

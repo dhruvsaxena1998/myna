@@ -601,18 +601,20 @@ impl Spoken {
         Spoken { len, window: window.max(1), at: 0, held: vec![], from: None, why: None }
     }
 
-    /// Checks the next window of `samples` (the whole stretch) and returns the parts that became final, as positions
-    /// in the stretch; None once every window is checked. Only the window is made `f32`.
-    fn next(&mut self, stt: &dyn Stt, samples: &[i16]) -> Option<Vec<(usize, usize)>> {
+    /// Checks the next window of `samples` (the whole stretch) with `stt` and returns the parts that became final, as
+    /// positions in the stretch; None once every window is checked. Only the window is made `f32`. With no `stt`, all
+    /// of the window counts, as before #463.
+    fn next(&mut self, stt: Option<&dyn Stt>, samples: &[i16]) -> Option<Vec<(usize, usize)>> {
         if self.at >= self.len {
             return None;
         }
         let (start, end) = (self.at.saturating_sub(OVERLAP), (self.at + self.window).min(self.len));
-        let audio: Vec<f32> = samples[start..end].iter().map(|s| *s as f32 / 32768.0).collect();
-        let found: Vec<_> = match stt.speech(&audio) {
-            Ok(r) => r.into_iter().map(|(a, b)| (start + a.min(end - start), start + b.min(end - start), false)).filter(|r| r.0 < r.1).collect(),
+        let check = |stt: &dyn Stt| stt.speech(&samples[start..end].iter().map(|s| *s as f32 / 32768.0).collect::<Vec<_>>());
+        let found: Vec<_> = match stt.map(check) {
+            Some(Ok(r)) => r.into_iter().map(|(a, b)| (start + a.min(end - start), start + b.min(end - start), false)).filter(|r| r.0 < r.1).collect(),
+            None => vec![(start, end, true)],
             // A check that can't run never loses audio: all of the window is speech.
-            Err(e) => {
+            Some(Err(e)) => {
                 self.why.get_or_insert(e);
                 vec![(start, end, true)]
             }
@@ -640,6 +642,32 @@ impl Spoken {
         }
         Some(out)
     }
+}
+
+/// Runs `work` on this thread while `PARALLEL` workers `send` each chunk it hands them, `(index, number, samples)`. The
+/// answers come back `(index, answer)` as each ends. With no `send` there are no workers.
+fn uploading<'a, T>(send: Option<impl Fn(usize, &[i16]) -> Answer + Sync>, work: impl FnOnce(&Sender<(usize, usize, &'a [i16])>, &Receiver<(usize, Answer)>) -> T) -> T {
+    let (jobs, queue) = channel::<(usize, usize, &'a [i16])>();
+    let queue = Mutex::new(queue);
+    let (tx, back) = channel();
+    let about = crate::ai_log::current();
+    std::thread::scope(|s| {
+        for _ in 0..PARALLEL {
+            let Some(send) = &send else { break };
+            let (tx, queue, about) = (tx.clone(), &queue, about.clone());
+            s.spawn(move || crate::ai_log::about(about, || loop {
+                // The lock is held only to take the next chunk, never while sending it.
+                let Ok((i, n, chunk)) = queue.lock().unwrap().recv() else { break };
+                // A panic answers its chunk too: the write-up waits for every answer (trial-1 C1).
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| send(n, chunk))).unwrap_or_else(|_| Err(format!("Myna crashed sending chunk {n}")));
+                let _ = tx.send((i, r));
+            }));
+        }
+        drop(tx);
+        let out = work(&jobs, &back);
+        drop(jobs); // the workers stop
+        out
+    })
 }
 
 /// 16 kHz mono 16-bit WAV bytes, as an Endpoint takes them.
@@ -1183,6 +1211,8 @@ impl Meetings {
         let events = self.timeline(id)?;
         // Everything on this Mac, with nothing an Endpoint did to line up with.
         let local = matches!(with, Transcriber::Local(_)) && !keep_done;
+        // Transcribe again on the Local model skips the speech check, so speech it missed can be got back for free (Q24).
+        let check = (!local).then_some(stt);
         let (model, endpoint) = match with {
             Transcriber::Local(m) => (m.as_deref(), None),
             Transcriber::Endpoint(e) => (None, Some(Ok(e))),
@@ -1213,14 +1243,18 @@ impl Meetings {
         let mut got = vec![]; // (who, from, to, words)
         let (mut answers, mut used, mut sent, mut waiting, mut checked, mut silence) = (vec![], vec![], 0, 0, 0, None);
         let words = |segs: Vec<Segment>| segs.into_iter().map(|s| (s.start, s.end, s.text)).collect::<Vec<_>>();
-        let done = self.uploading(endpoint, |jobs, back| {
+        let send = endpoint.map(|e| move |n: usize, chunk: &[i16]| match e {
+            Ok(e) => self.send(e, n, chunk),
+            Err(why) => Err(why.clone()),
+        });
+        let done = uploading(send, |jobs, back| {
             let done = (|| -> Result<(), String> {
                 for (who, s) in [("Me", &mic), ("Them", &them)] {
                     for (a, b, private) in if who == "Me" { runs(&hidden, s.len()) } else { runs(&[], s.len()) } {
                         let mut spoken = Spoken::new(b - a, self.chunk);
                         loop {
                             let before = spoken.at;
-                            let Some(parts) = spoken.next(stt, &s[a..b]) else { break };
+                            let Some(parts) = spoken.next(check, &s[a..b]) else { break };
                             checked += spoken.at - before;
                             for (x, y) in parts {
                                 for (p, q) in cuts(&s[a + x..a + y], self.chunk) {
@@ -1345,35 +1379,6 @@ impl Meetings {
             let _ = std::fs::remove_file(folder.join(play)); // made from the old lines' echo; the next Play makes it again
         }
         Ok(())
-    }
-
-    /// Runs `work` on this thread while `PARALLEL` workers send each chunk it hands them, `(index, number, samples)`, to
-    /// the Endpoint `e`; an unavailable one answers each chunk with why. The answers come back `(index, answer)` as each
-    /// ends. With no Endpoint there are no workers.
-    fn uploading<'a, T>(&self, e: Option<Result<&crate::ai::SttEndpoint, &String>>, work: impl FnOnce(&Sender<(usize, usize, &'a [i16])>, &Receiver<(usize, Answer)>) -> T) -> T {
-        let (jobs, queue) = channel::<(usize, usize, &'a [i16])>();
-        let queue = Mutex::new(queue);
-        let (tx, back) = channel();
-        let about = crate::ai_log::current();
-        std::thread::scope(|s| {
-            for _ in 0..if e.is_some() { PARALLEL } else { 0 } {
-                let (tx, queue, about) = (tx.clone(), &queue, about.clone());
-                s.spawn(move || crate::ai_log::about(about, || loop {
-                    // The lock is held only to take the next chunk, never while sending it.
-                    let Ok((i, n, chunk)) = queue.lock().unwrap().recv() else { break };
-                    let r = match e {
-                        Some(Ok(e)) => self.send(e, n, chunk),
-                        Some(Err(why)) => Err(why.clone()),
-                        None => break,
-                    };
-                    let _ = tx.send((i, r));
-                }));
-            }
-            drop(tx);
-            let out = work(&jobs, &back);
-            drop(jobs); // the workers stop
-            out
-        })
     }
 
     /// Sends chunk number `n` to the Endpoint, tried `RETRIES` more times with doubling waits.
@@ -2901,6 +2906,8 @@ pub(crate) mod tests {
         log: Mutex<Vec<&'static str>>,
         fail: Option<fn(usize) -> bool>,
         hook: Option<Box<dyn Fn(usize) + Send + Sync>>,
+        /// Misses all speech: every window it checks has none.
+        deaf: bool,
     }
     impl Stt for Ears {
         fn transcribe(&self, audio: &[f32], model: Option<&str>) -> Result<Vec<Segment>, String> {
@@ -2919,7 +2926,7 @@ pub(crate) mod tests {
             if self.fail.is_some_and(|f| f(n)) {
                 return Err("no model".into());
             }
-            Ok(loud(audio))
+            Ok(if self.deaf { vec![] } else { loud(audio) })
         }
     }
     impl Ears {
@@ -2960,7 +2967,7 @@ pub(crate) mod tests {
     /// The chunks of all of a walk's parts, and the windows it took.
     fn walk(stt: &dyn Stt, samples: &[i16], window: usize) -> (Vec<(usize, usize)>, usize, Option<String>) {
         let (mut spoken, mut chunks, mut windows) = (Spoken::new(samples.len(), window), vec![], 0);
-        while let Some(parts) = spoken.next(stt, samples) {
+        while let Some(parts) = spoken.next(Some(stt), samples) {
             windows += 1;
             chunks.extend(parts.into_iter().flat_map(|(x, y)| cuts(&samples[x..y], window).into_iter().map(move |(p, q)| (x + p, x + q))));
         }
@@ -3048,9 +3055,69 @@ pub(crate) mod tests {
         m.chunk = 60 * S;
         write_samples(tmp.path(), id, "mic.wav", &[hum(10.0), talk(30.0), hum(80.0)].concat());
         let ears = Ears::default();
-        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), false, &mut |_| {}).unwrap();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
         assert_eq!(ears.heard(), at(30.6));
         assert!(bodies.lock().unwrap().is_empty());
+    }
+
+    // AC49: "Thanks." of the fixture (4.82 s to 5.40 s), turned down 30 dB, alone at 10 s in 30 s of zeros.
+    #[test]
+    #[ignore = "fails with the Q7 values: the real check finds no speech; owner decision, build.md Round 2"]
+    fn a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough() {
+        let r = hound::WavReader::open(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/two-speakers.wav")).unwrap();
+        let fixture: Vec<i16> = r.into_samples::<i16>().map(Result::unwrap).collect();
+        let word = &fixture[at(4.82)..at(5.40)];
+        let (from, to) = (at(10.0), at(10.0) + word.len());
+        let mut audio = vec![0.0; at(30.0)];
+        for (i, s) in word.iter().enumerate() {
+            audio[from + i] = *s as f32 / 32768.0 * 10f32.powf(-30.0 / 20.0);
+        }
+        let found = crate::vad::speech(&crate::vad::model_path(None).unwrap(), &audio).unwrap();
+        let hit = *found.iter().find(|r| r.0 < to && r.1 > from).unwrap_or_else(|| panic!("the word was missed: {found:?}"));
+        let (a, b) = piece((hit.0, hit.1, false), audio.len()).unwrap_or_else(|| panic!("{hit:?} makes a piece under MIN_PIECE"));
+        assert!(a <= from && b >= to, "the piece {:?} doesn't cover the word {:?}", (a, b), (from, to));
+        assert!(b - a >= MIN_PIECE);
+    }
+
+    // AC48
+    #[test]
+    fn transcribe_again_on_the_local_model_skips_the_speech_check_and_nothing_else_does() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        m.chunk = 60 * S;
+        write_samples(tmp.path(), id, "mic.wav", &[vec![0; at(5.0)], talk(10.0), vec![0; at(5.0)]].concat());
+        let deaf = || Ears { deaf: true, ..Default::default() };
+        let ears = deaf();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), false, &mut |_| {}).unwrap();
+        assert_eq!(ears.checks(), 0, "Transcribe again on the Local model");
+        assert_eq!(ears.heard(), at(20.0), "all of a chunk with sound in it, as before #463");
+        for (with, keep_done, why) in [(&e, false, "Transcribe again with an Endpoint"), (&e, true, "Retry"), (&Transcriber::Local(None), true, "Transcribe locally")] {
+            let ears = deaf();
+            m.transcribe(id, &ears, &Voiced(Err("x".into())), with, keep_done, &mut |_| {}).unwrap();
+            assert!(ears.checks() > 0, "{why}");
+            assert_eq!(ears.heard(), 0, "{why}");
+        }
+        assert!(bodies.lock().unwrap().is_empty());
+    }
+
+    // trial-1 C1: an upload that panics still answers its chunk, so the write-up waiting for every answer ends.
+    #[test]
+    fn an_upload_that_panics_answers_its_chunk_and_the_others_go_on() {
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            let audio = [1i16; 4];
+            let send = |n: usize, _: &[i16]| -> Answer {
+                assert_ne!(n, 1, "the upload fell over");
+                Ok((vec![], crate::ai::Cost::Free))
+            };
+            let mut got = uploading(Some(send), |jobs, back| {
+                (0..PARALLEL).for_each(|i| jobs.send((i, i + 1, &audio[..])).unwrap());
+                (0..PARALLEL).map_while(|_| back.recv().ok()).map(|(i, r)| (i, r.is_ok())).collect::<Vec<_>>()
+            });
+            got.sort();
+            let _ = tx.send(got);
+        });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(10)), Ok(vec![(0, false), (1, true), (2, true)]));
     }
 
     /// Mute timeline: muted from `from` to `to` ms of a meeting `len` ms long.
@@ -3086,7 +3153,7 @@ pub(crate) mod tests {
         let (mut m, id, _, _) = endpoint_meeting(tmp.path(), Default::default());
         m.chunk = 60 * S;
         write_samples(tmp.path(), id, "mic.wav", &[hum(100.3), talk(1.0), hum(10.0)].concat());
-        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &Transcriber::Local(None), false, &mut |_| {}).unwrap();
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
         let rows: Vec<(i64, i64)> = m.db.lock().unwrap().prepare("SELECT start_ms, end_ms FROM segment").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
         assert_eq!(rows, [(100_100, 100_200)]);
     }
@@ -3189,7 +3256,7 @@ pub(crate) mod tests {
         let mic = [hum(3.0), talk(1.0), wave(false, 3.0), hum(2.0)].concat();
         write_samples(tmp.path(), id, "mic.wav", &mic);
         let ears = Ears::failing(|_| true);
-        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), false, &mut |_| {}).unwrap();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
         assert_eq!(*ears.said.0.lock().unwrap(), old_chunks(&mic).iter().map(Vec::len).collect::<Vec<_>>());
         assert!(note(&m, id).unwrap_or_default().contains("Silence wasn't skipped: no model"));
     }
@@ -3225,7 +3292,7 @@ pub(crate) mod tests {
         let (m, id, _, _) = endpoint_meeting(tmp.path(), Default::default());
         write_samples(tmp.path(), id, "mic.wav", &[hum(2.0), talk(0.3), hum(10.0), talk(0.4), hum(3.0)].concat());
         let ears = Ears::default();
-        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), false, &mut |_| {}).unwrap();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
         assert_eq!(ears.heard(), at(1.0));
     }
 
@@ -3236,7 +3303,7 @@ pub(crate) mod tests {
         let (m, id, _, _) = endpoint_meeting(tmp.path(), Default::default());
         write_samples(tmp.path(), id, "mic.wav", &hum(0.5));
         let ears = Ears::failing(|_| true);
-        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), false, &mut |_| {}).unwrap();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
         assert_eq!(ears.heard(), at(0.5));
     }
 
@@ -3254,7 +3321,7 @@ pub(crate) mod tests {
         two_windows(&mut m, tmp.path(), id);
         let ears = Ears::default();
         let mut seen = vec![];
-        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), false, &mut |p| {
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |p| {
             seen.push(p);
             if p > 0.0 {
                 ears.log.lock().unwrap().push("progress");
@@ -3262,7 +3329,8 @@ pub(crate) mod tests {
         }).unwrap();
         let log = ears.log.lock().unwrap().clone();
         assert_eq!(log.iter().filter(|e| **e != "progress").copied().collect::<Vec<_>>(), ["check", "transcribe", "check", "transcribe"]);
-        assert!(log.iter().position(|e| *e == "progress") < log.iter().rposition(|e| *e == "check"), "{log:?}");
+        let first_progress = log.iter().position(|e| *e == "progress").expect("progress above 0");
+        assert!(first_progress < log.iter().rposition(|e| *e == "check").expect("a check"), "{log:?}");
         assert!(seen.windows(2).all(|w| w[0] <= w[1]) && seen.iter().all(|p| (0.0..1.0).contains(p)), "{seen:?}");
     }
 
