@@ -8,3 +8,4 @@
 2026-12-05 20:28 [build] foreman: enrich passed; build round 1 started
 2026-12-05 20:29 [build] builder: page format names a commit; defaults taken for Q8, Q9
 2026-12-05 20:40 [build] builder: 18 feature pages filled; design.md checks clean
+2026-12-05 20:40 [build] builder: gate skipped: no code changed
