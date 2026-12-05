@@ -2,6 +2,29 @@
 
 ## Answered
 
+### Q24: Can speech that the speech check misses be got back?
+
+**Answer:** (b) Transcribe again with the Local model skips the speech check and transcribes all audio that isn't silent, as before this change: AC48. Add a test with a lone short word at -30 dB: AC49. The owner notes that the Local model can't transcribe Hinglish well, so this is a fallback, not a full fix. (user)
+
+Trial 1 charge C100. When the check runs and misses speech, that audio goes to no model, and Transcribe again ran the same check, so the words were lost for good. Q6 ("no setting") had only weighed a check that can't run. Evidence lost no word from 0 to -40 dB on `two-speakers.wav`; a lone short word and noisy real meetings were not tested.
+
+- (a) Keep it as it is.
+- (b) Transcribe again with the Local model skips the check. It costs nothing, and a cloud meeting still sends only speech.
+- (c) Only change the words of the "Nobody said anything" page to say that silence was skipped.
+
+Recommendation: (b), with the lone-word test. Retry and Transcribe locally keep the check, so the chunks kept in `endpoint.json` still match.
+
+### Q23: Does the bundled VAD model's hash block the merge?
+
+**Answer:** (a) Yes. The test of AC26 also checks the file's SHA-256, in build round 2. (user)
+
+Trial 1 charge C60, security, guilty at high tier. The test only checked that the file is under 1 MB, so a changed file would pass unseen. Today's file matches the hash in `build.md`.
+
+- (a) Block: one assert in `the_model_and_its_licence_are_bundled`.
+- (b) Don't block; leave it in the trial record.
+
+Recommendation: (a). Round 2 runs anyway, and the check is one line.
+
 ### Q22: Do uploads go on while the later windows are checked?
 
 **Answer:** (a) Uploads go on from a queue while later windows are checked, 3 at once as today. The transcript's order must not change when uploads finish out of order: AC47. (user)

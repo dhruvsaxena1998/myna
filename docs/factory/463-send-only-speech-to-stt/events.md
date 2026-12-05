@@ -45,3 +45,7 @@
 2026-12-05 22:39 [trial] foreman: phase two done (6 of 7 experiments proved the charge); rebuttal started
 2026-12-05 22:42 [trial] trial: rulings: C1 guilty (correctness), C140 guilty (correctness), C60 escalated (security), C100 escalated (spec-change), C103 acquitted, rest guilty (quality) or architecture-debt (C43)
 2026-12-05 22:42 [trial] foreman: asked the owner to rule on C60 and C100
+2026-12-06 00:16 [trial] foreman: owner ruled C60 guilty, blocking (Q23)
+2026-12-06 00:16 [trial] foreman: owner ruled C100 option (b): Transcribe again on the Local model skips the check (Q24, AC48, AC49)
+2026-12-06 00:16 [trial] foreman: C43 filed as #470
+2026-12-06 00:16 [trial] foreman: trial 1 verdict: blocking C1, C140, C60

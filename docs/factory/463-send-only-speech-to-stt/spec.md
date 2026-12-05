@@ -10,7 +10,7 @@ created: 2026-12-05
 Myna checks a meeting's audio for speech window by window, and transcribes only the speech, each piece as soon as its window is checked. This holds for a speech-to-text Endpoint and for the Local model. The meeting shows how many minutes of audio went to the Endpoint.
 Out: a setting to turn the check off, a download for the VAD model, a time limit for the check, any change to how voices are told apart or how echo is judged.
 Risk tier: high. The diff touches the write-up of a meeting and its upload threads, a lock around the VAD model, and the meeting's stored `stt` record.
-47 criteria: 39 `[test]`, 7 `[reading]`, 1 `[screenshot]`.
+49 criteria: 41 `[test]`, 7 `[reading]`, 1 `[screenshot]`.
 No question is open.
 
 ## Problem
@@ -38,13 +38,14 @@ The words used here are defined in [`context.md`, *Glossary*](context.md#glossar
 - The VAD model is inside the app. There is no download and no new row in the Models list ([Q2](questions.md)).
 - When the speech check can't run, Myna transcribes the audio as it does today, and the meeting gets the note `Silence wasn't skipped: <reason>` ([Q3](questions.md)).
 - When an Endpoint transcribed the meeting, the line under the transcript also says how many minutes of audio were sent, out of the audio of both tracks: `34 of 240 min sent` ([Q5](questions.md), [Q8](questions.md), [Q9](questions.md)). A meeting transcribed before the change shows the line as today.
-- There is no setting for any of this ([Q6](questions.md)).
+- There is no setting for any of this ([Q6](questions.md)). Transcribe again with the Local model skips the speech check and transcribes all audio that isn't silent, as before the change, so speech the check missed can be got back for free ([Q24](questions.md)).
 - The app ships Silero VAD's MIT licence notice beside the VAD model ([Q12](questions.md)).
 - A chunk for an Endpoint can never be larger than the 25 MB that OpenRouter accepts: the build fails if the chunk length is raised past it.
 
 ## Must never happen
 
 - Speech is lost because the speech check failed. A check that can't run means the audio is transcribed as today. Criteria: [AC15](#when-the-speech-check-cant-run), [AC16](#when-the-speech-check-cant-run), [AC17](#when-the-speech-check-cant-run), [AC37](#when-the-speech-check-cant-run). Questions: [Q3](questions.md), [Q18](questions.md).
+- Speech that the speech check missed can't be got back. Transcribe again with the Local model skips the check. Criteria: [AC48](#which-audio-is-transcribed), [AC49](#the-vad-model). Question: [Q24](questions.md).
 - A possibly-muted stretch of the mic goes to an Endpoint. Criteria: [AC4](#which-audio-is-transcribed), [AC8](#which-audio-is-transcribed). No question: this guarantee exists today and the job keeps it.
 - The transcript's lines come out in a different order because uploads finished out of order. Criterion: [AC47](#the-order-of-work). Question: [Q22](questions.md).
 - A line of the transcript shows the wrong time because the audio before it was skipped. Criteria: [AC5](#which-audio-is-transcribed), [AC22](#the-vad-model). No question: it follows from the issue.
@@ -76,6 +77,7 @@ The tests of the first three groups run with a fake speech check that returns th
 | AC14 | [test] | Given speech that lies across the border of two windows, the speech check's result for the track holds it as one range, and it is transcribed once. |
 | AC35 | [test] | Given an Endpoint and a track where the speech check finds two speech ranges 10 s apart, one of 0.3 s (0.9 s with its padding) and one of 0.4 s (1.0 s with its padding), when the meeting is written up, then only the second one is uploaded, and the uploaded samples are 1.0 s long in total. |
 | AC36 | [test] | The same track as AC35 with the Local model: the Local model receives 1.0 s of audio in total. |
+| AC48 | [test] | Given a meeting with speech that the fake speech check misses (it returns no range for the window), when Transcribe again runs with the Local model, then the speech check is not called and the Local model receives all the audio louder than `QUIET`, as before the change. When Transcribe again runs with an Endpoint, or on Retry or Transcribe locally, the check runs as usual ([Q24](questions.md)). |
 
 ### The order of work
 
@@ -107,9 +109,10 @@ The tests of the first three groups run with a fake speech check that returns th
 |---|---|---|
 | AC22 | [test] | Given the real model and 30 s of audio that is zeros except for the speech of `src-tauri/tests/fixtures/two-speakers.wav` placed at 10.0 s, the real speech check returns ranges that all lie between 9.0 s and the end of the speech plus 1.0 s, and that cover at least 80% of the fixture's length. This proves that Myna reads the VAD's times in the right unit. |
 | AC23 | [test] | Given the real model and 30 s of zeros, the real speech check returns no range and no error. |
+| AC49 | [test] | Given the real model and 30 s of audio that is zeros except for one short word (under 0.6 s) cut from `src-tauri/tests/fixtures/two-speakers.wav`, scaled to -30 dB and placed at 10.0 s, the real speech check returns a range that covers the word, and the piece made from it is at least the minimum piece length, so it is transcribed ([Q24](questions.md)). |
 | AC24 | [reading] | The speech check uses the values of [Q7](questions.md): threshold 0.4, minimum speech 250 ms, ranges closer than 2 s joined, 300 ms of padding each side. The minimum piece length is the 1 s of [Q16](questions.md). Each one is a named constant. If the builder tuned a value, `build.md` names the value, the recording it was tuned on and the result. |
 | AC25 | [reading] | `build.md` records how long the real speech check takes on one full window (4 minutes at 16 kHz, release build, the builder's Mac), measured by a test marked `#[ignore]` that the builder ran. There is no limit to pass ([Q10](questions.md), [Q17](questions.md)): the criterion holds when the time and the command that gave it are in `build.md`. |
-| AC26 | [test] | `src-tauri/resources/ggml-silero-v5.1.2.bin` exists, is smaller than 1 MB, and `bundle.resources` of `src-tauri/tauri.conf.json` lists it. |
+| AC26 | [test] | `src-tauri/resources/ggml-silero-v5.1.2.bin` exists, is smaller than 1 MB, has the SHA-256 recorded in `build.md` ([Q23](questions.md)), and `bundle.resources` of `src-tauri/tauri.conf.json` lists it. |
 | AC46 | [test] | `src-tauri/resources/silero-vad-LICENSE.txt` exists, contains `MIT License` and a line that starts with `Copyright`, and `bundle.resources` of `src-tauri/tauri.conf.json` lists it ([Q12](questions.md)). |
 | AC27 | [reading] | The change adds no model to the Models list, no download, no setting and no file in the models folder. |
 
