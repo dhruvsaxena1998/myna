@@ -58,3 +58,4 @@
 2026-12-06 01:58 [build] foreman: owner chose Q25 (a): minimum piece 0.9 s, AC49 at -20 dB; AC35 now uses a 0.2 s range
 2026-12-06 01:59 [build] builder: tests red (2 failing)
 2026-12-06 02:00 [build] builder: tests green
+2026-12-06 02:04 [build] builder: gate fail: UI tests (only the date fixtures history.spec.ts:34 and traces.spec.ts:76, outside this diff)

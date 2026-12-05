@@ -1,3 +1,230 @@
+## Round 3
+
+Carries out the owner's answer to Q25 (a), which settled the AC49 failure of Round 2. `MIN_PIECE` drops from 1 s to 0.9 s, and AC49 now tests "Thanks." at -20 dB, where the real check finds it and its piece (0.98 s) is long enough. The threshold stays 0.4; no other Q7 value changed. A lone short word at -30 dB is a known limit: Transcribe again with the Local model gets it back. All 49 criteria pass. The gate fails only on the two UI tests with date fixtures that also fail on `main` between 00:00 and 06:00 (see *Gate*).
+
+### What changed
+
+- `src-tauri/src/meeting.rs`: `MIN_PIECE` is `RATE * 9 / 10` (0.9 s), its comment names Q25 and the 0.98 s piece. AC49's test runs at -20 dB and is no longer `#[ignore]`; its comment states the -30 dB limit. AC35 and AC36 drop a 0.2 s range (0.8 s with padding) in place of 0.3 s. The `pieces` unit test (renamed `a_piece_under_the_minimum_…`) checks 0.8 s dropped, 0.9 s kept and 1.0 s kept.
+- `docs/wiki/product/stories/05-meeting-capture.md`: the entry and the decision say 0.9 s and link Q25. The Q16 claim that a lone short word always passes is replaced: it passes at normal loudness, and at about -30 dB it is missed. The decision says why not 1 s and why not a lower threshold.
+- `docs/factory/463-send-only-speech-to-stt/design.md`: the minimum piece length reads 0.9 s.
+- `verify.md`: Round 3, 49/49.
+- `README.md` and `03-models.md` state no minimum, so they are unchanged.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture.** One constant changed: `MIN_PIECE` in `meeting.rs`, read only by `piece`, which `pieces` calls for every padded speech range in `Spoken::next`. Data flow is as in Round 2: `MeetingSession::write_up` → `Meetings::transcribe` → `write_up` → `Spoken::next` → `pieces` → `cuts` → the upload queue or the Local model. A piece between 0.9 s and 1 s with padding (a speech range of 0.3 s to 0.4 s) is now transcribed where before it was dropped. Nothing else moved.
+2. **Why this approach.** The owner picked Q25 (a) over a lower threshold (b, c) and keeping the values (d). Within (a), `RATE * 9 / 10` matches how `PAD` is written (`RATE * 3 / 10`). I didn't assert the -30 dB miss in the AC49 test: it would lock in a limit, and a later threshold change that recovers the word would turn the test red for the wrong reason. The comment records it instead.
+3. **Assumptions.** The real VAD gives the same 10.05-10.43 s range for the -20 dB clip in every run: it is deterministic on the CPU, and the test passed in my targeted run and in the gate's full run. If a future `ort` or model version moves the range end below 10.38 s, the piece falls under 0.9 s and AC49 goes red, which is what the test is for. That 0.9 s passes no more clicks than 1 s did is not measured on real meetings; a click or cough of 0.3 s to 0.4 s that the check counts as speech now reaches the model.
+4. **Races and failure.** None new: a constant read on one thread inside `pieces`. No stored format changed. An older Myna reads the same `endpoint.json` and `stt` records; a retry by an older build would cut pieces with 1 s, so a chunk list could differ from the one kept. `Kept` reuses a chunk only when its `(who, from, to)` is unchanged, so a chunk cut differently is sent again, not lost or mixed up.
+5. **Proof.** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- meeting::tests::a_piece_under meeting::tests::a_lone`: 4 passed. Red first: with the new tests and `MIN_PIECE` still 1 s, the `pieces` test and AC49 failed (2 failing). Mutations: `MIN_PIECE` = 0 → the `pieces` test, AC35 and AC36 red; `MIN_PIECE` = 1 s → the `pieces` test and AC49 red. Full suite in the gate: 506 passed, 11 ignored.
+6. **Blast radius.** Every write-up after Stop, Retry and Transcribe locally, on an Endpoint or the Local model: speech ranges of 0.3 s to 0.4 s are now transcribed. Transcribe again on the Local model skips the check (Round 2), so it is unaffected. A few more seconds can be sent per meeting; I don't know how many on a real meeting.
+7. **Not tested.** Real meetings, so the cost of the lower minimum in extra minutes sent and extra noise transcribed is unmeasured (the reason Q25 kept the threshold). The release build of AC49. A lone short word between -20 dB and -30 dB: where exactly it starts to be missed is not known.
+
+### Gate
+
+- app builds: pass (17 s)
+- Rust tests: pass (37 s)
+- clippy: pass (15 s), no warning in a line this round changed; the warnings left are those on `main`
+- frontend types: pass (5 s)
+- unit tests: pass (32 s)
+- extension tests: pass (0 s)
+- UI tests: fail (86 s, exit 1)
+
+Test counts: Rust 505 passed, 12 ignored → 506 passed, 11 ignored (AC49 out of `#[ignore]`). Unit 66 → 66. Extension 30 → 30. UI 413 → 413 (411 passed, 2 failed).
+
+UI tests fail only on `tests/history.spec.ts:34` and `tests/traces.spec.ts:76`, the date fixtures that expect `Today` and `Yesterday` and fail between 00:00 and 06:00 local time on `main` too (Round 2). The gate ran at 02:00. This round touches no file under `src/` or `tests/`. The foreman reruns the gate later.
+
+<details><summary>app builds</summary>
+
+```
+  ✔ done
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling myna v0.0.2-beta.26 (./src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.66s
+       Built application at: ./src-tauri/target/debug/myna
+app builds: pass (17s)
+```
+
+</details>
+
+<details><summary>Rust tests</summary>
+
+```
+whisper_vad_segments_from_probs: VAD segment 1: start = 11.78, end = 14.14 (duration: 2.36)
+whisper_vad_segments_from_probs: VAD segment 2: start = 14.85, end = 19.07 (duration: 4.22)
+test vad::tests::speech_placed_at_ten_seconds_is_found_there_in_samples ... ok
+test meeting::tests::an_endpoint_gets_only_the_padded_speech_of_a_noisy_track ... ok
+
+test result: ok. 506 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 4.14s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-2ae530deddc2700d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Rust tests: pass (37s)
+```
+
+</details>
+
+<details><summary>clippy</summary>
+
+```
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.90s
+clippy: pass (15s)
+```
+
+</details>
+
+<details><summary>frontend types</summary>
+
+```
+gate: frontend types: pnpm check
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' in vite.config.ts
+   ╭─[ vite.config.ts:3:25 ]
+   │
+ 3 │ import tailwindcss from "@tailwindcss/vite";
+   │                         ─────────┬─────────  
+   │                                  ╰─────────── Module not found, treating it as an external dependency
+───╯
+
+failed to load config from ./factory/dashboard/vite.config.ts
+1796502696940 START "."
+1796502696942 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (5s)
+```
+
+</details>
+
+<details><summary>unit tests</summary>
+
+```
+✔ without the meeting's length only the minutes sent show (AC45) (0.075167ms)
+✔ a record from before #463 has no minutes text (0.051667ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (1328.374041ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (464.441542ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (1044.731542ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1327.835584ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (880.900417ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (695.91775ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1549.669291ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (1157.23075ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (524.616625ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31489.894875
+unit tests: pass (32s)
+```
+
+</details>
+
+<details><summary>extension tests</summary>
+
+```
+✔ the constants are the fixture's (1.237375ms)
+✔ every message matches the fixture (0.474625ms)
+✔ what the add-on doesn't understand is ignored (0.14275ms)
+✔ frames match the fixture (0.231959ms)
+✔ the bundled file is valid (2.391792ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.2275ms)
+✔ anything off is refused (0.88575ms)
+✔ a selector the page can't compile is refused when the caller can check (0.069917ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.154375ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.0955ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (4.154833ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 217.339208
+extension tests: pass (0s)
+```
+
+</details>
+
+<details><summary>UI tests</summary>
+
+```
+      82 |   await expect(rows.nth(0)).toContainText("Slack · Today");
+      83 |   await expect(rows.nth(0)).toContainText("Pasted");
+    > 84 |   await expect(rows.nth(1)).toContainText("Mail · Yesterday");
+         |                             ^
+      85 |   await expect(rows.nth(4)).toContainText("Didn’t hear anything");
+      86 |   await expect(rows.nth(5)).toContainText("Nothing heard");
+      87 |   await expect(rows.nth(5)).toContainText("Failed");
+        at ./tests/traces.spec.ts:84:29
+
+    Error Context: test-results/traces-lists-traces-newest-4b567--title-app-time-and-outcome/error-context.md
+
+  2 failed
+    tests/history.spec.ts:34:1 › lists what was said, newest first; dictations that left no text aren't there 
+    tests/traces.spec.ts:76:1 › lists traces newest first with title, app, time and outcome ────────
+  411 passed (1.4m)
+[ELIFECYCLE] Command failed with exit code 1.
+UI tests: fail (86s, exit 1)
+gate failed: UI tests
+[ELIFECYCLE] Command failed with exit code 1.
+EXIT 1
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 2
 
 Fixes the blocking charges C1, C140 and C60 of trial 1, and adds the owner's Q24 (AC48, AC49). Also fixes the non-blocking C20, C21, C22, C40, C80 and C102. Left as they were: C41 (the walk's nesting), C42 in part, C101, and C43 (#470).

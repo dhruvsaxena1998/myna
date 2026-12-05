@@ -1,13 +1,23 @@
 ---
-proved: 48/49
-failing: [AC49]
+proved: 49/49
+failing: []
 ---
 
-48/49 proved
+49/49 proved
+
+## Round 3
+
+The builder's own checks after the owner's Q25 answer: `MIN_PIECE` is 0.9 s, and AC24, AC35, AC36 and AC49 were rewritten to match. Rows not listed here are as in Rounds 1 and 2. Each test below was run with `MIN_PIECE` mutated, then put back.
 
 | AC | Proof | How it was checked | Result |
 |---|---|---|---|
-| AC49 | `meeting::tests::a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough` (real model, `#[ignore]`) | "Thanks." of the fixture (4.82 s to 5.40 s, 0.58 s), turned down 30 dB, alone at 10 s in 30 s of zeros: the real check returns no range. With the Q7 values the word is lost. Turned down 20 dB it is found (10.05 s to 10.43 s), but its piece is 0.98 s, under `MIN_PIECE`. Only threshold 0.1 covers it at -30 dB. No value was tuned: the owner decides (build.md Round 2). | fail |
+| AC49 | `meeting::tests::a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough` (real model, no longer ignored) | "Thanks." of the fixture (4.82 s to 5.40 s, 0.58 s), turned down 20 dB, alone at 10 s in 30 s of zeros. The real check finds it and its piece (0.98 s) covers the word and is at least `MIN_PIECE`. Red with `MIN_PIECE` at 1 s, green at 0.9 s. The -30 dB miss is a known limit, written in the test's comment and not asserted. | pass |
+| AC35 | `meeting::tests::a_lone_click_is_not_sent_and_a_short_word_is` | A 0.2 s range (0.8 s with padding) and a 0.4 s range: one upload of 1.0 s. `MIN_PIECE` = 0 → red. | pass |
+| AC36 | `meeting::tests::a_lone_click_is_not_transcribed_locally_either` | The same track on the Local model: 1.0 s heard. `MIN_PIECE` = 0 → red. | pass |
+| AC24 | reading `src-tauri/src/vad.rs`, `meeting.rs` | Named constants: `THRESHOLD` 0.4, `MIN_SPEECH_MS` 250, `JOIN` 2 s, `PAD` 300 ms, `MIN_PIECE` 0.9 s (Q25). `build.md` Round 3 names the change and the recording. | pass |
+| AC34 | reading `docs/wiki/product/stories/05-meeting-capture.md` | The entry and the decision say 0.9 s, link Q25, and drop the claim that a lone short word always passes. README and `03-models.md` state no minimum. | pass |
+
+The unit test `a_piece_under_the_minimum_with_its_padding_is_dropped_unless_its_check_failed` now checks 0.8 s dropped, 0.9 s kept and 1.0 s kept: red with `MIN_PIECE` at 0 or 1 s.
 
 ## Round 2
 
