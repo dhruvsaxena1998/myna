@@ -14,3 +14,4 @@
 2026-12-05 19:45 [trial] evidence: verify 53/53
 2026-12-05 19:47 [trial] trial: verdict low, no blocking charges; C1 guilty (quality), C2 unproven (quality); both to a short build round 2
 2026-12-05 19:48 [build] builder: round 2 (C1, C2), gate skipped: no code changed
+2026-12-05 19:49 [trial] trial: retrial verdict low, no blocking charges (C1, C2 cured)
