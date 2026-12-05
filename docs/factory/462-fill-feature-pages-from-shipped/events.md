@@ -25,3 +25,4 @@
 2026-12-05 20:54 [trial] trial: C1 acquitted; C2 acquitted
 2026-12-05 20:54 [trial] foreman: trial 2 verdict: tier low, no blocking charges; verify 24/24
 2026-12-05 20:55 [pr] foreman: rebased on origin/main (up to date); gate skipped: no code changed
+2026-12-05 20:55 [pr] foreman: PR opened https://github.com/dhruvsaxena1998/myna/pull/467; waiting for approve (defaults taken: Q8, Q9)
