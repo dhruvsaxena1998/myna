@@ -112,3 +112,47 @@ test("C50: packLink maps <file>.md#frag to a tab and fold id", () => {
   assert.deepEqual(packLink("notes.md#a", keys), { tab: "notes.md", id: "pv-notes-md-a" });
   for (const h of ["design.md", "../../README.md", "https://x.dev/a.md", "mailto:a@b", "#top", "src/a.ts"]) assert.equal(packLink(h, keys), null, h);
 });
+
+// ---- #406: the Timeline tab's Gantt lanes ----
+import { phaseOf, stretches, isStop, spend } from "./src/lib/timeline.ts";
+
+test("timeline: a stretch spends the minute buckets from its start up to its end", () => {
+  const b = [[0, 10, 0.1], [60_000, 20, null], [120_000, 30, 0.3]];
+  assert.deepEqual(spend({ from: 0, to: 120_000 }, b), { tokens: 30, cost_usd: 0.1 });
+  assert.deepEqual(spend({ from: 60_000, to: 120_000 }, b), { tokens: 20, cost_usd: null });
+  assert.deepEqual(spend({ from: 180_000, to: 240_000 }, b), { tokens: null, cost_usd: null });
+});
+
+const ev = (time, actor, what = "x", stage) => ({ time: `2026-12-05 ${time}`, actor, what, ...(stage ? { stage } : {}) });
+
+test("timeline: a [stage] tag sets the phase; untagged lines go by actor", () => {
+  assert.equal(phaseOf(ev("10:00", "foreman", "spec passed", "enrich")), "Enrich");
+  assert.equal(phaseOf(ev("10:00", "foreman", "x", "review")), "Trial");
+  assert.equal(phaseOf(ev("10:00", "foreman", "PR opened", "pr")), "Foreman");
+  assert.equal(phaseOf(ev("10:00", "user", "Q1 (a)", "spec")), "Waiting on owner");
+  assert.equal(phaseOf(ev("10:00", "builder")), "Build");
+  assert.equal(phaseOf(ev("10:00", "trial")), "Trial");
+  assert.equal(phaseOf(ev("10:00", "foreman", "apply done")), "Apply");
+  assert.equal(phaseOf(ev("10:00", "foreman", "approved by owner; merging")), "Waiting on owner");
+  assert.equal(phaseOf(ev("10:00", "foreman")), "Foreman");
+});
+
+test("timeline: stretches take the later event's phase, merge neighbours and fold short owner or foreman blips", () => {
+  const s = stretches([
+    ev("10:00", "foreman", "intake", "spec"),
+    ev("10:20", "spec", "pack written", "spec"),
+    ev("10:21", "foreman", "spec done; waiting on Q1", "spec"), // 1 min foreman: folds into Spec
+    ev("10:50", "user", "Q1 (a)"), // 29 min owner wait
+    ev("11:30", "builder", "tests green", "build"),
+    ev("11:31", "user", "go on"), // 1 min owner: folds into Build
+    ev("12:00", "trial", "verdict", "trial"),
+  ]);
+  assert.deepEqual(s.map((x) => [x.phase, x.events.length, (x.to - x.from) / 60_000]), [["Spec", 2, 21], ["Waiting on owner", 1, 29], ["Build", 2, 41], ["Trial", 1, 29]]);
+  assert.deepEqual(stretches([ev("10:00", "foreman")]), []); // one event spans no time
+});
+
+test("timeline: stop markers are foreman lines about a run stopped by a failure", () => {
+  assert.ok(isStop(ev("10:00", "foreman", "apply stopped on a network timeout at #338")));
+  assert.ok(!isStop(ev("10:00", "foreman", "spec passed; stopped before build at the user's request")));
+  assert.ok(!isStop(ev("10:00", "user", "stopped the judge before it ruled")));
+});

@@ -181,6 +181,7 @@ export function analytics(root, id, now = Date.now()) {
   for (const r of recs) if (r.agent && !groupStep.has(top(r.agent))) groupStep.set(top(r.agent), starts.findLastIndex((st) => st <= r.t));
   const firstSeen = [...new Set(recs.map((r) => r.agent).filter(Boolean))];
 
+  const fore = reqs.filter((r) => !r.agent);
   const steps = entries.flatMap((e, i) => {
     if (END.has(e?.stage)) return [];
     const mine = reqs.filter((r) => r.agent && groupStep.get(top(r.agent)) === i);
@@ -192,10 +193,12 @@ export function analytics(root, id, now = Date.now()) {
     });
     const end = i + 1 < starts.length ? starts[i + 1] : now;
     const { tokens, cost_usd } = sums(mine);
-    return [{ stage: e.stage, round: e.round ?? null, start: e.start, run_ms: end - starts[i], agents: ids.length || null, tokens, cost_usd, agent_rows }];
+    // The foreman's own requests go to the step whose span holds them; tokens and cost_usd stay the agents' only.
+    const f = fore.filter((r) => r.t >= starts[i] && r.t < end);
+    const foreman = f.length ? { model: models(f), ...sums(f) } : null;
+    return [{ stage: e.stage, round: e.round ?? null, start: e.start, run_ms: end - starts[i], agents: ids.length || null, tokens, cost_usd, foreman, agent_rows }];
   });
 
-  const fore = reqs.filter((r) => !r.agent);
   const mySessions = new Set(arr(s.sessions).map(String));
   const shared_with = win
     ? states
@@ -207,6 +210,16 @@ export function analytics(root, id, now = Date.now()) {
         .map((o) => String(o.id))
     : [];
   const measured = reqs.length > 0;
+  // Every request (foreman and agents) per minute, so the Timeline chart can say what a bar spent.
+  const minute = new Map();
+  for (const r of reqs) {
+    const m = Math.floor(r.t / 60_000) * 60_000;
+    minute.set(m, [...(minute.get(m) ?? []), r]);
+  }
+  const by_minute = [...minute].map(([m, rs]) => {
+    const { tokens, cost_usd } = sums(rs);
+    return [m, tokens.total, cost_usd];
+  });
   return {
     measured,
     wall_ms: win ? win.to - win.from : null,
@@ -214,6 +227,7 @@ export function analytics(root, id, now = Date.now()) {
     subagents: measured ? new Set(reqs.map((r) => r.agent).filter(Boolean)).size : null,
     foreman: fore.length ? { model: models(fore), ...sums(fore) } : null,
     steps,
+    by_minute,
     shared_with,
   };
 }

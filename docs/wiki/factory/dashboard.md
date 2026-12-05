@@ -11,6 +11,7 @@
 - A click on a row opens the job sheet on its Overview. The other tabs show the pack's files, each folded as `format.md` says. ([#422 spec](../../factory/422-dashboard-job-list-and-a/spec.md), [format.md, *How the dashboard folds a pack*](../../../.claude/skills/factory/format.md))
 - The pack view reads only the format of `format.md`. A pack from before #423 shows the empty states of the fields it lacks. ([dashboard contract](../../../factory/dashboard/CONTRACT.md), [#423 Q3](../../factory/423-pack-format-answer-first-files/questions.md))
 - The Questions tab shows a red `blocking` chip on an open question labelled `**Blocking:** yes`. An open question labelled `no`, or with no label, has no chip. ([#455 spec](../../factory/455-enrich-only-blocking-questions-stop/spec.md), [dashboard contract](../../../factory/dashboard/CONTRACT.md))
+- The Timeline tab has a Chart / Raw switch, remembered. Chart shows a Gantt chart of the events, one lane per phase, and under it the job's time, tokens and cost per step and per agent when the job has usage records. Raw shows the events as a list. ([#406](https://github.com/dhruvsaxena1998/myna/issues/406), [#411](https://github.com/dhruvsaxena1998/myna/issues/411), [usage](usage.md))
 - An open sheet updates when a pack file changes, and keeps the owner's tab and folds. ([#401 Q8](../../factory/401-dashboard-pack-view-tabs/questions.md))
 - A red banner shows while `factory/state/main.md` says `main` is broken. ([format.md](../../../.claude/skills/factory/format.md))
 

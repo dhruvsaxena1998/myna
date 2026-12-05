@@ -11,6 +11,9 @@ The factory records each job's time, tokens, cost and agents through Claude Code
 - Storing these records is one of the two things the otherwise read-only dashboard writes. ([ADR 0004](../../adr/0004-software-factory.md), [dashboard](dashboard.md))
 - A record is received only while the dashboard runs. ([factory skill, *Usage*](../../../.claude/skills/factory/SKILL.md))
 - `GET /api/jobs/<id>/analytics` returns the job's time, tokens, cost and agents, one entry per stage visit, and one row for the foreman. ([#405 spec](../../factory/405-record-each-jobs-usage-through/spec.md), [#405 Q4](../../factory/405-record-each-jobs-usage-through/questions.md))
+- Each stage visit also carries the foreman's own share: its requests made inside that visit's time span. The visit's `tokens` and `cost_usd` stay the subagents' only. ([#411](https://github.com/dhruvsaxena1998/myna/issues/411))
+- The analytics also return `by_minute`: every request's tokens and cost summed per minute, so each bar of the Timeline chart can show what was spent during it. ([#411](https://github.com/dhruvsaxena1998/myna/issues/411))
+- The job sheet's Timeline tab shows the headline numbers above the chart and the step rows under it, only for a job with usage records: headline numbers, one row per stage visit with its agents, and a Foreman row split by stage visit. ([#411](https://github.com/dhruvsaxena1998/myna/issues/411), [dashboard](dashboard.md))
 - A job is measured from its `state.md` `sessions` and `steps`. A job without them reports `measured: false`. ([factory skill, *Usage*](../../../.claude/skills/factory/SKILL.md))
 - A value with no record behind it is `null`, never `0`. ([#405 Q10](../../factory/405-record-each-jobs-usage-through/questions.md))
 
