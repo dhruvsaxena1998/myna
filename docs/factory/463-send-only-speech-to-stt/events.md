@@ -19,3 +19,10 @@
 2026-12-05 21:31 [build] builder: tests green
 2026-12-05 21:47 [build] builder: gate pass
 2026-12-05 21:47 [trial] foreman: build round 1 passed the gate; trial round 1 started
+2026-12-05 21:48 [trial] trial: tier high (concurrency, stored data)
+2026-12-05 21:50 [trial] trial: testimony and leads recorded (13 leads)
+2026-12-05 21:52 [trial] trial: Evidence worktree made; Rust suite 503 passed, 11 ignored
+2026-12-05 21:55 [trial] trial: exhibits meeting-stt-sent-light and -dark taken again, byte-identical to the builder's
+2026-12-05 22:10 [trial] trial: mutation checks done on 47 criteria
+2026-12-05 22:12 [trial] trial: verify 46/47 proved, failing AC42
+2026-12-05 22:11 [trial] foreman: phase one started (7 prosecutors)
