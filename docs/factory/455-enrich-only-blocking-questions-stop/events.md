@@ -20,3 +20,4 @@
 2026-12-05 19:54 [pr] foreman: opened PR #461; low tier, no defaults taken: merging (step 7)
 2026-12-05 19:58 [pr] foreman: merged PR #461 (603c1ff); gate on main passed (7 of 7)
 2026-12-05 19:58 [pr] foreman: worktree removed; job done
+2026-12-05 20:02 [pr] foreman: correction: the earlier gate-on-main line was wrong (the checkout failed and the gate never ran); the gate on main (abce470, includes 603c1ff) has now run in the main checkout and passed (7 of 7)
