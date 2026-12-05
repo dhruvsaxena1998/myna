@@ -10,3 +10,11 @@
 2026-12-05 20:40 [build] builder: 18 feature pages filled; design.md checks clean
 2026-12-05 20:40 [build] builder: gate skipped: no code changed
 2026-12-05 20:41 [trial] foreman: build round 1 passed (gate skipped); trial 1 started
+2026-12-05 20:41 [trial] trial: tier low; fresh witness and Evidence (verify) started
+2026-12-05 20:43 [trial] trial: testimony in, 5 leads
+2026-12-05 20:49 [trial] trial: verify 22/24 (AC10, AC17 failing); Evidence filed C1, C2; architecture and security started
+2026-12-05 20:49 [trial] trial: security: no charges
+2026-12-05 20:50 [trial] trial: C1 guilty (quality)
+2026-12-05 20:50 [trial] trial: C2 guilty (correctness)
+2026-12-05 20:50 [trial] trial: A1 acquitted; filed #465
+2026-12-05 20:50 [trial] foreman: trial 1 verdict: tier low, blocking C2
