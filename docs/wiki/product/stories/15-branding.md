@@ -8,7 +8,18 @@ App icon and a template menubar icon, with a recording variant.
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- The app icon shows a voice wave, a line of text and a cursor. ([commit](https://github.com/dhruvsaxena1998/myna/commit/90fe8d6fa5a2263cc907409363e326e0e9065877))
+- The menu bar icon is a template glyph, so macOS draws it to match a light or a dark menu bar. ([commit](https://github.com/dhruvsaxena1998/myna/commit/90fe8d6fa5a2263cc907409363e326e0e9065877), [PR #226](https://github.com/dhruvsaxena1998/myna/pull/226))
+- While a meeting records, the menu bar wave turns Myna orange and moves with the loudness of your voice, and the clock shows next to it. ([PR #226](https://github.com/dhruvsaxena1998/myna/pull/226))
+- Settings › General says how to say Myna: mai-na, like मैना, the bird. ([commit](https://github.com/dhruvsaxena1998/myna/commit/e3845275711b7e62ccd35386393979dca6c33b5a))
+
+### Requirements
+
+None yet.
+
+### Decisions
+
+- **The recording icon comes in two sets of frames: dark lines for a light menu bar and light lines for a dark one.** Why: a coloured icon can't be a template, so macOS doesn't adapt it to the menu bar. ([PR #226](https://github.com/dhruvsaxena1998/myna/pull/226))
 
 ## Plan (history)
 

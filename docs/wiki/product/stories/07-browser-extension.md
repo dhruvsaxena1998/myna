@@ -9,7 +9,27 @@ A Chromium extension mirrors the mute button, records only the call tab's audio 
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- Settings › Meeting notes › Browser add-on shows Connected or Not connected, the steps to load the add-on unpacked in Chrome with Show folder, and a pairing code with Copy. Disconnect makes a new code. ([PR #163](https://github.com/dhruvsaxena1998/myna/pull/163), [commit](https://github.com/dhruvsaxena1998/myna/commit/3826d72cfae5e328f7730a3386a7cd083b47fcc2))
+- The add-on's popup takes the pairing code and says Connected, Waiting for Myna or Wrong code. It tries each Myna on this Mac, so it also pairs with a dev build next to the installed app. ([commit](https://github.com/dhruvsaxena1998/myna/commit/70c535d78fe270ceb515475cfb9ccc9fc0929b77), [commit](https://github.com/dhruvsaxena1998/myna/commit/d5cd4708ffd4153a7a92f7eb4188d6d364b3a128))
+- On Teams web and Google Meet, the add-on sends the state of the call's mute button to Myna, which uses it as [page 06](06-mute-and-privacy.md) says. ([PR #164](https://github.com/dhruvsaxena1998/myna/pull/164), [commit](https://github.com/dhruvsaxena1998/myna/commit/bcfeafc37ac5a74df06316922d173f2cd3af6eff))
+- Record this tab in the popup sends the call tab's sound to Myna as the other side of the meeting, and the tab keeps playing. With no meeting recording, it starts one. ([PR #165](https://github.com/dhruvsaxena1998/myna/pull/165), [commit](https://github.com/dhruvsaxena1998/myna/commit/bcfeafc37ac5a74df06316922d173f2cd3af6eff))
+- When the tab's sound stops, the process tap records the other side again, and when the meeting stops, the add-on stops capturing the tab. ([PR #165](https://github.com/dhruvsaxena1998/myna/pull/165), [PR #185](https://github.com/dhruvsaxena1998/myna/pull/185))
+- After the write-up, Myna splits the other side into Speaker 2, Speaker 3 and on, and gives a voice the name from the call's live captions that clearly overlaps it. When the add-on finds no captions, the meeting says so and the voices keep their numbers. ([PR #166](https://github.com/dhruvsaxena1998/myna/pull/166), [commit](https://github.com/dhruvsaxena1998/myna/commit/bcfeafc37ac5a74df06316922d173f2cd3af6eff))
+- The add-on fetches its selector table from the repo once a day, and uses the copy it ships with when the fetch fails. ([PR #167](https://github.com/dhruvsaxena1998/myna/pull/167))
+
+### Requirements
+
+- Myna's socket for the add-on must listen on 127.0.0.1 only, and only while meeting notes are on. ([PR #163](https://github.com/dhruvsaxena1998/myna/pull/163))
+- Myna must refuse a connection whose Origin is not the add-on's own, and close one whose first message does not carry the right pairing code. ([PR #163](https://github.com/dhruvsaxena1998/myna/pull/163))
+- Text messages and audio frames must each stay under their own size cap. ([PR #163](https://github.com/dhruvsaxena1998/myna/pull/163))
+- When a selector finds nothing, the add-on must report the mute state as unknown or the captions as unavailable, never a guess. ([PR #167](https://github.com/dhruvsaxena1998/myna/pull/167), [plan](#plan-history))
+
+### Decisions
+
+- **A fixed `key` in the manifest keeps the add-on's id the same on every install.** Why: Myna can then check the Origin exactly. ([PR #163](https://github.com/dhruvsaxena1998/myna/pull/163), [plan](#plan-history))
+- **Tab audio starts only from a click in the add-on's popup.** Why: Chrome's `tabCapture` needs that click from the user. ([PR #165](https://github.com/dhruvsaxena1998/myna/pull/165), [plan](#plan-history))
+- **The selectors live in one JSON file that the add-on fetches from GitHub.** Why: a change to the Teams or Meet page can be fixed without an app release. ([PR #167](https://github.com/dhruvsaxena1998/myna/pull/167), [plan](#plan-history))
+- **Captions that Meet credits to "You" never name a voice on the other side.** Why: they are the user's own words. ([commit](https://github.com/dhruvsaxena1998/myna/commit/eb901ce10f30a4aa5aa9d37540c16d3a69824351))
 
 ## Plan (history)
 
