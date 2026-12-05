@@ -18,7 +18,7 @@ Every setting this skill takes from `config.md` (the tracker, the port, the mode
 |---|---|
 | `/factory <request or issue>` | Start a job. Free text creates the issue first (tracker *Create*). |
 | `/factory <id>` | Continue the job: read its handoff when one exists (*Handoff*), then ask its open questions, resume a stalled stage, or retry a `rounds-exhausted` job with the user's notes. |
-| `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
+| `/factory approve <id>` | Merge a medium or high PR, or a PR with defaults taken, after the user's review (step 7). |
 | `/factory status` | One line per job from `factory/state/*/state.md` in the main checkout: id, title, stage, waiting, risk, round. |
 | `/factory status <id>` | Reconcile the job's files and its wiki pages with what is true now (*Status of one job*), then show its line and what changed. |
 | `/factory ask <query>` | Answer a "what", "why" or "why not" question from the wiki, with sources. Reads only (*Ask*). |
@@ -66,9 +66,10 @@ Done when: the answer and its `Sources:` list are shown, or the user is told tha
 ## Every step
 
 - **State:** after each step, update `factory/state/<id>/state.md` in the main checkout (stage, `waiting`, `heartbeat`, and whatever else changed).
+  - After each change to `questions.md`, count again from the file: set `open_questions` to the number of entries under `## Open`, and `blocking_questions` to the number of those entries that are blocking. An open entry with no `**Blocking:**` line counts as blocking (`format.md`, *`questions.md`*).
 - **Notify:** in the same step as a `state.md` write that changes `waiting` to a value that isn't null and differs from the value before (null or another value), call the `PushNotification` tool once, straight after the write and before your chat message to the user. A write that sets `waiting` to null, or leaves it at the value it had, sends nothing. The notification is in addition to the step's other work: still tell the user in chat what the job needs.
-  - Message: `Factory #<id> <title>: waiting on <value>. <need>. <resume command>`, with `<id>`, `<title>` and `<value>` from `state.md`. The resume command is `/factory approve <id>` when the value is `approve`, else `/factory <id>`. Keep the whole message under 200 characters by cutting the title short and ending it with `…`. Never cut the id, the value or the resume command. Example: `Factory #386 Push-notify the owner…: waiting on questions. 2 open questions. /factory 386`.
-  - `<need>`, with its numbers filled in: `questions`: `<n> open questions` (`state.md` `open_questions`); `spec-change`: `A fix would change the spec, rule on it`; `high-risk-start`: `High risk, confirm before the build starts`; `verify`: `<n> manual checks to sign off`; `permission`: `<app> needs <permission>`; `approve`: `PR ready for your review`; `rounds-exhausted`: `<n> blocking charges left after <max_rounds> rounds`; `apply`: `Approve the apply step`.
+  - Message: `Factory #<id> <title>: waiting on <value>. <need>. <resume command>`, with `<id>`, `<title>` and `<value>` from `state.md`. The resume command is `/factory approve <id>` when the value is `approve`, else `/factory <id>`. Keep the whole message under 200 characters by cutting the title short and ending it with `…`. Never cut the id, the value or the resume command. Example: `Factory #386 Push-notify the owner…: waiting on questions. 3 open questions, 2 blocking. /factory 386`.
+  - `<need>`, with its numbers filled in: `questions`: `<n> open questions, <b> blocking` (`state.md` `open_questions` and `blocking_questions`); `spec-change`: `A fix would change the spec, rule on it`; `high-risk-start`: `High risk, confirm before the build starts`; `verify`: `<n> manual checks to sign off`; `permission`: `<app> needs <permission>`; `approve`: `PR ready for your review`; `rounds-exhausted`: `<n> blocking charges left after <max_rounds> rounds`; `apply`: `Approve the apply step`.
   - The tool skips the notification while the user is at the terminal and returns that it was not sent. That is not an error: send nothing by another channel, don't try again, and don't mention it in chat.
   - When the session has no `PushNotification` tool, or the call returns an error, do the rest of the stop as before, don't call the tool again, and say in your chat message to the user that no notification was sent.
 - **Sessions and steps** (`state.md`, read by *Usage*):
@@ -76,6 +77,8 @@ Done when: the answer and its `Sources:` list are shown, or the user is told tha
   - In the same `state.md` write that sets `stage` to a new value (`done` and `abandoned` included) or starts a new build round, append one entry to `steps`: `{ stage: <stage>, round: <n>, start: <date +%Y-%m-%dT%H:%M:%S> }`, with `round` on `build` and `review` entries only. A stage visited again gets a new entry. Never edit or remove an earlier entry.
 - **Events:** append the milestone to the pack's `events.md` as `YYYY-MM-DD HH:MM [<stage>] foreman: <text>` (`format.md`, *`events.md`*): `<stage>` is `state.md` `stage` when you write the line, `review` written as `trial`, `apply` for an approved apply step, and for a `done` or `abandoned` job the stage it was in before it ended. Tell each subagent to do the same for its own, and name the stage word in its brief.
 - **Questions:** record every interview question and every later decision in `questions.md` in the form of `format.md` (*`questions.md`*): the answer first, as `**Answer:** <answer> (user)`, then the reasoning. When an answer replaces an earlier one, add ` [superseded by Q<n>]` to the end of the earlier entry's heading.
+  - **Asking.** Whenever you ask the blocking questions, list in the same chat message every non-blocking question with its recommended option, and say that the owner can move any of them to blocking. Never ask the owner to confirm a label, and never wait for an answer to a non-blocking question.
+  - **Moved to blocking.** When the owner moves a question to blocking, rewrite its label to `**Blocking:** yes — <the owner's reason, or "moved by the owner"> (user)` and count the questions again (*State*).
 - **Commit and push** the pack on the job branch after each step (`git -C <worktree> add docs/factory && git commit && git push -u origin <branch>`). The pushed branch is what keeps the pack safe across machines and sessions.
 - **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`. `/factory ask` is the exception: it starts nothing.
 - **Permissions:** when `/trial` reports `permission needed: …`, or a subagent's receipt has `status: blocked` and `needs: permission: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
@@ -99,7 +102,7 @@ A receipt is at most these five lines, in this order.
 - `needs`: `none`; `user decision (<where>)`, naming the entries to read (`questions.md Q4, Q5`); or `permission: <permission> for <app>, to <why>`. A refused permission is `status: blocked` with a `needs: permission: …` line.
 - `next`: appears only when the foreman must act differently, as in `review again: <files>`. Processes an agent left running go here as `left running: <pid> <command>`. Several items share the line, separated by `; `.
 
-After an agent returns, decide what to do from its receipt alone. Open a file it names only when `needs` is not `none`, to show the user the question, split proposal or permission request. Steps that build something from the pack, such as step 6's PR body from `verify.md` and `build.md`, still read the pack's files.
+After an agent returns, decide what to do from its receipt alone. Open a file it names only when `needs` is not `none`, to show the user the question, split proposal or permission request. Read `## Open` of `questions.md` also when `needs` is `none`: to count the questions (*Every step*, *State*) and to list the non-blocking ones (*Every step*, *Questions*; step 3). Steps that build something from the pack, such as step 6's PR body from `verify.md` and `build.md`, still read the pack's files.
 
 ## Handoff
 
@@ -161,21 +164,30 @@ Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touch
 
 Then start `factory-spec` with the worktree path, the pack path and the issue. It writes `spec.md`, `design.md` and `context.md`.
 
+After `factory-spec` returns, count the questions (*Every step*, *State*). When a blocking question is open, ask as *Every step*, *Questions*, *Asking* says. When every open question is non-blocking, start enrich without a wait.
+
 Done when: the interview is over, `spec.md`, `design.md` and `context.md` exist, and every open question is under `## Open`.
 
 ## 3. Enrich
 
-Start `factory-enrich` with the worktree path and pack path, never this conversation. It fixes what it can, writes the questions only the user can answer (a split proposal among them) under `## Open` in `questions.md` itself, and returns `pass` or `fail`.
+Start `factory-enrich` with the worktree path, the pack path and the cycle, as `cycle <n> of <max_rounds>`, never this conversation. A set of cycles starts at `cycle 1`; a cycle is failed when enrich returns `fail`. It fixes what it can, writes the questions only the user can answer (a split proposal among them) under `## Open` in `questions.md` itself, and returns `pass` or `fail`.
 
-- When its receipt has `needs: user decision (…)`, read the named questions and ask them in chat. Once answered, run enrich again.
+- On `fail` before the last cycle, read all of `## Open`, not only the entries the receipt names, and ask the blocking questions as *Every step*, *Questions*, *Asking* says. Once they are answered, run enrich again as the next cycle.
 - When the user approves a `Split into: …?` question, create the child issues (tracker *Split*), mark this job `abandoned` with a pointer to them, delete its handoff (*Handoff*), and start nothing yourself: each child is its own `/factory`.
-- After `max_rounds` failed cycles, set `waiting: questions` and tell the user what's left.
+- **The cap.** When the last cycle (`cycle <max_rounds> of <max_rounds>`) returns `fail`, set `waiting: questions`, start no enrich and no builder, and tell the owner the blocking questions and the two ways on: answer them, or approve the `Cut scope: …?` question. When enrich wrote no `Cut scope: …?` question, offer only "answer them" and give the reason from its receipt. The cap never starts a build.
+  - **The owner answers.** Record the answers (*Every step*, *Questions*). Record an open `Cut scope: …?` entry under `## Answered` with `**Answer:** Declined. <the owner's words> (user)`. Start enrich again as `cycle 1 of <max_rounds>`. When the owner answered only some of the blocking questions, do the same: an unanswered one stays open, and the job stops again only if it is still open at the next cap.
+  - **The owner approves the cut.** Create one `needs-triage` issue that holds the dropped part (tracker *Cut scope*). Record the entry under `## Answered` with `**Answer:** Approved. <link to the new issue> (user)`. Start enrich again as `cycle 1 of <max_rounds>`. The job keeps its id, branch and pack.
+  - **Neither.** While the owner takes neither way, the job stays at `waiting: questions` and you start nothing.
 
-On `pass`: tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If the spec's *Risk* section (*Expected risk* in a spec written before #423) gives high risk, set `waiting: high-risk-start` and ask the user to confirm before building.
+On `pass`: when the receipt's `counts` shows open questions, read `## Open` and list each with its recommended option in your chat message. Set no `waiting: questions` for them, and go on. Tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If the spec's *Risk* section (*Expected risk* in a spec written before #423) gives high risk, set `waiting: high-risk-start` and ask the user to confirm before building.
 
-Done when: enrich passed, no questions are open, and the builder's model is recorded.
+When the owner answers a non-blocking question after enrich has passed and before the first build round starts (also at `waiting: high-risk-start`), move the entry to `## Answered` with `**Answer:** <answer> (user)`, update `spec.md` when the answer changes a criterion, and start the build from the updated pack. File no charge and start no enrich cycle for it.
+
+Done when: enrich passed, no blocking question is open, and the builder's model is recorded.
 
 ## 4. Build
+
+Before you start the builder in any round, count the questions again from `questions.md` (*Every step*, *State*). With `blocking_questions` above 0, start no builder, set `waiting: questions` and ask as *Every step*, *Questions*, *Asking* says.
 
 Start `factory-builder` with the worktree path, the pack path, the absolute path of the main checkout's `.claude/factory/config.local.md` (whether or not it exists), the round number and, from round 2 on, the blocking charges and spec-change rulings from the last trial, verbatim. It commits on the branch and writes its round to `build.md`, gate results included.
 
@@ -203,11 +215,14 @@ Done when: the trial has no blocking charges and the user has ruled on every esc
 
 ## 6. PR
 
+Count the questions again first (*Every step*, *State*). With `blocking_questions` above 0, open no PR, set `waiting: questions` and ask as *Every step*, *Questions*, *Asking* says.
+
 1. `git -C <worktree> fetch origin && git -C <worktree> rebase origin/main`. On conflict, start `factory-builder` to resolve it. Run the gate again either way. If its receipt has `next: review again: <files>`, go back to step 5.
    - When a check of this gate run fails, open no PR. Go to step 4 (Build) with the failing check's name and its output as the blocking charge (*A failing gate at step 6.1 or 7.1*).
-2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix of `verify.md`'s newest round (its first `## Round <n>`); then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output, and the line `gate rows from config.local.md: <checks>` naming the checks of your own gate run in step 6.1 that came from a local *Gate* row (replaced or added), checks only, absent when none did; take it from that run, not from `build.md`, since the local config can change after the last build round; the line `config.local.md overrides: <keys>` naming each of `auto_merge`, `merge` and `max_rounds` that came from the local config, keys only, never values, absent when none did; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker).
+2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix of `verify.md`'s newest round (its first `## Round <n>`); then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output, and the line `gate rows from config.local.md: <checks>` naming the checks of your own gate run in step 6.1 that came from a local *Gate* row (replaced or added), checks only, absent when none did; take it from that run, not from `build.md`, since the local config can change after the last build round; the line `config.local.md overrides: <keys>` naming each of `auto_merge`, `merge` and `max_rounds` that came from the local config, keys only, never values, absent when none did; the test counts before and after; a link to the pack; `Closes #<id>` (GitHub tracker); and, when an entry is under `## Open` in `questions.md`, a `Defaults taken` list: one line per open entry, `Q<n>: <title>: <the option taken>`, then one line saying that the owner can override any of them with `/factory <id>` before the merge. With no open entry, leave the list out.
+   - When an entry under `## Open` has no line in `### Defaults taken` of `build.md`'s newest round, open no PR. Go to step 4 with the missing record as the blocking charge.
 3. `gh pr create --base main --head <branch>`. Record `pr` in `state.md`. When the job reaches this step with a PR already open (it went back to build from step 6.1 or 7.1), update that PR's body with `gh pr edit <pr> --body-file <file>` and create no second PR.
-4. If the tier is in `auto_merge`, go to step 7. Otherwise set `waiting: approve` and tell the user the PR is ready for their review.
+4. If the tier is in `auto_merge` and the PR body has no `Defaults taken` list, go to step 7. Otherwise set `waiting: approve` and tell the user the PR is ready for their review: a PR with defaults taken waits for `/factory approve <id>` whatever its tier.
 
 Done when: the PR is open, and either merging or waiting for the user.
 
@@ -228,6 +243,11 @@ On `approve`, or straight from step 6 for an auto-merge tier:
    - A proposal the user doesn't answer keeps `decision: pending`; *Status of one job* asks about it later.
 
 **A failing gate at step 6.1 or 7.1.** Append `<time> [pr] foreman: gate fail: <check>` to `events.md`. The build round this starts counts toward `max_rounds`. When the rounds are used up, set `waiting: rounds-exhausted` with the failing check as the open charge. Otherwise the job goes through step 5 (review) and step 6 again, so a medium or high job waits for `/factory approve` again. A job that changes no code skips the gate here too, as at every gate run (*Jobs that change no code*).
+
+**An overridden default.** From the start of the first build round until the merge, when the owner answers a question whose recommended option the builder took:
+
+- **A different answer.** Move the entry to `## Answered` with `**Answer:** <answer> (user)`, update `spec.md` when the answer changes a criterion, and append `<time> [<stage>] foreman: default overridden: Q<n>` to `events.md`. Go to step 4 with a blocking charge that has `spec-change: yes` and names the question, the default taken and the owner's answer. Set no `waiting: spec-change` for it: the owner has ruled. The build round this starts counts toward `max_rounds`; when the rounds are used up, set `waiting: rounds-exhausted` with the override as the open charge. Otherwise the job goes through step 5 and step 6 again, and an open PR gets its body updated with `gh pr edit` so its `Defaults taken` list matches `questions.md`.
+- **The default taken.** Move the entry to `## Answered` with `**Answer:** <answer> (user)`, update the open PR's body with `gh pr edit`, and start no build round. `stage` and `waiting` stay as they are, so a job at `waiting: approve` still waits for `/factory approve <id>`.
 
 Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, the next job is suggested, and the user was asked about every rule proposal, each now kept, dropped or still `pending`.
 

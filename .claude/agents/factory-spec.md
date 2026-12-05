@@ -24,13 +24,13 @@ Write:
 
   `spec.md` links to the Glossary instead of defining words inline. Use `GLOSSARY.md`'s words where it has them.
 
-Don't decide anything the user didn't. When the answers leave a gap, write it as an open question under `## Open` in `questions.md`, in the form of `format.md` (*`questions.md`*), rather than guessing.
+Don't decide anything the user didn't. When the answers leave a gap, write it as an open question under `## Open` in `questions.md`, in the form of `format.md` (*`questions.md`*), rather than guessing. Give each open question you write its `**Blocking:**` line, by the labelling rule in `format.md` (*`questions.md`*).
 
 Append `<time> [spec] spec: pack written (<n> criteria)` to `events.md` (`format.md`, *`events.md`*). Don't commit; the foreman does.
 
 ## Return
 
-A receipt, as defined in *Receipts* in [`.claude/skills/factory/SKILL.md`](../skills/factory/SKILL.md#receipts). `counts`: the number of acceptance criteria and the expected tier (`12 criteria, tier medium`). Open questions you added go on `needs: user decision (questions.md Q<n>, …)`.
+A receipt, as defined in *Receipts* in [`.claude/skills/factory/SKILL.md`](../skills/factory/SKILL.md#receipts). `counts`: the number of acceptance criteria and the expected tier (`12 criteria, tier medium`). The blocking questions you added go on `needs: user decision (questions.md Q<n>, …)`; name no non-blocking question there. `needs` is `none` when you wrote no blocking question.
 
 - `pass`: `spec.md`, `design.md` and `context.md` are written.
 - `fail`: you couldn't write a spec from what you have (say why on `next`).
