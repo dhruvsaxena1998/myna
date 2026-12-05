@@ -11,7 +11,31 @@ Cut a release by pushing a tag; installed copies of Myna find it, download it an
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- Myna checks for new releases on its [Channel](../../../../GLOSSARY.md#updates). Beta gets betas and newer stable releases, stable gets stable releases only, and a new install starts on the channel of its build. ([PR #85](https://github.com/dhruvsaxena1998/myna/pull/85), [commit](https://github.com/dhruvsaxena1998/myna/commit/1b456edf4227a4a020ab270f5f19f71d9b6702ae))
+- Settings › General › Updates has the [Update mode](../../../../GLOSSARY.md#updates): Check and download, the default, Check only, or Off, where only Check for updates checks. ([PR #85](https://github.com/dhruvsaxena1998/myna/pull/85), [commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))
+- Check frequency sets the automatic checks to at launch and daily, daily, or weekly. A relaunch before the next check is due still shows an update that the last check found. ([commit](https://github.com/dhruvsaxena1998/myna/commit/2d52e698da5ef54274635cd7a1d952cee959c8f9))
+- The update row in Settings › General has one button for each state: Check for updates, View update, or Restart to update. ([commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))
+- The Software update window shows What's new from the release notes and the buttons for the state: Later and Download and restart, a progress bar with Cancel, Restart now, OK, or Close and Try again. ([PR #86](https://github.com/dhruvsaxena1998/myna/pull/86), [commit](https://github.com/dhruvsaxena1998/myna/commit/538e41b732caddde81363ae9d86758e93a8a333b))
+- The window opens from the button, the notification or the menubar item. An automatic check never opens it, and stays quiet when it fails, so the next check tries again. ([PR #86](https://github.com/dhruvsaxena1998/myna/pull/86), [PR #85](https://github.com/dhruvsaxena1998/myna/pull/85))
+- Myna sends one macOS notification per version, when the update is available in Check only or ready in Check and download. The menubar shows Update available or Restart to update while an update waits. ([commit](https://github.com/dhruvsaxena1998/myna/commit/bcd335aaec30ededbaffef2b995a00b2b9726253))
+- A release is cut on the maintainer's Mac: an annotated `v*` tag, then `scripts/release.sh`, which builds, signs and publishes the DMG and the update files and rewrites the update feeds. ([PR #120](https://github.com/dhruvsaxena1998/myna/pull/120), [commit](https://github.com/dhruvsaxena1998/myna/commit/889d89d9745b4b444c19291deed5194e40fd3a1c))
+
+### Requirements
+
+- Myna never installs an update while you dictate or record. Restart now waits and says "Finish recording first". ([PR #85](https://github.com/dhruvsaxena1998/myna/pull/85), [PR #86](https://github.com/dhruvsaxena1998/myna/pull/86))
+- An update that fails its signature check is never installed, and Myna always shows that failure, also after an automatic check. ([commit](https://github.com/dhruvsaxena1998/myna/commit/1b456edf4227a4a020ab270f5f19f71d9b6702ae))
+- Myna never offers an older version, also after you switch from beta to stable. ([PR #85](https://github.com/dhruvsaxena1998/myna/pull/85))
+- A beta release never goes into the stable feed. ([PR #84](https://github.com/dhruvsaxena1998/myna/pull/84), [commit](https://github.com/dhruvsaxena1998/myna/commit/889d89d9745b4b444c19291deed5194e40fd3a1c))
+
+### Decisions
+
+- **Releases are built and published by a script on the maintainer's Mac, not by CI.** Why: GitHub's macOS runners never picked up the release job in three tries. Why not CircleCI: it needed a work account. ([PR #120](https://github.com/dhruvsaxena1998/myna/pull/120), [PR #119](https://github.com/dhruvsaxena1998/myna/pull/119))
+- **Every release is signed with the same self-signed certificate.** Why: macOS ties the Microphone and Accessibility grants to the signature, so the same certificate keeps those grants across updates. ([PR #120](https://github.com/dhruvsaxena1998/myna/pull/120), [updater and signing facts](../../research/auto-update/02-updater-facts.md))
+- **Versions read `X.Y.Z` or `X.Y.Z-beta.N`.** Why: the updater compares versions as semver, where `beta2` sorts above every `beta.N`. ([PR #84](https://github.com/dhruvsaxena1998/myna/pull/84), [commit](https://github.com/dhruvsaxena1998/myna/commit/a2300341f2899da9fc83f29635c9dbf3fdb7cfcf))
+- **The release notes are the message of the annotated tag.** Why: the release must have its notes when the script writes the feed from it. Why not notes typed into GitHub afterwards: the tag push was the only step, so no later step could add them. ([PR #84](https://github.com/dhruvsaxena1998/myna/pull/84))
+- **The `updater` release that holds the feeds is a pre-release.** Why: GitHub marks the newest release that is not a pre-release as Latest, so the repo showed "Update feeds" as the latest release. ([PR #115](https://github.com/dhruvsaxena1998/myna/pull/115), [commit](https://github.com/dhruvsaxena1998/myna/commit/9ebaa207f45783576df87a2d1db0790922f2787a))
+- **Update requests give up a connection after 4 seconds.** Why: some networks drop one of GitHub's download addresses, and each check or download then waited about 75 seconds. ([commit](https://github.com/dhruvsaxena1998/myna/commit/2d52e698da5ef54274635cd7a1d952cee959c8f9))
+- **What's new renders the notes as Markdown with raw HTML turned off.** Why: the notes come from the feed and are not trusted. Why not a renderer of Myna's own: a widely reviewed library does it in three lines. ([PR #86](https://github.com/dhruvsaxena1998/myna/pull/86))
 
 ## Plan (history)
 

@@ -1,6 +1,6 @@
 # 17: Chat
 
-Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhruvsaxena1998/myna/milestones).
+Tracked in GitHub: [milestone “Ask this meeting”](https://github.com/dhruvsaxena1998/myna/milestone/19).
 **Spec stories:** 46–48
 **Depends on:** 16
 
@@ -8,7 +8,25 @@ One chat per meeting. The model looks things up in the meeting through transcrip
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- A meeting's page has an Ask button beside Transcript, which opens a chat about that meeting once its notes are written. ([PR #255](https://github.com/dhruvsaxena1998/myna/pull/255), [commit](https://github.com/dhruvsaxena1998/myna/commit/ca21ff887ecfb28e2e89d7070f3adc9b8a7a0ca4))
+- An empty chat offers three starter questions. ([commit](https://github.com/dhruvsaxena1998/myna/commit/ca21ff887ecfb28e2e89d7070f3adc9b8a7a0ca4))
+- The model gets the meeting's details and its Summary, and finds lines with two [transcript tools](../../../../GLOSSARY.md#ai): a search for words and a read of a time range. ([PR #255](https://github.com/dhruvsaxena1998/myna/pull/255))
+- Each lookup shows in the thread while it runs, for example "Searched “locks”", and stays with the answer, which streams in. ([commit](https://github.com/dhruvsaxena1998/myna/commit/ca21ff887ecfb28e2e89d7070f3adc9b8a7a0ca4))
+- Under each answer are "Looked up N passages", the model, the cost and a Copy button, and a time in the answer opens the transcript at that line. ([PR #255](https://github.com/dhruvsaxena1998/myna/pull/255), [commit](https://github.com/dhruvsaxena1998/myna/commit/ca21ff887ecfb28e2e89d7070f3adc9b8a7a0ca4))
+- A model that takes no tools, an [Agent](../../../../GLOSSARY.md#ai) included, gets the best passages in its prompt, and its answer says "Answered from N passages". ([PR #255](https://github.com/dhruvsaxena1998/myna/pull/255))
+- The thread stays with the meeting, each question takes the last 10 exchanges with it, and Clear deletes the thread. ([PR #255](https://github.com/dhruvsaxena1998/myna/pull/255))
+- The Chat model has its own row in Settings › Meeting notes and uses the [Main model](../../../../GLOSSARY.md#ai) until the user picks a different one. ([PR #255](https://github.com/dhruvsaxena1998/myna/pull/255))
+- The question box shows whether the Chat model is [off-device](../../../../GLOSSARY.md#ai), and with no model set, the panel tells the user which model to set and opens Settings. ([PR #255](https://github.com/dhruvsaxena1998/myna/pull/255))
+
+### Requirements
+
+- A request never holds the whole transcript or a line that the user left out of their notes. ([issue #252](https://github.com/dhruvsaxena1998/myna/issues/252), [PR #255](https://github.com/dhruvsaxena1998/myna/pull/255))
+- A question gets at most 8 lookups, and after that the model must answer. ([issue #252](https://github.com/dhruvsaxena1998/myna/issues/252), [PR #255](https://github.com/dhruvsaxena1998/myna/pull/255))
+- A thread shows only on the meeting it was written for, also when a new meeting gets the id of a deleted one. ([PR #255](https://github.com/dhruvsaxena1998/myna/pull/255))
+
+### Decisions
+
+- **Myna remembers an [Endpoint](../../../../GLOSSARY.md#ai) model that refuses tools, and sends its next questions straight to passages until the user picks the Chat model again.** Why: later questions then go directly to the passages and do not try the tools again. ([issue #252](https://github.com/dhruvsaxena1998/myna/issues/252), [commit](https://github.com/dhruvsaxena1998/myna/commit/155c7b00f5acce4d5ede36ffabdf8bc78e0037df))
 
 ## Plan (history)
 

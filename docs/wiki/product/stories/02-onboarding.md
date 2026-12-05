@@ -8,7 +8,26 @@ First launch takes a new user, including a teammate who has never seen the app, 
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- At first launch, a new Myna opens Set up Myna. Setup shows in the Dock and in front of other windows while it's open. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245))
+- If you close setup before Done, it opens again at the next launch. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245))
+- The first step asks what Myna should help with: Voice typing, Meeting notes, or both. Both are on by default. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245))
+- The Allow access step asks only for the permissions the chosen parts need: the microphone for either, Accessibility for Voice typing, and system audio for Meeting notes. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245))
+- The Speech models step lists every speech-to-text model with the recommended one marked, plus a speaker model when Meeting notes is on. Each has download progress, cancel and retry, and you can go on while it downloads. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245), [commit](https://github.com/dhruvsaxena1998/myna/commit/08322b069da026d5fce147d365b34eee6e056b9d))
+- When you leave the Speech models step and the picked model isn't downloaded yet, setup picks Apple Speech in its place, if this Mac has it. ([commit](https://github.com/dhruvsaxena1998/myna/commit/bf92b65ae804ab67391c51a22b56c29d9a744505))
+- With Voice typing on, a step sets the voice typing [shortcut](../../../../GLOSSARY.md#shortcuts), with a hint to set the 🌐 key to Do Nothing when you pick fn. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245))
+- The same step has a Try it box: it shows that Myna heard your key and checks that your words match a sample sentence. ([commit](https://github.com/dhruvsaxena1998/myna/commit/08322b069da026d5fce147d365b34eee6e056b9d))
+- With Meeting notes on, an optional step connects the browser add-on for calls in Chrome. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245))
+- The last step says how to start voice typing and meeting notes. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245))
+- Each step saves its choices as you go. Back keeps the permissions you already allowed. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245), [commit](https://github.com/dhruvsaxena1998/myna/commit/08322b069da026d5fce147d365b34eee6e056b9d))
+- Settings › General › Set up Myna again opens setup at any time. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245))
+
+### Requirements
+
+- A person who already used Myna before setup existed must never see setup at launch. ([commit](https://github.com/dhruvsaxena1998/myna/commit/cf0ef9693789a3442bfdc452b6915b4c3e76c706))
+
+### Decisions
+
+None yet.
 
 ## Plan (history)
 

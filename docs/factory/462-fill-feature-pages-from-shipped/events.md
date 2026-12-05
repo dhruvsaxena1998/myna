@@ -6,3 +6,5 @@
 2026-12-05 20:28 [enrich] enrich: pass (2 non-blocking open)
 2026-12-05 20:31 [enrich] router: builder opus, prosecutor sonnet, judge opus
 2026-12-05 20:28 [build] foreman: enrich passed; build round 1 started
+2026-12-05 20:29 [build] builder: page format names a commit; defaults taken for Q8, Q9
+2026-12-05 20:40 [build] builder: 18 feature pages filled; design.md checks clean

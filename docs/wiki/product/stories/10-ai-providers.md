@@ -1,6 +1,6 @@
 # 10: AI providers and models
 
-Tracked in GitHub: [milestone “10 · AI providers and models”](https://github.com/dhruvsaxena1998/myna/milestone/7) and [#108](https://github.com/dhruvsaxena1998/myna/issues/108).
+Tracked in GitHub: [milestone “10 · AI providers and models”](https://github.com/dhruvsaxena1998/myna/milestone/7) and [#108](https://github.com/dhruvsaxena1998/myna/issues/108); related: [milestone “Agents as an AI provider”](https://github.com/dhruvsaxena1998/myna/milestone/17) and [milestone “Meetings for your agents (MCP)”](https://github.com/dhruvsaxena1998/myna/milestone/25).
 **Spec stories:** 40–42, 47, 49, 54
 **Depends on:** 01
 
@@ -10,7 +10,36 @@ Where Myna sends text for an LLM to answer, and which model each feature uses. M
 
 ## How it works today
 
-Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.
+- A fresh install has no [AI provider](../../../../GLOSSARY.md#ai), and every AI feature stays off until the user adds one. ([ADR 0001](../../../adr/0001-no-bundled-llm-phase-1.md), [commit](https://github.com/dhruvsaxena1998/myna/commit/0714462b5b8dfc166f67233c98f0df845760040b))
+- Settings › AI providers adds an [Endpoint](../../../../GLOSSARY.md#ai) of one of two kinds, OpenAI-compatible (Ollama, LM Studio, oMLX or any other address) or OpenRouter, and keeps its key in the macOS Keychain. ([commit](https://github.com/dhruvsaxena1998/myna/commit/0714462b5b8dfc166f67233c98f0df845760040b), [commit](https://github.com/dhruvsaxena1998/myna/commit/fccbe62fa7b74e9ceac36eaf5d42776e62f4598c))
+- Test on an Endpoint checks its address and key without spending tokens: OpenRouter shows the key's usage and limit, other Endpoints show their model count, and both show the time taken. ([commit](https://github.com/dhruvsaxena1998/myna/commit/fccbe62fa7b74e9ceac36eaf5d42776e62f4598c))
+- The user picks a [Main model](../../../../GLOSSARY.md#ai) and a [Fast model](../../../../GLOSSARY.md#ai) from each provider's model list, which shows the saved list at once and refreshes it in the background. ([commit](https://github.com/dhruvsaxena1998/myna/commit/0714462b5b8dfc166f67233c98f0df845760040b), [commit](https://github.com/dhruvsaxena1998/myna/commit/fccbe62fa7b74e9ceac36eaf5d42776e62f4598c))
+- The model list shows price, context window and image support for OpenRouter models, "Free · runs on your server" for a model on this Mac, and "Cost unknown" for any other. ([commit](https://github.com/dhruvsaxena1998/myna/commit/0714462b5b8dfc166f67233c98f0df845760040b))
+- Each provider and each model row has a "Stays on this Mac" or "Sends text off this Mac" pill, and only a loopback address counts as this Mac ([off-device](../../../../GLOSSARY.md#ai)). ([commit](https://github.com/dhruvsaxena1998/myna/commit/fccbe62fa7b74e9ceac36eaf5d42776e62f4598c))
+- Each AI feature (Summary, Chat, Title, transcript cleanup, Decision) has its own model row, which uses Main or Fast until the user picks a different model. ([commit](https://github.com/dhruvsaxena1998/myna/commit/f42369460249a3d9824780ee0993f4efbc426ef8), [PR #255](https://github.com/dhruvsaxena1998/myna/pull/255))
+- The Decision model, Myna's [Decision provider](../../../../GLOSSARY.md#ai), is one of OpenRouter's decision models or else the Fast model, and Test decision model shows the pick, how sure it is, the time and the cost. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d3950f423103fc0ad7cecd775d5922bae97f9e62))
+- A picked model that its provider no longer lists shows "No longer offered" and is not used, and Myna does not pick another model in its place. ([commit](https://github.com/dhruvsaxena1998/myna/commit/6a14358515c497a8ebde1c3d272946bbb4265d86))
+- Remove asks first, deletes the provider and its key, and names each model that is now Not set. ([commit](https://github.com/dhruvsaxena1998/myna/commit/0714462b5b8dfc166f67233c98f0df845760040b), [commit](https://github.com/dhruvsaxena1998/myna/commit/74ca35456fb90b9966eaca3849680f0cff7f93f1))
+- The user drags a provider row, or uses the arrow keys on it, to set the order in which every model picker lists the providers. ([commit](https://github.com/dhruvsaxena1998/myna/commit/2d625bb899e99587efdfc338f12d20b30dc3fa3f), [commit](https://github.com/dhruvsaxena1998/myna/commit/8abda64feb1016a2753bef072a11fa422a5af58f))
+- With [Agents](../../../../GLOSSARY.md#ai) on in Experimental, Add a provider offers Claude Code and Codex: the CLI signed in on this Mac does the work on the user's plan, with its tools off. ([commit](https://github.com/dhruvsaxena1998/myna/commit/a53c9353d1b7773086c12ed0a54bda337e04bb95), [commit](https://github.com/dhruvsaxena1998/myna/commit/c03a60092f827731e6c942925b6f817a90b39522))
+- Test on an Agent does one short run to check that the CLI is installed and signed in, and dictation cleanup on an Agent waits up to 15 s before it pastes. ([commit](https://github.com/dhruvsaxena1998/myna/commit/a53c9353d1b7773086c12ed0a54bda337e04bb95), [ADR 0002](../../../adr/0002-agents-as-ai-provider.md))
+- With "Let your coding agents read your meetings" on (Settings › Meeting notes, off by default), the user's own agents can list, search and read their meetings through Myna's read-only MCP server, also while Myna is closed. ([PR #253](https://github.com/dhruvsaxena1998/myna/pull/253), [commit](https://github.com/dhruvsaxena1998/myna/commit/eb04bcdde19f4bea7db561b64fa1d031a68176bb))
+
+### Requirements
+
+- Myna refuses an Agent's reply when the run shows that any tool or MCP server loaded or ran. ([ADR 0003](../../../adr/0003-agents-under-seatbelt.md), [commit](https://github.com/dhruvsaxena1998/myna/commit/a53c9353d1b7773086c12ed0a54bda337e04bb95))
+- Myna refuses an Agent whose CLI is older than the version that was checked live. ([ADR 0002](../../../adr/0002-agents-as-ai-provider.md), [commit](https://github.com/dhruvsaxena1998/myna/commit/a53c9353d1b7773086c12ed0a54bda337e04bb95))
+- An Agent run can read only its CLI's own files and sign-in, and can write only to a folder for that run (Codex also to its own state folder). ([ADR 0003](../../../adr/0003-agents-under-seatbelt.md), [commit](https://github.com/dhruvsaxena1998/myna/commit/a53c9353d1b7773086c12ed0a54bda337e04bb95))
+- The MCP server for the user's agents opens the database read-only and never returns a line that the user left out of their notes. ([PR #253](https://github.com/dhruvsaxena1998/myna/pull/253))
+
+### Decisions
+
+- **Myna ships no LLM; AI features need an Endpoint that the user points it at.** Why: the user can already run any model, Gemma included, behind a local Endpoint. Why not bundle Gemma through MLX: it meant a download of 3 to 17 GB, an unproven Swift bridge and a helper process to manage. ([ADR 0001](../../../adr/0001-no-bundled-llm-phase-1.md))
+- **An Agent is the user's own CLI in its headless mode, with its tools off.** Why: the work runs on the plan the user already has, with no API key. Why not ACP: its permission requests are only advice, so Myna could not stop a hostile transcript from making the agent read files or run commands. ([ADR 0002](../../../adr/0002-agents-as-ai-provider.md), [commit](https://github.com/dhruvsaxena1998/myna/commit/a53c9353d1b7773086c12ed0a54bda337e04bb95))
+- **Each Agent run is sandboxed with macOS Seatbelt.** Why: it keeps the CLI the user installed and its Keychain sign-in. Why not a Linux microVM (shuru): it can't run the macOS CLI or reach the sign-in, so Myna would have to install each CLI and keep long-lived tokens. ([ADR 0003](../../../adr/0003-agents-under-seatbelt.md), [commit](https://github.com/dhruvsaxena1998/myna/commit/a53c9353d1b7773086c12ed0a54bda337e04bb95))
+- **When Agents are off or an Agent fails, the feature says so and Myna does not switch to another provider.** Why: the other provider could be a cloud service that the user did not pick for that feature. ([commit](https://github.com/dhruvsaxena1998/myna/commit/a53c9353d1b7773086c12ed0a54bda337e04bb95), [note](../../local-ai/issues/15-acp-provider.md))
+- **Claude Code ships as an Agent, with a note that the terms of the user's plan apply.** Why: T3 Code and Conductor ship it in the same way. ([ADR 0002](../../../adr/0002-agents-as-ai-provider.md), [commit](https://github.com/dhruvsaxena1998/myna/commit/c03a60092f827731e6c942925b6f817a90b39522))
+- **The MCP server builds its search index in memory from the kept lines, and the database gets no index table.** Why: no migration is needed, and a line left out of the notes can't get into the index. Why not an FTS5 table kept current by triggers: its update trigger breaks the rule that migrations only add. ([PR #253](https://github.com/dhruvsaxena1998/myna/pull/253))
 
 ## Plan (history)
 
