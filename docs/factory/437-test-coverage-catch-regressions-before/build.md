@@ -1,4 +1,4 @@
-Gate passed in round 3: 7 of 7 checks. The five charges of trial 2 are fixed (C41, C50, C51, C52, C53), each blocking one with a test that failed first. A failed hook install now stops `pnpm install` and worktree setup (Q18).
+Gate passed in round 4: 7 of 7 checks. Both charges of trial 3 are fixed, each with a test that failed first: C61 (setup no longer removes a global or system `.githooks` hooks path, it fails instead, Q19) and C60 (the deadline wrapper blocks INT, TERM and HUP across `fork`).
 
 ## Round 4
 
@@ -19,6 +19,206 @@ Gate passed in round 3: 7 of 7 checks. The five charges of trial 2 are fixed (C4
 5. **Proof.** `pnpm test:unit`: 62 pass (61 before). `437 AC20, trial-2 C53, trial-3 C61: …` failed first on round 3's script (setup removed the global `.githooks`), passes now. `trial-3 C60: INT that arrives between fork and the child's pid being kept still stops the child` failed first on round 3's wrapper ("the child is gone" false: it exited 130 with the child still running), passes now. `trial-2 C52: the wrapper in gate.sh and in factory-builder.md are the same` passes. Every hook and config experiment ran in temp repos with a sandboxed `HOME` and `GIT_CONFIG_NOSYSTEM=1`. The full gate below.
 6. **Blast radius.** `pnpm install` and `scripts/worktree-setup.sh` in every checkout: they never change the global or system git config now. Every gate run and every script a builder writes from now on uses the changed wrapper.
 7. **Not tested.** The system scope: the tests run with `GIT_CONFIG_NOSYSTEM=1`, so a system value isn't set in any test; the code path is the same as global (no unset, then the check). The race in the real, unwidened wrapper: too short to hit on purpose. The real repo's `.git/hooks` and git config were not touched.
+
+### Gate
+
+The whole gate of `config.md` (no `config.local.md`), run as `scripts/gate.sh` on commit `b967ba9` with a clean tree, at 06:05. It passed, and recorded the pass for tree `b88fa84`.
+
+- app builds: pass, 30 s
+- Rust tests: pass, 28 s (475 passed, 10 ignored)
+- clippy: pass, 14 s. No Rust file changed this round; the warnings are those of round 3.
+- frontend types: pass, 5 s
+- unit tests: pass, 30 s
+- extension tests: pass, 0 s
+- UI tests: pass, 79 s (407 passed)
+
+Two earlier runs this round failed UI tests on the clock, not on this change: `tests/history.spec.ts:34` and `tests/traces.spec.ts:76, 98` build their rows with `ago(h)` from `Date.now()` and expect "Today" for 1 hour ago and "Yesterday" for 30 hours ago, so they fail between 00:00 and 06:00 local time. The browser ignores `TZ`. These fixtures come from `main`; this job changed only their import line. Run at 00:06 (3 failed) and 01:10 (2 failed); the run at 06:05 passed. Not fixed here: the brief allowed C60 and C61 only.
+
+Tests: unit 61 -> 62; Rust 475 -> 475; extension 30 -> 30; UI 407 -> 407.
+
+<details><summary>app builds: last lines</summary>
+
+```
+   Compiling tauri-runtime v2.12.2
+   Compiling tray-icon v0.25.1
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.26 (./src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 25.35s
+       Built application at: ./src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>Rust tests: last lines</summary>
+
+```
+test voz::tests::an_empty_folder_is_not_installed_and_wont_load ... ok
+test voz::tests::errors_and_segments_come_through ... ok
+test who::tests::an_empty_folder_is_not_installed_and_wont_load ... ok
+test who::tests::errors_and_turns_come_through ... ok
+test voice::tests::each_action_takes_a_second_key ... ok
+test voice::tests::fn_alone_is_a_shortcut ... ok
+test voice::tests::missing_unknown_and_invalid_saved_values_fall_back ... ok
+test voice::tests::saving_writes_every_key_as_text_and_an_unset_key_as_empty ... ok
+test voice::tests::settings_from_a_build_without_second_keys_still_load ... ok
+test voice::tests::sounds_are_on_unless_switched_off ... ok
+test update::tests::settings_default_to_the_builds_channel_and_save_only_valid_choices ... ok
+test voice::tests::the_cleanup_shortcut_starts_unassigned_and_never_equals_the_other ... ok
+test session::tests::level_bars_stop_when_the_recording_ends ... ok
+test result: ok. 475 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 2.98s
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-2ae530deddc2700d)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests myna_lib
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+</details>
+
+<details><summary>clippy: last lines</summary>
+
+```
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#chars_last_cmp
+    = note: `#[warn(clippy::chars_last_cmp)]` on by default
+warning: returning the result of a `let` binding from a block
+    --> src/lib.rs:1180:9
+     |
+1179 | ...   let r = ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut said("chat-stream"), &mut said("chat-step")));
+     |       -------------------------------------------------------------------------------------------------------------------------------------------------- unnecessary `let` binding
+1180 | ...   r
+     |       ^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#let_and_return
+     = note: `#[warn(clippy::let_and_return)]` on by default
+help: return the expression directly
+     |
+1179 ~         
+1180 ~         ai_log::about(Some(format!("meeting:{id}")), || chat::ask(&d.db, &open, id, &question, &mut said("chat-stream"), &mut said("chat-step")))
+     |
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.68s
+```
+
+</details>
+
+<details><summary>frontend types: last lines</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [33m[UNRESOLVED_IMPORT] [0mCould not resolve '@tailwindcss/vite' in vite.config.ts
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m vite.config.ts:3:25 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m3 │[0m [38;5;249mi[0m[38;5;249mm[0m[38;5;249mp[0m[38;5;249mo[0m[38;5;249mr[0m[38;5;249mt[0m[38;5;249m [0m[38;5;249mt[0m[38;5;249ma[0m[38;5;249mi[0m[38;5;249ml[0m[38;5;249mw[0m[38;5;249mi[0m[38;5;249mn[0m[38;5;249md[0m[38;5;249mc[0m[38;5;249ms[0m[38;5;249ms[0m[38;5;249m [0m[38;5;249mf[0m[38;5;249mr[0m[38;5;249mo[0m[38;5;249mm[0m[38;5;249m [0m"@tailwindcss/vite"[38;5;249m;[0m
+ [38;5;240m  │[0m                         ─────────┬─────────  
+ [38;5;240m  │[0m                                  ╰─────────── Module not found, treating it as an external dependency
+[38;5;246m───╯[0m
+failed to load config from ./factory/dashboard/vite.config.ts
+1796431029656 START "."
+1796431029657 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>unit tests: last lines</summary>
+
+```
+✔ left-out lines collapse into their own row, and an included line never joins ordinary ones (0.06975ms)
+✔ a speaker's clips are their three longest paragraphs, longest first, never a line left out (0.876709ms)
+✔ a left-out run splits where the reason changes: muted, then echo (0.082625ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (1298.599166ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (402.247ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (744.163042ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1148.30975ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (955.017542ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (662.543417ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1514.7875ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (945.207ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (530.694458ms)
+ℹ tests 62
+ℹ suites 0
+ℹ pass 62
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29731.172916
+```
+
+</details>
+
+<details><summary>extension tests: last lines</summary>
+
+```
+✔ only Teams' and Meet's own https pages are call pages (0.280166ms)
+✔ the constants are the fixture's (0.734167ms)
+✔ every message matches the fixture (0.188167ms)
+✔ what the add-on doesn't understand is ignored (0.054709ms)
+✔ frames match the fixture (0.083ms)
+✔ the bundled file is valid (1.550833ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.216375ms)
+✔ anything off is refused (0.487458ms)
+✔ a selector the page can't compile is refused when the caller can check (0.312208ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.354542ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.228375ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (3.27675ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 176.064916
+```
+
+</details>
+
+<details><summary>UI tests: last lines</summary>
+
+```
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:144:37
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+[WebServer] 6:08:37 am [vite] (client) [Unhandled rejection] TypeError: undefined is not an object (evaluating 'window.__TAURI_EVENT_PLUGIN_INTERNALS__.unregisterListener')
+[WebServer]  > _unlisten node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:100:44
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:144:37
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+  ✓  398 tests/voice.spec.ts:537:1 › Understand and Write show their rows while voice typing is on (285ms)
+  ✓  399 tests/voice.spec.ts:543:1 › the recorders' right edges line up across Dictate and Dictate with cleanup (325ms)
+  ✓  377 tests/pill.spec.ts:150:3 › wave: tap mode counts down its last 30 s (9.1s)
+  ✓  400 tests/voice.spec.ts:559:1 › Set up and the other end buttons share the shortcut buttons' right edge (310ms)
+  ✓  401 tests/pill.spec.ts:150:3 › card: tap mode counts down its last 30 s (9.2s)
+  ✓  402 tests/pill.spec.ts:160:1 › hold mode never counts down (9.6s)
+  ✓  403 tests/pill.spec.ts:176:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (292ms)
+  ✓  404 tests/pill.spec.ts:188:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (261ms)
+  ✓  405 tests/pill.spec.ts:201:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (369ms)
+  ✓  406 tests/pill.spec.ts:226:1 › a new dictation clears the question (264ms)
+  ✓  407 tests/pill.spec.ts:235:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (449ms)
+  407 passed (1.3m)
+```
+
+</details>
+
+### Left running
+
+None.
 
 ## Round 3
 
