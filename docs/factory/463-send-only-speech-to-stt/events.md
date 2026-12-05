@@ -69,3 +69,5 @@
 2026-12-06 04:02 [build] builder: round 4 started (C200, C210, Q26 a)
 2026-12-06 04:03 [build] builder: tests green
 2026-12-06 04:04 [trial] foreman: trial round 3 started: Evidence on C200, C211, C210
+2026-12-06 04:06 [trial] trial: C200, C210, C211 acquitted (fixed)
+2026-12-06 04:06 [trial] trial: trial 3 verdict: no blocking charges
