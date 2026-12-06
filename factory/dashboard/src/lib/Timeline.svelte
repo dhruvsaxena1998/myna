@@ -170,7 +170,7 @@
               tabindex="0"
               role="img"
               aria-label="{WORD[mk.kind]} at {mk.time}: {mk.what}"
-              class="outline-none focus-visible:opacity-70"
+              class="group outline-none"
               onpointerenter={(e) => at(e, { marker: mk })}
               onpointermove={(e) => at(e, { marker: mk })}
               onpointerleave={() => (hover = null)}
@@ -178,9 +178,10 @@
               onblur={() => (hover = null)}
               onkeydown={esc}
             >
-              <line x1={mx} x2={mx} y1={TOP - 4} y2={bottom} stroke="var(--destructive)" stroke-width="1.5" stroke-dasharray="3 3" />
-              <line x1={mx} x2={mx} y1={TOP - 4} y2={bottom} stroke="transparent" stroke-width="8" />
-              <text x={mx + 3} y={11 + rows[i] * 13} font-size="10" fill="var(--destructive)">{GLYPH[mk.kind]}</text>
+              <!-- Only the word and the stub above the lanes take the pointer, so the bars keep their hover across their full width (trial 1, C1). -->
+              <line x1={mx} x2={mx} y1={TOP - 4} y2={bottom} stroke="var(--destructive)" stroke-width="1.5" stroke-dasharray="3 3" pointer-events="none" class="group-focus-visible:stroke-foreground" />
+              <line x1={mx} x2={mx} y1={TOP - 4} y2={TOP} stroke="transparent" stroke-width="8" />
+              <text x={mx + 3} y={11 + rows[i] * 13} font-size="10" fill="var(--destructive)" class="group-focus-visible:fill-foreground group-focus-visible:font-semibold">{GLYPH[mk.kind]}</text>
             </g>
           {/each}
         </svg>
@@ -212,8 +213,12 @@
       <span>Step</span><span>Run time</span><span>Agents</span><span>Tokens</span><span></span><span>Cost</span>
     </div>
     {#each m.rows as r, i (i)}
-      {#snippet cells()}
-        <span class="font-medium">{r.step}</span>
+      {#snippet cells(open: boolean)}
+        <span class="relative font-medium">
+          <!-- The house chevron (app.css, .md details), left of the name so names stay aligned (trial 1, C3). -->
+          {#if open}<span data-chevron class="absolute top-1/2 -left-3.5 -mt-1 size-1.5 -rotate-45 border-r-[1.5px] border-b-[1.5px] border-muted-foreground/60 transition-transform group-open:rotate-45"></span>{/if}
+          {r.step}
+        </span>
         <span class="tabular-nums">{r.run}</span>
         <span class={muted(r.agents)}>{r.agents}</span>
         <span class="tabular-nums {muted(r.tokens)}">{r.tokens}</span>
@@ -221,8 +226,8 @@
         <span class="tabular-nums {muted(r.cost)}">{r.cost}</span>
       {/snippet}
       {#if r.lines.length}
-        <details class="border-b">
-          <summary class="{GRID} cursor-pointer py-1.5">{@render cells()}</summary>
+        <details class="group border-b">
+          <summary class="{GRID} cursor-pointer py-1.5">{@render cells(true)}</summary>
           {#each r.lines as a, j (j)}
             <div class="{GRID} pb-1.5 text-[12.5px]">
               <span class="pl-4">{a.name}</span>
@@ -234,7 +239,7 @@
           {/each}
         </details>
       {:else}
-        <div class="{GRID} border-b py-1.5">{@render cells()}</div>
+        <div class="{GRID} border-b py-1.5">{@render cells(false)}</div>
       {/if}
     {/each}
   </div>
