@@ -73,3 +73,7 @@
 2026-12-06 04:06 [trial] trial: trial 3 verdict: no blocking charges
 2026-12-06 17:50 [pr] foreman: gate passed (tree 577aef2) after two runs lost to a sleeping Mac
 2026-12-06 17:50 [pr] foreman: PR #471 opened; waiting on the owner's review
+2026-12-06 18:25 [pr] foreman: gate passed before merge (tree 58fe085)
+2026-12-06 18:25 [pr] foreman: PR #471 merged (40b2a46)
+2026-12-06 18:25 [pr] foreman: gate passed on main at 40b2a46; worktree and branch removed by the merge
+2026-12-06 18:25 [pr] foreman: job done
