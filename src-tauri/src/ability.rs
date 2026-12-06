@@ -195,14 +195,16 @@ fn help() -> String {
             h += &format!("      {name:<11} {}\n", a.description);
         }
     }
-    h + "\n  --json\n      Add it to any command above for one JSON object on stdout, for a script.\n\n  myna skill setup\n      Installs the Myna skill, so your coding agents know this command.\n"
+    h + "\n  --json\n      Add it to any command above for one JSON object on stdout, for a script.\n\n  --\n      Every word after it is the query, even one that starts with --: myna search -- the --json flag\n\n  myna skill setup\n      Installs the Myna skill, so your coding agents know this command.\n"
 }
 
 /// `myna <command> …`: the answer on `out` and 0, or the error and 1. `--json` prints the data, or the error, as one
 /// JSON object on `out`.
 fn cli(ab: &Ability, dir: &Path, words: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    let json = words.iter().any(|w| w == "--json");
-    let words: Vec<&str> = words.iter().map(String::as_str).filter(|w| *w != "--json").collect();
+    // `--json` sets the format only before a `--`; after it, it is a word of the query (AC38).
+    let end = words.iter().position(|w| w == "--").unwrap_or(words.len());
+    let json = words[..end].iter().any(|w| w == "--json");
+    let words: Vec<&str> = words.iter().enumerate().filter(|(i, w)| *i >= end || *w != "--json").map(|(_, w)| w.as_str()).collect();
     let r = read_args(ab, &words).and_then(|a| run(&open(dir)?, &mut Index::new()?, ab.tool, &a));
     let code = if r.is_ok() { 0 } else { 1 };
     let _ = match (r, json) {
@@ -215,11 +217,16 @@ fn cli(ab: &Ability, dir: &Path, words: &[String], out: &mut dyn Write, err: &mu
 }
 
 /// The words after the command as the tool's arguments: the required one by position (all of `search`'s words make
-/// one query), the others as `--name value`, a flag bare. Checked here, so a wrong one never reaches `run`.
+/// one query), the others as `--name value`, a flag bare, and every word after `--` positional. Checked here, so a
+/// wrong one never reaches `run`.
 pub(crate) fn read_args(ab: &Ability, words: &[&str]) -> Result<Map<String, Value>, String> {
     let (mut a, mut bare) = (Map::new(), vec![]);
     let mut it = words.iter();
     while let Some(&w) = it.next() {
+        if w == "--" {
+            bare.extend(it.by_ref());
+            break;
+        }
         let Some(name) = w.strip_prefix("--") else {
             bare.push(w);
             continue;
@@ -350,6 +357,23 @@ pub(crate) mod tests {
             let json_at = at + out[at..].find("--json").unwrap();
             assert!(out[json_at..].contains("myna skill setup"), "{out}");
         }
+    }
+
+    // AC38: after `--` every word is the query or the positional argument; `--json` before it still sets the format.
+    #[test]
+    fn after_the_separator_every_word_is_the_argument() {
+        let tmp = fixture(true);
+        let r = |w: &[&str]| read_args(&LIST[1], w);
+        assert_eq!(r(&["--", "the", "--json", "flag"]).unwrap()["query"], "the --json flag");
+        assert_eq!(r(&["--limit", "2", "--", "--force"]).unwrap(), serde_json::from_value::<Map<String, Value>>(json!({ "limit": 2, "query": "--force" })).unwrap());
+        assert_eq!(r(&["--"]).unwrap_err(), "Search for some words.");
+        assert_eq!(read_args(&LIST[3], &["--", "1"]).unwrap()["id"], 1);
+        let (code, out, err) = myna(tmp.path(), "search --json -- --json reservations");
+        assert_eq!((code, err.as_str()), (0, ""));
+        assert_eq!(json(&out)["hits"][0]["time"], "00:41:12", "{out}");
+        assert!(myna(tmp.path(), "help").1.contains("myna search -- the --json flag"));
+        // Without `--`, AC19 holds.
+        assert_eq!(myna(tmp.path(), "search --force").0, 1);
     }
 
     // AC7

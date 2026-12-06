@@ -18,9 +18,10 @@ pub fn run(rest: &[String], home: Option<&Path>, claude: Option<&Path>, bin: &Pa
         let _ = writeln!(err, "Couldn't find your home folder: HOME isn't set to a full path.");
         return 1;
     };
-    // Codex, OpenCode and Pi read ~/.agents/skills. Claude Code is found when its config folder exists.
+    // Codex, OpenCode and Pi read ~/.agents/skills. Claude Code is found when its config folder exists; a relative
+    // CLAUDE_CONFIG_DIR counts as not found, or the skill would land under the folder the command was run in.
     let claude = claude.map_or_else(|| home.join(".claude"), Path::to_path_buf);
-    let found = claude.is_dir();
+    let found = claude.is_absolute() && claude.is_dir();
     let mut folders = vec![home.join(".agents/skills/myna")];
     if found {
         folders.push(claude.join("skills/myna"));
@@ -164,6 +165,17 @@ mod tests {
         let gone = home.path().join("gone");
         let (code, out, _) = skill("setup", home.path(), Some(&gone));
         assert!(code == 0 && not_found(&out) && !gone.exists() && !home.path().join(".claude/skills").exists(), "{out}");
+    }
+
+    // trial-1 C2: a relative CLAUDE_CONFIG_DIR is Claude Code not found, even when that folder exists under the
+    // current folder (`src`, as cargo runs tests from `src-tauri`). Nothing is written there.
+    #[test]
+    fn a_relative_claude_config_dir_is_not_found() {
+        let home = tempfile::tempdir().unwrap();
+        assert!(Path::new("src").is_dir());
+        let (code, out, err) = skill("setup", home.path(), Some(Path::new("src")));
+        assert_eq!((code, err.as_str()), (0, ""));
+        assert!(not_found(&out) && out.lines().count() == 2 && !Path::new("src/skills").exists(), "{out}");
     }
 
     // AC21

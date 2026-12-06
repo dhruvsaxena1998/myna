@@ -265,4 +265,42 @@ mod tests {
             assert_eq!(out, s.answer(tool, &args(a)).unwrap() + "\n", "{line}");
         }
     }
+
+    // AC38, trial-1 C7: a query that holds a `--` word, after the separator, gets the tool's answer.
+    #[test]
+    fn a_query_with_a_dash_dash_word_gets_the_tools_answer() {
+        let tmp = ability::tests::fixture(true);
+        let s = server(tmp.path());
+        for q in ["the --json flag", "--force", "--json reservations"] {
+            let (code, out, err) = ability::tests::myna(tmp.path(), &format!("search -- {q}"));
+            assert_eq!((code, err.as_str()), (0, ""), "{q}");
+            assert_eq!(out, s.answer("search_meetings", &args(json!({ "query": q }))).unwrap() + "\n", "{q}");
+        }
+        assert!(ability::tests::myna(tmp.path(), "search -- --json reservations").1.contains("Priya 00:41:12"));
+    }
+
+    // trial-1 C4, AC6, AC31: `tools/list` as it was before job 472 (1c78416), so a changed description, argument
+    // type or required list fails here.
+    #[test]
+    fn the_tools_are_as_before_the_cli() {
+        let id = json!({ "type": "integer", "description": "The meeting's id, the number after # in list_meetings or search_meetings." });
+        let before = json!([
+            { "name": "list_meetings", "description": "The user's meetings, newest first, one a line: #id · title · start · length · app · speakers.", "inputSchema": { "type": "object", "required": [], "properties": {
+                "since": { "type": "string", "description": "Only meetings on or after this day, YYYY-MM-DD." },
+                "until": { "type": "string", "description": "Only meetings on or before this day, YYYY-MM-DD." },
+                "app": { "type": "string", "description": "Only meetings in this app, e.g. Chrome, Slack, Teams." },
+                "limit": { "type": "integer", "description": "At most this many (default 20)." } } } },
+            { "name": "search_meetings", "description": "Full-text search over every meeting's transcript, title and summary, best match first. Each hit: the meeting, then who said it and when, with a snippet (**match**).", "inputSchema": { "type": "object", "required": ["query"], "properties": {
+                "query": { "type": "string", "description": "Words to find; word forms match (reserve finds reservations)." },
+                "limit": { "type": "integer", "description": "At most this many hits (default 20)." } } } },
+            { "name": "get_transcript", "description": "What was said in a meeting: \"Speaker hh:mm:ss\" then the words, as cleaned up by Myna. Long meetings come in parts: the answer ends with where to carry on.", "inputSchema": { "type": "object", "required": ["id"], "properties": {
+                "id": id,
+                "from": { "type": "string", "description": "Start here, hh:mm:ss." },
+                "to": { "type": "string", "description": "Stop here, hh:mm:ss." },
+                "original": { "type": "boolean", "description": "What Myna heard before cleanup, instead of the cleaned text." } } } },
+            { "name": "get_summary", "description": "A meeting's summary, as Markdown: the version the user has on show.", "inputSchema": { "type": "object", "required": ["id"], "properties": { "id": id } } },
+        ]);
+        let now: Vec<Value> = tools().iter().map(|t| json!({ "name": t.name, "description": t.description, "inputSchema": *t.input_schema })).collect();
+        assert_eq!(Value::Array(now), before);
+    }
 }
