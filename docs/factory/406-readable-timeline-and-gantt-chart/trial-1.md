@@ -1,3 +1,19 @@
+---
+tier: low
+blocking: []
+charges:
+  C1: guilty
+  C2: acquitted
+  C3: guilty
+  C4: guilty
+  C5: acquitted
+  C6: acquitted
+---
+
+## Verdict
+
+Tier low. No blocking charges. C1, C3 and C4 are guilty, all of class quality, so none blocks; each is cheap to fix. 45/46 criteria proved; AC46 waits for the merge.
+
 ## Tier
 
 **Low.** The diff touches only the factory dashboard (`factory/dashboard/**`), its docs, the wiki and the job's pack. No High or Medium row of `risk.md` matches: no stored app data, no IPC, no `src/lib/*.svelte.ts` store (the dashboard's `src/lib` is its own app, not Myna's frontend), no extension.
@@ -100,3 +116,34 @@ Phase zero (Evidence, Verify and Exhibits): 45/46 proved, AC46 waiting for the m
 - Single-event job: "Not enough events to draw a chart." shows with the headline, the Foreman row and the one event. Exhibit: `exhibits/timeline-single-<theme>.png`.
 - Wiki: `docs/wiki/factory/dashboard.md` and `usage.md` match the code, follow the page format and their links resolve. No wiki charge.
 - New charges: none.
+
+## Rebuttal
+
+By the fresh witness (no author session in factory mode).
+
+- **C1:** Partial rebuttal. Phase two shows the middle of every bar hovers the bar; only about ±4 px around a marker's x is taken by the marker. design.md:130 makes the marker a vertical line over all lanes, and AC27/AC28 require each marker to take hover and focus (Timeline.svelte:182). The bar's panel also opens on keyboard focus (Timeline.svelte:154).
+- **C2:** AC42 pins the exact line `Couldn't load usage (<error>).` above the headline and keeping the last analytics; design.md:124 asks for the sheet's error-line style with `role=status`; Timeline.svelte:107 does that. The 30 s interval calls `load()`, so it does retry. No criterion asks the line to say so.
+- **C3:** Partial rebuttal. design.md:133 makes the `<summary>` the row so the keyboard opens it; Timeline.svelte:225 sets `cursor-pointer`. No AC requires a disclosure marker. No evidence against the observation that closed rows show no sign of opening beyond the cursor.
+- **C4:** no rebuttal.
+- **C5:** design.md:130 and AC30 specify a line over all lanes (Timeline.svelte:181). Phase two calls the crossed label readable; bar labels have `pointer-events="none"` (Timeline.svelte:159). No AC forbids a line crossing a label.
+- **C6:** Partial rebuttal. The band holds the stacked marker words (Timeline.svelte:181, 183); the fixed offset keeps the layout still when markers come and go. No AC asks for a collapsed strip. No evidence against the band being blank on a job with no markers.
+
+## Rulings
+
+By the judge agent (opus), verbatim.
+
+- **C1: guilty:** Phase two's elementFromPoint results show the 8px transparent hit line (Timeline.svelte:182), drawn after the bars, takes the pointer within about ±4 px of each marker's x on a bar, for example `gate at 20:40` inside the Build bar. AC27/AC28 say a marker must take hover, but no criterion says its hit area must cover the bars. Narrow and minor.
+  - next: limit the marker's hit area to the marker-word strip above the lanes (y from 0 to TOP), or to a thin strip, so bars keep their hover across their full width. The dashed visible line stays.
+- **C2: acquitted:** AC42 pins the wording `Couldn't load usage (<error>).`, and Timeline.svelte:107 shows exactly that line. Asking it to also say "stale" or "retrying" would change wording a criterion pins (P4). The charge shows no case the user didn't foresee, and the rebuttal shows the 30 s interval does retry.
+- **C3: guilty:** Timeline.svelte:225 puts `display: grid` on the `<summary>`, which drops the disclosure triangle. The house chevron only applies under `.md` (app.css:184-187). In exhibits/timeline-table-light.png, rows that expand look the same as rows that don't. No AC pins this, so P4 doesn't apply.
+  - next: add a chevron or other visible open/closed mark to expandable summary rows, reusing the house chevron style.
+- **C4: guilty:** Timeline.svelte:163 gives a focused marker only `outline-none focus-visible:opacity-70`. Phase two confirms that Tab focus changes nothing but opacity (exhibits/timeline-marker-focus-*). Bars get a foreground stroke on focus. There is no rebuttal.
+  - next: give a focused marker a visible indicator to match the bars, such as a foreground stroke on the line or a ring on the word, and check it in light and dark.
+- **C5: acquitted:** AC30 and design.md:130 define the marker as a vertical line over the lanes, so crossing a label follows from the spec (P4). The evidence itself calls the crossed label readable, so no harm is shown.
+- **C6: acquitted:** The 30-unit strip is deliberate (Timeline.svelte:57, "two rows of marker words above the lanes"), and a fixed offset keeps the layout still when markers appear. The exhibit shows a blank band, but no criterion or wrong output makes that a defect. It is a design preference.
+
+Architecture debt: none. Precedents: P4 applied to acquit C2 and C5 (no guilty charge applied a precedent, so no hit count changes). No precedent proposals.
+
+## Retro
+
+None. C1, C3 and C4 are UI defects in one component, not patterns of how code is written here, so none becomes a rule proposal.
