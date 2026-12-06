@@ -31,3 +31,5 @@
 2026-12-07 01:53 [trial] trial: 7 charges filed; experiments: 6 proved, 1 not run
 2026-12-07 01:54 [trial] trial: C2 guilty (correctness), blocking
 2026-12-07 01:54 [trial] trial: C1 escalated (spec change); C3, C4, C5, C7 guilty, not blocking; C6 unproven
+2026-12-07 02:11 [trial] foreman: C1 ruled by the owner: a `--` separator (Q41, AC38)
+2026-12-07 02:12 [build] foreman: build round 2 started: C2 blocking, C1 ruling (AC38), C3, C4, C5, C7

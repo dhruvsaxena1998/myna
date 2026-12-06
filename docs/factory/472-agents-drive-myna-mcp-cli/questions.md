@@ -360,3 +360,9 @@ The spec sets the tier to low, and a low job merges itself. No row of `risk.md` 
 - (b) Low, as the spec says: the job merges itself once the trial has no blocking charges.
 
 Recommendation: (a). A new exit for meeting text is worth one look from the owner before it ships.
+
+### Q41: How does `myna search` treat words that start with `--`?
+
+**Answer:** (a) A `--` separator: every word after `--` is the query (`myna search -- the --json flag`), and `myna help` documents it. Without `--`, an unknown `--` word stays the error of AC19. Taken as recommended; added as AC38. (user)
+
+Escalated from trial 1, charge C1 (and C7): `myna search skip --force` failed with "no option --force", and `myna search the --json flag` searched for "the flag", while MCP answered both queries, so the two sides disagreed. The options were (a) a `--` separator, (b) in `search` only, an unknown `--` word is part of the query, or (c) keep it and document it. (b) makes `myna search fix --limit` ambiguous; (c) leaves the CLI and MCP answering differently, against Q5.

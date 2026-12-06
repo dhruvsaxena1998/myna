@@ -10,7 +10,7 @@ created: 2026-12-07
 A coding agent gets a second way to read the user's meetings: the `myna` command (`list`, `search`, `transcript`, `summary`, `help`, with `--json`), built from the same list as the MCP tools, and `myna skill setup`, which installs a skill that teaches an agent the command.
 Out: `myna://` links (#474), the Settings button that puts `myna` on the PATH and the guide's CLI section (#475), one-click MCP setup (dropped, [Q31](questions.md)), any write by an agent, new tools, Chat.
 Risk tier: medium, raised by the owner (Q37); low by the table, on two rules the design sets.
-37 criteria: 27 `[test]`, 10 `[reading]`.
+38 criteria: 28 `[test]`, 10 `[reading]`.
 No question is open: the owner took the recommended options of Q35 and Q37 ([questions.md](questions.md)).
 
 ## Problem
@@ -76,6 +76,7 @@ The fixture named in several rows is a data folder made by the tests, with the s
 | AC17 | [test] | Given a fixture where meeting 1 has a line said while muted that the user did not include, with the word "password" only in that line: `myna transcript 1`, `myna transcript 1 --original` and `myna search password`, each with and without `--json`, print nothing of that line. |
 | AC18 | [reading] | The four ability commands open the database with `SQLITE_OPEN_READ_ONLY`, as the MCP server does, and write no file. No command of the CLI starts a window or a Tauri runtime. |
 | AC19 | [test] | A wrong argument prints one sentence on stderr, leaves stdout empty and exits with code 1, and no ability runs. `myna list --colour`: the sentence names `--colour`. `myna transcript 1 --from` (an option with no value): the sentence names `--from`. `myna list --limit many` and `myna transcript first` (not a whole number): the sentence names `many`, and `first`. `myna search` with no words: `Search for some words.` |
+| AC38 | [test] | `--` ends the options of an ability command: every word after it is a word of the query or the positional argument, `--json` and `--<name>` words included, and `--json` before it still sets the format. `myna search -- the --json flag` and `myna search -- --force` print the same text as `search_meetings` with the queries `the --json flag` and `--force`, apart from the line end of AC3. `myna help` names the separator. Without `--`, AC19 holds as written ([Q41](questions.md)). |
 
 ### `myna skill setup`
 
