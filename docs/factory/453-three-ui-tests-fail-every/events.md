@@ -18,3 +18,5 @@
 2026-12-07 00:37 [trial] trial: C2 filed (correctness): fixed time is parsed in Node's TZ; 2 tests fail with TZ exported
 2026-12-07 00:37 [trial] trial: verdict low, blocking C2; C1 guilty (quality, non-blocking)
 2026-12-07 00:38 [build] foreman: build round 2 started for C2
+2026-12-07 00:38 [build] builder: tests red (2 failing, TZ=Pacific/Kiritimati)
+2026-12-07 00:40 [build] builder: tests green (31/31 with TZ unset, Pacific/Kiritimati, Etc/GMT+12)

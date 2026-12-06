@@ -4,6 +4,8 @@
 
 **Blocking:** no — it changes only when AC5 is proved, not what is built, and the fix makes the machine's clock irrelevant.
 
+**Taken for the build:** (a) The builder records its run in `build.md`; round 2's runs started at 00:39 local, inside the window.
+
 Q4 asks for a run while the machine's clock is between 00:00 and 06:00. The builder can't set the machine's clock (it needs `sudo`), and the browser ignores `TZ`. A round that starts at, say, 14:00 has no window to run in.
 
 - (a) The builder records the run it made outside the window in `build.md`, marks AC5 not proved yet, and the job waits for a run in the next window before it merges. Anyone (the foreman, the owner) can make that run and add its time and result to `build.md`.

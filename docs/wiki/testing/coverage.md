@@ -84,7 +84,7 @@ The line counts grow because the tests are in the same files. The lines that are
 
 The last column is nyc's "Uncovered Line #s". It lists lines that never ran and also lines with a branch that never ran, so a file at 100% line coverage can still list lines there (`Pill.svelte`).
 
-`tests/history.spec.ts` and `tests/traces.spec.ts` run on a fixed clock, 2026-06-15 12:00 local time (`page.clock.setFixedTime`). Their "Today" and "Yesterday" checks build dictations 1 and 30 hours before "now", and with the machine's clock they failed between 00:00 and 06:00 ([factory job 453](../../factory/453-three-ui-tests-fail-every/spec.md)).
+`tests/history.spec.ts` and `tests/traces.spec.ts` run on a fixed clock: the page's zone is pinned to UTC (`test.use({ timezoneId: "UTC" })`) and its clock to 2026-06-15 12:00 UTC (`page.clock.setFixedTime`), so the page sees 12:00 local time whatever the machine's zone or `TZ`. Their "Today" and "Yesterday" checks build dictations 1 and 30 hours before "now", and with the machine's clock they failed between 00:00 and 06:00 ([factory job 453](../../factory/453-three-ui-tests-fail-every/spec.md)).
 
 | Folder or file | Line coverage | Uncovered lines (nyc) |
 |---|--:|---|
