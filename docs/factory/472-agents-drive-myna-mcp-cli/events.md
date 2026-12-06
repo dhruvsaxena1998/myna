@@ -6,3 +6,5 @@
 2026-12-07 00:45 [spec] research: both agents read a user skills folder (Claude ~/.claude/skills, Codex ~/.agents/skills, no shared one) and follow symlinked folders; both have mcp add <name> -- <cmd> (Claude needs --scope user, Codex has no scope flag); install paths and add-on-existing-name behaviour not documented
 2026-12-07 00:48 [spec] spec: pack written (51 criteria)
 2026-12-07 00:48 [enrich] foreman: spec written, 51 criteria, tier high; enrich cycle 1 of 3 started
+2026-12-07 00:54 [enrich] enrich: RunEvent::Opened settled from the tauri 2.12.5 and tao 0.37.2 source (Q16), deep-link fallback dropped; 11 fixes (Q16 to Q26), AC52 and AC53 added
+2026-12-07 00:54 [enrich] enrich: fail (1 blocking, 9 open)

@@ -40,12 +40,60 @@ Recommendation: (a). Q10 says "as today", and today's row is the guide button.
 
 ### Q15: What does setup do when something is already there?
 
-**Blocking:** no — the recommended option never overwrites a file that is not Myna's, and a later change is small.
+**Blocking:** no — setup writes only two names of its own (the `myna` link and `myna/SKILL.md`) and never replaces a regular file or a folder at the link's place, and a later change is small.
 
 - (a) Setup can be run again. A `~/.local/bin/myna` that is a symlink is replaced. One that is a regular file or a folder is left alone, and Settings says `~/.local/bin/myna is already there and isn't Myna's link. Move it, then try again.` In each agent's skills folder Myna writes only `myna/SKILL.md` and never deletes anything. For MCP, Myna runs the agent's `mcp remove myna` and then its `mcp add`, because neither agent documents what `mcp add` does with a name that exists. There is no uninstall button in this job.
 - (b) As (a), but an existing `myna` MCP entry is left alone and Settings says it is already added.
 
 Recommendation: (a). After the app moved, running setup again repairs the path in all three places.
+
+### Q27: What do the new Settings rows show while Myna looks for the agents, and when it finds none?
+
+**Blocking:** no — a small UI detail in one component.
+
+Finding the agents asks a login shell and can take seconds. The spec did not say what the section shows in that time, or what the row "Connect over MCP" holds when no agent is installed.
+
+- (a) The switch and "How to connect" show at once. The two new rows show when the look-up has finished: the install row always, "Connect over MCP" only when at least one agent is installed. When the look-up fails, neither new row shows and the error is in the section's status line. This is AC53.
+- (b) Both rows show at once, with their buttons disabled until the look-up has finished, and "Connect over MCP" says that no agent was found when there is none.
+
+Recommendation: (a). A row with nothing to press says nothing the guide button does not, and Q14 already hides the button of an agent that is not installed.
+
+### Q28: What does `myna` with no command do when an agent or a person runs it in a terminal?
+
+**Blocking:** no — the recommended option changes no behaviour of the app, and the other option can be added later in `main.rs`.
+
+Once the link is on the PATH, `myna` alone is easy to type, and an agent often runs a tool bare to see its usage. Today that starts the app's binary directly: a second Myna when one is already running (nothing in `lib.rs` keeps to one), and a shell that waits until that app quits. Finder also starts the binary with no argument, so `main.rs` cannot tell the two apart by the arguments.
+
+- (a) As today, as Q11 says. The skill tells the agent never to run `myna` with no command and to use `myna help` (AC42), and *Out of scope* names the limit.
+- (b) `myna` with no command from a shell brings the running Myna to the front (as `open -a` does) and returns. This needs a safe way to tell a shell from Finder, and a wrong guess stops the app from opening, which *Must never happen* forbids.
+
+Recommendation: (a). Not checked: whether the app starts correctly when its binary is run through the symlink in `~/.local/bin` with no command. The builder checks this once on the bundle of AC27 and notes the result in `build.md`.
+
+### Q29: Does setup check where the app runs from?
+
+**Blocking:** no — the recommended option adds no behaviour, and a check can be added later in one function.
+
+Setup writes the path of the running binary into the agent's MCP entry, the link and the skill. When Myna runs from its disk image (`/Volumes/…`) or from a copy macOS made for an app opened straight from Downloads (`…/AppTranslocation/…`), that path stops existing later, and all three places break without a word.
+
+- (a) No check. This is the limit *Out of scope* already has for an app that moved: running setup again repairs it. The guide says to move Myna into Applications first (AC49).
+- (b) Setup refuses with `Move Myna to your Applications folder, then try again.` when the binary's path starts with `/Volumes/` or holds `/AppTranslocation/`.
+
+Recommendation: (a). It is the same limit as a moved app, and (b) can follow if users hit it.
+
+### Q30: Split into: the `myna` command, links back into Myna, setup in Settings?
+
+**Blocking:** yes — a split changes the scope of this job, and the build should not start on 53 criteria before the owner has chosen.
+
+The spec has 53 criteria at the high tier: two new Rust modules, a URL scheme in `Info.plist`, a link handler in the app, new Settings rows, UI tests, the guide, `README.md` and the wiki page. The criteria fall into three groups that are reviewed on their own, and each of the two high-risk rows sits in one group only.
+
+- (a) Three jobs, built in this order, each on `main` once the one before has merged:
+  1. **The `myna` command** (this job, #472): AC1 to AC17, AC46 to AC48, AC52, and the parts of AC49 to AC51 about the command. No `Command::new` and no `Info.plist` change.
+  2. **Links back into Myna** (new issue): AC18 to AC28, the `link` fields of AC13 and AC14, the link sentence of the MCP server's instructions in AC21, and the parts of AC49 and AC51 about links. Holds the *Permissions & signing* row.
+  3. **Setup in Settings** (new issue): AC29 to AC45, AC53, the skill's part of AC21, and the rest of AC49 to AC51. Holds the *Agent sandbox* row. It needs job 1, because the skill teaches the command.
+- (b) Two jobs: links back into Myna as in (a), and everything else in this job.
+- (c) One job, as written.
+
+Recommendation: (a). Each trial then reads one concern, and a fault in the link handler or in setup does not hold back the command. The cost is three rounds of gate and trial instead of one, and the `link` field arrives in the JSON with job 2.
 
 ## Answered
 
@@ -119,3 +167,77 @@ Recommendation: (a). The exact Codex path gets checked against its docs before t
 - (b) Myna writes the agent's config files directly.
 
 Recommendation: (a). The agent's own command keeps its config valid.
+
+### Q16: Does `RunEvent::Opened` deliver `myna://` links in this build?
+
+**Answer:** Yes, from the code of the versions in `Cargo.lock`, so `design.md` no longer names `tauri-plugin-deep-link` as a fallback. The live proof is still AC27. (enrich)
+
+- tauri 2.12.5 has `RunEvent::Opened { urls }` on macOS (`src/app.rs`, line 263) and passes the runtime's event on (line 2797).
+- tauri-runtime-wry 2.12.3 turns tao's `Event::Opened` into it (`src/lib.rs`, line 4333).
+- tao 0.37.2 sends `Event::Opened` from the app delegate's `application:openURLs:` (`app_delegate.rs`, line 136), which is what macOS calls for a scheme in `CFBundleURLTypes`.
+- `Info.plist` has no URL scheme today, and `lib.rs` handles only `RunEvent::Reopen`, so both are new in this job.
+- The deep-link plugin's macOS side listens for the same event (from its public source; it is not in this checkout's registry, so not read again here). It would add a dependency and nothing else.
+- Not run: no bundle was built for this check. A link that starts the app arrives during launch, before the main window's page listens, which the waiting link of AC25 covers.
+
+### Q17: `myna help` had no route in AC12
+
+**Answer:** AC12 now sends `help` and `--help` to the help of AC11. As written, `help` was "a first word that is none of these" and got the "no command" error, against AC11. (enrich)
+
+### Q18: Where does a link with a time put the focus?
+
+**Answer:** Where a click on a time in the Summary puts it today: on the first line of the transcript row that holds the first line at or after the time. AC23 said "the first line that starts at or after", which `jump` does not do. (enrich)
+
+`jump` in `Meeting.svelte` (line 212) works on rows, which `groups` in `meetings.ts` builds from several lines of one speaker, and focuses the row's first line. `design.md` tells the builder to share that code, so the criterion follows it. AC23 also says what the code already does at the edges: a time past the end takes the last row, and a meeting with no rows only opens.
+
+### Q19: Which sentence does a link to a missing meeting show?
+
+**Answer:** `That meeting isn't there anymore.`, the sentence `meeting::page` returns and `openMeeting` already shows above the Meetings list. AC24 uses it. This replaces `There's no meeting #<id>.` in option (a) of Q13 for the main window only; the CLI and the MCP server keep `There's no meeting #<id>.` (enrich)
+
+One state in one window keeps one sentence, and the link needs no code of its own for it.
+
+### Q20: The Risk section left out Concurrency
+
+**Answer:** *Concurrency* is now a row the change touches. The tier stays high. (enrich)
+
+`risk.md` matches the row when a diff adds or moves a `Mutex` `.lock()`, `spawn` or `thread::`. The design keeps the waiting link in app state, runs the setup commands off the UI thread, waits on a child process with a time limit, and moves `Server::answer` with its lock out of `mcp.rs`.
+
+### Q21: "Touches a file that is not its own" promised more than the criteria
+
+**Answer:** The guarantee now says what the criteria prove: setup writes only the symlink `~/.local/bin/myna` and `myna/SKILL.md` in a skills folder, and never replaces a regular file or a folder at the link's place. AC39 now covers a folder too, as option (a) of Q15 says. The reason on Q15's `**Blocking:**` line is corrected the same way. (enrich)
+
+Under option (a) of Q15, setup does replace a symlink named `myna` that points anywhere, and a `myna/SKILL.md` that is already there. Whether that is right is Q15's to answer; the spec no longer claims otherwise.
+
+### Q22: Setup's edge states
+
+**Answer:** Five gaps are closed in `spec.md` and `design.md`, each with the answer the pack or the code already gave. (enrich)
+
+- **A command that hangs.** AC32 said "a command", the design said the result of `remove` is ignored. Now: the exit code of `remove` is ignored, and a time-out of either command stops setup with the error.
+- **`remove` worked, `add` failed.** The agent has no `myna` entry until the user presses again. The design says so; AC35 already keeps the button enabled.
+- **A run cut short while making the link.** The next run removes the leftover temporary link first.
+- **The test of AC33.** The search for an agent takes its folders and the shell's answer as arguments. Otherwise the test finds the `claude` of the machine it runs on in `/opt/homebrew/bin`.
+- **A space in the app's path.** The skill writes the fallback path in quotes (AC42).
+
+### Q23: What does the CLI do with a wrong argument?
+
+**Answer:** AC52 is new: an option the command does not have, an option with no value, a value that is not a whole number for `id` or `limit`, and `myna search` with no words each print one sentence on stderr and exit with code 1. (enrich)
+
+The design had the rule for an unknown option only, and no criterion. `Search for some words.` is the sentence `agent_read.rs` already has. The other sentences name the option or the value; their words are the builder's.
+
+### Q24: AC7, and what the JSON holds
+
+**Answer:** AC7 now names its outcome (a hit for each line, equal to the MCP tool's text). AC13 and AC14 now give the formats from option (a) of Q12, the three values of `state` (`done`, `failed`, `writing`), and the empty lists for the empty answers. (enrich)
+
+`state` follows the three cases the meeting line tells apart in `heading` (`agent_read.rs`, line 73), so the database's own state names do not become something a script depends on.
+
+### Q25: Which Myna gets the link in the check of AC27?
+
+**Answer:** The one under test: AC27 and the design now open the link with `open -a <the built Myna.app>`. (enrich)
+
+An installed Myna registers the same scheme, and a plain `open "myna://…"` may hand the link to it and to the user's real meetings.
+
+### Q26: Setups from before this job, and an older Myna after it
+
+**Answer:** Both are limits the job cannot remove, now named under *Out of scope* and, for the first, in the guide (AC49). (enrich)
+
+- The old guide's `claude mcp add myna -- …` made an entry for one project. Claude Code keeps such entries per project folder, so the button cannot find or replace them.
+- A build from before this job treats every first argument but `mcp` as a start of the app (`main.rs`, line 6). A user who goes back to one keeps the link and the skill, and `myna list` starts the app there.
