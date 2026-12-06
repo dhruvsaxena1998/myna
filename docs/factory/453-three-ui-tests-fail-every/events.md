@@ -24,3 +24,5 @@
 2026-12-07 00:45 [trial] foreman: build round 2 passed the gate; trial round 2 started
 2026-12-07 00:48 [trial] trial: evidence round 2: 7/7 proved, C2 fixed (31/31 with TZ unset, Pacific/Kiritimati, Etc/GMT+12; bite 3 red at merge-base)
 2026-12-07 00:47 [trial] trial: verdict low, no blocking charges; C2 acquitted
+2026-12-07 00:47 [pr] foreman: rebased on main; gate running before the PR
+2026-12-07 00:51 [pr] gate: pass on the rebased branch (413 UI tests)
