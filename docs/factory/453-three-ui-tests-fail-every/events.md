@@ -5,3 +5,5 @@
 2026-12-07 00:20 [enrich] foreman: spec pack written (7 criteria, tier low); enrich cycle 1 started
 2026-12-07 00:21 [enrich] enrich: pass (1 non-blocking open)
 2026-12-07 00:21 [enrich] foreman: enrich passed (cycle 1), 1 open question, 0 blocking
+2026-12-07 00:21 [enrich] router: builder opus, prosecutor sonnet, judge opus
+2026-12-07 00:22 [build] foreman: build round 1 started
