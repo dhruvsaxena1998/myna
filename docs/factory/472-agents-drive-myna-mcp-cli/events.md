@@ -1,3 +1,4 @@
 2026-12-07 00:18 [spec] foreman: job started from free text, issue #472
 2026-12-07 00:18 [spec] router: spec fable, enrich fable, research sonnet
 2026-12-07 00:18 [spec] foreman: Q1 and Q2 answered in chat; #252 labelled priority: low
+2026-12-07 00:32 [spec] foreman: Q3, Q4, Q5, Q8 answered; Q6 asked again, Q7, Q9, Q10 open and not blocking
