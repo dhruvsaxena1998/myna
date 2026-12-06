@@ -25,6 +25,8 @@ const calls = (page: Page, cmd: string) => page.evaluate((cmd) => (window as any
 const nav = (page: Page) => page.getByRole("navigation", { name: "Sidebar" });
 const list = (page: Page) => page.getByRole("list", { name: "Voice typing history" }).getByRole("listitem");
 
+test.beforeEach(async ({ page }) => page.clock.setFixedTime("2026-06-15T12:00:00")); // day labels ("Today", "Yesterday") must not depend on the hour the suite runs (#453)
+
 test("the sidebar has Voice typing history with its count and Settings, and nothing that isn't built yet", async ({ page }) => {
   await open(page);
   await expect(nav(page).getByRole("button")).toHaveText(["All meetings0", "Voice typing history2", "Your dictation", "Settings⌘,"]);

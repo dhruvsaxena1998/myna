@@ -7,3 +7,5 @@
 2026-12-07 00:21 [enrich] foreman: enrich passed (cycle 1), 1 open question, 0 blocking
 2026-12-07 00:21 [enrich] router: builder opus, prosecutor sonnet, judge opus
 2026-12-07 00:22 [build] foreman: build round 1 started
+2026-12-07 00:23 [build] builder: tests red (3 failing)
+2026-12-07 00:23 [build] builder: tests green

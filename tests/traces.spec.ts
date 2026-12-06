@@ -48,6 +48,8 @@ const go = async (page: Page, n: number) => {
   await page.getByRole("list", { name: "Dictations" }).getByRole("button").nth(n).click(); // the list is newest first: 0 is trace 1
 };
 
+test.beforeEach(async ({ page }) => page.clock.setFixedTime("2026-06-15T12:00:00")); // day labels ("Today", "Yesterday") must not depend on the hour the suite runs (#453)
+
 test("Stats for nerds leaves the Settings sidebar; its switch stays in Experimental features", async ({ page }) => {
   await open(page);
   await page.goto("/settings");
