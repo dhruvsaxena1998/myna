@@ -25,7 +25,8 @@ Every field is either **HTML** (safe to `{@html}`: rendered by markdown-it with 
 | `nav` | `{ id, title, depth }[]`, optional | The table of contents in displayed order: `id` of the element to reveal, `title` text, `depth` 0 or 1 (Research nests each file's `##` under it). Shown when it has more than two entries |
 | `cards` | `TrialCard[]`, optional | Trials only, highest number first |
 | `events` | `{ time, stage, actor, what }[]`, optional | Timeline only, from the `events.md` lines that carry a stage (`YYYY-MM-DD HH:MM [<stage>] <actor>: <text>`; a line without one is skipped); text |
-| `note` | text, optional | Timeline only: `<k> event lines in an older format aren't shown`, when `events.md` has lines of the form `YYYY-MM-DD HH:MM <actor>: <text>`; shown above the list |
+| `note` | text, optional | Timeline only: `<k> event lines in an older format aren't shown`, when `events.md` has lines of the form `YYYY-MM-DD HH:MM <actor>: <text>`; shown above the raw event tables |
+| `older` | `{ time, actor, what }[]`, optional | Timeline only, from the `events.md` lines of the form `YYYY-MM-DD HH:MM <actor>: <text>`, in file order; absent when there are none. Only the chart of a job without `steps` reads them (#406 Q1, Q12); text |
 | `images` | text[], optional | Exhibits only: paths under the pack, fetched from `/api/jobs/<id>/file?name=` |
 
 Tabs come in display order; `overview` is always first.
@@ -49,6 +50,15 @@ They come from `trial-<n>.md` alone, never from its prose: `tier` is frontmatter
 | `open` | text[] | The headings under `questions.md` `## Open` |
 | `stands` | `{ key, label, value, tone, line }[]` | *Where it stands*: Evidence, Latest trial, Questions. `key` is the tab it opens; `tone` (`red`, `green`, `amber`) means `value` is a chip; all text. Evidence's `value` (and the Evidence tab's `count`) is `verify.md` frontmatter `proved` (`<n>/<m>`, n ≤ m), else `—`; its `line` is frontmatter `failing` joined with ` · ` (then ` · <k> waiting`), else `Every criterion proved`, `<m − n> waiting`, `Count not recorded` (`verify.md` has content but no count) or `No matrix yet` (it is missing or empty). Latest trial reads the newest `TrialCard`'s values: `in progress` and `No verdict yet` when `blocking` and `verdict` are both null, `—` and `Verdict not recorded` when only `blocking` is |
 | `more` | `{ key, label, text }[]` | *Read more* cards; text |
+
+## The Timeline tab
+
+`src/lib/Timeline.svelte` draws the `timeline` tab (#406). It reads two answers:
+
+- From `/view`, the tab's `events`, `older` and `note`.
+- From `GET /api/jobs/<id>/analytics` (`analytics()` in `server.mjs`, #405), the whole answer: the job's totals, its `foreman` and its `steps` with their `agent_rows`.
+
+`timeline()` in `src/lib/timeline.ts` computes everything the tab shows from those two and the present time: the headline numbers, the chart's lanes, bars, ticks and stop markers, the per-step table and the raw events per day. Every value is **text**, from both answers: event text, actors, agent names and model names reach the page through Svelte's text interpolation, never `{@html}`. A usage value that is `null` in the analytics shows as `not measured`, never as 0.
 
 ## Markup inside `html`
 

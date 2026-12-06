@@ -35,6 +35,7 @@ export type PackTab = {
   nav?: { id: string; title: string; depth: number }[];
   cards?: TrialCard[];
   events?: Omit<Event, "job">[];
+  older?: { time: string; actor: string; what: string }[];
   note?: string;
   images?: string[];
 };
@@ -51,6 +52,21 @@ export type Overview = {
 };
 export type PackView = { tabs: PackTab[]; overview: Overview };
 
+/** `GET /api/jobs/<id>/analytics` (server.mjs `analytics`, #405). A `null` value has no usage record behind it. */
+export type Tokens = { input: number | null; output: number | null; cache_read: number | null; cache_creation: number | null; total: number | null };
+export type AgentRow = { id: string; parent: string | null; name: string | null; model: string | null; tokens: Tokens | null; cost_usd: number | null };
+export type Step = { stage: string; round: number | null; start: string; run_ms: number; agents: number | null; tokens: Tokens | null; cost_usd: number | null; agent_rows: AgentRow[] };
+export type Analytics = {
+  measured: boolean;
+  wall_ms: number | null;
+  tokens: Tokens | null;
+  cost_usd: number | null;
+  subagents: number | null;
+  foreman: { model: string | null; tokens: Tokens | null; cost_usd: number | null } | null;
+  steps: Step[];
+  shared_with: string[];
+};
+
 const get = async <T>(url: string): Promise<T> => {
   const res = await fetch(url);
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? res.statusText);
@@ -60,6 +76,7 @@ const get = async <T>(url: string): Promise<T> => {
 export const api = {
   jobs: () => get<{ jobs: Job[]; main: { broken?: boolean; issue?: string } }>("/api/jobs"),
   view: (id: Job["id"]) => get<PackView>(`/api/jobs/${id}/view`),
+  analytics: (id: Job["id"]) => get<Analytics>(`/api/jobs/${id}/analytics`),
   image: (id: Job["id"], name: string) => `/api/jobs/${id}/file?name=${encodeURIComponent(name)}`,
   backlog: (refresh = false) => get<{ tracker: string; issues: Issue[] }>(`/api/backlog${refresh ? "?refresh" : ""}`),
   start: async (issue: string) => {
