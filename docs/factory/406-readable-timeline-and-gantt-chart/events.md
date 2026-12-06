@@ -14,3 +14,5 @@
 2026-12-06 23:49 [trial] trial: tier low; panel architecture, security, evidence, ui, ux
 2026-12-06 23:50 [trial] trial: testimony in; 6 leads
 2026-12-06 23:57 [trial] trial: verify 45/46 proved
+2026-12-06 23:58 [trial] trial: phase one done, 6 charges (all quality)
+2026-12-07 00:10 [trial] trial: phase two done (C1, C2, C4 confirmed by experiment, wiki pages match, 4 exhibits added per theme, no new charges)

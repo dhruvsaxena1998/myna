@@ -35,3 +35,68 @@ The oath answers in `build.md` Round 1, `### Oath`.
 | 5 Proof | agree (both ran the dashboard tests: 114 pass) |
 | 6 Blast radius | agree |
 | 7 Not tested | **L3:** the component has no automated test: refresh timer and its cleanup, hover panel placement and Escape, keyboard focus, label fit. **L4:** DST handling of `ticks()` and of local-time parsing. **L5:** no screen-reader check of bars and markers. **L6:** palette values against the dataviz reference unverified. |
+
+## Charges
+
+Phase zero (Evidence, Verify and Exhibits): 45/46 proved, AC46 waiting for the merge (`verify.md`). Phase one: architecture and security filed no charges. Standards had no matching rule.
+
+### C1: a marker's invisible hit line sits over the bars it crosses and blocks their hover
+- prosecutor: ux
+- class: quality
+- where: factory/dashboard/src/lib/Timeline.svelte:182
+- evidence: Evidence could not hover the middle of a Build bar in Playwright: the transparent 8px marker line, drawn after the bars, intercepted the pointer. The panel still opens at the bar's left edge and on keyboard focus.
+- experiment: none
+
+### C2: the load-error line shows the raw error and doesn't say the figures may be stale or that it retries
+- prosecutor: ux
+- class: quality
+- where: factory/dashboard/src/lib/Timeline.svelte:107
+- evidence: none yet
+- experiment: open the Timeline tab with `/analytics` failing, light and dark (with C4's request)
+
+### C3: expandable step rows show no sign that they open
+- prosecutor: ui
+- class: quality
+- where: factory/dashboard/src/lib/Timeline.svelte:224-225
+- evidence: `<summary>` with `display: grid` drops the disclosure triangle; the house chevron (app.css:184-187) is scoped to `.md`. In exhibits/timeline-table-light.png, rows with agent lines look the same as rows without.
+- experiment: none
+
+### C4: a focused marker shows only `opacity-70`
+- prosecutor: ui
+- class: quality
+- where: factory/dashboard/src/lib/Timeline.svelte:163
+- evidence: `outline-none focus-visible:opacity-70` on a dashed 1.5px line and a 10px word; bars get a foreground stroke on focus (line 118). No exhibit shows a focused marker.
+- experiment: screenshot with a marker focused by Tab, light and dark
+
+### C5: marker lines are drawn over bar labels
+- prosecutor: ui
+- class: quality
+- where: factory/dashboard/src/lib/Timeline.svelte (markers `<g>` after the bars)
+- evidence: exhibits/timeline-chart-light.png: the dashed stop line strikes through "30 min · 1 agent · $0.70" on Enrich; readable.
+- experiment: none
+
+### C6: an empty 30-unit marker strip shows above the lanes when the job has no markers
+- prosecutor: ui
+- class: quality
+- where: factory/dashboard/src/lib/Timeline.svelte (`const TOP = 30`)
+- evidence: exhibits/timeline-active-light.png shows a blank band above the first lane.
+- experiment: none
+
+### Leads
+
+- L1: no charge. A negative gap shows `+<1 min`; cosmetic and only on a malformed file (architecture).
+- L2: no charge. `load()` sets `now` on success and on error, and the 30 s interval calls `load()`, so the running bar grows when the endpoint fails (architecture).
+- L3: covered by C1 and C4. Escape and label fit: no charge at low tier; geometry sits in the tested `timeline.ts`.
+- L4: no charge. Ticks step with `setHours`; tests pass in three time zones.
+- L5: no charge. Bars and markers have `role="img"` and an `aria-label`, and carry a word or glyph as well as colour (ui).
+- L6: no charge. The ink values match design.md *Colours*; low-contrast light fills are named there with the lane names and the table as the answer (ui).
+
+### Phase two: Evidence
+
+- **C1 confirmed, narrow.** `elementFromPoint` at the middle of every bar returns the bar. At a marker's x on a bar's centre line it returns the marker's `line` (`stop at 20:10`, x=663; `gate at 20:40`, x=740, inside the Build bar x 559-791), light and dark. The transparent line blocks the bar's hover for about ±4 px around each marker, where the marker's panel opens instead. Exhibit: `exhibits/timeline-c1-hover-<theme>.png`.
+- **C2 confirmed.** With `/analytics` returning 500, the tab shows `Couldn't load usage (Internal Server Error).` and renders the rest with "not measured". It doesn't say it retries. Exhibit: `exhibits/timeline-loaderror-<theme>.png`.
+- **C4 confirmed.** Tab focus on a marker changes only its opacity to 70%; no ring or stroke. The hover panel opens on focus. Exhibit: `exhibits/timeline-marker-focus-<theme>.png`.
+- **C5** also visible in the new screenshots.
+- Single-event job: "Not enough events to draw a chart." shows with the headline, the Foreman row and the one event. Exhibit: `exhibits/timeline-single-<theme>.png`.
+- Wiki: `docs/wiki/factory/dashboard.md` and `usage.md` match the code, follow the page format and their links resolve. No wiki charge.
+- New charges: none.
