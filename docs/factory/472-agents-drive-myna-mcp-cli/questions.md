@@ -1,5 +1,38 @@
 ## Open
 
+### Q35: What does `myna skill setup` do at its edges?
+
+**Blocking:** no — small behaviours and wording of one command; each is a few lines to change later.
+
+Q32 and Q15 say where the command writes and that it can be run again. They leave these open:
+
+- **The switch.** Does the command work while "Let your coding agents read your meetings" is off?
+- **The output.** What it prints, and with which exit code.
+- **A folder it cannot write.** Stop, or go on to the next folder?
+- **`myna skill` with no `setup`, or with another word.**
+- **Finding Claude Code.** `~/.claude` only, or the folder `CLAUDE_CONFIG_DIR` names when it is set?
+
+- (a) All of these:
+  - The command works with the switch off and with no data folder: it reads no meeting, and it never turns the switch on (AC27).
+  - It prints one line per file written, and one line when Claude Code was not found. Exit code 0 (AC26).
+  - A folder that fails prints one sentence on stderr with the path; the other folders are still written; exit code 1 (AC28).
+  - `myna skill` followed by anything but exactly `setup` prints `Run: myna skill setup` and exits with code 2, as a wrong command does in Q11. The command has no `--json` (AC29).
+  - Claude Code's folder is `CLAUDE_CONFIG_DIR` when set, else `~/.claude`, as the research recommends (AC21).
+- (b) As (a), but the command refuses while the switch is off, with the sentence the ability commands print.
+
+Recommendation: (a). The skill is what tells an agent to ask the user to turn the switch on, so installing it should not need the switch.
+
+### Q37: Raise the tier to medium?
+
+**Blocking:** no — it changes only whether the merge waits for `/factory approve`.
+
+The spec sets the tier to low, and a low job merges itself. No row of `risk.md` matches, but the CLI is a new way for meeting text to leave Myna, and the spec names that gap itself (*Risk*).
+
+- (a) Medium: the trial adds its medium panel, and the merge waits for `/factory approve 472`.
+- (b) Low, as the spec says: the job merges itself once the trial has no blocking charges.
+
+Recommendation: (a). A new exit for meeting text is worth one look from the owner before it ships.
+
 ## Answered
 
 ### Q1: Who is Myna for?
@@ -248,8 +281,59 @@ Recommendation: (a). Each trial then reads one concern, and a fault in the link 
 
 The owner doubts one-click setup would work well across agents. It also means Myna never starts `claude` or `codex` itself, which was one of the job's two high-risk rows.
 
-### Q32: How is the skill installed?
+### Q32: How is the skill installed? [superseded by Q33]
 
 **Answer:** The CLI has a command, `myna skill setup`, that installs the skill. It always writes `~/.agents/skills/myna/`, which Codex, OpenCode, Hermes and other agents read. When Claude Code is found it also writes `~/.claude/skills/myna/`, and when Pi is found, `~/.pi/skills/myna/`. The Settings button only puts `myna` on the PATH (`~/.local/bin/myna`, as Q6 chose). (user)
 
 Replaces Q9 (Claude Code and Codex only) and the part of Q6 where the Settings button installed the skill too.
+
+### Q36: The criteria were renumbered after the split
+
+**Answer:** `spec.md` now has AC1 to AC37. The AC numbers in Q16 to Q30 are the ones from before the split; this entry maps them. (enrich)
+
+| Before | Now |
+|---|---|
+| AC1 to AC4 | AC1 to AC4 |
+| AC5 to AC17 | AC6 to AC18, each one higher, without the `link` fields |
+| AC52 | AC19 |
+| AC18 to AC28 | #474 |
+| AC29 to AC33, AC35, AC36 | dropped with one-click MCP setup (Q31) |
+| AC34, AC37, AC53 | dropped for the MCP row; the install row is #475's |
+| AC38, AC39, AC44, AC45 | #475 |
+| AC40 to AC43 | rewritten for `myna skill setup` as AC20 to AC30 (AC41 is AC23, AC42 is AC25) |
+| AC46, AC47, AC48 | AC31, AC32, AC33 |
+| AC49 | #475 (the guide) |
+| AC50, AC51 | AC36, AC37 |
+
+New rows: AC5 (`skill setup` is no ability), AC20 to AC22, AC24, AC26 to AC30, AC34 (the old texts stay) and AC35 (no program started, no UI, no `Info.plist`).
+
+The fixes of Q17, Q23 and Q24 are kept in AC13, AC19, AC14 and AC15. Those of Q16, Q18, Q19 and Q25 go with the links to #474. Q20 no longer holds: with the lock left in `mcp.rs`, *Concurrency* does not match (`spec.md`, *Risk*). Q21 and Q22 are about the old setup; what is left of them is AC23 and AC30.
+
+### Q33: Which folder does `myna skill setup` write for Pi?
+
+**Answer:** (a) Write nothing for Pi: `~/.agents/skills/myna/` already reaches it. The skill goes to `~/.agents/skills` always and to Claude Code's folder when found. The major agents (Claude Code, Codex, OpenCode, Pi) are all covered. (user)
+
+Q32 says: when Pi is found, also write `~/.pi/skills/myna/`. The research ([`research/pi-skills-and-agent-detection.md`](research/pi-skills-and-agent-detection.md), from Pi's source and docs) found:
+
+- Pi's own skills folder is `~/.pi/agent/skills`. It does not read `~/.pi/skills`.
+- Pi also reads `~/.agents/skills`, which the command always writes.
+- When two skills have the same name, Pi keeps the first and prints a warning.
+
+The options:
+
+- (a) Write nothing for Pi. `~/.agents/skills/myna/` already reaches it. This is AC22.
+- (b) When `~/.pi/agent` exists, also write `~/.pi/agent/skills/myna/SKILL.md`. Pi then finds `myna` twice and warns on each start.
+- (c) As Q32 says, `~/.pi/skills/myna/`. Pi never reads it.
+
+Recommendation: (a). Pi gets the skill, with no second copy and no warning. The spec and the design are written on (a).
+
+### Q34: Does `myna skill setup` write a folder for Hermes?
+
+**Answer:** (a) No folder for Hermes. (user)
+
+Q32 counts Hermes among the agents that read `~/.agents/skills`. The research found that Hermes reads `~/.hermes/skills`, and reads `~/.agents/skills` only when the user adds it to `skills.external_dirs` in `~/.hermes/config.yaml`. Whether Hermes accepts the same frontmatter was not checked.
+
+- (a) No folder for Hermes. `README.md` does not name Hermes among the agents the skill reaches.
+- (b) When `~/.hermes` exists, also write `~/.hermes/skills/myna/SKILL.md`.
+
+Recommendation: (a). Q32 names three folders and Hermes' is not one of them, and its frontmatter is unchecked. The spec is written on (a).

@@ -11,3 +11,6 @@
 2026-12-07 00:54 [enrich] foreman: enrich cycle 1 failed on Q30 (split proposal); waiting on the owner
 2026-12-07 01:09 [enrich] foreman: Q11-Q15, Q27-Q30 answered; Q31 no one-click MCP, Q32 myna skill setup
 2026-12-07 01:09 [enrich] foreman: split approved: #474 links back into Myna, #475 Settings install button; #472 keeps the command
+2026-12-07 01:14 [enrich] research: Pi reads ~/.pi/agent/skills and ~/.agents/skills (not ~/.pi/skills); OpenCode reads ~/.agents/skills, Hermes only via skills.external_dirs; detect agents by config folder, not PATH
+2026-12-07 01:15 [enrich] spec: pack written (37 criteria)
+2026-12-07 01:15 [enrich] foreman: spec rewritten, 37 criteria, tier low; Q33 and Q34 answered (no Pi or Hermes folder); Q37 asked
