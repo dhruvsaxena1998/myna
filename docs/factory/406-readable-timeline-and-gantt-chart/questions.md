@@ -118,3 +118,9 @@ The design had white text on every bar. White on the light yellow (Trial) is 2.0
 **Answer:** Filled in `design.md`: a step whose stage has no lane gets no bar and no row; the running bar's run time is counted to `now` in its label and row, as AC20 says; the Foreman row has empty run and agent cells, and its tokens count toward the largest total for the inline bars (AC33 now says so); a stop marker's panel shows its word, its time and the event's text, as AC27 needs. (enrich)
 
 `format.md` only adds stage words, so a future one must not break the chart. The server's `run_ms` for the last step is measured at request time, while the bar ends at the browser's `now`, so the label counts from the bar. Run time and agent count do not apply to the foreman, which is not the same as not measured. AC27 gives markers focus and the panel, and the design listed only what a bar's panel shows.
+
+### Q19: Fix the guilty quality charges of trial 1 before the PR?
+
+**Answer:** Yes. Build round 2 fixes C1, C3 and C4, then a short retrial, then the PR. (user)
+
+Trial 1 had no blocking charges; C1 (marker hit line blocks bar hover), C3 (no open/closed mark on step rows) and C4 (faint marker focus) were guilty, class quality. The other options were to open the PR as is, or to pause for #453 first.

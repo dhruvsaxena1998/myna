@@ -18,3 +18,4 @@
 2026-12-07 00:10 [trial] trial: phase two done (C1, C2, C4 confirmed by experiment, wiki pages match, 4 exhibits added per theme, no new charges)
 2026-12-07 00:01 [trial] trial: rebuttals in
 2026-12-07 00:01 [trial] trial: verdict low, no blocking charges (C1, C3, C4 guilty, quality)
+2026-12-07 00:03 [build] foreman: owner chose to fix C1, C3, C4 (Q19); build round 2 started
