@@ -18,3 +18,5 @@
 2026-12-07 01:17 [enrich] enrich: pass (2 non-blocking open)
 2026-12-07 01:18 [enrich] foreman: enrich cycle 2 passed, 37 criteria, tier low, 2 open non-blocking
 2026-12-07 01:18 [enrich] foreman: Q35 and Q37 answered; tier raised to medium
+2026-12-07 01:18 [enrich] router: builder opus, prosecutor sonnet, judge opus (time added by the foreman)
+2026-12-07 01:18 [build] foreman: build round 1 started
