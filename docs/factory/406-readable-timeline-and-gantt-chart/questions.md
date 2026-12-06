@@ -4,6 +4,8 @@
 
 **Blocking:** no — it changes only how packs from before #423 look, and a later change is one filter.
 
+**Taken for the build:** (a) No. The table lists the stage-tagged lines and keeps the note.
+
 Q1 lets the chart place lines without a `[stage]` tag by actor, for a job without `steps`. Today the dashboard skips those lines everywhere and says how many it skipped (`format.md`, *`events.md`*; #423 Q3).
 
 - (a) No. The table lists the stage-tagged lines and keeps the note `<k> event lines in an older format aren't shown`. Only the chart of a job without `steps` reads the older lines.
@@ -15,6 +17,8 @@ Recommendation: (a). The Overview's *Latest* and the rule of #423 Q3 stay as the
 
 **Blocking:** no — it changes only the chart of jobs from before #405, and a later change is a few lines of one function.
 
+**Taken for the build:** (a) The line joins the stretch before it; the first lines of a job go to Spec.
+
 Q2 removed the Foreman lane. In the prototype, a `foreman` line with no stage tag went to that lane.
 
 - (a) The line joins the stretch before it. The first lines of a job go to Spec. A job from before #423 then has a PR/Merge lane only when a line carries `[pr]`.
@@ -25,6 +29,8 @@ Recommendation: (a). It reads no free text, so a reworded line cannot move a bar
 ### Q14: Which ticks does the time axis have on a job longer than 12 hours?
 
 **Blocking:** no — a small detail of the chart, and a later change is one constant.
+
+**Taken for the build:** (a) Hourly ticks up to 12 hours, then the smallest step of 2, 3, 6, 12 or 24 hours that gives at most 12 ticks; a tick at midnight shows the date.
 
 The issue asks for hourly ticks. A job that waits a night for the owner has 20 or more hours, and hourly labels then overlap.
 

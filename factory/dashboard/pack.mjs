@@ -46,8 +46,16 @@ export function parseEvents(text, job) {
     .map(([, time, stage, actor, what]) => ({ time, stage, actor, what, job }));
 }
 
+const OLDER = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) ([\w-]+): (.*)$/;
 /** How many lines parseEvents skips that are in the older, stage-less form `<time> <actor>: <text>` (#423 Q12). */
-export const olderEvents = (text) => text.split("\n").filter((l) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [\w-]+: /.test(l)).length;
+export const olderEvents = (text) => text.split("\n").filter((l) => OLDER.test(l)).length;
+/** Those lines, for the Timeline chart of a job without `steps` (#406 Q1). */
+const parseOlder = (text) =>
+  text
+    .split("\n")
+    .map((l) => OLDER.exec(l))
+    .filter(Boolean)
+    .map(([, time, actor, what]) => ({ time, actor, what }));
 
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "");
 const stripFront = (text) => text.replace(/^---\n(?:[\s\S]*?\n)?---(\n|$)/, "");
@@ -273,6 +281,8 @@ export function packView(pack) {
       t.events = parseEvents(text[files[0]], null);
       const k = olderEvents(text[files[0]]);
       if (k) t.note = `${k} event lines in an older format aren't shown`;
+      const older = parseOlder(text[files[0]]);
+      if (older.length) t.older = older;
       continue;
     }
     const nav = [];

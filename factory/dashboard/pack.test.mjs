@@ -552,3 +552,22 @@ test("AC43 (C5): Full record reading time", () => {
   const card = tab(packView(fixturePack({ "trial-1.md": text, "trial-2.md": undefined })), "trials").cards[0];
   assert.equal(folds(card.html)[0].hint, "5 min");
 });
+
+// #406 AC1: the Timeline tab, and no Analytics tab (docs/factory/406-readable-timeline-and-gantt-chart/spec.md).
+test("#406 AC1: one Timeline tab and no Analytics tab", () => {
+  const tabs = packView(fixturePack()).tabs;
+  assert.deepEqual(tabs.filter((t) => t.key === "timeline").map((t) => t.label), ["Timeline"]);
+  assert.ok(!tabs.some((t) => t.key === "analytics"));
+});
+
+// #406 AC40: lines in the older form go to `older`; `events` and `note` stay as they were.
+test("#406 AC40: the older lines in their own field", () => {
+  const t = tab(packView(fixturePack({ "events.md": "2026-12-01 09:00 foreman: unstaged\n2026-12-01 09:10 [spec] spec: tagged\n2026-12-01 09:20 builder: also old\n" })), "timeline");
+  assert.deepEqual(t.events.map((e) => e.what), ["tagged"]);
+  assert.equal(t.note, "2 event lines in an older format aren't shown");
+  assert.deepEqual(t.older, [
+    { time: "2026-12-01 09:00", actor: "foreman", what: "unstaged" },
+    { time: "2026-12-01 09:20", actor: "builder", what: "also old" },
+  ]);
+  assert.equal(tab(packView(fixturePack()), "timeline").older, undefined, "no older lines, no field");
+});
