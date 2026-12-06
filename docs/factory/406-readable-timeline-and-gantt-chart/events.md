@@ -28,3 +28,4 @@
 2026-12-07 01:08 [pr] foreman: rebased onto main (#453 merged); gate started
 2026-12-07 01:12 [pr] foreman: gate void: UI tests could not start, port 1430 held by another session's test run; rerun queued
 2026-12-07 01:18 [pr] foreman: gate pass (7/7); PR #476 opened; waiting for approve (defaults taken Q12-Q14)
+2026-12-07 01:18 [pr] foreman: approved by the owner; merge gate started
