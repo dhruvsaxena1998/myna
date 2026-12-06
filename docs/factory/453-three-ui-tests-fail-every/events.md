@@ -11,3 +11,9 @@
 2026-12-07 00:23 [build] builder: tests green
 2026-12-07 00:32 [build] builder: gate pass
 2026-12-07 00:33 [trial] foreman: build round 1 passed the gate; trial round 1 started
+2026-12-07 00:33 [trial] trial: tier low (tests and docs only); panel architecture, security, evidence
+2026-12-07 00:34 [trial] trial: testimony in; 4 leads (L1 local-time parsing of the fixed time)
+2026-12-07 00:36 [trial] trial: evidence verified 7/7 criteria; night run 00:33 31 passed, reverted tests fail 3
+2026-12-07 00:36 [trial] trial: C1 experiment: TZ=Pacific/Kiritimati and TZ=Etc/GMT+12 each fail 2/31 (history.spec.ts:36, traces.spec.ts:78, 'Mail · Yesterday' got 'Mail · 13 Jun 21:30'); unset TZ passes 31/31; WebKit stays Asia/Kolkata under exported TZ, Node's TZ moves the fixed instant; C1 proved
+2026-12-07 00:37 [trial] trial: C2 filed (correctness): fixed time is parsed in Node's TZ; 2 tests fail with TZ exported
+2026-12-07 00:37 [trial] trial: verdict low, blocking C2; C1 guilty (quality, non-blocking)
