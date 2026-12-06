@@ -1,0 +1,4 @@
+2026-12-06 23:12 [spec] foreman: job started from #406
+2026-12-06 23:12 [spec] router: spec fable, enrich opus, research sonnet
+2026-12-06 23:17 [spec] foreman: interview round 1 answered (Q1-Q8); #411 folded into this job
+2026-12-06 23:18 [spec] foreman: interview round 2 answered (Q9-Q11); interview done
