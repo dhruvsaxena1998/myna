@@ -71,3 +71,5 @@
 2026-12-06 04:04 [trial] foreman: trial round 3 started: Evidence on C200, C211, C210
 2026-12-06 04:06 [trial] trial: C200, C210, C211 acquitted (fixed)
 2026-12-06 04:06 [trial] trial: trial 3 verdict: no blocking charges
+2026-12-06 17:50 [pr] foreman: gate passed (tree 577aef2) after two runs lost to a sleeping Mac
+2026-12-06 17:50 [pr] foreman: PR #471 opened; waiting on the owner's review
