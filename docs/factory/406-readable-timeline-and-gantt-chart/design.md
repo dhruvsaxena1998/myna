@@ -60,7 +60,7 @@ Name the fields as above. The tests and the component both read them.
 
 `stretches(lines)` is the prototype's `segments`. For each pair of consecutive lines A then B, the time from A to B is one stretch. Its lane is the first of these that applies:
 
-1. `waiting`, when B's actor is `user`, or B's text matches `/approved by owner/i`, or A's actor is `foreman` and A's text matches `/waiting (on|for)\b/i`.
+1. `waiting`, when B's actor is `user`, or B's text matches `/approved by (the )?owner/i`, or A's actor is `foreman` and A's text matches `/waiting (on|for)\b/i`.
 2. The lane of B's stage tag: `spec`, `enrich`, `build`, `trial` or `review` (both Trial), `pr`, `apply`.
 3. The lane of B's actor: `router`, `spec`, `research` to `spec`; `enrich` to `enrich`; `builder`, `gate` to `build`; `trial` to `trial`.
 4. The lane of the stretch before it, or `spec` when there is none (Q13, option a).
@@ -78,11 +78,12 @@ When the job is active and the last line is a `foreman` line that matches `/wait
 
 The job has steps when `analytics` is not null and `analytics.steps` has an entry.
 
-- **Stage bars.** One per entry of `analytics.steps`: lane from `stage` (`review` to `trial`), `start` as given, `end` as `start + run_ms`. When the job is active, the last stage bar ends at `now` and has `running: true`.
+- **Stage bars.** One per entry of `analytics.steps`: lane from `stage` (`review` to `trial`), `start` as given, `end` as `start + run_ms`. A step whose `stage` has no lane (a stage word added after this job) gets no bar and no row. When the job is active, the last stage bar ends at `now` and has `running: true`, and its run time, in its label and its row, is `now - start`.
 - **Other bars.** Run `stretches(events)` and keep the `waiting` and `apply` stretches only. Clip each to the chart's span and drop what falls outside.
 - **Span.** `from` is the first step's start. `to` is the last stage bar's end.
 - **Events of a bar.** A stage bar holds the events whose time is at or after the bar's start, cut down to the minute, and before the next stage bar's start, cut down to the minute. Events before the first bar go to the first bar. A `waiting` or `apply` bar holds the events of its stretch.
 - **Usage.** A stage bar's label, agents and row come from its step. The last `pr` bar carries `analytics.foreman`.
+- **The foreman's row.** `step` is `Foreman`, `run` and `agents` are `""` (they do not apply, which is not the same as not measured), and `share` is counted against the same largest `tokens.total` as the stage rows, the foreman's own included.
 
 ### The fallback
 
@@ -124,11 +125,11 @@ One function per format, exported from `timeline.ts`, used for every cell.
 - **Headline.** A row of five values, each with its label under it. A `not measured` value is in the muted colour.
 - **Chart.** One `<svg>` with a `viewBox` 1000 wide, the lane names in the left 130, 26 per lane and 34 for the axis, as the prototype has. Wrap it in a block with `overflow-x: auto` and give the SVG `min-width: 720px`, so it stays readable in a sheet 520 wide.
   - A bar is a `<rect>` at least 3 wide, filled with its lane's colour, with `tabindex="0"`, `role="img"` and an `aria-label` of its lane, span and label.
-  - A bar's label goes inside the bar when it fits, at an estimate of 6.2 per character. Else it goes after the bar's end when the room up to the next bar of the lane, or the chart's edge, fits it. Else it is not drawn. The hover panel and the table carry it in every case. Text inside a bar is white; text after a bar is the foreground colour.
+  - A bar's label goes inside the bar when it fits, at an estimate of 6.2 per character. Else it goes after the bar's end when the room up to the next bar of the lane, or the chart's edge, fits it. Else it is not drawn. The hover panel and the table carry it in every case. Text inside a bar takes its lane's ink colour ([Colours](#colours)); text after a bar is the foreground colour.
   - A running bar has the word `running` after its end, or inside its right end when no room is left.
   - A marker is a `<g>` with `tabindex="0"`: a vertical line over all lanes in `--destructive`, and above it a glyph and a word. `stopped`: `⚠ stop`. `gate`: `✕ gate`. `rounds`: `■ rounds`.
   - Grid lines at the ticks use `--border`. Axis and lane text use `--muted-foreground` and `--foreground`.
-- **Hover panel.** One absolutely placed `<div>` in the chart's wrapper, shown from a `hover` state that `pointerenter`, `pointermove` and `focus` set and `pointerleave`, `blur` and Escape clear. It follows the pointer and stays inside the wrapper. On focus it sits under the bar. It lists the lane name, the span and duration, the events, `+<n> more`, the agents and, on the last PR/Merge bar, the foreman. The house `Tooltip` component wraps an HTML trigger and does not fit SVG children, so the panel is its own element.
+- **Hover panel.** One absolutely placed `<div>` in the chart's wrapper, shown from a `hover` state that `pointerenter`, `pointermove` and `focus` set and `pointerleave`, `blur` and Escape clear. It follows the pointer and stays inside the wrapper. On focus it sits under the bar. On a bar it lists the lane name, the span and duration, the events, `+<n> more`, the agents and, on the last PR/Merge bar, the foreman. On a stop marker it shows the marker's word (`stop`, `gate`, `rounds`), its time and the event's text. The house `Tooltip` component wraps an HTML trigger and does not fit SVG children, so the panel is its own element.
 - **Per-step table.** A grid of rows as the prototype's `analyticsA`. Each row with agent lines is a `<details>`, and its `<summary>` is the row, so the keyboard opens it. The inline bar is a `<span>` with `width: {share * 100}%` and the lane's colour. The foreman's row uses `--muted-foreground` for its bar.
 - **Day tables.** Each day is a `<table>` with a caption of its date and the columns Time, Since, Actor and Event. A long gap's *Since* cell is bold, amber (`chip-amber`) and starts with `▲`. The `note` of the tab stays above the first table, as today.
 - **Empty states.** `chart: null` shows `Not enough events to draw a chart.` While the first analytics request is out, draw from the fallback. Don't show a spinner.
@@ -141,17 +142,17 @@ Every string from the pack or the endpoint goes through Svelte's text interpolat
 
 Slots 1 to 7 of the dataviz skill's reference palette (`references/palette.md`, *Categorical palette*), in lane order. The palette's order is what makes neighbours distinct for colour-blind readers, and it is validated for adjacent series in light and dark. Do not reorder or adjust the values.
 
-| Lane | Variable | Light | Dark |
-|---|---|---|---|
-| Spec | `--lane-spec` | `#257de0` | `#338ced` |
-| Enrich | `--lane-enrich` | `#f47230` | `#e76624` |
-| Build | `--lane-build` | `#00b894` | `#00a888` |
-| Trial | `--lane-trial` | `#f2a600` | `#d28e05` |
-| PR/Merge | `--lane-pr` | `#ee7fac` | `#e24d8b` |
-| Waiting on owner | `--lane-waiting` | `#008a17` | `#0aac23` |
-| Apply | `--lane-apply` | `#6a4ce2` | `#9887ef` |
+| Lane | Variable | Light | Dark | Ink light | Ink dark |
+|---|---|---|---|---|---|
+| Spec | `--lane-spec` | `#257de0` | `#338ced` | `#111111` | `#111111` |
+| Enrich | `--lane-enrich` | `#f47230` | `#e76624` | `#111111` | `#111111` |
+| Build | `--lane-build` | `#00b894` | `#00a888` | `#111111` | `#111111` |
+| Trial | `--lane-trial` | `#f2a600` | `#d28e05` | `#111111` | `#111111` |
+| PR/Merge | `--lane-pr` | `#ee7fac` | `#e24d8b` | `#111111` | `#111111` |
+| Waiting on owner | `--lane-waiting` | `#008a17` | `#0aac23` | `#ffffff` | `#111111` |
+| Apply | `--lane-apply` | `#6a4ce2` | `#9887ef` | `#ffffff` | `#111111` |
 
-Declare the light values in `:root` and the dark values in `.dark`, beside the other variables of `app.css`. Four light values (orange, aqua, yellow, magenta) have less than 3:1 contrast on white. The palette then requires visible labels, which the lane names and the per-step table give.
+Declare the light values in `:root` and the dark values in `.dark`, beside the other variables of `app.css`. The ink is the colour of a label inside a bar, as `--lane-<key>-ink`: it gives 4.5:1 or more on every fill, where white text would fall to 2:1 on the yellow. Four light values (orange, aqua, yellow, magenta) have less than 3:1 contrast on white. The palette then requires visible labels, which the lane names and the per-step table give.
 
 ## The pack view
 

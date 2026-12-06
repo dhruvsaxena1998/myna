@@ -88,3 +88,27 @@ The recommendation was to keep #411 separate with shared colours. The owner chos
 ### Q11: Closing #411?
 
 **Answer:** The PR closes both #406 and #411, and #411 gets a comment pointing to this job. (user)
+
+### Q15: Do the wait and stop-marker patterns fit the event lines in use?
+
+**Answer:** Yes, with one change: a wait now also ends at a line that reads `approved by the owner`, the wording the foreman uses since #437. The other patterns stay as `design.md` has them. (enrich)
+
+Checked against every `events.md` under `docs/factory/`. `/waiting (on|for)\b/i` on `foreman` lines catches every real wait (`waiting for /factory approve 258`, `waiting on Q16, Q17`, `waiting on the owner's review`) and skips `status: AC36, AC37, AC38 waiting to pass`. Wait lines by `trial` or `builder` are left out, and the foreman line that follows them covers the wait. `/stopped\b.*\btimeout/i` catches both `apply stopped on a network timeout` lines and skips `spec passed; stopped before build`. `/\bgate fail/i` catches `gate fail:` and `gate failed:` and skips `gate passed` and `gate skipped`. `/rounds[ -]exhausted/i` catches both trial lines. The prototype's `approved by owner` matched only the oldest line; the lines from #437 on read `approved by the owner`, so the pattern is now `/approved by (the )?owner/i` and AC10 names both.
+
+### Q16: How often does the tab refresh the analytics of an active job?
+
+**Answer:** Every 30 seconds, as `design.md` says, and on every file change the server reports. (enrich)
+
+Q5 asks for a refresh while the sheet is open and sets no number. The file-change signal already covers a new event or step. The timer is there so the running bar grows to the present time and new usage records show. Event times have minute precision, so 30 s keeps the running bar within one minute of the truth, and it is one request to a local server. A later change is one constant.
+
+### Q17: Lane colours, and the colour of a label inside a bar
+
+**Answer:** The lane colours stay as `design.md` has them: slots 1 to 7 of the reference palette in lane order, checked against the palette's table. A label inside a bar is now `#111111`, except on the light Waiting on owner and Apply fills, where it is white. (enrich)
+
+The design had white text on every bar. White on the light yellow (Trial) is 2.05:1, and on the light orange, aqua and magenta it is under 3:1, so bar labels would be hard to read. With the ink of the new column in `design.md`, *Colours*, every label is at 4.5:1 or more in both themes. The palette's order is validated for neighbours, and each lane carries its name, so colour is never the only cue. AC17 now names the ink colours too.
+
+### Q18: Gaps in the design: an unknown step stage, the running bar's run time, the Foreman row, the marker panel
+
+**Answer:** Filled in `design.md`: a step whose stage has no lane gets no bar and no row; the running bar's run time is counted to `now` in its label and row, as AC20 says; the Foreman row has empty run and agent cells, and its tokens count toward the largest total for the inline bars (AC33 now says so); a stop marker's panel shows its word, its time and the event's text, as AC27 needs. (enrich)
+
+`format.md` only adds stage words, so a future one must not break the chart. The server's `run_ms` for the last step is measured at request time, while the bar ends at the browser's `now`, so the label counts from the bar. Run time and agent count do not apply to the foreman, which is not the same as not measured. AC27 gives markers focus and the panel, and the design listed only what a bar's panel shows.
