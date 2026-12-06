@@ -11,3 +11,6 @@
 2026-12-06 23:38 [build] builder: tests green
 2026-12-06 23:48 [build] builder: gate pass
 2026-12-06 23:49 [trial] foreman: trial round 1 started
+2026-12-06 23:49 [trial] trial: tier low; panel architecture, security, evidence, ui, ux
+2026-12-06 23:50 [trial] trial: testimony in; 6 leads
+2026-12-06 23:57 [trial] trial: verify 45/46 proved
