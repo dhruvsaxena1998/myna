@@ -20,3 +20,4 @@
 2026-12-07 00:38 [build] foreman: build round 2 started for C2
 2026-12-07 00:38 [build] builder: tests red (2 failing, TZ=Pacific/Kiritimati)
 2026-12-07 00:40 [build] builder: tests green (31/31 with TZ unset, Pacific/Kiritimati, Etc/GMT+12)
+2026-12-07 00:44 [build] builder: gate pass
