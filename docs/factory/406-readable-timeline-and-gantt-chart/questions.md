@@ -1,5 +1,38 @@
 ## Open
 
+### Q12: Do event lines in the older form show in the raw event table?
+
+**Blocking:** no — it changes only how packs from before #423 look, and a later change is one filter.
+
+Q1 lets the chart place lines without a `[stage]` tag by actor, for a job without `steps`. Today the dashboard skips those lines everywhere and says how many it skipped (`format.md`, *`events.md`*; #423 Q3).
+
+- (a) No. The table lists the stage-tagged lines and keeps the note `<k> event lines in an older format aren't shown`. Only the chart of a job without `steps` reads the older lines.
+- (b) Yes. The table lists the older lines too, and the note goes away.
+
+Recommendation: (a). The Overview's *Latest* and the rule of #423 Q3 stay as they are, and the change to the pack view is one added field.
+
+### Q13: In the fallback, where does a line go whose actor has no lane?
+
+**Blocking:** no — it changes only the chart of jobs from before #405, and a later change is a few lines of one function.
+
+Q2 removed the Foreman lane. In the prototype, a `foreman` line with no stage tag went to that lane.
+
+- (a) The line joins the stretch before it. The first lines of a job go to Spec. A job from before #423 then has a PR/Merge lane only when a line carries `[pr]`.
+- (b) As (a), and a line whose text names a PR (`opened PR`, `merged`) goes to PR/Merge.
+
+Recommendation: (a). It reads no free text, so a reworded line cannot move a bar.
+
+### Q14: Which ticks does the time axis have on a job longer than 12 hours?
+
+**Blocking:** no — a small detail of the chart, and a later change is one constant.
+
+The issue asks for hourly ticks. A job that waits a night for the owner has 20 or more hours, and hourly labels then overlap.
+
+- (a) Hourly ticks up to 12 hours. Over that, the smallest step of 2, 3, 6, 12 or 24 hours that gives at most 12 ticks. A tick at midnight shows the date.
+- (b) Hourly ticks always.
+
+Recommendation: (a). The labels stay readable on a job of any length.
+
 ## Answered
 
 ### Q1: Where do the Gantt bars come from?
