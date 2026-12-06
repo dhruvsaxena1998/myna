@@ -38,3 +38,6 @@
 2026-12-07 02:27 [build] builder: gate fail: UI tests (the 2 night-clock specs fixed on main by 26780cc; not required for this diff)
 2026-12-07 02:27 [build] builder: gate pass
 2026-12-07 02:28 [trial] foreman: build round 2 passed the gate (539 tests); trial round 2 started, tier medium
+2026-12-07 02:41 [trial] trial: verify 38/38 proved (round 2)
+2026-12-07 02:43 [trial] trial: C2 closed; round 1 charges closed except C6 (unproven)
+2026-12-07 02:43 [trial] trial: no blocking charges (C8, C11 quality; C9 should; C10 unproven)
