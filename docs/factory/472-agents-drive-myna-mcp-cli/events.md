@@ -8,3 +8,4 @@
 2026-12-07 00:48 [enrich] foreman: spec written, 51 criteria, tier high; enrich cycle 1 of 3 started
 2026-12-07 00:54 [enrich] enrich: RunEvent::Opened settled from the tauri 2.12.5 and tao 0.37.2 source (Q16), deep-link fallback dropped; 11 fixes (Q16 to Q26), AC52 and AC53 added
 2026-12-07 00:54 [enrich] enrich: fail (1 blocking, 9 open)
+2026-12-07 00:54 [enrich] foreman: enrich cycle 1 failed on Q30 (split proposal); waiting on the owner
