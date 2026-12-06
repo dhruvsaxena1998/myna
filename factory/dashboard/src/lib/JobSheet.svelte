@@ -6,6 +6,7 @@
   import { Button } from "$lib/components/ui/button";
   import StageBar from "./StageBar.svelte";
   import Overview from "./Overview.svelte";
+  import Timeline from "./Timeline.svelte";
   import { api, stored, type Job, type PackView } from "./api";
   import { packLink, readStored, rulingChip } from "./list";
 
@@ -239,12 +240,7 @@
                       {/each}
                     </div>
                   {:else}
-                    {#if t.note}<p class="px-9 pt-7 text-[13px] text-muted-foreground">{t.note}</p>{/if}
-                    <ol class="space-y-1 px-9 pt-7 pb-16 font-mono text-xs">
-                      {#each [...(t.events ?? [])].reverse() as e}
-                        <li><span class="text-muted-foreground">{e.time}</span> <b>{e.actor}</b> {e.what}</li>
-                      {/each}
-                    </ol>
+                    <Timeline {job} tab={t} {version} />
                   {/if}
                 </Tabs.Content>
               {/each}

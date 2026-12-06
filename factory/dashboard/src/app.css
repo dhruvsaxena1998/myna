@@ -38,6 +38,14 @@
 	--sidebar-accent-foreground: oklch(0.205 0 0);
 	--sidebar-border: oklch(0.922 0 0);
 	--sidebar-ring: oklch(0.708 0 0);
+	/* Timeline lanes (#406): slots 1 to 7 of the dataviz reference palette, in lane order; -ink is a label inside a bar. */
+	--lane-spec: #257de0; --lane-spec-ink: #111111;
+	--lane-enrich: #f47230; --lane-enrich-ink: #111111;
+	--lane-build: #00b894; --lane-build-ink: #111111;
+	--lane-trial: #f2a600; --lane-trial-ink: #111111;
+	--lane-pr: #ee7fac; --lane-pr-ink: #111111;
+	--lane-waiting: #008a17; --lane-waiting-ink: #ffffff;
+	--lane-apply: #6a4ce2; --lane-apply-ink: #ffffff;
 }
 
 .dark {
@@ -72,6 +80,13 @@
 	--sidebar-accent-foreground: oklch(0.985 0 0);
 	--sidebar-border: oklch(1 0 0 / 10%);
 	--sidebar-ring: oklch(0.556 0 0);
+	--lane-spec: #338ced; --lane-spec-ink: #111111;
+	--lane-enrich: #e76624; --lane-enrich-ink: #111111;
+	--lane-build: #00a888; --lane-build-ink: #111111;
+	--lane-trial: #d28e05; --lane-trial-ink: #111111;
+	--lane-pr: #e24d8b; --lane-pr-ink: #111111;
+	--lane-waiting: #0aac23; --lane-waiting-ink: #111111;
+	--lane-apply: #9887ef; --lane-apply-ink: #111111;
 }
 
 @theme inline {
