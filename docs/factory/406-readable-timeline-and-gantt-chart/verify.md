@@ -3,7 +3,20 @@ proved: 45/46
 failing: []
 ---
 
-45/46 proved. AC46 waits for the apply step (the PR must merge first). No criterion fails. One proof is weak: AC1 passes on `main` too (see its row).
+45/46 proved. AC46 waits for the apply step (the PR must merge first). No criterion fails. Round 2 checked the fixes for C1, C3 and C4 and found all three fixed; AC27 and AC28 still hold. One proof is weak: AC1 passes on `main` too (see its row in round 1).
+
+## Round 2
+
+Retrial of C1, C3 and C4 against `d2f65ae..HEAD` (only `factory/dashboard/src/lib/Timeline.svelte` changed). The check served a throwaway root with `start({ root, port: 0, otlpPort: 0 })` and drove Chromium through Playwright, light and dark. The job is the measured one from round 1: eight bars, three markers (`stop` 20:10 at x 663, `gate` 20:40 at x 740, `rounds` 21:30 at x 869). `pnpm --dir factory/dashboard test` gave 114 pass, 0 fail; `pnpm --dir factory/dashboard check` gave 659 files, 0 errors, 0 warnings.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| C1 (AC26 hover) | `elementFromPoint` at each marker's x on a crossed bar's centre line | all three crossings (`stop` and `gate` on Build, `rounds` on Trial) return the bar's `rect`, light and dark; round 1 returned the marker's `line` for the first two | pass |
+| AC27 | marker hover and focus on its word and stub | `elementFromPoint` on the word and on the stub (15.7 px tall, above the lanes) returns that marker's `g`, and the panel with its text opens, for all three markers, light and dark | pass |
+| AC28 | same check, marker kinds `stop`, `gate`, `rounds` | each kind takes pointer and focus as above | pass |
+| C3 (AC34 row) | `exhibits/trial-2-table-closed-light.png`, `exhibits/trial-2-table-closed-dark.png`, `exhibits/trial-2-table-open-light.png`, `exhibits/trial-2-table-open-dark.png` | `[data-chevron]` present on the six rows with agent lines (Spec, Enrich, Build r1, Trial r1, Build r2, Foreman), none on `PR/Merge`, which has none; computed `rotate` is `-45deg` closed and `45deg` once the `<details>` opens (Enter on the summary), light and dark | pass |
+| C4 (AC27 focus) | `exhibits/trial-2-marker-focus-light.png`, `exhibits/trial-2-marker-focus-dark.png` | keyboard focus (`:focus-visible` true) on each marker changes the dashed line's stroke and the word's fill from red to the foreground colour (light `oklch(0.577 0.245 27.325)` to `oklch(0.145 0 0)`, dark `oklch(0.704 0.191 22.216)` to `oklch(0.985 0 0)`) and the word's weight from 400 to 600; opacity stays 1 | pass |
+| All others | unchanged from round 1 | no file but `Timeline.svelte` changed, and the 114 tests still pass | pass |
 
 ## Round 1
 

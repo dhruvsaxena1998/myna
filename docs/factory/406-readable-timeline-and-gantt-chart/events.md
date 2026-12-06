@@ -22,3 +22,6 @@
 2026-12-07 00:05 [build] builder: tests red (6 failing)
 2026-12-07 00:07 [build] builder: tests green
 2026-12-07 00:11 [build] builder: gate pass (UI tests history:34, traces:76, traces:98 fail before 06:00, #453)
+2026-12-07 00:11 [trial] foreman: trial round 2 started (C1, C3, C4 and the round 2 diff)
+2026-12-07 00:30 [trial] trial: retrial evidence (C1, C3, C4 fixed, 0 new charges, 45/46 proved)
+2026-12-07 00:19 [trial] trial: retrial verdict low, no blocking charges (C1, C3, C4 acquitted)
