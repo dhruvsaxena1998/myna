@@ -337,3 +337,27 @@ Q32 counts Hermes among the agents that read `~/.agents/skills`. The research fo
 - (b) When `~/.hermes` exists, also write `~/.hermes/skills/myna/SKILL.md`.
 
 Recommendation: (a). Q32 names three folders and Hermes' is not one of them, and its frontmatter is unchecked. The spec is written on (a).
+
+### Q38: The pack still called Q33 and Q34 open
+
+**Answer:** `spec.md`, `design.md` and `context.md` now give Q33 and Q34 as answered: the skill goes to `~/.agents/skills/myna/` always and to Claude Code's folder when found, with no folder for Pi or Hermes. Two questions are open, Q35 and Q37, and neither is blocking. (enrich)
+
+- The Summary, *What changes*, *Must never happen*, *Out of scope*, the lead of the skill group, the design's opening and its Pi rule, and `context.md` said Q33 was open and blocking, or Q34 open.
+- AC22 now covers Hermes too: with `~/.hermes/` there, nothing is written under it (Q34).
+- AC36 and the design's *Docs* rule say that `README.md` does not name Hermes among the agents the skill reaches (Q34, option (a)), and that *Planned* gains no entry.
+- The wiki entry in `context.md` names Q33 and Q34 beside Q32 for the folders.
+- *Risk* now names Q37, whose recommended option (medium) is not the tier the spec gives (low).
+
+### Q39: `--json` and the errors that leave stdout empty
+
+**Answer:** AC16 now says it holds for every error of AC10, AC11 and AC19: with `--json`, stdout holds only the error object, and the "no command" error of AC13 has no JSON form. (enrich)
+
+AC11 and AC19 said an error leaves stdout empty, and AC16 said an error with `--json` prints on stdout. Q12 settles it: an error with `--json` prints `{"error": …}` on stdout. A first word that is no command is refused before any option is read, so `--json` cannot apply to it.
+
+### Q40: Two edges of where `myna skill setup` writes
+
+**Answer:** Both follow from the design, and are now written down. (enrich)
+
+- **`CLAUDE_CONFIG_DIR` is set and its folder is missing.** Claude Code is not found, and `~/.claude` is not tried: the design already said the folder is `CLAUDE_CONFIG_DIR` when that is set. AC21 and AC26 now say so. It is part of option (a) of Q35, so it changes if the owner answers Q35 otherwise.
+- **`HOME` is not set.** `main.rs` prints one sentence, writes nothing and exits with code 1. With an empty home path the command would write `.agents/skills` under the folder it was run in, which *Must never happen* forbids. In `design.md` only: the tests pass the home folder as an argument, so no criterion can reach `main.rs` here.
+

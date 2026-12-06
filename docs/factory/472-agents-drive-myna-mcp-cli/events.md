@@ -14,3 +14,6 @@
 2026-12-07 01:14 [enrich] research: Pi reads ~/.pi/agent/skills and ~/.agents/skills (not ~/.pi/skills); OpenCode reads ~/.agents/skills, Hermes only via skills.external_dirs; detect agents by config folder, not PATH
 2026-12-07 01:15 [enrich] spec: pack written (37 criteria)
 2026-12-07 01:15 [enrich] foreman: spec rewritten, 37 criteria, tier low; Q33 and Q34 answered (no Pi or Hermes folder); Q37 asked
+2026-12-07 01:17 [enrich] enrich: cycle 2 of 3: pack matched to Q33 and Q34 (no Pi or Hermes folder), AC16 settled against AC11 and AC19; 3 fixes (Q38 to Q40)
+2026-12-07 01:17 [enrich] enrich: pass (2 non-blocking open)
+2026-12-07 01:18 [enrich] foreman: enrich cycle 2 passed, 37 criteria, tier low, 2 open non-blocking

@@ -4,10 +4,10 @@ One list in Rust names Myna's four abilities. The MCP server, the CLI, `myna hel
 
 Beside the list the job adds one setup action, `myna skill setup`, which writes the skill's file into the skills folders ([Q32](questions.md)). It is not in the list.
 
-The job adds no dependency, no migration, no settings key, no Tauri command and no UI. Three questions are open:
+The job adds no dependency, no migration, no settings key, no Tauri command and no UI. Two questions are open, and neither is blocking:
 
-- [Q33](questions.md) (the folder for Pi) is blocking: the build starts once the owner has answered it.
-- [Q34 and Q35](questions.md) are non-blocking: build their recommended options, which the spec already states, and record them under `### Defaults taken` in `build.md`.
+- [Q35](questions.md) (the edges of `myna skill setup`): build its recommended option, which the spec already states, and record it under `### Defaults taken` in `build.md`.
+- [Q37](questions.md) (raise the tier to medium): the build is the same on either option.
 
 ## Outputs
 
@@ -66,15 +66,16 @@ The spec's *Risk* gives low on these two. Break one only when the build cannot b
 
 - It is a setup action, not an ability: no entry in the list, no MCP tool, no switch check, no database (AC5, AC27, AC30). The parity test does not count it.
 - The command is a function that takes the home folder, the value of `CLAUDE_CONFIG_DIR` (or none), the path of the app's binary and two writers, and returns the exit code. `main.rs` passes the real ones: `HOME`, the environment variable, and `std::env::current_exe()` made canonical, because #475 will run the binary through a symlink. The tests pass a temporary folder and a made-up path. No test writes under the real home, and none sets an environment variable.
-- **Where it writes** ([Q32](questions.md), [research](research/pi-skills-and-agent-detection.md)):
+- **Where it writes** ([Q33](questions.md), [Q34](questions.md), [research](research/pi-skills-and-agent-detection.md)):
 
   | Folder | When |
   |---|---|
   | `~/.agents/skills/myna/` | Always. Codex, OpenCode and Pi read `~/.agents/skills`. |
   | `<Claude Code's folder>/skills/myna/` | When Claude Code's folder exists. The folder is `CLAUDE_CONFIG_DIR` when that is set, else `~/.claude`. |
 
-  An agent is "found" when its config folder exists. Do not look for a binary and do not start one: a skill written for an agent that was since removed is unused and harmless.
-- **Pi gets no folder of its own**, on option (a) of [Q33](questions.md). Pi reads `~/.pi/agent/skills` and `~/.agents/skills`, not the `~/.pi/skills` that Q32 names, and it warns when two skills share a name. Build this only once Q33 is answered, and follow the answer.
+  When `CLAUDE_CONFIG_DIR` is set and its folder does not exist, Claude Code is not found, and `~/.claude` is not tried (AC21). An agent is "found" when its config folder exists. Do not look for a binary and do not start one: a skill written for an agent that was since removed is unused and harmless.
+- **Pi and Hermes get no folder of their own** ([Q33](questions.md), [Q34](questions.md)). Pi reads `~/.agents/skills`, and warns when two skills share a name. Write nothing under `~/.pi` or `~/.hermes`, also when those folders exist (AC22).
+- **No home folder.** When `HOME` is not set or is empty, `main.rs` prints one sentence on stderr, writes nothing and exits with code 1. It never passes an empty path to the function, which would write `.agents/skills` under the folder the command was run in (AC20, AC30).
 - **The writing.** For each folder: make `<skills folder>/myna/` with `create_dir_all`, then write `SKILL.md` in it, a real file and not a symlink. Write nothing else, and delete or rename nothing (AC23, AC30). A file that is already there is replaced (AC24).
 - **A folder that fails** (AC28): print one sentence on stderr with the file's path and the system's reason, go on to the next folder, and return exit code 1 at the end. With every folder written, return 0.
 - **The output** (AC26): one line per file written, with its full path. When Claude Code's folder is missing, one line that says Claude Code was not found on this Mac and its skill was not written. The words are the builder's.
@@ -92,7 +93,7 @@ The spec's *Risk* gives low on these two. Break one only when the build cannot b
 
 ### Docs
 
-- `README.md`, *What works today*: one entry, as AC36 says. The command is not on the PATH until #475, so the entry gives the app's full path.
+- `README.md`, *What works today*: one entry, as AC36 says. The command is not on the PATH until #475, so the entry gives the app's full path. When the entry names the agents the skill reaches, they are Claude Code, Codex, OpenCode and Pi, not Hermes ([Q33](questions.md), [Q34](questions.md)). *Planned* does not change.
 - The wiki page gets the entries of [`context.md`, *Wiki pages*](context.md#wiki-pages), in the page format of `docs/wiki/README.md`.
 - `docs/connect-your-agent.md` does not change: its CLI section is #475's.
 
