@@ -330,9 +330,10 @@ impl Index {
         {
             // `body` is what the snippet shows (the cleaned line); `raw` is the words as heard, when cleanup changed them.
             let mut add = tx.prepare("INSERT INTO doc(body, raw, meeting, speaker, start, kind) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").map_err(err)?;
+            let mut lines = meeting::lines_by_meeting(db)?;
             for m in meeting::list(db)?.into_iter().filter(|m| m.state == "done") {
                 add.execute((&m.title, None::<String>, m.id, None::<String>, None::<i64>, "title")).map_err(err)?;
-                for l in meeting::lines(db, m.id)?.into_iter().filter(|l| !l.hidden) {
+                for l in lines.remove(&m.id).unwrap_or_default().into_iter().filter(|l| !l.hidden) {
                     add.execute((l.clean.as_ref().unwrap_or(&l.text), l.clean.is_some().then_some(&l.text), m.id, &l.speaker, l.start_ms, "line")).map_err(err)?;
                 }
                 let (all, showing) = crate::summary::versions(db, m.id)?;

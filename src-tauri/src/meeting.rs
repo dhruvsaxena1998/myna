@@ -1547,24 +1547,47 @@ fn mirrored_from(db: &Connection, id: i64) -> Site {
     source.map_or(Site::Teams, |s| Site::parse(&s))
 }
 
-pub(crate) fn lines(db: &Connection, id: i64) -> Result<Vec<Line>, String> {
-    let notes = get(db)?;
-    let keep = match mirrored_from(db, id) {
+const LINE: &str = "SELECT id, COALESCE(label, speaker), start_ms, text, mute, included, clean, end_ms, echo, meeting FROM segment";
+
+/// Whether meeting `id`'s muted lines are kept, by the setting for the call page it was mirrored from.
+fn keeps_muted(notes: &Notes, db: &Connection, id: i64) -> bool {
+    match mirrored_from(db, id) {
         Site::Teams => notes.keep_teams,
         Site::Meet => notes.keep_meet,
         Site::Other => false,
-    };
-    db.prepare("SELECT id, COALESCE(label, speaker), start_ms, text, mute, included, clean, end_ms, echo FROM segment WHERE meeting = ?1 ORDER BY start_ms, id")
-        .and_then(|mut q| {
-            q.query_map([id], |r| {
-                let (mute, included, echo): (Option<String>, bool, bool) = (r.get(4)?, r.get(5)?, r.get(8)?);
-                let muted = mute.as_deref() == Some("muted");
-                let hidden = (muted && !keep || echo) && !included;
-                Ok(Line { id: r.get(0)?, speaker: r.get(1)?, start_ms: r.get(2)?, end_ms: r.get(7)?, text: if hidden { String::new() } else { r.get(3)? }, clean: if hidden { None } else { r.get(6)? }, muted, included, echo, hidden })
-            })
-            .and_then(|r| r.collect())
-        })
+    }
+}
+
+/// A row of `LINE` as a line, left out or not.
+fn line(r: &rusqlite::Row, keep: bool) -> rusqlite::Result<Line> {
+    let (mute, included, echo): (Option<String>, bool, bool) = (r.get(4)?, r.get(5)?, r.get(8)?);
+    let muted = mute.as_deref() == Some("muted");
+    let hidden = (muted && !keep || echo) && !included;
+    Ok(Line { id: r.get(0)?, speaker: r.get(1)?, start_ms: r.get(2)?, end_ms: r.get(7)?, text: if hidden { String::new() } else { r.get(3)? }, clean: if hidden { None } else { r.get(6)? }, muted, included, echo, hidden })
+}
+
+pub(crate) fn lines(db: &Connection, id: i64) -> Result<Vec<Line>, String> {
+    let keep = keeps_muted(&get(db)?, db, id);
+    db.prepare(&format!("{LINE} WHERE meeting = ?1 ORDER BY start_ms, id"))
+        .and_then(|mut q| q.query_map([id], |r| line(r, keep)).and_then(|r| r.collect()))
         .map_err(|e| format!("Couldn't read the meeting: {e}"))
+}
+
+/// Every meeting's lines, as `lines` gives them, in one read: `segment` has no index on `meeting`, so a read per
+/// meeting scans the table once per meeting (1.5 s for 400 meetings of 300 lines, release build).
+pub(crate) fn lines_by_meeting(db: &Connection) -> Result<std::collections::HashMap<i64, Vec<Line>>, String> {
+    let notes = get(db)?;
+    let mut keep = std::collections::HashMap::new();
+    let mut all: std::collections::HashMap<i64, Vec<Line>> = std::collections::HashMap::new();
+    let err = |e: rusqlite::Error| format!("Couldn't read the meeting: {e}");
+    let mut q = db.prepare(&format!("{LINE} ORDER BY meeting, start_ms, id")).map_err(err)?;
+    let mut rows = q.query([]).map_err(err)?;
+    while let Some(r) = rows.next().map_err(err)? {
+        let id: i64 = r.get(9).map_err(err)?;
+        let k = *keep.entry(id).or_insert_with(|| keeps_muted(&notes, db, id));
+        all.entry(id).or_default().push(line(r, k).map_err(err)?);
+    }
+    Ok(all)
 }
 
 /// The one way a meeting's words leave it, for Copy and for anything sent to an AI provider: "Me 00:12\nwhat was said",

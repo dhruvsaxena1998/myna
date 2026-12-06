@@ -403,6 +403,19 @@ pub(crate) mod tests {
         assert_eq!(myna(tmp.path(), "search --force").0, 1);
     }
 
+    // trial-1 C3: the search index reads every meeting's lines at once; they are each meeting's own, left-out ones
+    // marked the same.
+    #[test]
+    fn every_meetings_lines_in_one_read_are_each_meetings_lines() {
+        let tmp = fixture(true);
+        let db = open(tmp.path()).unwrap();
+        let all = crate::meeting::lines_by_meeting(&db).unwrap();
+        for id in [1, 2, 3] {
+            assert_eq!(all.get(&id).cloned().unwrap_or_default(), crate::meeting::lines(&db, id).unwrap(), "#{id}");
+        }
+        assert_eq!(all[&1].iter().filter(|l| l.hidden).count(), 1);
+    }
+
     // AC7
     #[test]
     fn list_with_a_limit_prints_that_many_meetings() {
