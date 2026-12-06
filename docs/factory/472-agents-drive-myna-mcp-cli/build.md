@@ -143,7 +143,7 @@ vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' 
 ───╯
 
 failed to load config from factory/dashboard/vite.config.ts
-1796590480682 START "/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.factory-472-agents-drive-myna-mcp-cli"
+1796590480682 START "."
 1796590480683 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
 frontend types: pass (5s)
 ```
