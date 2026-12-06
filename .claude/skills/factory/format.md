@@ -204,6 +204,8 @@ Format: `YYYY-MM-DD HH:MM [<stage>] <actor>: <what happened>`, local time.
 - A milestone is a stage change, a verdict, a gate result, a question asked or answered, a model chosen, a PR opened or merged. Not every tool call.
 - The dashboard skips a line without a stage. It counts the skipped lines in the older form `YYYY-MM-DD HH:MM <actor>: <text>` and says how many in the Timeline and under *Latest*.
 
+From #406 on, the Timeline chart of a job without `steps` places the lines without a stage by their actor. The raw event tables and *Latest* still skip them.
+
 ## Runtime state: `factory/state/<id>/state.md`
 
 Local and gitignored, because it changes often. Frontmatter only:

@@ -13,6 +13,7 @@ The factory records each job's time, tokens, cost and agents through Claude Code
 - `GET /api/jobs/<id>/analytics` returns the job's time, tokens, cost and agents, one entry per stage visit, and one row for the foreman. ([#405 spec](../../factory/405-record-each-jobs-usage-through/spec.md), [#405 Q4](../../factory/405-record-each-jobs-usage-through/questions.md))
 - A job is measured from its `state.md` `sessions` and `steps`. A job without them reports `measured: false`. ([factory skill, *Usage*](../../../.claude/skills/factory/SKILL.md))
 - A value with no record behind it is `null`, never `0`. ([#405 Q10](../../factory/405-record-each-jobs-usage-through/questions.md))
+- The dashboard's Timeline tab is where these numbers show: on the chart's bars, in the headline numbers and in the per-step table. ([dashboard](dashboard.md), [#406 spec](../../factory/406-readable-timeline-and-gantt-chart/spec.md))
 
 ### Requirements
 
