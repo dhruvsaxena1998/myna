@@ -26,3 +26,4 @@
 2026-12-07 00:47 [trial] trial: verdict low, no blocking charges; C2 acquitted
 2026-12-07 00:47 [pr] foreman: rebased on main; gate running before the PR
 2026-12-07 00:51 [pr] gate: pass on the rebased branch (413 UI tests)
+2026-12-07 00:51 [pr] foreman: PR #473 opened; waits for /factory approve (default taken: Q5)
