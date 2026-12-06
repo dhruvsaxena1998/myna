@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Myna vs Wispr Flow vs Granola: what Scribe would cost</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface-1: #ffffff; --line: #e4e4e0; --grid: #ececec;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --good: #0a7d24; --warn: #a15c00;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --bg: #111111; --surface-1: #191919; --line: #2c2c2c; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --good: #4cc463; --warn: #e0a040;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--bg); color: var(--text-primary); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; min-height: 100vh; }
+main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 80px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 44px 0 12px; }
+h3 { font-size: 15px; margin: 0 0 8px; }
+p, li { color: var(--text-primary); }
+.muted { color: var(--text-secondary); }
+.small { font-size: 13px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.grid { display: grid; gap: 16px; }
+.g3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.g2 { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+.tldr { border-left: 4px solid var(--series-1); }
+.tile .label { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+.tile .big { font-size: 34px; font-weight: 650; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--text-secondary); font-size: 13px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 22px; }
+.ctl label { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+.ctl output { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--series-1); }
+select, input[type=number] { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary); font: inherit; }
+.chk { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+.chart-wrap { position: relative; }
+svg text { fill: var(--text-secondary); font-size: 12px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; white-space: nowrap; }
+.tip .row { display: flex; gap: 8px; align-items: center; }
+.tip .row b { margin-left: auto; padding-left: 14px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin: 6px 0 10px; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.yes { color: var(--good); font-weight: 600; }
+.no { color: var(--warn); font-weight: 600; }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 10px; }
+.verdict { font-size: 17px; font-weight: 600; }
+code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--grid); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--series-1); }
+</style>
+</head>
+<body class="viz-root">
+<main>
+
+<h1>Myna vs Wispr Flow vs Granola</h1>
+<p class="muted">What ElevenLabs Scribe v2 would cost Myna, what the two paid apps cost, and whether to keep building. Prices checked on 6 December 2026 from the vendors' own pricing pages (sources at the end).</p>
+
+<div class="card tldr">
+  <h3>Short answer</h3>
+  <ul>
+    <li><b>Scribe is cheap.</b> $0.20 per hour of audio direct from ElevenLabs, about $0.22 through OpenRouter. The $12 to $15 a month that Wispr Flow or Granola charge buys <b>60 to 75 hours</b> of Scribe audio. Most people never send that much.</li>
+    <li><b>Myna's dictation costs nothing</b> when it runs on the local model (Parakeet or Whisper), so the only cloud spend is meetings, Hinglish, or a hard recording you choose to send.</li>
+    <li><b>Myna already does both jobs.</b> Dictation and meeting notes (capture, speakers, summary) work today. Summaries run on the AI provider the user already has: a local model, OpenRouter, or their own Claude Code or Codex subscription, so they add nothing to the bill.</li>
+    <li><b>Cloud transcription is the user's choice.</b> Local models handle it by default; Scribe is opt-in. With a direct ElevenLabs adapter, each user's own Free plan covers about 4.5 hours a month at $0.</li>
+  </ul>
+</div>
+
+<h2>Your monthly cost</h2>
+<p class="muted small">Move the sliders to match how you work. Every number below updates.</p>
+
+<div class="card">
+  <div class="controls">
+    <div class="ctl"><label>Dictation, minutes of speaking per working day <output id="o-dict"></output></label><input id="dict" type="range" min="0" max="120" step="5" value="20"></div>
+    <div class="ctl"><label>Share of dictation sent to Scribe <output id="o-cdict"></output></label><input id="cdict" type="range" min="0" max="100" step="5" value="0"></div>
+    <div class="ctl"><label>Meeting hours per week <output id="o-meet"></output></label><input id="meet" type="range" min="0" max="40" step="1" value="8"></div>
+    <div class="ctl"><label>Share of meetings sent to Scribe <output id="o-cmeet"></output></label><input id="cmeet" type="range" min="0" max="100" step="5" value="100"></div>
+    <div class="ctl"><label>Share of meeting audio that is speech <output id="o-speech"></output></label><input id="speech" type="range" min="40" max="100" step="5" value="75">
+      <div class="muted small">Myna sends only speech to the Endpoint (#463), so silence is not billed.</div></div>
+    <div class="ctl"><label>Working days per month <output id="o-days"></output></label><input id="days" type="range" min="10" max="30" step="1" value="22"></div>
+    <div class="ctl"><label>How Myna reaches Scribe</label>
+      <select id="route">
+        <option value="or">OpenRouter, elevenlabs/scribe-v2 (~$0.22/h), works today</option>
+        <option value="direct" selected>ElevenLabs direct adapter, batch ($0.20/h), planned</option>
+        <option value="rt">ElevenLabs direct adapter, Realtime ($0.22/h), planned</option>
+      </select>
+      <div class="chk"><input id="free" type="checkbox" checked><label for="free">Use ElevenLabs Free plan hours (about 4.5 h/month, direct only)</label></div>
+      <div class="chk"><input id="kt" type="checkbox"><label for="kt">Keyterm prompting (+$0.05/h, direct only)</label></div>
+    </div>
+    <div class="ctl"><label>Wispr Flow Pro billing</label>
+      <select id="wbill"><option value="12">Annual, $12/month ($144/year)</option><option value="15">Monthly, $15/month</option></select>
+    </div>
+    <div class="ctl"><label>AI cleanup + summaries for Myna, $/month <output id="o-llm"></output></label><input id="llm" type="range" min="0" max="5" step="0.25" value="0">
+      <div class="muted small">$0 when summaries and cleanup run on a local model or the user's Claude Code or Codex subscription. Through OpenRouter, an estimate: a fraction of a cent per dictation, a few cents per meeting summary.</div></div>
+  </div>
+</div>
+
+<div class="grid g3" style="margin-top:16px">
+  <div class="card tile"><div class="label"><span class="swatch" style="background:var(--series-1)"></span>Myna + Scribe</div><div class="big" id="t-myna"></div><div class="muted small" id="t-myna-sub"></div></div>
+  <div class="card tile"><div class="label"><span class="swatch" style="background:var(--series-2)"></span>Wispr Flow Pro</div><div class="big" id="t-wispr"></div><div class="muted small" id="t-wispr-sub"></div></div>
+  <div class="card tile"><div class="label"><span class="swatch" style="background:var(--series-3)"></span>Granola Business</div><div class="big" id="t-gran"></div><div class="muted small">Unlimited history and integrations. Voice typing is included on every Granola plan.</div></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>Monthly cost as cloud audio grows</h3>
+  <div class="legend">
+    <span><span class="swatch" style="background:var(--series-1)"></span>Myna + Scribe</span>
+    <span><span class="swatch" style="background:var(--series-2)"></span>Wispr Flow Pro</span>
+    <span><span class="swatch" style="background:var(--series-3)"></span>Granola Business</span>
+  </div>
+  <div class="chart-wrap" id="wrap"><svg id="chart" width="100%" height="320" role="img" aria-label="Monthly cost in dollars against hours of audio sent to Scribe per month"></svg><div class="tip" id="tip"></div></div>
+  <p class="muted small" id="breakeven"></p>
+  <details><summary>Show as a table</summary><table id="tbl"></table></details>
+</div>
+
+<h2>What $X buys on Scribe</h2>
+<div class="grid g2">
+  <div class="card">
+    <h3>Hours of audio per budget</h3>
+    <table>
+      <thead><tr><th>Budget / month</th><th class="num">Direct ($0.20/h)</th><th class="num">OpenRouter (~$0.22/h)</th><th>In plain terms</th></tr></thead>
+      <tbody id="budget"></tbody>
+    </table>
+    <p class="muted small">One hour of speech is roughly 9,000 words at 150 words a minute. Wispr Flow's free tier allows about 2,000 words a week (third-party figure; Wispr's page doesn't give a number), around 13 minutes of talking.</p>
+  </div>
+  <div class="card">
+    <h3>ElevenLabs plans (direct API)</h3>
+    <table>
+      <thead><tr><th>Plan</th><th class="num">Price</th><th class="num">Scribe v2 batch hours</th><th class="num">$/hour</th></tr></thead>
+      <tbody>
+        <tr><td>Free</td><td class="num">$0</td><td class="num">~4.5 to 5</td><td class="num">free</td></tr>
+        <tr><td>Starter</td><td class="num">$6</td><td class="num">30</td><td class="num">0.20</td></tr>
+        <tr><td>Creator</td><td class="num">$22</td><td class="num">110</td><td class="num">0.20</td></tr>
+        <tr><td>Pro</td><td class="num">$99</td><td class="num">495</td><td class="num">0.20</td></tr>
+        <tr><td>Scale</td><td class="num">$299</td><td class="num">1,495</td><td class="num">0.20</td></tr>
+        <tr><td>Business</td><td class="num">$990</td><td class="num">4,950</td><td class="num">0.20</td></tr>
+      </tbody>
+    </table>
+    <p class="muted small">The pricing page lists the hour tiers without plan names; the mapping above is inferred from the order. The page is also inconsistent on Free (4.5 h in the FAQ, 5 h in the table). What matters: <b>every plan works out to the same $0.20 per hour</b>, so a plan buys no discount, only prepaid credit. Free plus pay-as-you-go credit (expires after 12 months) is the cheapest way in. Billing is per second, no minimum.</p>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>Direct vs OpenRouter</h3>
+  <table>
+    <thead><tr><th></th><th>ElevenLabs direct</th><th>OpenRouter</th></tr></thead>
+    <tbody>
+      <tr><td>Price</td><td>$0.20/h batch, $0.22/h Realtime</td><td>$0.000061/s listed, about $0.22/h. The page's own usage example works out to $0.199/h, so the page disagrees with itself.</td></tr>
+      <tr><td>Works with Myna today</td><td>Planned: a direct ElevenLabs adapter (its API is <code>/v1/speech-to-text</code>, not OpenAI-shaped). The user brings their own ElevenLabs key and plan.</td><td class="yes">Likely. Myna's Endpoint already posts to <code>/audio/transcriptions</code>, and OpenRouter serves Scribe there. Not tested: Myna needs <code>segments</code> in the reply.</td></tr>
+      <tr><td>Free hours</td><td>About 4.5 h/month on the Free plan</td><td>None</td></tr>
+      <tr><td>Extras</td><td>Keyterm prompting (+$0.05/h), transcript editing (+$0.066/h)</td><td>Failed requests aren't billed. No EU routing for this model.</td></tr>
+      <tr><td>Best for</td><td>Lowest price, and a free allowance that may cover a light user entirely</td><td>One key for Scribe and for the cleanup and summary models Myna already uses</td></tr>
+    </tbody>
+  </table>
+  <p class="muted small">Per hour the two differ by 2 cents. The real gap is the free allowance: with the direct adapter, a user who sends under about 4.5 hours a month to Scribe pays nothing, and every hour after that is 10% cheaper. OpenRouter stays useful as the one-key option.</p>
+</div>
+
+<h2>Side by side</h2>
+<div class="card">
+  <table>
+    <thead><tr><th></th><th><span class="swatch" style="background:var(--series-1)"></span> Myna</th><th><span class="swatch" style="background:var(--series-2)"></span> Wispr Flow</th><th><span class="swatch" style="background:var(--series-3)"></span> Granola</th></tr></thead>
+    <tbody>
+      <tr><td>Main job</td><td>Dictation and meeting notes</td><td>Dictation, plus a Notetaker</td><td>Meeting notes, plus voice typing</td></tr>
+      <tr><td>Price</td><td>$0 local; Scribe at $0.20 to $0.22 per audio hour, after the user's ElevenLabs free hours; summaries on the user's own provider or subscription</td><td>Free tier; Pro $15/month or $12/month annual; Growth $18 to $33/seat</td><td>Basic free; Business $14/user/month; Enterprise $35</td></tr>
+      <tr><td>Free tier limit</td><td>None (your own models and keys)</td><td>Weekly dictation allowance; weekly meeting limit</td><td>30 days of meeting history</td></tr>
+      <tr><td>Dictation today</td><td class="yes">Yes</td><td class="yes">Yes, its core product</td><td class="yes">Yes ("Voice typing")</td></tr>
+      <tr><td>Meeting notes today</td><td class="yes">Yes: capture, speakers, summary with versions</td><td class="yes">Yes (Notetaker)</td><td class="yes">Yes, its core product</td></tr>
+      <tr><td>Speech-to-text on your Mac</td><td class="yes">Yes: Parakeet, Whisper, Apple Speech</td><td class="no">No, cloud</td><td class="no">No, cloud</td></tr>
+      <tr><td>Account needed</td><td class="yes">No</td><td class="no">Yes</td><td class="no">Yes</td></tr>
+      <tr><td>You choose the models</td><td class="yes">Yes: any OpenAI-compatible Endpoint, OpenRouter, or a Claude Code / Codex subscription</td><td class="no">No</td><td>Business can pick the chat model</td></tr>
+      <tr><td>Hinglish</td><td>Scribe v2 ranks at or near the top on independent Hindi benchmarks (your <code>hinglish-stt-models.md</code>)</td><td>Not checked</td><td>Not checked</td></tr>
+      <tr><td>Muted mic in a meeting</td><td>Mirrors Meet and Teams mute through the browser extension</td><td>Not checked</td><td>Records your mic even when muted in the meeting app (per Myna's spec)</td></tr>
+      <tr><td>What it costs you besides money</td><td>Your time to keep building and maintaining it</td><td>Audio goes to Wispr's servers</td><td>Audio goes to Granola's servers</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>Where Myna's cost goes next</h2>
+<div class="card">
+  <p class="muted small">One user at the slider settings above. Each step is a plan of yours, not shipped yet, except the first row.</p>
+  <table>
+    <thead><tr><th>Setup</th><th>What changes</th><th class="num">Myna / month</th></tr></thead>
+    <tbody id="steps"></tbody>
+  </table>
+</div>
+
+<h2>What to do</h2>
+<div class="card">
+  <p class="verdict" id="verdict"></p>
+  <ol>
+    <li><b>Keep building Myna.</b> It already does what Wispr Flow and Granola charge $12 to $15 a month for, and the summaries ride on a provider or subscription the user already pays for.</li>
+    <li><b>Keep local as the default, cloud as opt-in.</b> Local models are enough for most transcription. Let the user decide per meeting or per setting when to send audio to Scribe (Hinglish, a noisy call, a recording worth the accuracy).</li>
+    <li><b>Build the direct ElevenLabs adapter.</b> It's the biggest cost cut left: each user's Free plan covers about 4.5 hours a month, so a light cloud user pays $0, and heavier use is $0.20/h instead of about $0.22/h. Keep OpenRouter as the one-key fallback.</li>
+    <li><b>Switch only if you stop wanting to build.</b> The cost that decides this is your time, not the API bill.</li>
+  </ol>
+</div>
+
+<h2>Sources and caveats</h2>
+<div class="card small">
+  <ul>
+    <li><a href="https://elevenlabs.io/pricing/api">ElevenLabs API pricing</a>: Scribe v2 $0.20/h, Realtime $0.22/h, plans and hour tiers, pay-as-you-go credits.</li>
+    <li><a href="https://openrouter.ai/elevenlabs/scribe-v2">OpenRouter, elevenlabs/scribe-v2</a>: $0.000061/s, "no markup", <code>/api/v1/audio/transcriptions</code>.</li>
+    <li><a href="https://wisprflow.ai/pricing">Wispr Flow pricing</a>: Free, Pro $15 monthly or $12 annual, Growth, Enterprise.</li>
+    <li><a href="https://www.granola.ai/pricing">Granola pricing</a>: Basic $0, Business $14, Enterprise $35; voice typing on all plans.</li>
+    <li>Myna repo: <code>docs/wiki/research/hinglish-stt.md</code>, <code>hinglish-stt-models.md</code>, <code>docs/wiki/product/spec.md</code>, README.</li>
+  </ul>
+  <p class="muted">Not checked: whether OpenRouter's Scribe reply includes the <code>segments</code> Myna needs; any fee OpenRouter charges when you buy credit; Wispr's and Granola's platform support and Hinglish quality. Prices change, so check the vendor pages before you commit to a plan.</p>
+</div>
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const WEEKS = 52 / 12;
+const money = v => '$' + (v < 10 ? v.toFixed(2) : v.toFixed(0));
+const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+
+function inputs() {
+  const route = $('route').value;
+  const direct = route !== 'or';
+  return {
+    dict: +$('dict').value, cdict: +$('cdict').value / 100,
+    meet: +$('meet').value, cmeet: +$('cmeet').value / 100,
+    speech: +$('speech').value / 100, days: +$('days').value,
+    rate: (route === 'direct' ? 0.20 : 0.22) + (direct && $('kt').checked ? 0.05 : 0),
+    free: direct && $('free').checked ? 4.5 : 0,
+    llm: +$('llm').value, wispr: +$('wbill').value, granola: 14, route,
+  };
+}
+const mynaCost = (h, s) => Math.max(0, h - s.free) * s.rate + s.llm;
+function cloudHours(s) {
+  const dictH = s.dict * s.days / 60 * s.cdict;
+  const meetH = s.meet * WEEKS * s.speech * s.cmeet;
+  return { dictH, meetH, total: dictH + meetH };
+}
+
+// self-check: 75 h at $0.20 equals Wispr monthly; free hours never go negative
+console.assert(Math.abs(mynaCost(75, {free:0, rate:0.2, llm:0}) - 15) < 1e-9, 'break-even math');
+console.assert(mynaCost(2, {free:4.5, rate:0.2, llm:0}) === 0, 'free hours floor');
+
+function render() {
+  const s = inputs();
+  for (const id of ['dict','cdict','meet','cmeet','speech','days','llm']) {
+    const v = $(id).value;
+    $('o-' + id).textContent = {cdict: v + '%', cmeet: v + '%', speech: v + '%', llm: '$' + (+v).toFixed(2), dict: v + ' min', meet: v + ' h', days: v}[id];
+  }
+  $('free').disabled = $('kt').disabled = s.route === 'or';
+  const h = cloudHours(s);
+  const m = mynaCost(h.total, s);
+  $('t-myna').textContent = money(m);
+  $('t-myna-sub').textContent = `${h.total.toFixed(1)} h of audio to Scribe (${h.dictH.toFixed(1)} dictation, ${h.meetH.toFixed(1)} meetings) at $${s.rate.toFixed(2)}/h` + (s.free ? `, first ${s.free} h free` : '') + `, plus ${money(s.llm)} AI.`;
+  $('t-wispr').textContent = money(s.wispr);
+  $('t-wispr-sub').textContent = s.wispr === 12 ? 'Billed $144 a year. Unlimited dictation and Notetaker history.' : 'Billed monthly. Unlimited dictation and Notetaker history.';
+  $('t-gran').textContent = money(s.granola);
+
+  const be = x => Math.max(0, (x - s.llm) / s.rate + s.free);
+  $('breakeven').textContent = `Myna costs more than Wispr Flow only past ${be(s.wispr).toFixed(0)} h of cloud audio a month, and more than Granola past ${be(s.granola).toFixed(0)} h. You're at ${h.total.toFixed(1)} h.`;
+
+  const cheaper = m < Math.min(s.wispr, s.granola);
+  $('verdict').textContent = cheaper
+    ? `At your numbers Myna + Scribe costs ${money(m)} a month, ${money(Math.min(s.wispr, s.granola) - m)} less than the cheaper paid app. Keep building.`
+    : `At your numbers Myna + Scribe costs ${money(m)} a month, more than a paid app. Send less to the cloud (local model for dictation) or reconsider.`;
+
+  const H = h.total, at = (rate, free, llm) => money(Math.max(0, H - free) * rate + llm);
+  $('steps').innerHTML = [
+    ['Today: OpenRouter for Scribe and summaries', 'Scribe at ~$0.22/h; summaries billed per token (the AI slider, or an estimated $0.50 when it is at $0)', at(0.22, 0, s.llm || 0.5)],
+    ['Summaries on Claude Code / Codex or a local model', 'Summary and cleanup cost moves into a subscription the user already has', at(0.22, 0, 0)],
+    ['Direct ElevenLabs adapter', '$0.20/h and the user\'s own ~4.5 free hours a month', at(0.20, 4.5, 0)],
+    ['Local by default, cloud only when asked', 'Say a third of meeting audio goes to Scribe', money(Math.max(0, H / 3 - 4.5) * 0.20)],
+  ].map(r => `<tr><td>${r[0]}</td><td class="muted">${r[1]}</td><td class="num">${r[2]}</td></tr>`).join('');
+
+  $('budget').innerHTML = [[6, 'ElevenLabs Starter'], [12, 'Wispr Pro, annual'], [14, 'Granola Business'], [15, 'Wispr Pro, monthly']].map(([b, n]) =>
+    `<tr><td>$${b} (${n})</td><td class="num">${(b / 0.20).toFixed(0)} h</td><td class="num">${(b / 0.22).toFixed(0)} h</td><td>${(b / 0.20 / WEEKS).toFixed(1)} h of speech every week</td></tr>`).join('');
+
+  drawChart(s, h.total);
+}
+
+function drawChart(s, you) {
+  const svg = $('chart'), W = svg.clientWidth || 800, H = 320;
+  const P = { l: 48, r: 16, t: 12, b: 36 };
+  const xMax = Math.max(150, Math.ceil(you / 50) * 50 + 50);
+  const series = [
+    { name: 'Myna + Scribe', c: css('--series-1'), f: x => mynaCost(x, s) },
+    { name: 'Wispr Flow Pro', c: css('--series-2'), f: () => s.wispr },
+    { name: 'Granola Business', c: css('--series-3'), f: () => s.granola },
+  ];
+  const yMax = Math.ceil(Math.max(s.wispr, s.granola, mynaCost(xMax, s)) / 10) * 10;
+  const X = x => P.l + x / xMax * (W - P.l - P.r), Y = y => H - P.b - y / yMax * (H - P.t - P.b);
+  let g = '';
+  for (let y = 0; y <= yMax; y += yMax / 5) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(y)}" y2="${Y(y)}" stroke="${css('--grid')}"/><text x="${P.l - 8}" y="${Y(y) + 4}" text-anchor="end">$${y.toFixed(0)}</text>`;
+  for (let x = 0; x <= xMax; x += xMax / 6) g += `<text x="${X(x)}" y="${H - 14}" text-anchor="middle">${x.toFixed(0)} h</text>`;
+  g += `<text x="${W - P.r}" y="${H - 1}" text-anchor="end">hours of audio sent to Scribe per month</text>`;
+  for (const se of series) {
+    const pts = [0, xMax / 2, xMax].concat(s.free ? [s.free] : []).sort((a, b) => a - b).map(x => `${X(x)},${Y(se.f(x))}`).join(' ');
+    g += `<polyline points="${pts}" fill="none" stroke="${se.c}" stroke-width="2" stroke-linejoin="round"/>`;
+  }
+  g += `<line x1="${X(you)}" x2="${X(you)}" y1="${P.t}" y2="${H - P.b}" stroke="${css('--text-secondary')}" stroke-dasharray="3 4"/><text x="${X(you) + 6}" y="${P.t + 12}">you</text>`;
+  g += `<circle cx="${X(you)}" cy="${Y(mynaCost(you, s))}" r="5" fill="${series[0].c}" stroke="${css('--surface-1')}" stroke-width="2"/>`;
+  g += `<line id="xh" y1="${P.t}" y2="${H - P.b}" stroke="${css('--text-secondary')}" opacity="0"/>`;
+  g += `<rect id="hit" x="${P.l}" y="${P.t}" width="${W - P.l - P.r}" height="${H - P.t - P.b}" fill="transparent"/>`;
+  svg.innerHTML = g;
+
+  const tip = $('tip'), xh = svg.querySelector('#xh'), hit = svg.querySelector('#hit');
+  hit.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), px = e.clientX - r.left;
+    const x = Math.max(0, Math.min(xMax, (px - P.l) / (W - P.l - P.r) * xMax));
+    xh.setAttribute('x1', X(x)); xh.setAttribute('x2', X(x)); xh.setAttribute('opacity', 1);
+    tip.innerHTML = `<div class="muted">${x.toFixed(0)} h / month</div>` + series.map(se => `<div class="row"><span class="swatch" style="background:${se.c}"></span>${se.name}<b>${money(se.f(x))}</b></div>`).join('');
+    tip.style.display = 'block';
+    tip.style.left = Math.min(px + 14, W - tip.offsetWidth - 4) + 'px';
+    tip.style.top = (e.clientY - r.top - 20) + 'px';
+  };
+  hit.onmouseleave = () => { tip.style.display = 'none'; xh.setAttribute('opacity', 0); };
+
+  $('tbl').innerHTML = '<tr><th>Hours/month</th>' + series.map(se => `<th class="num">${se.name}</th>`).join('') + '</tr>' +
+    [0, 10, 25, 50, 75, 100, 150].map(x => `<tr><td>${x}</td>` + series.map(se => `<td class="num">${money(se.f(x))}</td>`).join('') + '</tr>').join('');
+}
+
+document.querySelectorAll('input, select').forEach(el => el.addEventListener('input', render));
+window.addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>

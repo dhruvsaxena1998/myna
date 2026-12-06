@@ -73,6 +73,7 @@ There are two kinds of page. A feature page is one feature of the app, in `produ
 - [research/hex-ideas.md](research/hex-ideas.md): ideas taken from Hex.
 - [research/hinglish-stt.md](research/hinglish-stt.md) and [research/hinglish-stt-models.md](research/hinglish-stt-models.md): speech-to-text for Hindi-English.
 - [research/auto-update/](research/auto-update/02-updater-facts.md): updater and signing facts.
+- [research/cost-vs-wispr-granola/](research/cost-vs-wispr-granola/research.md): what Myna costs a user with Scribe, next to Wispr Flow and Granola, with an interactive report.
 - [research/glass-ui/](research/glass-ui/research.md): a glass look for Myna.
 - [research/learn-from-dictations/](research/learn-from-dictations/01-read-back-across-apps.md): read-back across apps.
 - [research/meeting-settings-ux/](research/meeting-settings-ux/research.md): how comparable apps lay out meeting settings, and an inventory of Myna's page.
