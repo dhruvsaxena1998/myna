@@ -5,3 +5,5 @@
 2026-12-06 23:26 [spec] spec: pack written (46 criteria)
 2026-12-06 23:27 [enrich] foreman: spec written (46 criteria, 3 open non-blocking); enrich cycle 1 started
 2026-12-06 23:30 [enrich] enrich: pass (3 non-blocking open)
+2026-12-06 23:30 [enrich] router: builder opus, prosecutor sonnet, judge opus
+2026-12-06 23:31 [build] foreman: build round 1 started
