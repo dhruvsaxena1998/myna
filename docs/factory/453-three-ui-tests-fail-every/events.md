@@ -17,3 +17,4 @@
 2026-12-07 00:36 [trial] trial: C1 experiment: TZ=Pacific/Kiritimati and TZ=Etc/GMT+12 each fail 2/31 (history.spec.ts:36, traces.spec.ts:78, 'Mail · Yesterday' got 'Mail · 13 Jun 21:30'); unset TZ passes 31/31; WebKit stays Asia/Kolkata under exported TZ, Node's TZ moves the fixed instant; C1 proved
 2026-12-07 00:37 [trial] trial: C2 filed (correctness): fixed time is parsed in Node's TZ; 2 tests fail with TZ exported
 2026-12-07 00:37 [trial] trial: verdict low, blocking C2; C1 guilty (quality, non-blocking)
+2026-12-07 00:38 [build] foreman: build round 2 started for C2
