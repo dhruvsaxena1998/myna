@@ -25,6 +25,9 @@ const calls = (page: Page, cmd: string) => page.evaluate((cmd) => (window as any
 const nav = (page: Page) => page.getByRole("navigation", { name: "Sidebar" });
 const list = (page: Page) => page.getByRole("list", { name: "Voice typing history" }).getByRole("listitem");
 
+test.use({ timezoneId: "UTC" }); // pins the page's zone, so the Z time below is 12:00 local in the page whatever the machine's zone or TZ (#453)
+test.beforeEach(async ({ page }) => page.clock.setFixedTime("2026-06-15T12:00:00Z")); // day labels ("Today", "Yesterday") must not depend on the hour the suite runs (#453)
+
 test("the sidebar has Voice typing history with its count and Settings, and nothing that isn't built yet", async ({ page }) => {
   await open(page);
   await expect(nav(page).getByRole("button")).toHaveText(["All meetings0", "Voice typing history2", "Your dictation", "Settings⌘,"]);
