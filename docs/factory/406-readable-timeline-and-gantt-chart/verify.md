@@ -1,9 +1,9 @@
 ---
-proved: 45/46
+proved: 46/46
 failing: []
 ---
 
-45/46 proved. AC46 waits for the apply step (the PR must merge first). No criterion fails. Round 2 checked the fixes for C1, C3 and C4 and found all three fixed; AC27 and AC28 still hold. One proof is weak: AC1 passes on `main` too (see its row in round 1).
+46/46 proved. AC46 passed after the merge of #476. No criterion fails. Round 2 checked the fixes for C1, C3 and C4 and found all three fixed; AC27 and AC28 still hold. One proof is weak: AC1 passes on `main` too (see its row in round 1).
 
 ## Round 2
 
@@ -69,7 +69,7 @@ The tests are `factory/dashboard/timeline.test.mjs` (`T`) and `factory/dashboard
 | AC43 | reading `factory/dashboard/CONTRACT.md` | `older` row in the `Tab` table, and a section `## The Timeline tab` with what it reads from `/view` and `/analytics` and that all of it is text | pass |
 | AC44 | reading `git diff 77f66cf..HEAD -- .claude/skills/factory/format.md` | one added sentence after the *`events.md`* list, nothing else changed | pass |
 | AC45 | `pnpm --dir factory/dashboard test` and `pnpm --dir factory/dashboard check` | tests 114 pass, 0 fail, and they include the new timeline tests; svelte-check 659 files, 0 errors, 0 warnings | pass |
-| AC46 | after apply: issues #406 and #411 both closed | both are open now (`gh issue view`), as expected before the merge | waiting |
+| AC46 | after apply: issues #406 and #411 both closed | after the merge of #476, `gh issue view` shows #406 and #411 both CLOSED (completed), checked 2026-12-07 | pass |
 
 ### Manual checklist
 

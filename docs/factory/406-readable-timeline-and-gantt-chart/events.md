@@ -29,3 +29,7 @@
 2026-12-07 01:12 [pr] foreman: gate void: UI tests could not start, port 1430 held by another session's test run; rerun queued
 2026-12-07 01:18 [pr] foreman: gate pass (7/7); PR #476 opened; waiting for approve (defaults taken Q12-Q14)
 2026-12-07 01:18 [pr] foreman: approved by the owner; merge gate started
+2026-12-07 01:30 [pr] foreman: PR #476 merged (8772367); merge gate pass (tree 1b16286)
+2026-12-07 01:30 [pr] foreman: gate on main pass (tree 5d61493)
+2026-12-07 01:30 [pr] foreman: status: AC46 pass (#406 and #411 closed); verify 46/46
+2026-12-07 01:30 [pr] foreman: worktree removed; job done
