@@ -24,3 +24,10 @@
 2026-12-07 01:32 [build] builder: tests green
 2026-12-07 01:40 [build] builder: gate pass (UI tests not required for this diff; 2 night-clock failures fixed on main by #453)
 2026-12-07 01:41 [trial] foreman: build round 1 passed the gate; trial round 1 started
+2026-12-07 01:41 [trial] trial: tier medium (owner, Q37); no risk row matched
+2026-12-07 01:43 [trial] trial: testimony in, 11 leads
+2026-12-07 01:49 [trial] trial: verify 37/37 proved
+2026-12-07 01:52 [trial] trial: experiments run for C1–C7
+2026-12-07 01:53 [trial] trial: 7 charges filed; experiments: 6 proved, 1 not run
+2026-12-07 01:54 [trial] trial: C2 guilty (correctness), blocking
+2026-12-07 01:54 [trial] trial: C1 escalated (spec change); C3, C4, C5, C7 guilty, not blocking; C6 unproven
