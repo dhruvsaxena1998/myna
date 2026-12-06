@@ -20,13 +20,24 @@ pub struct Arg {
     pub required: bool,
 }
 
+/// How an ability answers, once `run` has checked the Settings switch.
+type Answers = fn(&Connection, &mut Index, &Map<String, Value>) -> Result<Answer, String>;
+
 /// One thing an agent can ask: an MCP tool and a CLI command with the same arguments and the same answer.
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 pub struct Ability {
     pub tool: &'static str,
     pub command: &'static str,
     pub description: &'static str,
     pub args: &'static [Arg],
+    pub answer: Answers,
+}
+
+// The same ability when the tool is the same: a fn pointer can't be compared.
+impl PartialEq for Ability {
+    fn eq(&self, other: &Self) -> bool {
+        self.tool == other.tool
+    }
 }
 
 const ID: Arg = Arg { name: "id", kind: "integer", description: "The meeting's id, the number after # in list_meetings or search_meetings.", required: true };
@@ -43,6 +54,7 @@ pub const LIST: [Ability; 4] = [
             Arg { name: "app", kind: "string", description: "Only meetings in this app, e.g. Chrome, Slack, Teams.", required: false },
             Arg { name: "limit", kind: "integer", description: "At most this many (default 20).", required: false },
         ],
+        answer: |db, _, a| agent_read::list_data(db, text(a, "since"), text(a, "until"), text(a, "app"), limit(a)).map(answer),
     },
     Ability {
         tool: "search_meetings",
@@ -52,6 +64,7 @@ pub const LIST: [Ability; 4] = [
             Arg { name: "query", kind: "string", description: "Words to find; word forms match (reserve finds reservations).", required: true },
             Arg { name: "limit", kind: "integer", description: "At most this many hits (default 20).", required: false },
         ],
+        answer: |db, index, a| index.search_data(db, text(a, "query").unwrap_or_default(), None, limit(a)).map(answer),
     },
     Ability {
         tool: "get_transcript",
@@ -63,9 +76,32 @@ pub const LIST: [Ability; 4] = [
             Arg { name: "to", kind: "string", description: "Stop here, hh:mm:ss.", required: false },
             Arg { name: "original", kind: "boolean", description: "What Myna heard before cleanup, instead of the cleaned text.", required: false },
         ],
+        answer: |db, _, a| agent_read::transcript_data(db, id(a)?, time(a, "from")?, time(a, "to")?, a.get("original").and_then(Value::as_bool).unwrap_or(false), agent_read::CAP).map(answer),
     },
-    Ability { tool: "get_summary", command: "summary", description: "A meeting's summary, as Markdown: the version the user has on show.", args: &[ID] },
+    Ability {
+        tool: "get_summary",
+        command: "summary",
+        description: "A meeting's summary, as Markdown: the version the user has on show.",
+        args: &[ID],
+        answer: |db, _, a| agent_read::summary_data(db, id(a)?).map(answer),
+    },
 ];
+
+fn text<'a>(a: &'a Map<String, Value>, k: &str) -> Option<&'a str> {
+    a.get(k).and_then(Value::as_str)
+}
+
+fn limit(a: &Map<String, Value>) -> usize {
+    a.get("limit").and_then(Value::as_u64).unwrap_or(20).min(100) as usize
+}
+
+fn time(a: &Map<String, Value>, k: &str) -> Result<Option<i64>, String> {
+    text(a, k).map(|t| agent_read::parse_hms(t).ok_or_else(|| format!("\"{t}\" isn't a time like 00:41:12."))).transpose()
+}
+
+fn id(a: &Map<String, Value>) -> Result<i64, String> {
+    a.get("id").and_then(Value::as_i64).ok_or_else(|| "Which meeting? Give its id.".to_string())
+}
 
 /// An ability's answer: the text both ways in show, and the data `--json` prints. The text is written from the data.
 pub struct Answer {
@@ -89,20 +125,11 @@ pub fn open(dir: &Path) -> Result<Connection, String> {
 }
 
 /// Runs the ability whose tool is `tool` with its arguments, after the Settings switch: the answer, or the sentence
-/// to show. The one place outside `LIST` that names an ability.
+/// to show.
 pub fn run(db: &Connection, index: &mut Index, tool: &str, a: &Map<String, Value>) -> Result<Answer, String> {
     agent_read::allowed(db)?;
-    let text = |k: &str| a.get(k).and_then(Value::as_str);
-    let limit = a.get("limit").and_then(Value::as_u64).unwrap_or(20).min(100) as usize;
-    let time = |k: &str| text(k).map(|t| agent_read::parse_hms(t).ok_or_else(|| format!("\"{t}\" isn't a time like 00:41:12."))).transpose();
-    let id = || a.get("id").and_then(Value::as_i64).ok_or_else(|| "Which meeting? Give its id.".to_string());
-    match tool {
-        "list_meetings" => agent_read::list_data(db, text("since"), text("until"), text("app"), limit).map(answer),
-        "search_meetings" => index.search_data(db, text("query").unwrap_or_default(), None, limit).map(answer),
-        "get_transcript" => agent_read::transcript_data(db, id()?, time("from")?, time("to")?, a.get("original").and_then(Value::as_bool).unwrap_or(false), agent_read::CAP).map(answer),
-        "get_summary" => agent_read::summary_data(db, id()?).map(answer),
-        _ => Err(format!("Myna has no tool called {tool}.")),
-    }
+    let ab = LIST.iter().find(|ab| ab.tool == tool).ok_or_else(|| format!("Myna has no tool called {tool}."))?;
+    (ab.answer)(db, index, a)
 }
 
 /// What a start of the binary is for, read from its arguments (the program's name left out).
