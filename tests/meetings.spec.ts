@@ -818,3 +818,40 @@ test("a meeting is renamed from its own page: Enter saves, Esc keeps the name an
   await page.getByLabel("Meeting name").press("Enter");
   expect(await calls(page, "meeting_rename")).toEqual([{ id: 5, title: "Launch review" }]); // once: the blur after Enter doesn't save again
 });
+
+// #463: the minutes of audio an Endpoint got, out of both tracks.
+const STT = { provider: "OpenRouter", model: "whisper-large-v3", off: true, cost: { kind: "usd", usd: 0.12 } };
+async function sttPage(page: Page, stt: unknown, theme = "auto") {
+  await open(page, `meeting_page: () => ({ ...${MEETINGS}[0], duration_ms: 7190000, segments: ${SEGMENTS}, stt: ${JSON.stringify(stt)} }), look_get: () => ({ theme: "${theme}", accent: "blue", glass: "clear", liquid: null, experimental: false, nerds: false, agents: false, ailog: false, frost: 50 }), look_set: () => {},`);
+  await page.getByRole("button", { name: "Untitled meeting" }).first().click();
+  await expect(page.getByText("Okay, let's start.")).toBeVisible();
+}
+const transcribedBy = (page: Page) => page.locator(".tmeta", { hasText: "Transcribed by" });
+
+test("a meeting an Endpoint transcribed before the minutes were kept shows the line as before (AC29)", async ({ page }) => {
+  await sttPage(page, STT);
+  await expect(transcribedBy(page)).toHaveText(/^Transcribed by whisper-large-v3 · OpenRouter · \S+$/);
+  await expect(transcribedBy(page)).not.toContainText("min");
+});
+
+test("a meeting the Local model transcribed alone has no Transcribed by line (AC31)", async ({ page }) => {
+  await sttPage(page, null);
+  await expect(transcribedBy(page)).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`the minutes sent sit between the provider and the cost, in ${theme} (AC30)`, async ({ page }) => {
+    await sttPage(page, { ...STT, sent_ms: 2050000 }, theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(transcribedBy(page)).toContainText("Transcribed by whisper-large-v3 · OpenRouter · 34 of 240 min sent · ");
+    await page.screenshot({ path: `test-results/meeting-stt-sent-${theme}.png` });
+  });
+
+  test(`at the narrowest window the line breaks only between its parts, in ${theme} (trial-1 C80, C102)`, async ({ page }) => {
+    await page.setViewportSize({ width: 720, height: 800 });
+    await sttPage(page, { ...STT, model: "openai/gpt-4o-mini-transcribe", sent_ms: 2050000 }, theme);
+    const sent = transcribedBy(page).locator(".part", { hasText: "34 of 240 min sent" });
+    expect(await sent.evaluate((e) => e.getClientRects().length)).toBe(1);
+    await page.screenshot({ path: `test-results/meeting-stt-sent-720-${theme}.png` });
+  });
+}

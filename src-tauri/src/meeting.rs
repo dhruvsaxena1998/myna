@@ -12,7 +12,7 @@ use std::ffi::{CStr, c_char, c_void};
 use std::fs::File;
 use std::io::BufWriter;
 use std::path::PathBuf;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -453,6 +453,8 @@ struct Active {
 pub trait Stt: Send + Sync {
     /// `model`: a downloaded local model's id; none is meeting notes' own.
     fn transcribe(&self, audio: &[f32], model: Option<&str>) -> Result<Vec<Segment>, String>;
+    /// The stretches of `audio` (one window, 16 kHz mono) that hold speech, as sample ranges. Err says why it couldn't tell.
+    fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String>;
 }
 
 /// Tells the voices apart in the Them track, as turns in seconds from its start. The app's picks the active diarization
@@ -461,10 +463,23 @@ pub trait Voices: Send + Sync {
     fn diarize(&self, audio: &[f32]) -> Result<Vec<crate::runtime::Turn>, String>;
 }
 
-/// The most audio in one call: Parakeet takes about 4 to 5 minutes (`runtime.rs`).
+/// The most audio in one call: Parakeet takes about 4 to 5 minutes (`runtime.rs`). Also the most new audio in one window of the speech check.
 const CHUNK: usize = 4 * 60 * RATE as usize;
-/// Quieter than this (about -46 dB) all through a chunk is not speech: not worth the model's time.
+// OpenRouter refuses a multipart upload over 25 MB; a chunk goes up as one 16-bit WAV.
+const _: () = assert!(44 + CHUNK * 2 <= 25_000_000);
+/// Quieter than this (about -46 dB) all through a chunk is skipped: the fallback when the speech check can't run, and a
+/// last guard after it.
 const QUIET: i16 = 160;
+/// Speech ranges closer than this (samples, 2 s) are one piece, the gap with them: a pause in a sentence stays in (Q7).
+const JOIN: usize = 2 * RATE as usize;
+/// Audio kept before and after each speech range (samples, 300 ms), so a word's first and last sounds stay (Q7).
+const PAD: usize = RATE as usize * 3 / 10;
+/// A piece shorter than this (samples, 0.9 s, with its padding) is not transcribed: a click or a cough, not words. A lone
+/// "Thanks." at -20 dB makes a 0.98 s piece (Q16, Q25).
+const MIN_PIECE: usize = RATE as usize * 9 / 10;
+/// Each window of the speech check starts this much (samples, 1 s) before the last one ended, so a word on the border
+/// is whole in one of them.
+const OVERLAP: usize = RATE as usize;
 /// A possibly-muted stretch is widened this much (ms) each way before the rest goes to an Endpoint: the add-on sees the
 /// mute button a moment after it's pressed.
 const MUTE_PAD: i64 = 1000;
@@ -478,7 +493,11 @@ const RETRIES: u32 = 3;
 /// How a failed meeting's failure starts when an Endpoint left chunks undone; the meeting offers Transcribe locally.
 pub const INCOMPLETE: &str = "Transcription incomplete";
 
-/// What an Endpoint sent back for a meeting's chunks, kept in its folder so Retry and Transcribe locally never resend one.
+/// What an Endpoint sent back for one chunk: its words and what it cost, or why it failed.
+type Answer = Result<(Vec<Segment>, crate::ai::Cost), String>;
+
+/// What an Endpoint sent back for a meeting's chunks, kept in its folder: Retry and Transcribe locally reuse a chunk
+/// whose `(who, from, to)` is unchanged instead of sending it again.
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 struct Kept {
     provider: String,
@@ -534,6 +553,121 @@ fn runs(private: &[(usize, usize)], len: usize) -> Vec<(usize, usize, bool)> {
         out.push((at, len, false));
     }
     out
+}
+
+/// Joins speech ranges `(from, to, failed)` closer than `JOIN`, in order; a joined range holds audio of a failed check
+/// if any of its parts does.
+fn join(mut ranges: Vec<(usize, usize, bool)>) -> Vec<(usize, usize, bool)> {
+    ranges.sort_unstable();
+    let mut out: Vec<(usize, usize, bool)> = vec![];
+    for (a, b, failed) in ranges {
+        match out.last_mut() {
+            Some(l) if a < l.1 + JOIN => {
+                l.1 = l.1.max(b);
+                l.2 |= failed;
+            }
+            _ => out.push((a, b, failed)),
+        }
+    }
+    out
+}
+
+/// A joined range as the piece that is transcribed: padded, cut at the ends of its stretch (`len` long), or none when
+/// it is shorter than `MIN_PIECE` and holds no audio of a failed check (Q13, Q16, Q18).
+fn piece((a, b, failed): (usize, usize, bool), len: usize) -> Option<(usize, usize)> {
+    let (a, b) = (a.saturating_sub(PAD), (b + PAD).min(len));
+    (failed || b - a >= MIN_PIECE).then_some((a, b))
+}
+
+/// Walks one stretch of a track through the speech check window by window, giving the parts of its pieces that no
+/// later window can change. All the parts together cut into the same chunks as `join` and `piece` give for every window's
+/// ranges at once.
+struct Spoken {
+    len: usize,
+    /// The most new audio in one window: the chunk length.
+    window: usize,
+    /// Where the next window's new audio starts; `len` once every window is checked.
+    at: usize,
+    /// Joined ranges a later window may still change.
+    held: Vec<(usize, usize, bool)>,
+    /// Where the first held range's next chunk starts, once it gave up full chunks early.
+    from: Option<usize>,
+    /// Why the check couldn't run, the first time it couldn't.
+    why: Option<String>,
+}
+
+impl Spoken {
+    fn new(len: usize, window: usize) -> Self {
+        Spoken { len, window: window.max(1), at: 0, held: vec![], from: None, why: None }
+    }
+
+    /// Checks the next window of `samples` (the whole stretch) with `stt` and returns the parts that became final, as
+    /// positions in the stretch; None once every window is checked. Only the window is made `f32`. With no `stt`, all
+    /// of the window counts, as before #463.
+    fn next(&mut self, stt: Option<&dyn Stt>, samples: &[i16]) -> Option<Vec<(usize, usize)>> {
+        if self.at >= self.len {
+            return None;
+        }
+        let (start, end) = (self.at.saturating_sub(OVERLAP), (self.at + self.window).min(self.len));
+        let check = |stt: &dyn Stt| stt.speech(&samples[start..end].iter().map(|s| *s as f32 / 32768.0).collect::<Vec<_>>());
+        let found: Vec<_> = match stt.map(check) {
+            Some(Ok(r)) => r.into_iter().map(|(a, b)| (start + a.min(end - start), start + b.min(end - start), false)).filter(|r| r.0 < r.1).collect(),
+            None => vec![(start, end, true)],
+            // A check that can't run never loses audio: all of the window is speech.
+            Some(Err(e)) => {
+                self.why.get_or_insert(e);
+                vec![(start, end, true)]
+            }
+        };
+        self.at = end;
+        self.held.extend(found);
+        self.held = join(std::mem::take(&mut self.held));
+        // A range no later window can reach: the next window starts `OVERLAP` before `end`, and joins what is closer than `JOIN`.
+        let n = if end == self.len { self.held.len() } else { self.held.iter().take_while(|r| r.1 + JOIN + OVERLAP <= end).count() };
+        let mut out = vec![];
+        for r in self.held.drain(..n) {
+            match self.from.take() {
+                Some(from) => out.push((from, (r.1 + PAD).min(self.len))),
+                None => out.extend(piece(r, self.len)),
+            }
+        }
+        // Speech that runs on gives up its full chunks now: `cuts` reads only up to each cut, so they are the same later.
+        if let Some(&(a, b, _)) = self.held.first() {
+            let from = self.from.unwrap_or(a.saturating_sub(PAD));
+            let parts = cuts(&samples[from..b], self.window);
+            if let Some((&(last, _), full)) = parts.split_last().filter(|(_, full)| !full.is_empty()) {
+                out.extend(full.iter().map(|&(x, y)| (from + x, from + y)));
+                self.from = Some(from + last);
+            }
+        }
+        Some(out)
+    }
+}
+
+/// Runs `work` on this thread while `PARALLEL` workers `send` each chunk it hands them, `(index, number, samples)`. The
+/// answers come back `(index, answer)` as each ends. With no `send` there are no workers.
+fn uploading<'a, T>(send: Option<impl Fn(usize, &[i16]) -> Answer + Sync>, work: impl FnOnce(&Sender<(usize, usize, &'a [i16])>, &Receiver<(usize, Answer)>) -> T) -> T {
+    let (jobs, queue) = channel::<(usize, usize, &'a [i16])>();
+    let queue = Mutex::new(queue);
+    let (tx, back) = channel();
+    let about = crate::ai_log::current();
+    std::thread::scope(|s| {
+        for _ in 0..PARALLEL {
+            let Some(send) = &send else { break };
+            let (tx, queue, about) = (tx.clone(), &queue, about.clone());
+            s.spawn(move || crate::ai_log::about(about, || loop {
+                // The lock is held only to take the next chunk, never while sending it.
+                let Ok((i, n, chunk)) = queue.lock().unwrap().recv() else { break };
+                // Dev and test builds: a panic answers its chunk too, as the write-up waits for every answer (trial-1 C1). A release build aborts (`panic = "abort"`): the meeting stays "transcribing" and the next launch writes it up again, sending this run's chunks again.
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| send(n, chunk))).unwrap_or_else(|_| Err(format!("Myna crashed sending chunk {n}")));
+                let _ = tx.send((i, r));
+            }));
+        }
+        drop(tx);
+        let out = work(&jobs, &back);
+        drop(jobs); // the workers stop
+        out
+    })
 }
 
 /// 16 kHz mono 16-bit WAV bytes, as an Endpoint takes them.
@@ -1077,6 +1211,8 @@ impl Meetings {
         let events = self.timeline(id)?;
         // Everything on this Mac, with nothing an Endpoint did to line up with.
         let local = matches!(with, Transcriber::Local(_)) && !keep_done;
+        // Transcribe again on the Local model skips the speech check, so speech it missed can be got back for free (Q24).
+        let check = (!local).then_some(stt);
         let (model, endpoint) = match with {
             Transcriber::Local(m) => (m.as_deref(), None),
             Transcriber::Endpoint(e) => (None, Some(Ok(e))),
@@ -1085,13 +1221,6 @@ impl Meetings {
         // With an Endpoint in play the mic is cut at its possibly-muted stretches too, so they stay on this Mac. The
         // timeline counts wall-clock ms, the mic samples: if they drifted apart, or a build before `ended` recorded it, all of the mic stays here.
         let hidden = if local { vec![] } else if !events.is_empty() && self.drifted(id, mic.len())? { vec![(0, mic.len())] } else { private(&events, mic.len()) };
-        let track = |who: &str| if who == "Me" { &mic } else { &them };
-        let mut pieces = vec![];
-        for (who, s) in [("Me", &mic), ("Them", &them)] {
-            for (a, b, private) in if who == "Me" { runs(&hidden, s.len()) } else { runs(&[], s.len()) } {
-                pieces.extend(cuts(&s[a..b], self.chunk).into_iter().map(|(x, y)| (who, a + x, a + y, private)));
-            }
-        }
         let kept_path = folder.join("endpoint.json");
         let mut kept: Kept = std::fs::read(&kept_path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         match endpoint {
@@ -1100,66 +1229,106 @@ impl Meetings {
             _ => {}
         }
         // shortcut: both tracks sit in memory as 16-bit samples (115 MB an hour each); stream from disk past a few hours.
+        // Progress is the audio dealt with: checked, less what still waits for the Endpoint. It never goes back.
+        let (all, mut shown) = ((mic.len() + them.len()) as f32, 0.0);
+        progress(0.0);
+        let mut report = |dealt: usize| {
+            let p = if all > 0.0 { 0.95 * dealt as f32 / all } else { 0.0 };
+            if p > shown {
+                shown = p;
+                progress(p);
+            }
+        };
+        // Each chunk's words by the order the chunks were made, so uploads that end out of order change nothing (AC47).
+        let mut got = vec![]; // (who, from, to, words)
+        let (mut answers, mut used, mut sent, mut waiting, mut checked, mut silence) = (vec![], vec![], 0, 0, 0, None);
+        let words = |segs: Vec<Segment>| segs.into_iter().map(|s| (s.start, s.end, s.text)).collect::<Vec<_>>();
+        let send = endpoint.map(|e| move |n: usize, chunk: &[i16]| match e {
+            Ok(e) => self.send(e, n, chunk),
+            Err(why) => Err(why.clone()),
+        });
+        let done = uploading(send, |jobs, back| {
+            let done = (|| -> Result<(), String> {
+                for (who, s) in [("Me", &mic), ("Them", &them)] {
+                    for (a, b, private) in if who == "Me" { runs(&hidden, s.len()) } else { runs(&[], s.len()) } {
+                        let mut spoken = Spoken::new(b - a, self.chunk);
+                        loop {
+                            let before = spoken.at;
+                            let Some(parts) = spoken.next(check, &s[a..b]) else { break };
+                            checked += spoken.at - before;
+                            for (x, y) in parts {
+                                for (p, q) in cuts(&s[a + x..a + y], self.chunk) {
+                                    let (from, to) = (a + x + p, a + x + q);
+                                    let audio = &s[from..to];
+                                    if audio.iter().all(|v| v.abs() < QUIET) {
+                                        continue;
+                                    }
+                                    if !local && !private {
+                                        if let Some(k) = kept.chunks.iter().position(|c| (c.who.as_str(), c.from, c.to) == (who, from, to)) {
+                                            used.push(k);
+                                            got.push((who, from, to, kept.chunks[k].said.clone()));
+                                            continue;
+                                        }
+                                        if endpoint.is_some() {
+                                            (sent, waiting) = (sent + 1, waiting + to - from);
+                                            let _ = jobs.send((got.len(), sent, audio));
+                                            got.push((who, from, to, vec![]));
+                                            continue;
+                                        }
+                                    }
+                                    let audio: Vec<f32> = audio.iter().map(|s| *s as f32 / 32768.0).collect();
+                                    got.push((who, from, to, words(stt.transcribe(&audio, model)?)));
+                                }
+                            }
+                            for (i, r) in back.try_iter() {
+                                waiting -= got[i].2 - got[i].1;
+                                answers.push((i, r));
+                            }
+                            report(checked - waiting);
+                        }
+                        silence = silence.take().or(spoken.why);
+                    }
+                }
+                Ok(())
+            })();
+            // After an error of the Local model too: what was uploaded is kept, so a Retry doesn't send it again (Q20).
+            while answers.len() < sent && let Ok((i, r)) = back.recv() {
+                waiting -= got[i].2 - got[i].1;
+                answers.push((i, r));
+                report(checked - waiting);
+            }
+            done
+        });
+        let (reused, mut why) = (used.len(), String::new());
+        answers.sort_by_key(|a| a.0);
+        for (i, r) in answers {
+            match r {
+                Ok((segs, cost)) => {
+                    let (who, from, to, said) = &mut got[i];
+                    *said = words(segs);
+                    used.push(kept.chunks.len());
+                    kept.chunks.push(KeptChunk { who: who.to_string(), from: *from, to: *to, said: said.clone(), cost });
+                }
+                Err(e) => why = e,
+            }
+        }
+        if sent > 0 && !kept.chunks.is_empty() && let Ok(json) = serde_json::to_vec(&kept) {
+            let _ = std::fs::write(&kept_path, json); // without it, Retry sends those chunks again
+        }
+        done?;
+        if !why.is_empty() {
+            return Err(format!("{INCOMPLETE} ({} of {}): {why}", used.len(), sent + reused));
+        }
         let mut said: Vec<(f64, f64, &str, String)> = vec![];
-        let add = |said: &mut Vec<_>, who, at: usize, segs: Vec<(f32, f32, String)>| {
+        for (who, at, _, segs) in got {
             let off = at as f64 / rate;
             said.extend(segs.into_iter().filter(|s| !s.2.trim().is_empty()).map(|s| (off + s.0 as f64, off + s.1 as f64, who, s.2.trim().to_string())));
-        };
-        let (steps, mut step) = ((pieces.len() + 1) as f32, 0.0);
-        let mut tick = |progress: &mut dyn FnMut(f32)| {
-            progress(step / steps);
-            step += 1.0;
-        };
-        let (mut todo, mut used) = (vec![], vec![]); // chunks for the Endpoint; Endpoint chunks done, by index in `kept`
-        for &(who, a, b, private) in &pieces {
-            let audio = &track(who)[a..b];
-            if !local && !private && !audio.iter().all(|s| s.abs() < QUIET) {
-                if let Some(i) = kept.chunks.iter().position(|c| (c.who.as_str(), c.from, c.to) == (who, a, b)) {
-                    used.push(i);
-                    add(&mut said, who, a, kept.chunks[i].said.clone());
-                    tick(progress);
-                    continue;
-                }
-                if endpoint.is_some() {
-                    todo.push((who, a, b));
-                    continue;
-                }
-            }
-            tick(progress);
-            if audio.iter().all(|s| s.abs() < QUIET) {
-                continue;
-            }
-            let audio: Vec<f32> = audio.iter().map(|s| *s as f32 / 32768.0).collect();
-            add(&mut said, who, a, stt.transcribe(&audio, model)?.into_iter().map(|s| (s.start, s.end, s.text)).collect());
-        }
-        if let Some(e) = endpoint && !todo.is_empty() {
-            let (m, mut why) = (todo.len() + used.len(), String::new());
-            let sent = match e {
-                Ok(e) => self.upload(e, &todo.iter().map(|&(who, a, b)| &track(who)[a..b]).collect::<Vec<_>>(), &mut || tick(progress)),
-                Err(e) => todo.iter().map(|_| Err(e.clone())).collect(),
-            };
-            for (&(who, a, b), r) in todo.iter().zip(sent) {
-                match r {
-                    Ok((segs, cost)) => {
-                        let segs: Vec<_> = segs.into_iter().map(|s| (s.start, s.end, s.text)).collect();
-                        add(&mut said, who, a, segs.clone());
-                        used.push(kept.chunks.len());
-                        kept.chunks.push(KeptChunk { who: who.into(), from: a, to: b, said: segs, cost });
-                    }
-                    Err(e) => why = e,
-                }
-            }
-            if let Ok(json) = serde_json::to_vec(&kept) && !kept.chunks.is_empty() {
-                let _ = std::fs::write(&kept_path, json); // without it, Retry sends those chunks again
-            }
-            if !why.is_empty() {
-                return Err(format!("{INCOMPLETE} ({} of {m}): {why}", used.len()));
-            }
         }
         // Which provider and model transcribed it, and the cost; none when it all ran on this Mac.
         let stt_record = (!used.is_empty()).then(|| {
             let cost = total(&used.iter().map(|&i| &kept.chunks[i].cost).collect::<Vec<_>>());
-            serde_json::json!({ "provider": kept.provider, "model": kept.model, "off": kept.off, "cost": cost }).to_string()
+            let sent_ms = used.iter().map(|&i| kept.chunks[i].to - kept.chunks[i].from).sum::<usize>() as u64 * 1000 / RATE as u64;
+            serde_json::json!({ "provider": kept.provider, "model": kept.model, "off": kept.off, "cost": cost, "sent_ms": sent_ms }).to_string()
         });
         said.sort_by(|a, b| a.0.total_cmp(&b.0)); // stable: Me before Them when they start together
         let spans: Vec<(i64, i64)> = said.iter().map(|s| ((s.0 * 1000.0).round() as i64, (s.1 * 1000.0).round() as i64)).collect();
@@ -1169,7 +1338,7 @@ impl Meetings {
         let (echoed, checked) = echo::judge(&mic, &them, &lines);
         let (mut labels, mut note) = (vec![None; said.len()], None);
         if !them_lines.is_empty() {
-            progress(pieces.len() as f32 / (pieces.len() + 1) as f32);
+            progress(0.95);
             // shortcut: the whole track goes to the model in one call (Sortformer streams it, keeping its voices straight); a model that can't take a long track needs chunking here.
             let audio: Vec<f32> = them.iter().map(|s| *s as f32 / 32768.0).collect();
             match who.diarize(&audio) {
@@ -1186,6 +1355,10 @@ impl Meetings {
                 }
                 Err(e) => note = Some(format!("Couldn't tell voices apart: {e}")),
             }
+        }
+        if let Some(why) = silence {
+            let skipped = format!("Silence wasn't skipped: {why}");
+            note = Some(note.map_or(skipped.clone(), |v| format!("{v} · {skipped}")));
         }
         let note = echo_note(note, &checked);
         let checked = serde_json::to_string(&checked).ok();
@@ -1208,38 +1381,18 @@ impl Meetings {
         Ok(())
     }
 
-    /// Sends `chunks` to the Endpoint, `PARALLEL` at a time, each tried `RETRIES` more times with doubling waits;
-    /// `done` is called as each finishes. Results in the chunks' order.
-    fn upload(&self, e: &crate::ai::SttEndpoint, chunks: &[&[i16]], done: &mut dyn FnMut()) -> Vec<Result<(Vec<Segment>, crate::ai::Cost), String>> {
-        let next = std::sync::atomic::AtomicUsize::new(0);
-        let (tx, rx) = channel();
-        let about = crate::ai_log::current();
-        std::thread::scope(|s| {
-            for _ in 0..PARALLEL {
-                let (tx, next, about) = (tx.clone(), &next, about.clone());
-                s.spawn(move || crate::ai_log::about(about, || loop {
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                    let Some(chunk) = chunks.get(i) else { break };
-                    let (wav, step) = (wav_bytes(chunk), format!("chunk {}/{}", i + 1, chunks.len()));
-                    let mut r = e.send(&wav, Some(step.clone()));
-                    for k in 0..RETRIES {
-                        if r.is_ok() {
-                            break;
-                        }
-                        std::thread::sleep(self.backoff * 2u32.pow(k));
-                        r = e.send(&wav, Some(step.clone()));
-                    }
-                    let _ = tx.send((i, r));
-                }));
+    /// Sends chunk number `n` to the Endpoint, tried `RETRIES` more times with doubling waits.
+    fn send(&self, e: &crate::ai::SttEndpoint, n: usize, chunk: &[i16]) -> Answer {
+        let (wav, step) = (wav_bytes(chunk), format!("chunk {n}"));
+        let mut r = e.send(&wav, Some(step.clone()));
+        for k in 0..RETRIES {
+            if r.is_ok() {
+                break;
             }
-            drop(tx);
-            let mut out: Vec<_> = chunks.iter().map(|_| Err(String::new())).collect();
-            for (i, r) in rx {
-                out[i] = r;
-                done();
-            }
-            out
-        })
+            std::thread::sleep(self.backoff * 2u32.pow(k));
+            r = e.send(&wav, Some(step.clone()));
+        }
+        r
     }
 
     /// Stops the recording and keeps it: the audio is finished and the meeting is marked recorded.
@@ -1794,6 +1947,9 @@ pub(crate) mod tests {
             }
             Ok(vec![Segment { start: 0.1, end: 0.2, text: format!(" {} ", calls.len()) }])
         }
+        fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+            Ok(vec![(0, audio.len())])
+        }
     }
 
     /// Tells voices apart by script.
@@ -1809,6 +1965,9 @@ pub(crate) mod tests {
     impl Stt for Script {
         fn transcribe(&self, _: &[f32], _: Option<&str>) -> Result<Vec<Segment>, String> {
             Ok(self.0.lock().unwrap().remove(0))
+        }
+        fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+            Ok(vec![(0, audio.len())])
         }
     }
 
@@ -2538,18 +2697,29 @@ pub(crate) mod tests {
             if broken.load(std::sync::atomic::Ordering::SeqCst) && has_mark(body) {
                 return (500, "busy".into());
             }
-            (200, serde_json::json!({ "segments": [{ "start": 0.1, "end": 0.2, "text": uploaded(body).len().to_string() }], "usage": { "cost": 0.001 } }).to_string())
+            (200, answer(body))
         });
+        let (m, id, e) = endpoint_at(tmp, &base);
+        (m, id, e, bodies)
+    }
+
+    /// What the test Endpoint says for an upload: how many samples it got, 0.1 s into the chunk, for $0.001.
+    fn answer(body: &[u8]) -> String {
+        serde_json::json!({ "segments": [{ "start": 0.1, "end": 0.2, "text": uploaded(body).len().to_string() }], "usage": { "cost": 0.001 } }).to_string()
+    }
+
+    /// A recorded meeting with chunks of 2 s and the Endpoint at `base` picked for it.
+    fn endpoint_at(tmp: &std::path::Path, base: &str) -> (Meetings, i64, Transcriber) {
         let mut m = meetings(tmp, Fake(0));
         (m.chunk, m.backoff) = (2 * RATE as usize, Duration::ZERO);
         let keys = crate::ai::tests::Memory::default();
         let db = m.db.lock().unwrap();
-        let p = crate::ai::add(&db, &keys, "openai", "Cloud", &base, "").unwrap();
+        let p = crate::ai::add(&db, &keys, "openai", "Cloud", base, "").unwrap();
         crate::ai::feature_set(&db, crate::ai::STT, &format!("{}|whisper", serde_json::to_value(&p).unwrap()["id"])).unwrap();
         let e = Transcriber::Endpoint(crate::ai::stt_endpoint(&db, &keys).unwrap().unwrap());
         let id = db.query_row("INSERT INTO meeting(started, state) VALUES (1, 'recorded') RETURNING id", [], |r| r.get(0)).unwrap();
         drop(db);
-        (m, id, e, bodies)
+        (m, id, e)
     }
 
     fn stt_of(m: &Meetings, id: i64) -> serde_json::Value {
@@ -2679,6 +2849,7 @@ pub(crate) mod tests {
         assert!(bodies.lock().unwrap().is_empty());
     }
 
+    // AC31
     #[test]
     fn the_local_model_never_touches_the_endpoint_or_records_one() {
         let tmp = tempfile::tempdir().unwrap();
@@ -2700,5 +2871,601 @@ pub(crate) mod tests {
         assert_eq!(private(&[(0, Muted), (1500, Unmuted), (2500, Muted)], len), [(0, len)], "a gap under the padding stays private");
         assert_eq!(runs(&[(s(4.0), s(9.0))], len), [(0, s(4.0), false), (s(4.0), s(9.0), true), (s(9.0), len, false)]);
     }
-}
 
+    // ---- only speech is transcribed (#463) ----
+
+    /// The pieces of a stretch `len` long, from all its speech ranges at once.
+    fn pieces(ranges: &[(usize, usize, bool)], len: usize) -> Vec<(usize, usize)> {
+        join(ranges.to_vec()).into_iter().filter_map(|r| piece(r, len)).collect()
+    }
+
+    const S: usize = RATE as usize;
+    /// Room noise and typing: louder than `QUIET`, and no speech to the fake check.
+    fn hum(secs: f64) -> Vec<i16> {
+        (0..(secs * RATE as f64) as usize).map(|i| if (i / 20) % 2 == 0 { 1000 } else { -1000 }).collect()
+    }
+    /// Speech to the fake check: `wave`.
+    fn talk(secs: f64) -> Vec<i16> {
+        wave(true, secs)
+    }
+    fn at(secs: f64) -> usize {
+        (secs * RATE as f64).round() as usize
+    }
+
+    /// Where `audio` is speech to the fake check: louder than 0.3 (`wave`, `MARK` and `THEM`), joined across a sign change.
+    fn loud(audio: &[f32]) -> Vec<(usize, usize)> {
+        let mut out: Vec<(usize, usize)> = vec![];
+        for (i, _) in audio.iter().enumerate().filter(|(_, x)| x.abs() >= 0.3) {
+            match out.last_mut() {
+                Some(l) if l.1 == i => l.1 = i + 1,
+                _ => out.push((i, i + 1)),
+            }
+        }
+        out
+    }
+
+    /// A fake speech check that hears `loud` audio, and fails with "no model" on the windows `fail` picks; `hook` runs
+    /// first with the window's number. Transcribes like `Count`, and logs what it was asked, in order.
+    #[derive(Default)]
+    struct Ears {
+        said: Count,
+        log: Mutex<Vec<&'static str>>,
+        fail: Option<fn(usize) -> bool>,
+        hook: Option<Box<dyn Fn(usize) + Send + Sync>>,
+        /// Misses all speech: every window it checks has none.
+        deaf: bool,
+    }
+    impl Stt for Ears {
+        fn transcribe(&self, audio: &[f32], model: Option<&str>) -> Result<Vec<Segment>, String> {
+            self.log.lock().unwrap().push("transcribe");
+            self.said.transcribe(audio, model)
+        }
+        fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+            let n = {
+                let mut log = self.log.lock().unwrap();
+                log.push("check");
+                log.iter().filter(|e| **e == "check").count() - 1
+            };
+            if let Some(hook) = &self.hook {
+                hook(n);
+            }
+            if self.fail.is_some_and(|f| f(n)) {
+                return Err("no model".into());
+            }
+            Ok(if self.deaf { vec![] } else { loud(audio) })
+        }
+    }
+    impl Ears {
+        fn failing(fail: fn(usize) -> bool) -> Self {
+            Ears { fail: Some(fail), ..Default::default() }
+        }
+        fn checks(&self) -> usize {
+            self.log.lock().unwrap().iter().filter(|e| **e == "check").count()
+        }
+        fn heard(&self) -> usize {
+            self.said.0.lock().unwrap().iter().sum()
+        }
+    }
+
+    fn sent_len(bodies: &Bodies) -> usize {
+        bodies.lock().unwrap().iter().map(|b| uploaded(b).len()).sum()
+    }
+
+    // AC6, AC7
+    #[test]
+    fn ranges_closer_than_two_seconds_join_and_each_piece_is_padded_within_its_stretch() {
+        let len = at(60.0);
+        assert_eq!(pieces(&[(at(10.0), at(11.0), false), (at(12.9), at(14.0), false)], len), [(at(9.7), at(14.3))], "a 1.9 s gap is kept");
+        assert_eq!(pieces(&[(at(10.0), at(11.0), false), (at(13.0), at(14.0), false)], len), [(at(9.7), at(11.3)), (at(12.7), at(14.3))], "a 2 s gap is not");
+        assert_eq!(pieces(&[(at(0.1), at(2.0), false), (at(58.0), at(59.9), false)], len), [(0, at(2.3)), (at(57.7), len)], "the padding stops at the ends");
+    }
+
+    // AC35, AC36, AC37
+    #[test]
+    fn a_piece_under_the_minimum_with_its_padding_is_dropped_unless_its_check_failed() {
+        let len = at(60.0);
+        assert_eq!(pieces(&[(at(10.0), at(10.2), false)], len), [], "0.8 s with its padding");
+        assert_eq!(pieces(&[(at(10.0), at(10.3), false)], len), [(at(9.7), at(10.6))], "0.9 s with its padding (Q25)");
+        assert_eq!(pieces(&[(at(10.0), at(10.4), false)], len), [(at(9.7), at(10.7))], "1.0 s with its padding");
+        assert_eq!(pieces(&[(0, at(0.5), true)], at(0.5)), [(0, at(0.5))], "a failed check never drops audio");
+        assert_eq!(pieces(&[(at(10.0), at(10.2), false), (at(11.0), at(11.1), true)], len).len(), 1, "joined with failed audio, kept");
+    }
+
+    /// The chunks of all of a walk's parts, and the windows it took.
+    fn walk(stt: &dyn Stt, samples: &[i16], window: usize) -> (Vec<(usize, usize)>, usize, Option<String>) {
+        let (mut spoken, mut chunks, mut windows) = (Spoken::new(samples.len(), window), vec![], 0);
+        while let Some(parts) = spoken.next(Some(stt), samples) {
+            windows += 1;
+            chunks.extend(parts.into_iter().flat_map(|(x, y)| cuts(&samples[x..y], window).into_iter().map(move |(p, q)| (x + p, x + q))));
+        }
+        (chunks, windows, spoken.why)
+    }
+
+    /// The chunks of `pieces` of the whole stretch's speech at once.
+    fn at_once(samples: &[i16], window: usize) -> Vec<(usize, usize)> {
+        let f: Vec<f32> = samples.iter().map(|s| *s as f32 / 32768.0).collect();
+        let ranges: Vec<_> = loud(&f).into_iter().map(|(a, b)| (a, b, false)).collect();
+        pieces(&ranges, samples.len()).into_iter().flat_map(|(x, y)| cuts(&samples[x..y], window).into_iter().map(move |(p, q)| (x + p, x + q))).collect()
+    }
+
+    // AC14, and the rule that the order of work never moves a piece
+    #[test]
+    fn window_by_window_gives_the_same_chunks_as_the_whole_stretch_and_speech_on_a_border_is_one_piece() {
+        let w = at(10.0);
+        let tracks = [
+            [hum(9.5), talk(1.0), hum(20.0)].concat(),                                             // across the border of the first two windows
+            [hum(3.0), talk(1.0), hum(1.5), talk(1.0), hum(2.5), talk(0.5), hum(5.0), talk(25.0), hum(0.2), talk(3.0)].concat(),
+            [talk(0.2), hum(7.8), talk(0.6), hum(1.0), talk(0.4), hum(30.0)].concat(),
+            talk(35.0),
+        ];
+        for t in &tracks {
+            let (chunks, windows, why) = walk(&Ears::default(), t, w);
+            assert_eq!(chunks, at_once(t, w));
+            assert_eq!((windows, why), (t.len().div_ceil(w), None));
+        }
+        let (chunks, _, _) = walk(&Ears::default(), &tracks[0], w);
+        assert_eq!(chunks, [(at(9.2), at(10.8))], "one piece, transcribed once");
+        assert_eq!(walk(&Ears::default(), &[], w).1, 0, "no samples, no check (Q14)");
+    }
+
+    // AC17, AC11 (one window at a time)
+    #[test]
+    fn a_window_whose_check_fails_is_all_kept_and_the_others_only_their_speech() {
+        let w = at(10.0);
+        let t = [hum(4.0), talk(1.0), hum(15.0), talk(1.0), hum(9.0)].concat();
+        let (chunks, windows, why) = walk(&Ears::failing(|n| n == 1), &t, w);
+        assert_eq!((windows, why.as_deref()), (3, Some("no model")));
+        // Window 1 is 9 to 20 s: all of it, padded and joined with the speech right after it, cut as one piece.
+        let tail = cuts(&t[at(8.7)..at(21.3)], w).into_iter().map(|(a, b)| (at(8.7) + a, at(8.7) + b));
+        assert_eq!(chunks, [(at(3.7), at(5.3))].into_iter().chain(tail).collect::<Vec<_>>());
+    }
+
+    // AC1
+    #[test]
+    fn an_endpoint_gets_only_the_padded_speech_of_a_noisy_track() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        m.chunk = 60 * S;
+        let mic = [hum(10.0), talk(30.0), hum(560.0)].concat();
+        write_samples(tmp.path(), id, "mic.wav", &mic);
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        let sent: Vec<Vec<i16>> = bodies.lock().unwrap().iter().map(|b| uploaded(b)).collect();
+        assert_eq!(sent, [mic[at(9.7)..at(40.3)].to_vec()]);
+        assert_eq!(sent_len(&bodies), at(30.6));
+    }
+
+    const THEM: i16 = -15_000; // speech only the call's track has
+
+    // AC2
+    #[test]
+    fn both_tracks_are_checked_and_each_sends_only_its_own_speech() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        write_samples(tmp.path(), id, "mic.wav", &[hum(1.0), talk(1.0), hum(8.0)].concat());
+        write_samples(tmp.path(), id, "them.wav", &[hum(6.0), vec![THEM; S], hum(3.0)].concat());
+        let ears = Ears::default();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        assert!(ears.checks() >= 2, "both tracks checked");
+        let sent: Vec<Vec<i16>> = bodies.lock().unwrap().iter().map(|b| uploaded(b)).collect();
+        assert_eq!(sent.len(), 2);
+        let me = sent.iter().find(|b| !b.contains(&THEM)).expect("Me's piece");
+        let them = sent.iter().find(|b| b.contains(&THEM)).expect("Them's piece");
+        assert_eq!((me.len(), them.len()), (at(1.6), at(1.6)));
+        assert!(!them.contains(&16_000), "Me's speech in Them's upload");
+    }
+
+    // AC3
+    #[test]
+    fn the_local_model_gets_only_the_speech_too() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut m, id, _, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        m.chunk = 60 * S;
+        write_samples(tmp.path(), id, "mic.wav", &[hum(10.0), talk(30.0), hum(80.0)].concat());
+        let ears = Ears::default();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
+        assert_eq!(ears.heard(), at(30.6));
+        assert!(bodies.lock().unwrap().is_empty());
+    }
+
+    // AC49: "Thanks." of the fixture (4.82 s to 5.40 s), turned down 20 dB, alone at 10 s in 30 s of zeros. At -25 dB
+    // the check at threshold 0.4 misses it (-24 dB passes): a known limit, Transcribe again on the Local model gets it back (Q24-Q26).
+    #[test]
+    fn a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough() {
+        let r = hound::WavReader::open(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/two-speakers.wav")).unwrap();
+        let fixture: Vec<i16> = r.into_samples::<i16>().map(Result::unwrap).collect();
+        let word = &fixture[at(4.82)..at(5.40)];
+        let (from, to) = (at(10.0), at(10.0) + word.len());
+        let at_db = |db: f32| {
+            let mut audio = vec![0.0; at(30.0)];
+            for (i, s) in word.iter().enumerate() {
+                audio[from + i] = *s as f32 / 32768.0 * 10f32.powf(db / 20.0);
+            }
+            let found = crate::vad::speech(&crate::vad::model_path(None).unwrap(), &audio).unwrap();
+            (found.into_iter().find(|r| r.0 < to && r.1 > from), audio.len())
+        };
+        let (hit, len) = at_db(-20.0);
+        let hit = hit.expect("the word was missed at -20 dB");
+        let (a, b) = piece((hit.0, hit.1, false), len).unwrap_or_else(|| panic!("{hit:?} makes a piece under MIN_PIECE"));
+        assert!(a <= from && b >= to, "the piece {:?} doesn't cover the word {:?}", (a, b), (from, to));
+        assert!(b - a >= MIN_PIECE);
+        // Q26: a check that finds it now gets the wiki's limit (05-meeting-capture.md) updated with this line.
+        assert_eq!(at_db(-25.0).0, None, "the word at -25 dB is found");
+    }
+
+    // AC48
+    #[test]
+    fn transcribe_again_on_the_local_model_skips_the_speech_check_and_nothing_else_does() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        m.chunk = 60 * S;
+        write_samples(tmp.path(), id, "mic.wav", &[vec![0; at(5.0)], talk(10.0), vec![0; at(5.0)]].concat());
+        let deaf = || Ears { deaf: true, ..Default::default() };
+        let ears = deaf();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), false, &mut |_| {}).unwrap();
+        assert_eq!(ears.checks(), 0, "Transcribe again on the Local model");
+        assert_eq!(ears.heard(), at(20.0), "all of a chunk with sound in it, as before #463");
+        for (with, keep_done, why) in [(&e, false, "Transcribe again with an Endpoint"), (&e, true, "Retry"), (&Transcriber::Local(None), true, "Transcribe locally")] {
+            let ears = deaf();
+            m.transcribe(id, &ears, &Voiced(Err("x".into())), with, keep_done, &mut |_| {}).unwrap();
+            assert!(ears.checks() > 0, "{why}");
+            assert_eq!(ears.heard(), 0, "{why}");
+        }
+        assert!(bodies.lock().unwrap().is_empty());
+    }
+
+    // trial-1 C1: an upload that panics still answers its chunk, so the write-up waiting for every answer ends.
+    #[test]
+    fn an_upload_that_panics_answers_its_chunk_and_the_others_go_on() {
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            let audio = [1i16; 4];
+            let send = |n: usize, _: &[i16]| -> Answer {
+                assert_ne!(n, 1, "the upload fell over");
+                Ok((vec![], crate::ai::Cost::Free))
+            };
+            let mut got = uploading(Some(send), |jobs, back| {
+                (0..PARALLEL).for_each(|i| jobs.send((i, i + 1, &audio[..])).unwrap());
+                (0..PARALLEL).map_while(|_| back.recv().ok()).map(|(i, r)| (i, r.is_ok())).collect::<Vec<_>>()
+            });
+            got.sort();
+            let _ = tx.send(got);
+        });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(10)), Ok(vec![(0, false), (1, true), (2, true)]));
+    }
+
+    /// Mute timeline: muted from `from` to `to` ms of a meeting `len` ms long.
+    fn muted_between(m: &Meetings, id: i64, from: i64, to: i64, len: i64) {
+        m.db.lock().unwrap().execute("UPDATE meeting SET ended = started + ?2 WHERE id = ?1", (id, len)).unwrap();
+        for (at, s) in [(0, "unmuted"), (from, "muted"), (to, "unmuted")] {
+            m.db.lock().unwrap().execute("INSERT INTO mute_event(meeting, at_ms, state, source) VALUES (?1, ?2, ?3, 'teams')", (id, at, s)).unwrap();
+        }
+    }
+
+    // AC4, AC8
+    #[test]
+    fn speech_in_a_possibly_muted_stretch_stays_local_and_padding_never_reaches_into_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        // Muted 4 to 8 s, so private 3 to 9 s; its speech is MARK. Speech after it starts 0.1 s after 9 s.
+        let mic = [hum(1.0), talk(1.0), hum(2.0), vec![MARK; 2 * S], hum(3.1), talk(1.0), hum(4.9)].concat();
+        write_samples(tmp.path(), id, "mic.wav", &mic);
+        muted_between(&m, id, 4000, 8000, 15_000);
+        let ears = Ears::default();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        let sent: Vec<Vec<i16>> = bodies.lock().unwrap().iter().map(|b| uploaded(b)).collect();
+        assert!(bodies.lock().unwrap().iter().all(|b| !has_mark(b)), "a muted sample was uploaded");
+        assert_eq!(ears.heard(), at(2.6), "the muted speech, padded, on this Mac");
+        assert!(sent.contains(&mic[at(9.0)..at(10.4)].to_vec()), "starts where the stretch ends, not 300 ms into it");
+        assert!(sent.contains(&mic[at(0.7)..at(2.3)].to_vec()));
+    }
+
+    // AC5
+    #[test]
+    fn a_line_keeps_its_time_in_the_recording_after_skipped_audio() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut m, id, _, _) = endpoint_meeting(tmp.path(), Default::default());
+        m.chunk = 60 * S;
+        write_samples(tmp.path(), id, "mic.wav", &[hum(100.3), talk(1.0), hum(10.0)].concat());
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
+        let rows: Vec<(i64, i64)> = m.db.lock().unwrap().prepare("SELECT start_ms, end_ms FROM segment").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+        assert_eq!(rows, [(100_100, 100_200)]);
+    }
+
+    // AC9
+    #[test]
+    fn a_piece_longer_than_the_chunk_length_is_cut_as_before() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        let mic = [hum(5.0), talk(5.0), hum(5.0)].concat();
+        write_samples(tmp.path(), id, "mic.wav", &mic);
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        let mut sent: Vec<usize> = bodies.lock().unwrap().iter().map(|b| uploaded(b).len()).collect();
+        let mut want: Vec<usize> = cuts(&mic[at(4.7)..at(10.3)], 2 * S).iter().map(|(a, b)| b - a).collect();
+        sent.sort();
+        want.sort();
+        assert_eq!(sent, want);
+        assert!(sent.iter().all(|n| *n <= 2 * S) && sent.len() > 2);
+    }
+
+    // AC10
+    #[test]
+    fn a_meeting_with_no_speech_sends_nothing_and_is_done_without_lines() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        write_samples(tmp.path(), id, "mic.wav", &hum(20.0));
+        write_samples(tmp.path(), id, "them.wav", &hum(20.0));
+        let ears = Ears::default();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        assert!(bodies.lock().unwrap().is_empty() && ears.heard() == 0);
+        assert_eq!((state(&m, id), said(&m, id).len()), (("done".into(), None), 0));
+    }
+
+    // AC12, AC28
+    #[test]
+    fn a_retry_sends_only_the_failed_chunk_and_sent_ms_counts_kept_chunks_but_not_local_ones() {
+        let tmp = tempfile::tempdir().unwrap();
+        let broken = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let (mut m, id, e, bodies) = endpoint_meeting(tmp.path(), broken.clone());
+        m.chunk = 60 * S;
+        // Me: 19.4 s of speech (20 s padded), and speech in a muted stretch (local). Them: 39.4 s of MARK (40 s), failing first.
+        let mic = [hum(1.0), talk(19.4), hum(12.0), talk(2.0), hum(55.6)].concat();
+        write_samples(tmp.path(), id, "mic.wav", &mic);
+        write_samples(tmp.path(), id, "them.wav", &[hum(1.0), vec![MARK; at(39.4)], hum(49.6)].concat());
+        muted_between(&m, id, 32_000, 35_000, 90_000);
+        let ears = Ears::default();
+        let err = m.transcribe(id, &ears, &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap_err();
+        assert!(err.starts_with("Transcription incomplete (1 of 2)"), "{err}");
+        let n = bodies.lock().unwrap().len();
+        broken.store(false, std::sync::atomic::Ordering::SeqCst);
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        assert_eq!(bodies.lock().unwrap().len(), n + 1, "only the failed chunk went again");
+        assert!(has_mark(bodies.lock().unwrap().last().unwrap()));
+        assert_eq!(stt_of(&m, id)["sent_ms"], 60_000);
+    }
+
+    // AC13
+    #[test]
+    fn an_old_endpoint_json_at_other_positions_loads_and_the_new_pieces_are_sent() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        write_samples(tmp.path(), id, "mic.wav", &[hum(3.0), talk(1.0), hum(3.0)].concat());
+        let old = r#"{"provider":"Cloud","model":"whisper","off":false,"chunks":[{"who":"Me","from":0,"to":32000,"said":[[0.1,0.2,"old"]],"cost":{"kind":"usd","usd":0.001}}]}"#;
+        std::fs::write(tmp.path().join(format!("meetings/{id}/endpoint.json")), old).unwrap();
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        assert_eq!(sent_len(&bodies), at(1.6));
+        assert_eq!(state(&m, id), ("done".into(), None));
+        assert!(said(&m, id).iter().all(|l| l.2 != "old"));
+    }
+
+    /// The chunks the build before #463 made of a track: 2 s cuts, the all-quiet ones skipped.
+    fn old_chunks(track: &[i16]) -> Vec<Vec<i16>> {
+        cuts(track, 2 * S).into_iter().map(|(a, b)| track[a..b].to_vec()).filter(|c| !c.iter().all(|s| s.abs() < QUIET)).collect()
+    }
+
+    // AC15, AC18, AC19
+    #[test]
+    fn a_check_that_cant_run_sends_what_the_old_build_sent_and_says_so_until_it_runs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        let mic = [hum(3.0), talk(1.0), wave(false, 3.0), hum(2.0)].concat();
+        write_samples(tmp.path(), id, "mic.wav", &mic);
+        m.transcribe(id, &Ears::failing(|_| true), &Voiced(Err("x".into())), &e, false, &mut |_| {}).unwrap();
+        let mut sent: Vec<Vec<i16>> = bodies.lock().unwrap().iter().map(|b| uploaded(b)).collect();
+        let mut want = old_chunks(&mic);
+        sent.sort();
+        want.sort();
+        assert_eq!(sent, want);
+        assert_eq!(state(&m, id), ("done".into(), None));
+        assert!(note(&m, id).unwrap_or_default().contains("Silence wasn't skipped: no model"), "{:?}", note(&m, id));
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, false, &mut |_| {}).unwrap();
+        assert!(!note(&m, id).unwrap_or_default().contains("Silence wasn't skipped"), "{:?}", note(&m, id));
+    }
+
+    // AC16
+    #[test]
+    fn a_check_that_cant_run_gives_the_local_model_what_it_got_before() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, _, _) = endpoint_meeting(tmp.path(), Default::default());
+        let mic = [hum(3.0), talk(1.0), wave(false, 3.0), hum(2.0)].concat();
+        write_samples(tmp.path(), id, "mic.wav", &mic);
+        let ears = Ears::failing(|_| true);
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
+        assert_eq!(*ears.said.0.lock().unwrap(), old_chunks(&mic).iter().map(Vec::len).collect::<Vec<_>>());
+        assert!(note(&m, id).unwrap_or_default().contains("Silence wasn't skipped: no model"));
+    }
+
+    // AC17 (the note once), AC20
+    #[test]
+    fn the_silence_note_is_there_once_and_joins_a_voices_note() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, _) = endpoint_meeting(tmp.path(), Default::default());
+        write_samples(tmp.path(), id, "mic.wav", &[hum(3.0), talk(1.0), hum(6.0)].concat());
+        write_samples(tmp.path(), id, "them.wav", &[hum(3.0), talk(1.0), hum(6.0)].concat());
+        m.transcribe(id, &Ears::failing(|n| n == 1), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        let note = note(&m, id).unwrap();
+        assert_eq!(note.matches("Silence wasn't skipped:").count(), 1, "{note}");
+        assert_eq!(note, "Couldn't tell voices apart: x · Silence wasn't skipped: no model");
+    }
+
+    // AC35
+    #[test]
+    fn a_lone_click_is_not_sent_and_a_short_word_is() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        write_samples(tmp.path(), id, "mic.wav", &[hum(2.0), talk(0.2), hum(10.0), talk(0.4), hum(3.0)].concat());
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        let n = bodies.lock().unwrap().len();
+        assert_eq!((n, sent_len(&bodies)), (1, at(1.0)));
+    }
+
+    // AC36
+    #[test]
+    fn a_lone_click_is_not_transcribed_locally_either() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, _, _) = endpoint_meeting(tmp.path(), Default::default());
+        write_samples(tmp.path(), id, "mic.wav", &[hum(2.0), talk(0.2), hum(10.0), talk(0.4), hum(3.0)].concat());
+        let ears = Ears::default();
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
+        assert_eq!(ears.heard(), at(1.0));
+    }
+
+    // AC37
+    #[test]
+    fn half_a_second_whose_check_failed_is_all_transcribed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, _, _) = endpoint_meeting(tmp.path(), Default::default());
+        write_samples(tmp.path(), id, "mic.wav", &hum(0.5));
+        let ears = Ears::failing(|_| true);
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |_| {}).unwrap();
+        assert_eq!(ears.heard(), at(0.5));
+    }
+
+    /// Two windows of 10 s with speech in the middle of each.
+    fn two_windows(m: &mut Meetings, tmp: &std::path::Path, id: i64) {
+        m.chunk = 10 * S;
+        write_samples(tmp, id, "mic.wav", &[hum(4.0), talk(2.0), hum(8.0), talk(2.0), hum(4.0)].concat());
+    }
+
+    // AC38, AC42
+    #[test]
+    fn the_local_model_gets_a_windows_speech_before_the_next_window_is_checked_and_progress_moves_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut m, id, _, _) = endpoint_meeting(tmp.path(), Default::default());
+        two_windows(&mut m, tmp.path(), id);
+        let ears = Ears::default();
+        let mut seen = vec![];
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &Transcriber::Local(None), true, &mut |p| {
+            seen.push(p);
+            if p > 0.0 {
+                ears.log.lock().unwrap().push("progress");
+            }
+        }).unwrap();
+        let log = ears.log.lock().unwrap().clone();
+        assert_eq!(log.iter().filter(|e| **e != "progress").copied().collect::<Vec<_>>(), ["check", "transcribe", "check", "transcribe"]);
+        let first_progress = log.iter().position(|e| *e == "progress").expect("progress above 0");
+        assert!(first_progress < log.iter().rposition(|e| *e == "check").expect("a check"), "{log:?}");
+        assert!(seen.windows(2).all(|w| w[0] <= w[1]) && seen.iter().all(|p| (0.0..1.0).contains(p)), "{seen:?}");
+    }
+
+    /// A hook for `Ears` that, on window `n`, waits (5 s at most) for the Endpoint to get a chunk, and says whether it did.
+    fn wait_for_upload(n: usize, bodies: &Bodies, arrived: &Arc<std::sync::atomic::AtomicBool>) -> Box<dyn Fn(usize) + Send + Sync> {
+        let (bodies, arrived) = (bodies.clone(), arrived.clone());
+        Box::new(move |k| {
+            if k != n {
+                return;
+            }
+            let t = Instant::now();
+            while t.elapsed() < Duration::from_secs(5) {
+                if !bodies.lock().unwrap().is_empty() {
+                    arrived.store(true, std::sync::atomic::Ordering::SeqCst);
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        })
+    }
+
+    // AC39
+    #[test]
+    fn a_windows_chunk_is_uploaded_while_the_next_window_is_checked() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        two_windows(&mut m, tmp.path(), id);
+        let arrived = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ears = Ears { hook: Some(wait_for_upload(1, &bodies, &arrived)), ..Default::default() };
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        assert!(arrived.load(std::sync::atomic::Ordering::SeqCst), "the first window's chunk waited for the second window");
+        assert_eq!(state(&m, id), ("done".into(), None));
+    }
+
+    // AC40
+    #[test]
+    fn one_long_piece_gives_up_its_full_chunks_before_it_ends() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        let mic = talk(6.0);
+        write_samples(tmp.path(), id, "mic.wav", &mic);
+        let arrived = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ears = Ears { hook: Some(wait_for_upload(2, &bodies, &arrived)), ..Default::default() };
+        m.transcribe(id, &ears, &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        assert!(arrived.load(std::sync::atomic::Ordering::SeqCst));
+        let mut sent: Vec<Vec<i16>> = bodies.lock().unwrap().iter().map(|b| uploaded(b)).collect();
+        let mut want: Vec<Vec<i16>> = cuts(&mic, 2 * S).into_iter().map(|(a, b)| mic[a..b].to_vec()).collect();
+        sent.sort();
+        want.sort();
+        assert_eq!(sent, want);
+    }
+
+    // AC41
+    #[test]
+    fn an_error_of_the_local_model_keeps_what_was_uploaded_for_the_retry() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        m.chunk = 10 * S;
+        // Speech at 2 to 4 s goes up; MARK speech at 14 to 16 s is in the stretch muted 13 to 17 s (12 to 18 s private).
+        write_samples(tmp.path(), id, "mic.wav", &[hum(2.0), talk(2.0), hum(10.0), vec![MARK; 2 * S], hum(4.0)].concat());
+        muted_between(&m, id, 13_000, 17_000, 20_000);
+        let ears = Ears { said: Count(Default::default(), Some(1)), ..Default::default() };
+        let err = m.transcribe(id, &ears, &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap_err();
+        assert_eq!((err.as_str(), state(&m, id).0.as_str()), ("The model fell over.", "failed"));
+        let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(tmp.path().join(format!("meetings/{id}/endpoint.json"))).unwrap()).unwrap();
+        assert_eq!(kept["chunks"].as_array().map(Vec::len), Some(1));
+        assert_eq!(bodies.lock().unwrap().len(), 1);
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        assert_eq!(bodies.lock().unwrap().len(), 1, "the uploaded chunk was not sent again");
+        assert_eq!(state(&m, id), ("done".into(), None));
+    }
+
+    /// An Endpoint that takes up to 3 uploads in flight at once and answers them last first.
+    fn reversed_endpoint() -> String {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        let (tx, rx) = channel::<(std::net::TcpStream, Vec<u8>)>();
+        std::thread::spawn(move || {
+            for mut s in l.incoming().flatten() {
+                let (_, body) = crate::ai::tests::request(&mut s);
+                let _ = tx.send((s, body));
+            }
+        });
+        std::thread::spawn(move || {
+            use std::io::Write;
+            while let Ok(first) = rx.recv() {
+                let mut batch = vec![first];
+                while batch.len() < PARALLEL && let Ok(next) = rx.recv_timeout(Duration::from_millis(300)) {
+                    batch.push(next);
+                }
+                for (mut s, body) in batch.into_iter().rev() {
+                    let out = answer(&body);
+                    let _ = write!(s, "HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}", out.len());
+                    drop(s);
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            }
+        });
+        base
+    }
+
+    // AC47
+    #[test]
+    fn uploads_that_end_out_of_order_give_the_same_transcript() {
+        let write = |tmp: &std::path::Path, id: i64| {
+            write_samples(tmp, id, "mic.wav", &[hum(0.5), talk(1.0), hum(5.0), talk(1.2), hum(4.3)].concat());
+            write_samples(tmp, id, "them.wav", &[hum(0.5), vec![THEM; at(1.4)], hum(5.0), vec![THEM; at(1.3)], hum(3.8)].concat());
+        };
+        let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (m1, id1, e1, _) = endpoint_meeting(a.path(), Default::default());
+        write(a.path(), id1);
+        m1.transcribe(id1, &Ears::default(), &Voiced(Err("x".into())), &e1, true, &mut |_| {}).unwrap();
+        let (m2, id2, e2) = endpoint_at(b.path(), &reversed_endpoint());
+        write(b.path(), id2);
+        m2.transcribe(id2, &Ears::default(), &Voiced(Err("x".into())), &e2, true, &mut |_| {}).unwrap();
+        let lines = |m: &Meetings, id| -> Vec<(i64, i64, String, String)> {
+            let db = m.db.lock().unwrap();
+            let mut q = db.prepare("SELECT start_ms, end_ms, speaker, text FROM segment WHERE meeting = ?1 ORDER BY id").unwrap();
+            q.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect()
+        };
+        assert_eq!(lines(&m1, id1).len(), 4);
+        assert_eq!(lines(&m2, id2), lines(&m1, id1));
+        assert_eq!(lines(&m1, id1)[0].2, "Me", "Me and Them start together; Me's chunk was made first");
+    }
+}

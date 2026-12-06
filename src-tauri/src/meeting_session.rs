@@ -379,6 +379,9 @@ impl Stt for Mac {
     fn transcribe(&self, audio: &[f32], model: Option<&str>) -> Result<Vec<crate::runtime::Segment>, String> {
         self.0.state::<Arc<crate::session::Session>>().transcribe(audio, model)
     }
+    fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+        crate::vad::speech(&crate::vad::model_path(self.0.path().resource_dir().ok())?, audio)
+    }
 }
 
 impl Voices for Mac {
@@ -556,6 +559,9 @@ mod tests {
                 self.log(Saw::Model(m.into()));
             }
             if self.fail.load(std::sync::atomic::Ordering::SeqCst) { Err("The model fell over.".into()) } else { Ok(vec![]) }
+        }
+        fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+            Ok(vec![(0, audio.len())])
         }
     }
     impl Voices for Scripted {

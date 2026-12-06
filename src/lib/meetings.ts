@@ -24,7 +24,7 @@ export type Meeting = {
 /** `hidden`: said while muted, or `echo` (the call heard back through the speakers), and left out; its `text` is empty. `included`: kept by the user, shown with a marker. */
 export type Line = { id: number; speaker: string; /* "Me", a caption name, "Speaker 2"…, or "Them" when voices weren't told apart */ start_ms: number; end_ms: number; text: string; /* as transcript cleanup wrote it, when it did */ clean: string | null; muted: boolean; included: boolean; echo?: boolean; hidden: boolean };
 /** `cleanup`: the last transcript cleanup run, none when it never ran. `stt`: the Endpoint that transcribed it (no cost while it runs), none for the Local model. */
-export type Page = Meeting & { segments: Line[]; cleanup: { provider: string; model: string; cost: Cost } | null; stt: { provider: string; model: string; off: boolean; cost?: Cost } | null };
+export type Page = Meeting & { segments: Line[]; cleanup: { provider: string; model: string; cost: Cost } | null; stt: { provider: string; model: string; off: boolean; cost?: Cost; sent_ms?: number } | null };
 /** The recording in progress, or none. */
 /** `mic`: "paused" when paused, "live" or "muted" while the browser add-on mirrors the mute button, else null. `words`: how the mic reads on the card. */
 export type Running = { id: number; started: number; source: string | null; mic: "live" | "muted" | "paused" | null; words: string } | null;
@@ -119,6 +119,13 @@ export function clock(ms: number) {
 export function length(ms: number) {
   const m = Math.max(1, Math.round(ms / 60000));
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+}
+
+/** "34 of 240 min sent": the audio an Endpoint got out of both tracks' (twice the meeting's length), in whole minutes, under one as "<1". None for a record from before #463. */
+export function sentText(sent_ms: number | undefined, duration_ms: number | null) {
+  if (sent_ms === undefined) return undefined;
+  const min = (ms: number) => (ms > 0 && ms < 60000 ? "<1" : String(Math.round(ms / 60000)));
+  return duration_ms === null ? `${min(sent_ms)} min sent` : `${min(sent_ms)} of ${min(2 * duration_ms)} min sent`;
 }
 
 /** "11:00 · 42 min · Google Meet", leaving out what isn't known. */

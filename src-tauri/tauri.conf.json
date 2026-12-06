@@ -141,7 +141,9 @@
     ],
     "category": "Productivity",
     "resources": {
-      "../extension": "extension"
+      "../extension": "extension",
+      "resources/ggml-silero-v5.1.2.bin": "ggml-silero-v5.1.2.bin",
+      "resources/silero-vad-LICENSE.txt": "silero-vad-LICENSE.txt"
     },
     "icon": [
       "icons/32x32.png",

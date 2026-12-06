@@ -589,7 +589,7 @@ pub struct SttEndpoint {
 }
 
 impl SttEndpoint {
-    /// One chunk, within OpenRouter's 60 s upstream timeout (plus the upload); `step` ("chunk 3/8") is for the AI log.
+    /// One chunk, within OpenRouter's 60 s upstream timeout (plus the upload); `step` ("chunk 3") is for the AI log.
     pub fn send(&self, wav: &[u8], step: Option<String>) -> Result<(Vec<crate::runtime::Segment>, Cost), String> {
         let Some(dir) = &self.log else { return self.api.transcribe(&self.model, wav, 90) };
         let e = crate::ai_log::Entry { audio_ms: crate::ai_log::wav_ms(wav), limit_s: Some(90), step, ..crate::ai_log::Entry::new(self.feature, Some(&self.provider), false, Some(&self.model), "transcribe") };
@@ -1188,7 +1188,7 @@ pub(crate) mod tests {
     }
 
     /// One request off `s`: its head, lowercased, and its body.
-    fn request(s: &mut std::net::TcpStream) -> (String, Vec<u8>) {
+    pub(crate) fn request(s: &mut std::net::TcpStream) -> (String, Vec<u8>) {
         let mut buf = Vec::new();
         let mut chunk = [0u8; 4096];
         let head_end = loop {

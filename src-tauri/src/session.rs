@@ -392,6 +392,11 @@ impl crate::meeting::Stt for Session {
         model.bias(""); // the last dictation's words are not this meeting's
         model.transcribe(audio)
     }
+    /// The bundled model's path comes from the app (`Mac` in `meeting_session.rs`): without it everything is
+    /// transcribed, with the silence note (Q3).
+    fn speech(&self, _: &[f32]) -> Result<Vec<(usize, usize)>, String> {
+        Err("the speech check runs only inside the app".into())
+    }
 }
 
 /// The Them track is told apart by the active diarization model, loaded for the meeting and dropped after.
