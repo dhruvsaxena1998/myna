@@ -20,3 +20,5 @@
 2026-12-07 01:18 [enrich] foreman: Q35 and Q37 answered; tier raised to medium
 2026-12-07 01:18 [enrich] router: builder opus, prosecutor sonnet, judge opus (time added by the foreman)
 2026-12-07 01:18 [build] foreman: build round 1 started
+2026-12-07 01:28 [build] builder: tests red (new tests don't compile: the readers give no data yet)
+2026-12-07 01:32 [build] builder: tests green

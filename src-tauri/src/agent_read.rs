@@ -1,9 +1,12 @@
-//! Read-only answers about the user's meetings, as plain text for a model: `myna mcp` for the user's own agents
-//! (#250) now, Chat later. Lines left out of the notes (said while muted, or echo, and not included) never appear:
-//! they come from `meeting::lines`, which blanks them, and are skipped.
+//! Read-only answers about the user's meetings, as plain text for a model and as data for `myna … --json` (#472):
+//! for the user's own agents (`myna mcp`, #250, and the `myna` command) and Chat. Lines left out of the notes (said
+//! while muted, or echo, and not included) never appear: they come from `meeting::lines`, which blanks them, and are
+//! skipped.
 
 use crate::meeting::{self, Line};
 use rusqlite::Connection;
+use serde::Serialize;
+use std::fmt;
 
 /// The setting that lets the user's agents read meetings; off until the user turns it on.
 pub const ON: &str = "meeting_agents_read";
@@ -70,28 +73,72 @@ fn speakers(db: &Connection, id: i64) -> Result<Vec<String>, String> {
     Ok(all)
 }
 
-fn heading(db: &Connection, m: &meeting::Row) -> Result<String, String> {
-    let mut h = format!("#{} · {} · {}", m.id, m.title, date_time(m.started));
-    if let Some(d) = m.duration_ms {
-        h += &format!(" · {}", duration(d));
-    }
-    if let Some(a) = &m.source_app {
-        h += &format!(" · {a}");
-    }
-    let who = speakers(db, m.id)?;
-    if !who.is_empty() {
-        h += &format!(" · {}", who.join(", "));
-    }
-    match m.state.as_str() {
-        "done" => {}
-        "failed" => h += " · couldn't be written up",
-        _ => h += " · writing up",
-    }
-    Ok(h)
+// Each answer is data (`--json` prints it) and its text is written from that data (`Display`), so the two agree.
+
+/// A meeting as an answer names it. Its text is the meeting line: `#id · title · start · length · app · speakers`.
+#[derive(Serialize)]
+pub struct Meeting {
+    pub id: i64,
+    pub title: String,
+    /// Local time, `YYYY-MM-DD HH:MM`.
+    pub started: String,
+    pub duration_ms: Option<i64>,
+    pub app: Option<String>,
+    pub speakers: Vec<String>,
+    /// `done`, `failed`, or `writing` for every other state.
+    pub state: &'static str,
 }
 
-/// Meetings newest first, one a line: id, title, start, length, app, speakers.
+fn heading(db: &Connection, m: &meeting::Row) -> Result<Meeting, String> {
+    let state = match m.state.as_str() {
+        "done" => "done",
+        "failed" => "failed",
+        _ => "writing",
+    };
+    Ok(Meeting { id: m.id, title: m.title.clone(), started: date_time(m.started), duration_ms: m.duration_ms, app: m.source_app.clone(), speakers: speakers(db, m.id)?, state })
+}
+
+impl fmt::Display for Meeting {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "#{} · {} · {}", self.id, self.title, self.started)?;
+        if let Some(d) = self.duration_ms {
+            write!(f, " · {}", duration(d))?;
+        }
+        if let Some(a) = &self.app {
+            write!(f, " · {a}")?;
+        }
+        if !self.speakers.is_empty() {
+            write!(f, " · {}", self.speakers.join(", "))?;
+        }
+        match self.state {
+            "done" => Ok(()),
+            "failed" => f.write_str(" · couldn't be written up"),
+            _ => f.write_str(" · writing up"),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct Meetings {
+    pub meetings: Vec<Meeting>,
+}
+
+impl fmt::Display for Meetings {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        if self.meetings.is_empty() {
+            return f.write_str("No meetings found.");
+        }
+        f.write_str(&self.meetings.iter().map(Meeting::to_string).collect::<Vec<_>>().join("\n"))
+    }
+}
+
+/// Meetings newest first, one a line: id, title, start, length, app, speakers. Only the tests read the text alone.
+#[cfg(test)]
 pub fn list(db: &Connection, since: Option<&str>, until: Option<&str>, app: Option<&str>, limit: usize) -> Result<String, String> {
+    list_data(db, since, until, app, limit).map(|l| l.to_string())
+}
+
+pub fn list_data(db: &Connection, since: Option<&str>, until: Option<&str>, app: Option<&str>, limit: usize) -> Result<Meetings, String> {
     let bad = |d: &str| format!("\"{d}\" isn't a date like 2026-11-30.");
     let since = since.map(|d| day_start(d).ok_or_else(|| bad(d))).transpose()?;
     let until = until.map(|d| day_start(d).map(|t| t + 86_400_000).ok_or_else(|| bad(d))).transpose()?;
@@ -102,10 +149,7 @@ pub fn list(db: &Connection, since: Option<&str>, until: Option<&str>, app: Opti
         .filter(|m| app.as_ref().is_none_or(|a| m.source_app.as_ref().is_some_and(|s| s.to_lowercase().contains(a))))
         .take(limit.max(1))
         .collect();
-    if rows.is_empty() {
-        return Ok("No meetings found.".into());
-    }
-    rows.iter().map(|m| heading(db, m)).collect::<Result<Vec<_>, _>>().map(|l| l.join("\n"))
+    Ok(Meetings { meetings: rows.iter().map(|m| heading(db, m)).collect::<Result<_, _>>()? })
 }
 
 fn row(db: &Connection, id: i64) -> Result<meeting::Row, String> {
@@ -115,6 +159,48 @@ fn row(db: &Connection, id: i64) -> Result<meeting::Row, String> {
 /// What was said from `from` to `to` (ms), `Speaker hh:mm:ss` then the line, at most `cap` characters; the rest
 /// is offered with where to carry on.
 pub fn transcript(db: &Connection, id: i64, from: Option<i64>, to: Option<i64>, original: bool, cap: usize) -> Result<String, String> {
+    transcript_data(db, id, from, to, original, cap).map(|t| t.to_string())
+}
+
+#[derive(Serialize)]
+pub struct Said {
+    pub speaker: String,
+    /// `hh:mm:ss` from the meeting's start.
+    pub time: String,
+    pub text: String,
+}
+
+#[derive(Serialize)]
+pub struct Transcript {
+    pub meeting: Meeting,
+    pub lines: Vec<Said>,
+    /// Where to carry on when the answer was cut at `cap`.
+    pub more_from: Option<String>,
+}
+
+impl Said {
+    fn block(&self) -> String {
+        format!("{} {}\n{}\n\n", self.speaker, self.time, self.text)
+    }
+}
+
+impl fmt::Display for Transcript {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let mut out = format!("{}\n\n", self.meeting);
+        out.extend(self.lines.iter().map(Said::block));
+        match &self.more_from {
+            Some(at) => write!(f, "{out}More from {at}: call again with from=\"{at}\"."),
+            None => {
+                if self.lines.is_empty() {
+                    out += "Nothing was said in that part.";
+                }
+                f.write_str(out.trim_end())
+            }
+        }
+    }
+}
+
+pub fn transcript_data(db: &Connection, id: i64, from: Option<i64>, to: Option<i64>, original: bool, cap: usize) -> Result<Transcript, String> {
     let m = row(db, id)?;
     match m.state.as_str() {
         "done" => {}
@@ -125,31 +211,53 @@ pub fn transcript(db: &Connection, id: i64, from: Option<i64>, to: Option<i64>, 
         .into_iter()
         .filter(|l| !l.hidden && from.is_none_or(|f| l.start_ms >= f) && to.is_none_or(|t| l.start_ms < t))
         .collect();
-    let mut out = format!("{}\n\n", heading(db, &m)?);
+    let meeting = heading(db, &m)?;
+    let mut len = format!("{meeting}\n\n").len();
+    let (mut said, mut more_from) = (vec![], None);
     for (n, l) in lines.iter().enumerate() {
         let text = if original { &l.text } else { l.clean.as_ref().unwrap_or(&l.text) };
-        let block = format!("{} {}\n{}\n\n", l.speaker, hms(l.start_ms), text);
+        let s = Said { speaker: l.speaker.clone(), time: hms(l.start_ms), text: text.clone() };
+        let block = s.block().len();
         // At least one line goes out, however long, so calling again always moves on.
-        if n > 0 && out.len() + block.len() > cap {
-            let at = hms(l.start_ms);
-            return Ok(format!("{out}More from {at}: call again with from=\"{at}\"."));
+        if n > 0 && len + block > cap {
+            more_from = Some(s.time);
+            break;
         }
-        out += &block;
+        len += block;
+        said.push(s);
     }
-    if lines.is_empty() {
-        out += "Nothing was said in that part.";
+    Ok(Transcript { meeting, lines: said, more_from })
+}
+
+#[derive(Serialize)]
+pub struct Summary {
+    pub meeting: Meeting,
+    /// The next three are `None` when the meeting has no summary.
+    pub template: Option<String>,
+    /// Local time, `YYYY-MM-DD HH:MM`.
+    pub created: Option<String>,
+    pub text: Option<String>,
+}
+
+impl fmt::Display for Summary {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match (&self.template, &self.created, &self.text) {
+            (Some(t), Some(c), Some(x)) => write!(f, "{}\nSummary ({t}, {c})\n\n{x}", self.meeting),
+            _ => write!(f, "{}\nNo summary yet.", self.meeting),
+        }
     }
-    Ok(out.trim_end().to_string())
 }
 
 /// The Summary version on show, as Markdown.
 pub fn summary(db: &Connection, id: i64) -> Result<String, String> {
+    summary_data(db, id).map(|s| s.to_string())
+}
+
+pub fn summary_data(db: &Connection, id: i64) -> Result<Summary, String> {
     let m = row(db, id)?;
     let (all, showing) = crate::summary::versions(db, id)?;
-    match all.into_iter().find(|v| Some(v.id) == showing) {
-        Some(v) => Ok(format!("{}\nSummary ({}, {})\n\n{}", heading(db, &m)?, v.template, date_time(v.created), v.text)),
-        None => Ok(format!("{}\nNo summary yet.", heading(db, &m)?)),
-    }
+    let v = all.into_iter().find(|v| Some(v.id) == showing);
+    Ok(Summary { meeting: heading(db, &m)?, template: v.as_ref().map(|v| v.template.clone()), created: v.as_ref().map(|v| date_time(v.created)), text: v.map(|v| v.text) })
 }
 
 /// Meeting `id`'s lines that match `query` (stemmed, every word, else any), each with the line before and after,
@@ -238,8 +346,14 @@ impl Index {
         Ok(())
     }
 
-    /// The best `limit` hits for `query`, in one meeting or all: where, who, when and a snippet.
+    /// The best `limit` hits for `query`, in one meeting or all: where, who, when and a snippet. Only the tests read
+    /// the text alone.
+    #[cfg(test)]
     pub fn search(&mut self, db: &Connection, query: &str, meeting: Option<i64>, limit: usize) -> Result<String, String> {
+        self.search_data(db, query, meeting, limit).map(|h| h.to_string())
+    }
+
+    pub fn search_data(&mut self, db: &Connection, query: &str, meeting: Option<i64>, limit: usize) -> Result<Hits, String> {
         let words: Vec<String> = query.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(|w| format!("\"{w}\"")).collect();
         if words.is_empty() {
             return Err("Search for some words.".into());
@@ -250,24 +364,21 @@ impl Index {
         if hits.is_empty() && words.len() > 1 {
             hits = self.hits(&words.join(" OR "), meeting, limit)?;
         }
-        if hits.is_empty() {
-            return Ok(format!("Nothing found for \"{}\".", query.trim()));
-        }
         let titles: std::collections::HashMap<i64, (String, i64)> = meeting::list(db)?.into_iter().map(|m| (m.id, (m.title, m.started))).collect();
-        let out: Vec<String> = hits
+        let hits = hits
             .into_iter()
-            .map(|(id, speaker, start, kind, snip)| {
+            .map(|(id, speaker, start, kind, snippet)| {
                 let (title, started) = titles.get(&id).cloned().unwrap_or_default();
                 let date = date_time(started).get(..10).unwrap_or_default().to_string();
-                let r#where = match (kind.as_str(), speaker, start) {
-                    ("line", Some(s), Some(t)) => format!("{s} {}", hms(t)),
-                    ("summary", ..) => "in the summary".into(),
-                    _ => "in the title".into(),
+                let (r#where, speaker, time) = match (kind.as_str(), speaker, start) {
+                    ("line", Some(s), Some(t)) => ("line", Some(s), Some(hms(t))),
+                    ("summary", ..) => ("summary", None, None),
+                    _ => ("title", None, None),
                 };
-                format!("#{id} · {title} · {date}\n  {where} · {snip}")
+                Hit { meeting: id, title, date, r#where, speaker, time, snippet }
             })
             .collect();
-        Ok(out.join("\n\n"))
+        Ok(Hits { query: query.trim().to_string(), hits })
     }
 
     #[allow(clippy::type_complexity)]
@@ -276,6 +387,48 @@ impl Index {
             .prepare("SELECT meeting, speaker, start, kind, snippet(doc, 0, '**', '**', '…', 32) FROM doc WHERE doc MATCH ?1 AND (?2 IS NULL OR meeting = ?2) ORDER BY bm25(doc) LIMIT ?3")
             .and_then(|mut s| s.query_map((q, meeting, limit.max(1) as i64), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).and_then(|r| r.collect()))
             .map_err(|e| format!("Couldn't search your meetings: {e}"))
+    }
+}
+
+#[derive(Serialize)]
+pub struct Hits {
+    /// For the text when nothing is found; not part of the data.
+    #[serde(skip)]
+    query: String,
+    pub hits: Vec<Hit>,
+}
+
+#[derive(Serialize)]
+pub struct Hit {
+    pub meeting: i64,
+    pub title: String,
+    /// The meeting's day, `YYYY-MM-DD`.
+    pub date: String,
+    /// `line`, `summary` or `title`; `speaker` and `time` (`hh:mm:ss`) only for a line.
+    pub r#where: &'static str,
+    pub speaker: Option<String>,
+    pub time: Option<String>,
+    pub snippet: String,
+}
+
+impl fmt::Display for Hits {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        if self.hits.is_empty() {
+            return write!(f, "Nothing found for \"{}\".", self.query);
+        }
+        let out: Vec<String> = self
+            .hits
+            .iter()
+            .map(|h| {
+                let r#where = match (h.r#where, &h.speaker, &h.time) {
+                    ("line", Some(s), Some(t)) => format!("{s} {t}"),
+                    ("summary", ..) => "in the summary".into(),
+                    _ => "in the title".into(),
+                };
+                format!("#{} · {} · {}\n  {where} · {}", h.meeting, h.title, h.date, h.snippet)
+            })
+            .collect();
+        f.write_str(&out.join("\n\n"))
     }
 }
 

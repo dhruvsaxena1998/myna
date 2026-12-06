@@ -2,11 +2,14 @@
 //! the agent, beside the app or without it; no window, no Tauri. Opens the database read-only and checks the
 //! Settings switch on every call. Stdout carries only the protocol.
 
-use crate::agent_read::{self, Index};
+use crate::ability;
+use crate::agent_read::Index;
+#[cfg(test)]
+use crate::agent_read;
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation, JsonObject, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool, ToolAnnotations};
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::Connection;
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -16,7 +19,7 @@ const HOW: &str = "The user's meetings recorded with Myna. \"Me\" in a transcrip
 Find a meeting with list_meetings or search_meetings, then read it with get_summary or get_transcript. Lines the user left out of their notes are never returned.";
 
 /// The data folder: the installed app's, or a dev build's own. `MYNA_DIR` points it elsewhere (tests).
-fn data_dir() -> PathBuf {
+pub(crate) fn data_dir() -> PathBuf {
     dir_from(std::env::var_os("MYNA_DIR"), std::env::var_os("HOME"))
 }
 
@@ -43,42 +46,16 @@ fn tool(name: &'static str, description: &'static str, props: Value, required: &
     Tool::new(name, description, Arc::new(schema)).with_annotations(ToolAnnotations::new().read_only(true))
 }
 
+/// One MCP tool per entry of the abilities list.
 fn tools() -> Vec<Tool> {
-    let id = json!({ "type": "integer", "description": "The meeting's id, the number after # in list_meetings or search_meetings." });
-    vec![
-        tool(
-            "list_meetings",
-            "The user's meetings, newest first, one a line: #id · title · start · length · app · speakers.",
-            json!({
-                "since": { "type": "string", "description": "Only meetings on or after this day, YYYY-MM-DD." },
-                "until": { "type": "string", "description": "Only meetings on or before this day, YYYY-MM-DD." },
-                "app": { "type": "string", "description": "Only meetings in this app, e.g. Chrome, Slack, Teams." },
-                "limit": { "type": "integer", "description": "At most this many (default 20)." }
-            }),
-            &[],
-        ),
-        tool(
-            "search_meetings",
-            "Full-text search over every meeting's transcript, title and summary, best match first. Each hit: the meeting, then who said it and when, with a snippet (**match**).",
-            json!({
-                "query": { "type": "string", "description": "Words to find; word forms match (reserve finds reservations)." },
-                "limit": { "type": "integer", "description": "At most this many hits (default 20)." }
-            }),
-            &["query"],
-        ),
-        tool(
-            "get_transcript",
-            "What was said in a meeting: \"Speaker hh:mm:ss\" then the words, as cleaned up by Myna. Long meetings come in parts: the answer ends with where to carry on.",
-            json!({
-                "id": id,
-                "from": { "type": "string", "description": "Start here, hh:mm:ss." },
-                "to": { "type": "string", "description": "Stop here, hh:mm:ss." },
-                "original": { "type": "boolean", "description": "What Myna heard before cleanup, instead of the cleaned text." }
-            }),
-            &["id"],
-        ),
-        tool("get_summary", "A meeting's summary, as Markdown: the version the user has on show.", json!({ "id": id }), &["id"]),
-    ]
+    ability::LIST
+        .iter()
+        .map(|ab| {
+            let props: JsonObject = ab.args.iter().map(|a| (a.name.to_string(), json!({ "type": a.kind, "description": a.description }))).collect();
+            let required: Vec<&str> = ab.args.iter().filter(|a| a.required).map(|a| a.name).collect();
+            tool(ab.tool, ab.description, Value::Object(props), &required)
+        })
+        .collect()
 }
 
 impl Server {
@@ -86,28 +63,11 @@ impl Server {
     fn answer(&self, name: &str, a: &JsonObject) -> Result<String, String> {
         let mut r = self.0.lock().unwrap();
         if r.db.is_none() {
-            let path = r.dir.join("myna.sqlite");
-            if !path.exists() {
-                return Err(format!("Myna's data isn't on this Mac at {}.", path.display()));
-            }
-            let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|e| format!("Couldn't open Myna's data: {e}"))?;
-            db.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
-            r.db = Some(db);
+            r.db = Some(ability::open(&r.dir)?);
         }
         let Reader { db, index, .. } = &mut *r;
         let db = db.as_ref().unwrap();
-        agent_read::allowed(db)?;
-        let text = |k: &str| a.get(k).and_then(Value::as_str);
-        let limit = a.get("limit").and_then(Value::as_u64).unwrap_or(20).min(100) as usize;
-        let time = |k: &str| text(k).map(|t| agent_read::parse_hms(t).ok_or_else(|| format!("\"{t}\" isn't a time like 00:41:12."))).transpose();
-        let id = || a.get("id").and_then(Value::as_i64).ok_or_else(|| "Which meeting? Give its id.".to_string());
-        match name {
-            "list_meetings" => agent_read::list(db, text("since"), text("until"), text("app"), limit),
-            "search_meetings" => index.search(db, text("query").unwrap_or_default(), None, limit),
-            "get_transcript" => agent_read::transcript(db, id()?, time("from")?, time("to")?, a.get("original").and_then(Value::as_bool).unwrap_or(false), agent_read::CAP),
-            "get_summary" => agent_read::summary(db, id()?),
-            _ => Err(format!("Myna has no tool called {name}.")),
-        }
+        ability::run(db, index, name, a).map(|a| a.text)
     }
 }
 
@@ -252,5 +212,57 @@ mod tests {
     fn errors_reach_the_agent_as_tool_errors() {
         assert_eq!(reply(Ok("hi".into())).is_error, Some(false));
         assert_eq!(reply(Err("no".into())).is_error, Some(true));
+    }
+
+    // Factory job 472, AC1: both ways in show the abilities list, in its order.
+    #[test]
+    fn the_tools_and_the_commands_are_the_abilities_list() {
+        let tools: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
+        assert_eq!(tools, ability::LIST.map(|ab| ab.tool));
+        assert_eq!(tools, ["list_meetings", "search_meetings", "get_transcript", "get_summary"]);
+        let tmp = tempfile::tempdir().unwrap();
+        let help = ability::tests::myna(tmp.path(), "help").1;
+        let commands: Vec<&str> = help.lines().filter_map(|l| l.strip_prefix("  myna ")).map(|l| l.split(' ').next().unwrap()).filter(|c| *c != "skill").collect();
+        assert_eq!(commands, ability::LIST.map(|ab| ab.command));
+        assert_eq!(commands, ["list", "search", "transcript", "summary"]);
+    }
+
+    // AC2: a tool's input schema and its command take the same arguments, and require the same ones.
+    #[test]
+    fn a_tool_and_its_command_take_the_same_arguments() {
+        for (t, ab) in tools().iter().zip(&ability::LIST) {
+            let props: Vec<&String> = t.input_schema["properties"].as_object().unwrap().keys().collect();
+            let mut words: Vec<String> = vec![];
+            for a in ab.args {
+                match (a.required, a.kind) {
+                    (true, _) => words.insert(0, "1".into()),
+                    (false, "boolean") => words.push(format!("--{}", a.name)),
+                    (false, _) => words.extend([format!("--{}", a.name), "1".into()]),
+                }
+            }
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let read = ability::read_args(ab, &words).unwrap();
+            assert_eq!(read.keys().collect::<Vec<_>>(), props, "{}", ab.command);
+            let required: Vec<&str> = ab.args.iter().filter(|a| a.required).map(|a| a.name).collect();
+            assert_eq!(t.input_schema["required"], json!(required), "{}", ab.command);
+            assert_eq!(ability::read_args(ab, &[]).is_err(), !required.is_empty(), "{}", ab.command);
+        }
+    }
+
+    // AC3: for each ability, the CLI prints the MCP tool's text and one line end.
+    #[test]
+    fn the_cli_prints_what_the_tool_answers() {
+        let tmp = ability::tests::fixture(true);
+        let s = server(tmp.path());
+        for (line, tool, a) in [
+            ("list", "list_meetings", json!({})),
+            ("search reservations", "search_meetings", json!({ "query": "reservations" })),
+            ("transcript 1", "get_transcript", json!({ "id": 1 })),
+            ("summary 1", "get_summary", json!({ "id": 1 })),
+        ] {
+            let (code, out, err) = ability::tests::myna(tmp.path(), line);
+            assert_eq!((code, err.as_str()), (0, ""), "{line}");
+            assert_eq!(out, s.answer(tool, &args(a)).unwrap() + "\n", "{line}");
+        }
     }
 }
