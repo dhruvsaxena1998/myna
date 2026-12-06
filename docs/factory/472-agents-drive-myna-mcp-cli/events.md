@@ -33,3 +33,7 @@
 2026-12-07 01:54 [trial] trial: C1 escalated (spec change); C3, C4, C5, C7 guilty, not blocking; C6 unproven
 2026-12-07 02:11 [trial] foreman: C1 ruled by the owner: a `--` separator (Q41, AC38)
 2026-12-07 02:12 [build] foreman: build round 2 started: C2 blocking, C1 ruling (AC38), C3, C4, C5, C7
+2026-12-07 02:14 [build] builder: tests red (2 failing)
+2026-12-07 02:15 [build] builder: tests green
+2026-12-07 02:27 [build] builder: gate fail: UI tests (the 2 night-clock specs fixed on main by 26780cc; not required for this diff)
+2026-12-07 02:27 [build] builder: gate pass

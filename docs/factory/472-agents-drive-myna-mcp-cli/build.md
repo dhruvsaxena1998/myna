@@ -1,3 +1,240 @@
+## Round 2
+
+The gate passed. Every required check passed. The UI tests aren't required, because the diff touches nothing under `src/` or `tests/`. They failed only on the two night-time clock specs that 26780cc fixed on `main`, as in round 1. Rust tests went from 534 to 539. This round fixes C2 (blocking), C3, C4, C5 and C7, and builds AC38 from the owner's ruling on C1. `myna search` on 120,000 lines went from 1.49 s to 0.25 s on a release build.
+
+### What changed
+
+- `src-tauri/src/skill.rs`: a relative `CLAUDE_CONFIG_DIR` counts as Claude Code not found: nothing is written for it, and the not-found line is printed (C2). New test `a_relative_claude_config_dir_is_not_found`.
+- `src-tauri/src/ability.rs`: `--` ends the options. Every word after it is the query or the positional argument, and `--json` sets the format only before it. `myna help` names the separator (AC38). Each `LIST` entry holds its own `answer` function, so `run` is a lookup by tool name and an entry can't exist without its dispatch (C5). `Ability` compares by tool name, since a fn pointer can't be compared. New tests: `after_the_separator_every_word_is_the_argument` (AC38) and `every_meetings_lines_in_one_read_are_each_meetings_lines` (C3).
+- `src-tauri/src/mcp.rs`: new test `the_tools_are_as_before_the_cli`. It compares `tools()` with a literal copy of `tools/list` from 1c78416 (C4). New test `a_query_with_a_dash_dash_word_gets_the_tools_answer`: CLI and MCP give the same answer for `the --json flag`, `--force` and `--json reservations` after `--` (C7, AC38).
+- `src-tauri/src/meeting.rs`: `lines` and the new `lines_by_meeting` share one row-to-line function (`line`) and one keep rule (`keeps_muted`), so the left-out rule has one copy. `lines_by_meeting` reads every meeting's lines in one query (C3).
+- `src-tauri/src/agent_read.rs`: `Index::fresh` reads the lines with `lines_by_meeting` instead of once per meeting (C3).
+- `README.md` and `docs/wiki/product/stories/10-ai-providers.md`: the `--` separator, and a relative `CLAUDE_CONFIG_DIR`.
+
+**C3, timed.** The fixture had 400 done meetings of 300 lines each (120,000 lines), and each command ran in a fresh process on the release build (`cargo build --release --bin myna`). Two runs each:
+
+| Command | Before | After |
+|---|---|---|
+| `myna list` | 0.34 s, 0.08 s | 0.56 s, 0.08 s |
+| `myna search foo` | 1.49 s, 1.49 s | 0.25 s, 0.25 s |
+| `myna search schema reservations` | 1.48 s, 1.47 s | 0.24 s, 0.24 s |
+| `myna search zebra` (no hit) | 1.47 s | 0.24 s |
+
+On the debug build, `search foo` went from 4.29 s to about 0.8 to 2.1 s. The cause wasn't FTS5: `sqlite3` indexes the same 120,000 lines in 0.22 s. `segment` has no index on `meeting`, so reading the lines once per meeting scanned the whole table 400 times. One read sorted by meeting removes that, with no index stored and no migration. For each of the four searches, the `--json` output of the new binary is byte for byte the same as the old binary's. The first `list` run of each pair was a cold start.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture.** The CLI and MCP flows are as in round 1, with three changes. (a) `ability::cli` finds the first `--`. Only the words before it are checked for `--json`, and `read_args` treats every word after it as bare (positional). (b) `ability::run` checks the switch, finds the `LIST` entry whose `tool` matches, and calls its `answer` fn. The four closures in `LIST` hold what the old `match` arms did, with `text`, `limit`, `time` and `id` as free functions. (c) `Index::fresh` (called from `search_data`, on the CLI and in `myna mcp`) calls `meeting::lines_by_meeting` once. It runs `SELECT … FROM segment ORDER BY meeting, start_ms, id` and maps each row with `meeting::line`, the same function `meeting::lines` uses, with `keeps_muted` worked out once per meeting. `skill::run` sets `found = claude.is_absolute() && claude.is_dir()`. State: the in-memory FTS index, as before. Nothing is stored.
+2. **Why this approach.** For C3, the brief's example (search the database directly, with no FTS) would lose BM25 ranking and FTS snippets, so the answers would differ from MCP's. Building the index with an `INSERT … SELECT` over an attached database would need the left-out rule written again in SQL. A stored FTS table or an index on `segment(meeting)` needs a migration. Timing showed the cost was the 400 table scans, so one read with the shared mapping fixes it and keeps the answers equal. For C5, a fn field was chosen over a test that calls each entry's dispatch: with the field, a missing handler doesn't compile. For C2, the one condition on `found` was chosen over a new error, as the ruling asked (AC26 line, nothing written).
+3. **Assumptions.** (a) `segment` has no index on `meeting`, in this schema and on users' databases. If one is added later, the per-meeting read gets fast too, and one read is still no slower. (b) `lines_by_meeting` keeps every meeting's lines in memory at once: about 120,000 `Line`s for the fixture. The old code also held them, one meeting at a time, inside the FTS index. A library many times larger would use more memory for the moment of the build. (c) The C2 test assumes cargo runs tests with `src-tauri` as the current folder, where `src/` exists. It asserts that first. Without the fix, the test writes `src/skills/myna/SKILL.md`. I saw that and removed the folder.
+4. **Races & failure.** Nothing new. The read is one statement on the read-only connection, in the same place as before. The `Mutex` and `spawn_blocking` in `mcp.rs` are unchanged, and no new lock is taken. An error partway through the read returns "Couldn't read the meeting: …", as `lines` does. Nothing is written, so an older Myna sees nothing new.
+5. **Proof.** `cargo test --manifest-path src-tauri/Cargo.toml`: 539 passed, 0 failed, 11 ignored. The new tests went red first: AC38 and C7 failed before the separator existed, the C3 test didn't compile before `lines_by_meeting`, and the C2 test failed with `found = claude.is_dir()` put back for one run. C4's snapshot passes on purpose: it pins what the job must not change. The release timings are in the table above, and `cmp` of the `--json` outputs of the old and new binaries showed no difference.
+6. **Blast radius.** `meeting::lines` is used by the meeting page, Copy, summaries, Chat and `agent_read`. Its query text and mapping are the same, only moved into `LINE`, `line` and `keeps_muted`, and every existing `meeting` test passes. `lines_by_meeting` has one caller, `Index::fresh`, so `myna mcp` search gets faster too. `ability::run` is called by `mcp::Server::answer` and `cli`, and the "Myna has no tool called …" sentence is unchanged. `read_args` changes only for a `--` word, which was an error before. AC19 still holds without `--` (tested).
+7. **Not tested.** The timings used one synthetic fixture (one speaker, short lines, no summaries, no mute events) on one Mac. A real library may differ. `lines_by_meeting` against `lines` is tested on the AC fixture (one left-out muted line). Echo and `keep_teams` and `keep_meet` cases go through the shared `line` and `keeps_muted`, not a separate test. The `--` separator was run in tests, not by hand in a terminal.
+
+### Gate
+
+- app builds: pass (21 s)
+- Rust tests: pass (41 s)
+- clippy: pass (15 s). No warning in a file this job changed. The 14 warnings are in other files, as on `main`.
+- frontend types: pass (5 s)
+- unit tests: pass (31 s)
+- extension tests: pass (0 s)
+- UI tests: not required, because the diff touches nothing under `src/` or `tests/`. It ran anyway as the last row of `pnpm gate`: fail (83 s), 411 passed and 2 failed (`history.spec.ts:34`, `traces.spec.ts:76`, "Mail · Yesterday"). This is #453's night-time clock bug, fixed on `main` by 26780cc. For one run I applied 26780cc's test changes, and the two specs passed (31 passed). Then I reverted the changes.
+
+Tests before and after: Rust 534 -> 539 (11 ignored both times). Unit 66 and extension 30, unchanged. UI 413, unchanged.
+
+<details><summary>app builds</summary>
+
+```
+  ✔ done
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.27 (src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.73s
+       Built application at: src-tauri/target/debug/myna
+app builds: pass (21s)
+```
+
+</details>
+
+<details><summary>Rust tests</summary>
+
+```
+whisper_vad_segments_from_probs: Final speech segments after filtering: 3
+whisper_vad_segments_from_probs: VAD segment 0: start = 9.99, end = 11.61 (duration: 1.62)
+whisper_vad_segments_from_probs: VAD segment 1: start = 11.78, end = 14.14 (duration: 2.36)
+whisper_vad_segments_from_probs: VAD segment 2: start = 14.85, end = 19.07 (duration: 4.22)
+
+test result: ok. 539 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 4.63s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-88de7def97d7efcf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Rust tests: pass (41s)
+```
+
+</details>
+
+<details><summary>clippy</summary>
+
+```
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.70s
+clippy: pass (15s)
+```
+
+</details>
+
+<details><summary>frontend types</summary>
+
+```
+gate: frontend types: pnpm check
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' in vite.config.ts
+   ╭─[ vite.config.ts:3:25 ]
+   │
+ 3 │ import tailwindcss from "@tailwindcss/vite";
+   │                         ─────────┬─────────  
+   │                                  ╰─────────── Module not found, treating it as an external dependency
+───╯
+
+failed to load config from factory/dashboard/vite.config.ts
+1796590480682 START "/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.factory-472-agents-drive-myna-mcp-cli"
+1796590480683 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (5s)
+```
+
+</details>
+
+<details><summary>unit tests</summary>
+
+```
+✔ without the meeting's length only the minutes sent show (AC45) (0.073667ms)
+✔ a record from before #463 has no minutes text (0.043083ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (1230.812334ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (401.453083ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (816.6065ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1195.045208ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (821.868292ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (557.645958ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1335.751209ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (995.964709ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (453.373791ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30228.456542
+unit tests: pass (31s)
+```
+
+</details>
+
+<details><summary>extension tests</summary>
+
+```
+✔ the constants are the fixture's (0.976209ms)
+✔ every message matches the fixture (0.370291ms)
+✔ what the add-on doesn't understand is ignored (0.08925ms)
+✔ frames match the fixture (0.10675ms)
+✔ the bundled file is valid (1.918625ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.366375ms)
+✔ anything off is refused (0.476083ms)
+✔ a selector the page can't compile is refused when the caller can check (0.520292ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.269625ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.25325ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (2.79575ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 238.455666
+extension tests: pass (0s)
+```
+
+</details>
+
+<details><summary>UI tests</summary>
+
+```
+      82 |   await expect(rows.nth(0)).toContainText("Slack · Today");
+      83 |   await expect(rows.nth(0)).toContainText("Pasted");
+    > 84 |   await expect(rows.nth(1)).toContainText("Mail · Yesterday");
+         |                             ^
+      85 |   await expect(rows.nth(4)).toContainText("Didn’t hear anything");
+      86 |   await expect(rows.nth(5)).toContainText("Nothing heard");
+      87 |   await expect(rows.nth(5)).toContainText("Failed");
+        at tests/traces.spec.ts:84:29
+
+    Error Context: test-results/traces-lists-traces-newest-4b567--title-app-time-and-outcome/error-context.md
+
+  2 failed
+    tests/history.spec.ts:34:1 › lists what was said, newest first; dictations that left no text aren't there 
+    tests/traces.spec.ts:76:1 › lists traces newest first with title, app, time and outcome ────────
+  411 passed (1.4m)
+[ELIFECYCLE] Command failed with exit code 1.
+UI tests: fail (83s, exit 1)
+gate failed: UI tests
+[ELIFECYCLE] Command failed with exit code 1.
+gate exit 1
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 1
 
 The gate passed. Every required check passed; the UI tests are not required for this diff, which touches nothing under `src/` or `tests/`, and their two failures are the night-time clock bug that #453 fixed on `main` after this branch was cut. Rust tests went from 506 to 534.
