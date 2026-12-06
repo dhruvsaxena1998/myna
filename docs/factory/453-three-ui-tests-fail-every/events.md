@@ -21,3 +21,6 @@
 2026-12-07 00:38 [build] builder: tests red (2 failing, TZ=Pacific/Kiritimati)
 2026-12-07 00:40 [build] builder: tests green (31/31 with TZ unset, Pacific/Kiritimati, Etc/GMT+12)
 2026-12-07 00:44 [build] builder: gate pass
+2026-12-07 00:45 [trial] foreman: build round 2 passed the gate; trial round 2 started
+2026-12-07 00:48 [trial] trial: evidence round 2: 7/7 proved, C2 fixed (31/31 with TZ unset, Pacific/Kiritimati, Etc/GMT+12; bite 3 red at merge-base)
+2026-12-07 00:47 [trial] trial: verdict low, no blocking charges; C2 acquitted
