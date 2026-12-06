@@ -37,3 +37,4 @@
 2026-12-07 02:15 [build] builder: tests green
 2026-12-07 02:27 [build] builder: gate fail: UI tests (the 2 night-clock specs fixed on main by 26780cc; not required for this diff)
 2026-12-07 02:27 [build] builder: gate pass
+2026-12-07 02:28 [trial] foreman: build round 2 passed the gate (539 tests); trial round 2 started, tier medium
