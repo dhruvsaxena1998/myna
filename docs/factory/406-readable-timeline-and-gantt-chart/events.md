@@ -25,3 +25,4 @@
 2026-12-07 00:11 [trial] foreman: trial round 2 started (C1, C3, C4 and the round 2 diff)
 2026-12-07 00:30 [trial] trial: retrial evidence (C1, C3, C4 fixed, 0 new charges, 45/46 proved)
 2026-12-07 00:19 [trial] trial: retrial verdict low, no blocking charges (C1, C3, C4 acquitted)
+2026-12-07 01:08 [pr] foreman: rebased onto main (#453 merged); gate started
