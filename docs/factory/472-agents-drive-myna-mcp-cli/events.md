@@ -22,3 +22,4 @@
 2026-12-07 01:18 [build] foreman: build round 1 started
 2026-12-07 01:28 [build] builder: tests red (new tests don't compile: the readers give no data yet)
 2026-12-07 01:32 [build] builder: tests green
+2026-12-07 01:40 [build] builder: gate pass (UI tests not required for this diff; 2 night-clock failures fixed on main by #453)
