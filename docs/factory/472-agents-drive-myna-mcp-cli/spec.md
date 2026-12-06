@@ -9,9 +9,9 @@ created: 2026-12-07
 
 A coding agent gets a second way to read the user's meetings: the `myna` command (`list`, `search`, `transcript`, `summary`, `help`, with `--json`), built from the same list as the MCP tools, and `myna skill setup`, which installs a skill that teaches an agent the command.
 Out: `myna://` links (#474), the Settings button that puts `myna` on the PATH and the guide's CLI section (#475), one-click MCP setup (dropped, [Q31](questions.md)), any write by an agent, new tools, Chat.
-Risk tier: low by the table, on two rules the design sets. *Risk* says what would raise it.
+Risk tier: medium, raised by the owner (Q37); low by the table, on two rules the design sets.
 37 criteria: 27 `[test]`, 10 `[reading]`.
-Two questions are open ([questions.md](questions.md)), and neither is blocking: Q35 (the edges of `myna skill setup`), on whose recommended option the spec is written, and Q37 (raise the tier to medium).
+No question is open: the owner took the recommended options of Q35 and Q37 ([questions.md](questions.md)).
 
 ## Problem
 
@@ -131,7 +131,7 @@ The tests of this group call the command's function with a temporary home folder
 
 ## Risk
 
-Tier: **low**. No row of the *High* or *Medium* table in [`.claude/skills/trial/risk.md`](../../../.claude/skills/trial/risk.md) matches, as long as the build keeps two rules of [`design.md`](design.md):
+Tier: **medium**, raised by the owner because the CLI is a new way for meeting text to leave Myna ([Q37](questions.md)). By the table alone it is low: no row of the *High* or *Medium* table in [`.claude/skills/trial/risk.md`](../../../.claude/skills/trial/risk.md) matches, as long as the build keeps two rules of [`design.md`](design.md):
 
 - **Concurrency (high) does not match** while the `Mutex`, its `.lock()` line and the `spawn_blocking` call stay where they are in `mcp.rs`. A build that moves `Server::answer` with its lock into another file matches the row, and the trial then sets the tier to high.
 - **Names a build looks up (high) does not match** while `data_dir` and `dir_from` stay in `mcp.rs` with their bodies unchanged. The path is read, not changed (AC33).
@@ -140,6 +140,6 @@ Rows that were high before the split and are gone: *Agent sandbox* (no `Command:
 
 Not touched: *Stored data* (AC32), *IPC* (AC35), *Background work*, *Shared frontend state*, *Browser extension*. *User data loss* names the user's meetings, folders, transcripts, markdown files and recordings. `myna skill setup` replaces only a `myna/SKILL.md` that it wrote before (AC24), which is not one of them.
 
-The panel at low is architecture, security and evidence, with standards. No `.svelte` file changes, so ui and ux do not join.
+The panel is the medium one. No `.svelte` file changes, so ui and ux do not join.
 
-One thing no row names: the CLI is a new way for meeting text to leave Myna. The security prosecutor's brief should name the switch (AC10) and the left-out lines (AC17). The owner may raise the tier for that reason: [Q37](questions.md) asks, it is open, and its recommended option is medium. Until it is answered the tier here is low, as the table gives it.
+One thing no row names: the CLI is a new way for meeting text to leave Myna. The security prosecutor's brief should name the switch (AC10) and the left-out lines (AC17). The owner raised the tier to medium for that reason ([Q37](questions.md)).

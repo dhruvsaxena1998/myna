@@ -1,38 +1,5 @@
 ## Open
 
-### Q35: What does `myna skill setup` do at its edges?
-
-**Blocking:** no — small behaviours and wording of one command; each is a few lines to change later.
-
-Q32 and Q15 say where the command writes and that it can be run again. They leave these open:
-
-- **The switch.** Does the command work while "Let your coding agents read your meetings" is off?
-- **The output.** What it prints, and with which exit code.
-- **A folder it cannot write.** Stop, or go on to the next folder?
-- **`myna skill` with no `setup`, or with another word.**
-- **Finding Claude Code.** `~/.claude` only, or the folder `CLAUDE_CONFIG_DIR` names when it is set?
-
-- (a) All of these:
-  - The command works with the switch off and with no data folder: it reads no meeting, and it never turns the switch on (AC27).
-  - It prints one line per file written, and one line when Claude Code was not found. Exit code 0 (AC26).
-  - A folder that fails prints one sentence on stderr with the path; the other folders are still written; exit code 1 (AC28).
-  - `myna skill` followed by anything but exactly `setup` prints `Run: myna skill setup` and exits with code 2, as a wrong command does in Q11. The command has no `--json` (AC29).
-  - Claude Code's folder is `CLAUDE_CONFIG_DIR` when set, else `~/.claude`, as the research recommends (AC21).
-- (b) As (a), but the command refuses while the switch is off, with the sentence the ability commands print.
-
-Recommendation: (a). The skill is what tells an agent to ask the user to turn the switch on, so installing it should not need the switch.
-
-### Q37: Raise the tier to medium?
-
-**Blocking:** no — it changes only whether the merge waits for `/factory approve`.
-
-The spec sets the tier to low, and a low job merges itself. No row of `risk.md` matches, but the CLI is a new way for meeting text to leave Myna, and the spec names that gap itself (*Risk*).
-
-- (a) Medium: the trial adds its medium panel, and the merge waits for `/factory approve 472`.
-- (b) Low, as the spec says: the job merges itself once the trial has no blocking charges.
-
-Recommendation: (a). A new exit for meeting text is worth one look from the owner before it ships.
-
 ## Answered
 
 ### Q1: Who is Myna for?
@@ -361,3 +328,35 @@ AC11 and AC19 said an error leaves stdout empty, and AC16 said an error with `--
 - **`CLAUDE_CONFIG_DIR` is set and its folder is missing.** Claude Code is not found, and `~/.claude` is not tried: the design already said the folder is `CLAUDE_CONFIG_DIR` when that is set. AC21 and AC26 now say so. It is part of option (a) of Q35, so it changes if the owner answers Q35 otherwise.
 - **`HOME` is not set.** `main.rs` prints one sentence, writes nothing and exits with code 1. With an empty home path the command would write `.agents/skills` under the folder it was run in, which *Must never happen* forbids. In `design.md` only: the tests pass the home folder as an argument, so no criterion can reach `main.rs` here.
 
+### Q35: What does `myna skill setup` do at its edges?
+
+**Answer:** (a) The command works with the switch off and never turns it on; one line per file written, exit 0; a folder that fails prints one sentence on stderr, the rest are still written, exit 1; `myna skill` with anything but `setup` prints `Run: myna skill setup`, exit 2; Claude Code's folder is `CLAUDE_CONFIG_DIR` when set, else `~/.claude`. Taken as recommended. (user)
+
+Q32 and Q15 say where the command writes and that it can be run again. They leave these open:
+
+- **The switch.** Does the command work while "Let your coding agents read your meetings" is off?
+- **The output.** What it prints, and with which exit code.
+- **A folder it cannot write.** Stop, or go on to the next folder?
+- **`myna skill` with no `setup`, or with another word.**
+- **Finding Claude Code.** `~/.claude` only, or the folder `CLAUDE_CONFIG_DIR` names when it is set?
+
+- (a) All of these:
+  - The command works with the switch off and with no data folder: it reads no meeting, and it never turns the switch on (AC27).
+  - It prints one line per file written, and one line when Claude Code was not found. Exit code 0 (AC26).
+  - A folder that fails prints one sentence on stderr with the path; the other folders are still written; exit code 1 (AC28).
+  - `myna skill` followed by anything but exactly `setup` prints `Run: myna skill setup` and exits with code 2, as a wrong command does in Q11. The command has no `--json` (AC29).
+  - Claude Code's folder is `CLAUDE_CONFIG_DIR` when set, else `~/.claude`, as the research recommends (AC21).
+- (b) As (a), but the command refuses while the switch is off, with the sentence the ability commands print.
+
+Recommendation: (a). The skill is what tells an agent to ask the user to turn the switch on, so installing it should not need the switch.
+
+### Q37: Raise the tier to medium?
+
+**Answer:** (a) Medium: the trial runs its medium panel, and the merge waits for `/factory approve 472`. Taken as recommended. (user)
+
+The spec sets the tier to low, and a low job merges itself. No row of `risk.md` matches, but the CLI is a new way for meeting text to leave Myna, and the spec names that gap itself (*Risk*).
+
+- (a) Medium: the trial adds its medium panel, and the merge waits for `/factory approve 472`.
+- (b) Low, as the spec says: the job merges itself once the trial has no blocking charges.
+
+Recommendation: (a). A new exit for meeting text is worth one look from the owner before it ships.
