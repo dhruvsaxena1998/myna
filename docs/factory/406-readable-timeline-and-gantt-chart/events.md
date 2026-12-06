@@ -26,3 +26,4 @@
 2026-12-07 00:30 [trial] trial: retrial evidence (C1, C3, C4 fixed, 0 new charges, 45/46 proved)
 2026-12-07 00:19 [trial] trial: retrial verdict low, no blocking charges (C1, C3, C4 acquitted)
 2026-12-07 01:08 [pr] foreman: rebased onto main (#453 merged); gate started
+2026-12-07 01:12 [pr] foreman: gate void: UI tests could not start, port 1430 held by another session's test run; rerun queued
