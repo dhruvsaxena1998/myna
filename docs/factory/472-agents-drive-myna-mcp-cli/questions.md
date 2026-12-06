@@ -1,42 +1,5 @@
 ## Open
 
-### Q6: How does `myna` get on the PATH?
-
-**Blocking:** yes — decides what "install myna as a CLI" does on the user's Mac.
-
-- (a) A Settings button links `~/.local/bin/myna` to the app's binary: no admin password, survives updates.
-- (b) Link into `/usr/local/bin`: needs an admin password.
-- (c) Not on the PATH: the skill uses the full app path.
-
-Recommendation: (a), and the skill falls back to the full app path when `myna` isn't found.
-
-### Q7: Does the CLI follow the same Settings switch?
-
-**Blocking:** no — one check either way, cheap to change.
-
-- (a) Same switch: when "Let your coding agents read your meetings" is off, the CLI refuses too.
-- (b) The CLI ignores it.
-
-Recommendation: (a), otherwise an agent gets around the switch by using the CLI.
-
-### Q9: Which agents does the skill install into?
-
-**Blocking:** no — install paths, and a later agent is one more path.
-
-- (a) Claude Code (`~/.claude/skills/myna/`) and Codex (its user skills folder), each when that agent is installed.
-- (b) Claude Code only.
-
-Recommendation: (a). The exact Codex path gets checked against its docs before the build.
-
-### Q10: What does one-click MCP setup do?
-
-**Blocking:** no — the mechanism behind a button, cheap to change.
-
-- (a) Runs the agent's own command: `claude mcp add myna -- <path> mcp`, and `codex mcp add` for Codex. Myna never edits an agent's config file itself. An agent that isn't installed shows the copy lines as today.
-- (b) Myna writes the agent's config files directly.
-
-Recommendation: (a). The agent's own command keeps its config valid.
-
 ## Answered
 
 ### Q1: Who is Myna for?
@@ -72,3 +35,40 @@ Asked as "what form should the skill take" (an Agent Skill file, a Claude Code p
 ### Q8: CLI output format
 
 **Answer:** Text by default, the same text the MCP tools return; `--json` on request. (user)
+
+### Q6: How does `myna` get on the PATH?
+
+**Answer:** (a) A Settings button links `~/.local/bin/myna` to the app's binary and installs the skill with it; the skill falls back to the full app path when `myna` isn't found. (user)
+
+- (a) A Settings button links `~/.local/bin/myna` to the app's binary: no admin password, survives updates.
+- (b) Link into `/usr/local/bin`: needs an admin password.
+- (c) Not on the PATH: the skill uses the full app path.
+
+Recommendation: (a), and the skill falls back to the full app path when `myna` isn't found.
+
+### Q7: Does the CLI follow the same Settings switch?
+
+**Answer:** (a) Same switch: when "Let your coding agents read your meetings" is off, the CLI refuses too. Taken as recommended. (user)
+
+- (a) Same switch: when "Let your coding agents read your meetings" is off, the CLI refuses too.
+- (b) The CLI ignores it.
+
+Recommendation: (a), otherwise an agent gets around the switch by using the CLI.
+
+### Q9: Which agents does the skill install into?
+
+**Answer:** (a) Claude Code and Codex, each only when that agent is installed. Taken as recommended. (user)
+
+- (a) Claude Code (`~/.claude/skills/myna/`) and Codex (its user skills folder), each when that agent is installed.
+- (b) Claude Code only.
+
+Recommendation: (a). The exact Codex path gets checked against its docs before the build.
+
+### Q10: What does one-click MCP setup do?
+
+**Answer:** (a) Runs the agent's own command (`claude mcp add`, `codex mcp add`); Myna never edits an agent's config file. Taken as recommended. (user)
+
+- (a) Runs the agent's own command: `claude mcp add myna -- <path> mcp`, and `codex mcp add` for Codex. Myna never edits an agent's config file itself. An agent that isn't installed shows the copy lines as today.
+- (b) Myna writes the agent's config files directly.
+
+Recommendation: (a). The agent's own command keeps its config valid.
