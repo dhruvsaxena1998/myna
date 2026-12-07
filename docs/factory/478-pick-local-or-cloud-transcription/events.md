@@ -13,3 +13,5 @@
 2026-12-07 08:43 [enrich] foreman: enrich passed; high risk, waiting for the owner to confirm the build
 2026-12-07 08:45 [enrich] foreman: Q12, Q13 answered (a); owner confirmed the high-risk build
 2026-12-07 08:45 [build] foreman: build round 1 started
+2026-12-07 08:54 [build] builder: tests red (4 failing)
+2026-12-07 08:54 [build] builder: tests green (Rust: storage, stt, session)

@@ -367,9 +367,33 @@ fn meeting_stt_get(d: tauri::State<Data>) -> Result<stt::Pick, String> {
     stt::saved(&d.db.lock().unwrap())
 }
 
+/// The saved Endpoint the pill offers after each meeting (#478), or none.
+#[tauri::command]
+fn meeting_stt_saved(d: tauri::State<Data>) -> Result<Option<stt::Pick>, String> {
+    stt::offered(&d.db.lock().unwrap())
+}
+
 #[tauri::command]
 fn meeting_stt_local(d: tauri::State<Data>) -> Result<(), String> {
     stt::use_local(&d.db.lock().unwrap())
+}
+
+/// The saved Endpoint becomes the setting for new meetings, with no new Test.
+#[tauri::command]
+fn meeting_stt_endpoint(d: tauri::State<Data>) -> Result<(), String> {
+    stt::use_endpoint(&d.db.lock().unwrap())
+}
+
+/// Remove on the Endpoint row: new meetings use the Local model and the pill asks nothing.
+#[tauri::command]
+fn meeting_stt_remove(d: tauri::State<Data>) -> Result<(), String> {
+    stt::forget(&d.db.lock().unwrap())
+}
+
+/// A click on the pill's question after a stop: Local, or the saved Endpoint it named.
+#[tauri::command]
+fn meeting_stt_choose(s: tauri::State<Arc<MeetingSession>>, id: i64, endpoint: bool) -> Result<(), String> {
+    s.choose(id, endpoint)
 }
 
 #[tauri::command]
@@ -378,11 +402,11 @@ async fn meeting_stt_models(d: tauri::State<'_, Data>, id: i64) -> Result<Vec<ai
     tauri::async_runtime::spawn_blocking(move || ai::stt_models(&db, &*keys, id)).await.map_err(|e| e.to_string())?
 }
 
-/// Sends the bundled clip; the model becomes meeting speech-to-text only if it passes.
+/// Sends the bundled clip; the model is saved only if it passes, for the pill, and for new meetings when `as_default`.
 #[tauri::command]
-async fn meeting_stt_test(d: tauri::State<'_, Data>, provider: i64, model: String) -> Result<ai::SttCheck, String> {
+async fn meeting_stt_test(d: tauri::State<'_, Data>, provider: i64, model: String, as_default: bool) -> Result<ai::SttCheck, String> {
     let (db, keys) = (d.db.clone(), d.keys.clone());
-    tauri::async_runtime::spawn_blocking(move || ai::stt_test(&db, &*keys, provider, &model)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ai::stt_test(&db, &*keys, provider, &model, as_default)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -1638,7 +1662,7 @@ fn open_update(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![pill::pill_hit, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_local, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
+        .invoke_handler(tauri::generate_handler![pill::pill_hit, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_saved, meeting_stt_local, meeting_stt_endpoint, meeting_stt_remove, meeting_stt_choose, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
         .register_asynchronous_uri_scheme_protocol("meeting", meeting_audio_scheme)
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Updates::default())
@@ -1673,7 +1697,7 @@ pub fn run() {
                     app.manage(Session::new(world, db.clone(), keys.clone(), models.clone(), models::macos_major(), tap_limit, second));
                     let meetings = meeting::Meetings::new(db.clone(), dir.clone(), Box::new(meeting::Cpal), Box::new(meeting::Tap));
                     app.manage(follow_up::FollowUp::new(db.clone(), keys.clone(), Box::new(Tauri(app.handle().clone()))));
-                    app.manage(MeetingSession::new(Box::new(meeting_session::Mac(app.handle().clone())), db.clone(), meetings, second));
+                    app.manage(MeetingSession::new(Box::new(meeting_session::Mac(app.handle().clone())), db.clone(), meetings, second, std::time::Duration::from_secs(10)));
                     let handle = app.handle().clone();
                     app.manage(Calls(Mutex::new(calls::Watcher::default())));
                     app.manage(addon::Addon::new(db.clone(), addon::ORIGIN, &addon::PORTS, move |e| on_addon(&handle, e)));

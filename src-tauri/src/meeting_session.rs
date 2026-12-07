@@ -48,6 +48,9 @@ pub trait World: Stt + Voices + 'static {
     fn echo_checked(&self, id: i64);
     /// Where AI providers' keys are, for meeting speech-to-text on an Endpoint.
     fn keys(&self) -> &dyn crate::ai::Keys;
+    /// `meeting-stt-ask`: the pill asks Local or the saved Endpoint for a stopped meeting, `{ id, at, default, name, off }`;
+    /// none ends the question.
+    fn ask(&self, choice: Option<serde_json::Value>);
 }
 
 pub struct MeetingSession {
@@ -56,11 +59,23 @@ pub struct MeetingSession {
     meetings: Meetings,
     /// The menu clock refreshes this often while a meeting runs.
     tick: Duration,
+    /// How long the pill asks Local or the saved Endpoint before the setting for new meetings writes the meeting up.
+    countdown: Duration,
+    /// The stopped meeting the pill is asking about: at most one.
+    pending: Mutex<Option<Pending>>,
+}
+
+/// A meeting waiting for a pick on the pill, with the saved Endpoint as it was at the stop, so a pick uses the one the
+/// pill named.
+struct Pending {
+    id: i64,
+    provider: i64,
+    model: String,
 }
 
 impl MeetingSession {
-    pub fn new(world: Box<dyn World>, db: Arc<Mutex<Connection>>, meetings: Meetings, tick: Duration) -> Arc<Self> {
-        Arc::new(MeetingSession { world, db, meetings, tick })
+    pub fn new(world: Box<dyn World>, db: Arc<Mutex<Connection>>, meetings: Meetings, tick: Duration, countdown: Duration) -> Arc<Self> {
+        Arc::new(MeetingSession { world, db, meetings, tick, countdown, pending: Mutex::new(None) })
     }
 
     /// The shortcut, the menu item or the Meetings list: start, or stop if recording.
@@ -153,17 +168,80 @@ impl MeetingSession {
         }
     }
 
-    /// Stops the recording, keeps it, and starts writing it up.
+    /// Stops the recording, keeps it, and starts writing it up, or asks the pill what with first.
     pub fn stop(self: &Arc<Self>) {
         self.world.stop_tab();
-        match self.meetings.stop() {
-            Ok(Some(id)) => self.write_up(id, None, true),
-            Ok(None) => {}
-            Err(e) => self.world.notify("Couldn’t save the recording", &e),
-        }
+        let id = self.meetings.stop().unwrap_or_else(|e| {
+            self.world.notify("Couldn’t save the recording", &e);
+            None
+        });
         self.world.menu_idle();
         self.world.running(None);
         self.world.pill(None, None, None);
+        if let Some(id) = id {
+            self.offer(id);
+        }
+    }
+
+    /// With a saved Endpoint, the pill asks Local or it for meeting `id`, and the setting for new meetings writes it up
+    /// when the countdown ends; else it is written up at once. An earlier meeting still being asked about is written up
+    /// with the setting now.
+    fn offer(self: &Arc<Self>, id: i64) {
+        let offer = {
+            let db = self.db.lock().unwrap();
+            match stt::saved(&db) {
+                Ok(stt::Pick::NotSet) | Err(_) => None,
+                Ok(default) => stt::offer(&db).ok().flatten().map(|o| (default, o)),
+            }
+        };
+        let at = now_ms() + self.countdown.as_millis() as i64;
+        let earlier = {
+            // The pill is told under this lock, so two stops at once can't leave it showing the meeting that lost.
+            let mut pending = self.pending.lock().unwrap();
+            match &offer {
+                Some((default, (r, model))) => {
+                    let default = if matches!(default, stt::Pick::Local { .. }) { "local" } else { "endpoint" };
+                    self.world.ask(Some(serde_json::json!({ "id": id, "at": at, "default": default, "name": r.name, "off": crate::ai::off_device(&r.url) })));
+                    pending.replace(Pending { id, provider: r.id, model: model.clone() })
+                }
+                None => pending.take().inspect(|_| self.world.ask(None)),
+            }
+        };
+        if let Some(p) = earlier {
+            self.write_up(p.id, None, true);
+        }
+        if offer.is_none() {
+            return self.write_up(id, None, true);
+        }
+        let this = self.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(this.countdown);
+            if this.take(id).is_some() {
+                this.write_up(id, None, true);
+            }
+        });
+    }
+
+    /// The pending question, if it is still meeting `id`'s; the pill is told it's over.
+    fn take(&self, id: i64) -> Option<Pending> {
+        let mut pending = self.pending.lock().unwrap();
+        if pending.as_ref().is_none_or(|p| p.id != id) {
+            return None;
+        }
+        self.world.ask(None);
+        pending.take()
+    }
+
+    /// A click on the pill's Local (`endpoint` false) or the saved Endpoint for meeting `id`: kept with the meeting, so
+    /// Try again and a launch use it too, then written up with it.
+    pub fn choose(self: &Arc<Self>, id: i64, endpoint: bool) -> Result<(), String> {
+        let p = self.take(id).ok_or("That meeting is already being written up.")?;
+        let pick = if endpoint { stt::Pick::Endpoint { provider: p.provider, model: p.model } } else { stt::Pick::Local { model: None } };
+        if let Err(e) = stt::keep(&self.db.lock().unwrap(), id, Some(&pick)) {
+            eprintln!("meeting {id}: {e}"); // written up with the setting, rather than waiting
+        }
+        self.write_up(id, None, true);
+        Ok(())
     }
 
     /// Try again on a meeting whose notes failed.
@@ -188,7 +266,10 @@ impl MeetingSession {
     /// stays. The lines are replaced, so speaker names and cleanup are redone; Summary versions are kept.
     pub fn again(self: &Arc<Self>, id: i64, pick: &stt::Pick) -> Result<(), String> {
         self.meetings.settled(id)?;
-        let t = stt::resolve(&self.db.lock().unwrap(), self.world.keys(), Some(pick))?;
+        let db = self.db.lock().unwrap();
+        let t = stt::resolve(&db, self.world.keys(), Some(pick))?;
+        stt::keep(&db, id, None)?; // a launch or Try again after this uses the setting, as before the pill asked
+        drop(db);
         self.write_up(id, Some(t), false);
         Ok(())
     }
@@ -311,13 +392,17 @@ impl MeetingSession {
     }
 
     /// Writes up meeting `id` on its own thread, saying how it goes with `meeting-notes`: "transcribing" with progress
-    /// 0 to 1, then "done" or "failed" with the reason. `with` none is meeting speech-to-text's setting, resolved on
-    /// that thread (it reads the Keychain). `keep_done`: chunks an Endpoint already did are kept, not redone.
+    /// 0 to 1, then "done" or "failed" with the reason. `with` none is the meeting's pick on the pill, else meeting
+    /// speech-to-text's setting, resolved on that thread (it reads the Keychain); a pick that can't be used fails the
+    /// write-up with why, never falling back. `keep_done`: chunks an Endpoint already did are kept, not redone.
     fn write_up(self: &Arc<Self>, id: i64, with: Option<Transcriber>, keep_done: bool) {
         let this = self.clone();
         std::thread::spawn(move || {
             let w = &*this.world;
-            let with = with.unwrap_or_else(|| stt::resolve(&this.db.lock().unwrap(), w.keys(), None).unwrap_or_else(Transcriber::Unavailable));
+            let with = with.unwrap_or_else(|| {
+                let db = this.db.lock().unwrap();
+                stt::resolve(&db, w.keys(), stt::picked(&db, id).as_ref()).unwrap_or_else(Transcriber::Unavailable)
+            });
             if let Transcriber::Endpoint(e) = &with {
                 // Before "transcribing" is said, so the meeting page shows where its audio goes while it runs.
                 let json = serde_json::json!({ "provider": e.provider, "model": e.model, "off": e.off }).to_string();
@@ -508,6 +593,9 @@ impl World for Mac {
     fn keys(&self) -> &dyn crate::ai::Keys {
         &*self.0.state::<crate::Data>().inner().keys
     }
+    fn ask(&self, choice: Option<serde_json::Value>) {
+        let _ = self.0.emit_to("pill", "meeting-stt-ask", choice);
+    }
 }
 
 #[cfg(test)]
@@ -534,6 +622,7 @@ mod tests {
         FollowUp(i64),
         Echo(i64),
         Model(String),
+        Ask(Option<serde_json::Value>),
     }
 
     struct Scripted {
@@ -623,6 +712,9 @@ mod tests {
         fn keys(&self) -> &dyn crate::ai::Keys {
             &self.keys
         }
+        fn ask(&self, choice: Option<serde_json::Value>) {
+            self.log(Saw::Ask(choice))
+        }
     }
 
     fn session(notes_on: bool, mic: Mic, denied: bool) -> (Arc<MeetingSession>, Arc<Mutex<Vec<Saw>>>, tempfile::TempDir) {
@@ -632,16 +724,22 @@ mod tests {
 
     type Rig = (Arc<MeetingSession>, Arc<Mutex<Vec<Saw>>>, Arc<std::sync::atomic::AtomicBool>, tempfile::TempDir);
 
-    /// A session with a call and a clock tick of its choosing; the flag makes the speech model fail.
+    /// A session with a call and a clock tick of its choosing; the flag makes the speech model fail. The pill's question
+    /// after a stop runs out at once.
     fn rig(notes_on: bool, mic: Mic, denied: bool, them: impl crate::meeting::Them + 'static, tick: Duration) -> Rig {
+        rig_asking(notes_on, mic, denied, them, tick, Duration::from_millis(20))
+    }
+
+    /// As `rig`, with the pill's question waiting `countdown` for a pick.
+    fn rig_asking(notes_on: bool, mic: Mic, denied: bool, them: impl crate::meeting::Them + 'static, tick: Duration, countdown: Duration) -> Rig {
         let tmp = tempfile::tempdir().unwrap();
         let db = Arc::new(Mutex::new(crate::storage::open(tmp.path()).unwrap()));
         meeting::set(&db.lock().unwrap(), &meeting::Notes { on: notes_on, key: meeting::KEY.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true }).unwrap();
-        let meetings = Meetings::new(db.clone(), tmp.path().into(), Box::new(Fake(crate::runtime::RATE as usize)), Box::new(them));
+        let meetings = Meetings::new(db.clone(), tmp.path().into(), Box::new(Fake(crate::runtime::RATE as usize)), Box::new(them)).without_backoff();
         let saw = Arc::new(Mutex::new(vec![]));
         let fail = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let world = Scripted { mic: Mutex::new(mic), on_ask: mic, denied, fail: fail.clone(), saw: saw.clone(), keys: Default::default() };
-        (MeetingSession::new(Box::new(world), db, meetings, tick), saw, fail, tmp)
+        (MeetingSession::new(Box::new(world), db, meetings, tick, countdown), saw, fail, tmp)
     }
 
     fn saw(s: &Arc<Mutex<Vec<Saw>>>) -> Vec<Saw> {
@@ -1056,7 +1154,7 @@ mod tests {
         let meetings = Meetings::new(db.clone(), tmp.path().into(), Box::new(Fake(crate::runtime::RATE as usize)), Box::new(Call(vec![])));
         let saw = Arc::new(Mutex::new(vec![]));
         let world = Scripted { mic: Mutex::new(Mic::Ask), on_ask: answer, denied: false, fail: Default::default(), saw: saw.clone(), keys: Default::default() };
-        (MeetingSession::new(Box::new(world), db, meetings, Duration::from_secs(3600)), saw, tmp)
+        (MeetingSession::new(Box::new(world), db, meetings, Duration::from_secs(3600), Duration::from_millis(20)), saw, tmp)
     }
 
     #[test]
@@ -1215,5 +1313,300 @@ mod tests {
         s.retry_local(id).unwrap();
         until(&saw_, |v| v.contains(&Saw::Notes(id, "done".into(), 1.0, None)));
     }
-}
+    // ---- the pill's question after a stop (#478) ----
 
+    const LONG: Duration = Duration::from_secs(3600);
+
+    /// A session with the provider `Cloud` saved as the pill's Endpoint (model "whisper"), the setting for new meetings
+    /// too when `default`, its server answering `reply`; the question waits `countdown`.
+    fn offering(default: bool, countdown: Duration, reply: impl Fn(&str, usize, &[u8]) -> (u16, String) + Send + 'static) -> (Rig, i64, Arc<Mutex<Vec<Vec<u8>>>>) {
+        let r = rig_asking(true, Mic::Allowed, false, Call(vec![]), LONG, countdown);
+        let (base, bodies) = crate::ai::tests::server(reply);
+        let p = {
+            let db = r.0.db.lock().unwrap();
+            let p = serde_json::to_value(crate::ai::add(&db, &crate::ai::tests::Memory::default(), "openai", "Cloud", &base, "").unwrap()).unwrap()["id"].as_i64().unwrap();
+            crate::ai::save_endpoint(&db, crate::ai::OFFER, p, "whisper").unwrap();
+            if default {
+                crate::ai::save_endpoint(&db, crate::ai::STT, p, "whisper").unwrap();
+            }
+            p
+        };
+        (r, p, bodies)
+    }
+    fn heard(_: &str, _: usize, _: &[u8]) -> (u16, String) {
+        (200, r#"{"segments":[{"start":0.1,"end":0.5,"text":"hi"}],"usage":{"cost":0.001}}"#.into())
+    }
+
+    /// Records a meeting and stops it.
+    fn stopped(s: &Arc<MeetingSession>) -> i64 {
+        s.start();
+        let id = id_of(s);
+        s.stop();
+        id
+    }
+    fn asks(v: &[Saw]) -> Vec<Option<serde_json::Value>> {
+        v.iter().filter_map(|s| if let Saw::Ask(a) = s { Some(a.clone()) } else { None }).collect()
+    }
+    fn state_of(s: &MeetingSession, id: i64) -> String {
+        s.db.lock().unwrap().query_row("SELECT state FROM meeting WHERE id = ?1", [id], |r| r.get(0)).unwrap()
+    }
+    fn done(s: &Arc<Mutex<Vec<Saw>>>, id: i64) -> Vec<Saw> {
+        until(s, |v| v.iter().any(|x| matches!(x, Saw::Notes(i, st, ..) if *i == id && (st == "done" || st == "failed"))))
+    }
+    fn endpoint_of(s: &MeetingSession, id: i64) -> Option<String> {
+        meeting::page(&s.db.lock().unwrap(), id).unwrap().stt.map(|v| v["provider"].as_str().unwrap().to_string())
+    }
+    fn picked(s: &MeetingSession, id: i64) -> Option<stt::Pick> {
+        stt::picked(&s.db.lock().unwrap(), id)
+    }
+    /// How many write-ups of meeting `id` ended.
+    fn ends(v: &[Saw], id: i64) -> usize {
+        count(v, |x| matches!(x, Saw::Notes(i, st, ..) if *i == id && (st == "done" || st == "failed")))
+    }
+
+    #[test]
+    fn with_a_saved_endpoint_a_stop_saves_the_meeting_then_asks_and_writes_nothing_up_until_a_pick() {
+        // AC10, AC18
+        let ((s, saw_, _, tmp), _, bodies) = offering(false, LONG, heard);
+        let before = now_ms();
+        let id = stopped(&s);
+        assert_eq!(state_of(&s, id), "recorded");
+        assert!(tmp.path().join(format!("meetings/{id}/mic.wav")).exists(), "the recording is saved first");
+        let ask = asks(&saw(&saw_)).pop().unwrap().unwrap();
+        assert_eq!((ask["id"].as_i64(), ask["default"].as_str(), ask["name"].as_str(), ask["off"].as_bool()), (Some(id), Some("local"), Some("Cloud"), Some(false)));
+        assert!((before + 3_600_000..=now_ms() + 3_600_000).contains(&ask["at"].as_i64().unwrap()), "{ask}");
+        std::thread::sleep(Duration::from_millis(60));
+        assert_eq!((state_of(&s, id), count(&saw(&saw_), |x| matches!(x, Saw::Notes(..)))), ("recorded".into(), 0));
+        assert!(bodies.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn picking_local_while_the_setting_is_the_endpoint_sends_nothing_and_keeps_the_pick() {
+        // AC12, AC46
+        let ((s, saw_, _, _tmp), _, bodies) = offering(true, LONG, heard);
+        let id = stopped(&s);
+        assert_eq!(asks(&saw(&saw_)).last().unwrap().as_ref().unwrap()["default"], "endpoint");
+        s.choose(id, false).unwrap();
+        assert_eq!(picked(&s, id), Some(stt::Pick::Local { model: None }));
+        let v = until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!(asks(&v).last(), Some(&None), "the question is over");
+        assert!(bodies.lock().unwrap().is_empty());
+        assert_eq!(endpoint_of(&s, id), None);
+    }
+
+    #[test]
+    fn picking_the_endpoint_while_the_setting_is_local_uses_it_this_once() {
+        // AC13, AC46
+        let ((s, saw_, _, _tmp), p, bodies) = offering(false, LONG, heard);
+        let id = stopped(&s);
+        s.choose(id, true).unwrap();
+        assert_eq!(picked(&s, id), Some(stt::Pick::Endpoint { provider: p, model: "whisper".into() }));
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id)), (1, Some("Cloud".into())));
+        let db = s.db.lock().unwrap();
+        assert_eq!((stt::saved(&db).unwrap(), crate::storage::read_text(&db, crate::ai::STT).unwrap()), (stt::Pick::Local { model: None }, None));
+    }
+
+    #[test]
+    fn when_nobody_picks_the_setting_writes_the_meeting_up_and_no_pick_is_kept() {
+        // AC14, AC15, AC47
+        for default in [false, true] {
+            let ((s, saw_, _, _tmp), _, bodies) = offering(default, Duration::from_millis(20), heard);
+            let id = stopped(&s);
+            let v = until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+            assert_eq!(asks(&v).len(), 2, "asked, then over: {v:?}");
+            assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id).is_some()), (default as usize, default));
+            assert_eq!(picked(&s, id), None);
+        }
+    }
+
+    #[test]
+    fn a_pick_and_the_end_of_the_countdown_start_one_write_up_and_a_late_pick_is_refused() {
+        // AC16, AC17
+        let ((s, saw_, _, _tmp), _, _) = offering(false, Duration::from_millis(30), heard);
+        let id = stopped(&s);
+        s.choose(id, false).unwrap();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        std::thread::sleep(Duration::from_millis(80)); // past the countdown's end
+        assert_eq!(ends(&saw(&saw_), id), 1);
+        let late = Err("That meeting is already being written up.".to_string());
+        assert_eq!(s.choose(id, true), late);
+        assert_eq!(s.choose(999, false), late);
+        // Make them meet: whichever wins, the meeting is written up once.
+        let ((s, saw_, _, _tmp), _, _) = offering(false, Duration::from_millis(1), heard);
+        for _ in 0..5 {
+            let id = stopped(&s);
+            let _ = s.choose(id, false);
+            until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+            std::thread::sleep(Duration::from_millis(10));
+            assert_eq!(ends(&saw(&saw_), id), 1);
+        }
+    }
+
+    #[test]
+    fn a_picked_endpoint_that_cant_be_used_fails_with_why_and_offers_try_again() {
+        // AC19
+        let ((s, saw_, _, _tmp), p, bodies) = offering(false, LONG, heard);
+        let id = stopped(&s);
+        crate::ai::remove(&mut s.db.lock().unwrap(), &crate::ai::tests::Memory::default(), p).unwrap();
+        s.choose(id, true).unwrap();
+        let v = done(&saw_, id);
+        assert!(v.contains(&Saw::Notes(id, "failed".into(), 0.0, Some("Transcription incomplete (0 of 1): That provider no longer exists".into()))), "{v:?}");
+        assert!(s.meetings.failed(id) && bodies.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_second_stop_writes_up_the_meeting_still_asked_about_and_asks_about_the_new_one() {
+        // AC20
+        let ((s, saw_, _, _tmp), _, bodies) = offering(false, LONG, heard);
+        let a = stopped(&s);
+        let b = stopped(&s);
+        until(&saw_, |v| v.contains(&Saw::FollowUp(a)));
+        assert_eq!(asks(&saw(&saw_)).last().unwrap().as_ref().unwrap()["id"].as_i64(), Some(b));
+        assert_eq!((state_of(&s, b), bodies.lock().unwrap().len()), ("recorded".into(), 0), "A with the setting, the Local model");
+    }
+
+    #[test]
+    fn with_no_usable_saved_endpoint_nothing_is_asked() {
+        // AC22, AC23, AC45, AC34
+        let (s, saw_, _, _tmp) = rig(true, Mic::Allowed, false, Call(vec![]), LONG);
+        let id = one_meeting(&s, &saw_);
+        assert!(saw(&saw_).contains(&Saw::Notes(id, "done".into(), 1.0, None)));
+        crate::storage::write_text(&s.db.lock().unwrap(), crate::ai::OFFER, "garbage").unwrap();
+        let id = stopped(&s);
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        let ((s2, saw2, _, _tmp2), p, _) = offering(false, LONG, heard);
+        crate::ai::remove(&mut s2.db.lock().unwrap(), &crate::ai::tests::Memory::default(), p).unwrap();
+        one_meeting(&s2, &saw2);
+        // Not set, while another provider's Endpoint is saved: no question, and it fails as before.
+        let ((s3, saw3, _, _tmp3), p, _) = offering(true, LONG, heard);
+        let other = crate::ai::add(&s3.db.lock().unwrap(), &crate::ai::tests::Memory::default(), "openai", "Other", "http://localhost:9/v1", "").unwrap().id;
+        crate::ai::remove(&mut s3.db.lock().unwrap(), &crate::ai::tests::Memory::default(), p).unwrap();
+        crate::ai::save_endpoint(&s3.db.lock().unwrap(), crate::ai::OFFER, other, "m").unwrap();
+        let id = one_meeting(&s3, &saw3);
+        assert!(saw(&saw3).contains(&Saw::Notes(id, "failed".into(), 0.0, Some("Transcription incomplete (0 of 1): Meeting speech-to-text: Not set".into()))));
+        for v in [saw(&saw_), saw(&saw2), saw(&saw3)] {
+            assert_eq!(asks(&v), Vec::<Option<serde_json::Value>>::new());
+        }
+    }
+
+    #[test]
+    fn at_launch_nothing_is_asked_and_each_meeting_is_written_up_with_its_pick_else_the_setting() {
+        // AC25, AC50
+        let ((s, saw_, _, _tmp), p, bodies) = offering(true, LONG, heard);
+        let (none, local) = (stopped(&s), stopped(&s)); // `none` is written up with the setting when `local` stops
+        until(&saw_, |v| v.contains(&Saw::FollowUp(none)));
+        stt::keep(&s.db.lock().unwrap(), local, Some(&stt::Pick::Local { model: None })).unwrap();
+        let unpicked = { s.start(); let id = id_of(&s); s.meetings.stop().unwrap(); id }; // the app quit here
+        saw_.lock().unwrap().clear();
+        let sent = bodies.lock().unwrap().len();
+        s.resume();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(local)) && v.contains(&Saw::FollowUp(unpicked)));
+        assert_eq!(asks(&saw(&saw_)).len(), 0);
+        assert_eq!((endpoint_of(&s, local), endpoint_of(&s, unpicked)), (None, Some("Cloud".into())));
+        assert_eq!(bodies.lock().unwrap().len(), sent + 1, "the Local pick sent nothing");
+
+        let ((s, saw_, _, _tmp), _, bodies) = offering(false, LONG, heard);
+        let id = stopped(&s);
+        stt::keep(&s.db.lock().unwrap(), id, Some(&stt::Pick::Endpoint { provider: p, model: "whisper".into() })).unwrap();
+        s.resume();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!((endpoint_of(&s, id), bodies.lock().unwrap().len()), (Some("Cloud".into()), 1));
+    }
+
+    #[test]
+    fn a_pick_uses_the_endpoint_the_pill_named_even_if_another_test_replaced_it() {
+        // AC44
+        let ((s, saw_, _, _tmp), _, bodies) = offering(false, LONG, heard);
+        let id = stopped(&s);
+        let (base, others) = crate::ai::tests::server(heard);
+        let q = crate::ai::add(&s.db.lock().unwrap(), &crate::ai::tests::Memory::default(), "openai", "Other", &base, "").unwrap().id;
+        crate::ai::save_endpoint(&s.db.lock().unwrap(), crate::ai::OFFER, q, "other").unwrap();
+        s.choose(id, true).unwrap();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!((endpoint_of(&s, id), bodies.lock().unwrap().len(), others.lock().unwrap().len()), (Some("Cloud".into()), 1, 0));
+    }
+
+    /// A server that fails until `ok` is set.
+    fn flaky(ok: Arc<AtomicBool>) -> impl Fn(&str, usize, &[u8]) -> (u16, String) + Send + 'static {
+        move |a, b, c| if ok.load(Ordering::SeqCst) { heard(a, b, c) } else { (500, r#"{"error":{"message":"down"}}"#.into()) }
+    }
+
+    #[test]
+    fn try_again_uses_the_meetings_pick_and_without_one_the_setting() {
+        // AC48, AC49, AC52, AC53
+        let ((s, saw_, fail, _tmp), _, bodies) = offering(true, LONG, heard);
+        fail.store(true, Ordering::SeqCst);
+        let id = stopped(&s);
+        s.choose(id, false).unwrap();
+        done(&saw_, id);
+        fail.store(false, Ordering::SeqCst);
+        s.retry(id).unwrap();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id)), (0, None), "picked Local: nothing sent");
+
+        let ok = Arc::new(AtomicBool::new(false));
+        let ((s, saw_, _, _tmp), _, bodies) = offering(false, LONG, flaky(ok.clone()));
+        let id = stopped(&s);
+        s.choose(id, true).unwrap();
+        done(&saw_, id);
+        ok.store(true, Ordering::SeqCst);
+        s.retry(id).unwrap();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!(endpoint_of(&s, id), Some("Cloud".into()));
+        assert_eq!(stt::saved(&s.db.lock().unwrap()).unwrap(), stt::Pick::Local { model: None });
+        assert!(bodies.lock().unwrap().len() >= 2);
+
+        // No pick, or one that doesn't parse: the setting, here the Endpoint.
+        for pick in [None, Some("nonsense")] {
+            let ((s, saw_, fail, _tmp), _, bodies) = offering(true, Duration::from_millis(1), flaky(Arc::new(AtomicBool::new(false))));
+            let id = stopped(&s);
+            done(&saw_, id);
+            s.db.lock().unwrap().execute("UPDATE meeting SET stt_pick = ?1 WHERE id = ?2", rusqlite::params![pick, id]).unwrap();
+            fail.store(true, Ordering::SeqCst); // the Local model would fail: only the Endpoint is tried
+            saw_.lock().unwrap().clear();
+            let sent = bodies.lock().unwrap().len();
+            s.retry(id).unwrap();
+            done(&saw_, id);
+            assert!(bodies.lock().unwrap().len() > sent, "{pick:?}");
+        }
+    }
+
+    #[test]
+    fn a_picked_endpoint_that_is_gone_fails_try_again_and_launch_without_falling_back() {
+        // AC51
+        let ok = Arc::new(AtomicBool::new(false));
+        let ((s, saw_, _, _tmp), p, _) = offering(false, LONG, flaky(ok));
+        let id = stopped(&s);
+        s.choose(id, true).unwrap();
+        done(&saw_, id);
+        crate::ai::remove(&mut s.db.lock().unwrap(), &crate::ai::tests::Memory::default(), p).unwrap();
+        let gone = Saw::Notes(id, "failed".into(), 0.0, Some("Transcription incomplete (0 of 1): That provider no longer exists".into()));
+        saw_.lock().unwrap().clear();
+        s.retry(id).unwrap();
+        assert!(done(&saw_, id).contains(&gone), "{:?}", saw(&saw_));
+        s.db.lock().unwrap().execute("UPDATE meeting SET state = 'recorded' WHERE id = ?1", [id]).unwrap();
+        saw_.lock().unwrap().clear();
+        s.resume();
+        assert!(done(&saw_, id).contains(&gone), "{:?}", saw(&saw_));
+        assert!(s.meetings.failed(id));
+    }
+
+    #[test]
+    fn transcribe_locally_keeps_the_pick_and_transcribe_again_clears_it() {
+        // AC54, AC55, AC26
+        let ((s, saw_, _, _tmp), p, _) = offering(false, LONG, flaky(Arc::new(AtomicBool::new(false))));
+        let id = stopped(&s);
+        s.choose(id, true).unwrap();
+        done(&saw_, id);
+        let pick = Some(stt::Pick::Endpoint { provider: p, model: "whisper".into() });
+        s.retry_local(id).unwrap();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!(picked(&s, id), pick);
+        s.again(id, &stt::Pick::Local { model: None }).unwrap();
+        assert_eq!(picked(&s, id), None);
+        until(&saw_, |v| count(v, |x| *x == Saw::FollowUp(id)) >= 2);
+        let db = s.db.lock().unwrap();
+        assert_eq!((stt::saved(&db).unwrap(), stt::offered(&db).unwrap()), (stt::Pick::Local { model: None }, pick), "the setting and the saved Endpoint stay");
+    }
+}

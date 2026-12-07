@@ -26,6 +26,9 @@ const OWN: [(&str, &str, &str); 6] = [
 const DECIDE: &str = "decision_model";
 /// Meeting speech-to-text on an Endpoint (#45), after the meeting only.
 pub const STT: &str = "meeting_stt_endpoint";
+/// The saved Endpoint the pill offers after each meeting (#478): the last one that passed Test, kept while `STT` is the
+/// Local model, in `STT`'s form. Not in `OWN`: nothing resolves a feature through it, and older builds don't read it.
+pub const OFFER: &str = "meeting_stt_offer";
 /// Their models aren't in the saved (chat) model list, so missing from it says nothing.
 const UNLISTED: [&str; 2] = [DECIDE, STT];
 /// About 5 s of speech, sent by Test: a model is picked only if its reply carries segment timestamps.
@@ -642,9 +645,10 @@ pub struct SttCheck {
     cost: Cost,
 }
 
-/// Sends the bundled clip to `model` on provider `id`; picks it for meetings only if the reply has timestamped segments.
+/// Sends the bundled clip to `model` on provider `id`; saves it as the Endpoint the pill offers only if the reply has
+/// timestamped segments, and as the setting for new meetings too when `as_default`.
 /// Called without the database held: it waits on the network.
-pub fn stt_test(db: &Mutex<Connection>, keys: &dyn Keys, id: i64, model: &str) -> Result<SttCheck, String> {
+pub fn stt_test(db: &Mutex<Connection>, keys: &dyn Keys, id: i64, model: &str, as_default: bool) -> Result<SttCheck, String> {
     let model = model.trim();
     if model.is_empty() {
         return Err("Enter a model".into());
@@ -656,7 +660,11 @@ pub fn stt_test(db: &Mutex<Connection>, keys: &dyn Keys, id: i64, model: &str) -
         return Err(format!("{model} can't transcribe meetings: it sent no segment timestamps"));
     }
     let ms = start.elapsed().as_millis() as u64;
-    feature_set(&db.lock().unwrap(), STT, &format!("{id}|{model}"))?;
+    let db = db.lock().unwrap();
+    save_endpoint(&db, OFFER, id, model)?;
+    if as_default {
+        save_endpoint(&db, STT, id, model)?;
+    }
     Ok(SttCheck { ms, segments: segs.len(), cost })
 }
 
@@ -666,7 +674,7 @@ fn record(r: &rusqlite::Row) -> rusqlite::Result<Record> {
     Ok(Record { id: r.get(0)?, kind: r.get(1)?, name: r.get(2)?, url: r.get(3)? })
 }
 
-fn find(db: &Connection, id: i64) -> Result<Record, String> {
+pub(crate) fn find(db: &Connection, id: i64) -> Result<Record, String> {
     db.query_row("SELECT id, kind, name, url FROM provider WHERE id = ?1", [id], record)
         .optional().map_err(|e| e.to_string())?
         .ok_or_else(|| "That provider no longer exists".to_string())
@@ -741,6 +749,9 @@ pub fn remove(db: &mut Connection, keys: &dyn Keys, id: i64) -> Result<Vec<Strin
             crate::storage::write_text(&tx, key, "none").map_err(|e| e.to_string())?;
             slots.push(label.into());
         }
+    }
+    if matches!(own(&tx, OFFER)?, Own::Pick(p, _) if p == id) {
+        tx.execute("DELETE FROM setting WHERE key = ?1", [OFFER]).map_err(|e| e.to_string())?;
     }
     tx.execute("DELETE FROM route WHERE provider_id = ?1", [id]).map_err(|e| e.to_string())?;
     tx.execute("DELETE FROM model_list WHERE provider_id = ?1", [id]).map_err(|e| e.to_string())?;
@@ -829,6 +840,13 @@ pub fn feature(db: &Connection, key: &str) -> Result<(Record, String), String> {
         return Err(format!("{label}: {model} is no longer offered by {}", p.name));
     }
     Ok((p, model))
+}
+
+/// Saves provider `provider`'s `model` under `key` (`STT` or `OFFER`) as `{"provider": id, "model": "…"}`, the form an
+/// older build reads.
+pub(crate) fn save_endpoint(db: &Connection, key: &str, provider: i64, model: &str) -> Result<(), String> {
+    let json = serde_json::to_string(&Pick { provider, model: model.into() }).map_err(|e| e.to_string())?;
+    crate::storage::write_text(db, key, &json).map_err(|e| format!("Couldn't save the model: {e}"))
 }
 
 /// Feature `key`'s model for Settings: its slot's name ("main"), "none", or "<provider id>|<model>"; and whether
@@ -1514,17 +1532,35 @@ pub(crate) mod tests {
         let good = add_ok(&c, &keys, "openai", "Good", &replies(HEARD), "").id;
         let db = Mutex::new(c);
         assert_eq!(crate::stt::saved(&db.lock().unwrap()).unwrap(), crate::stt::Pick::Local { model: None }, "the Local model until one passes");
-        assert_eq!(stt_test(&db, &keys, untimed, "whisper-1").unwrap_err(), "whisper-1 can't transcribe meetings: it sent no segment timestamps");
-        assert!(stt_test(&db, &keys, refuses, "openai/gpt-4o-transcribe").unwrap_err().ends_with("verbose_json' is not compatible with this model"));
-        assert!(stt_test(&db, &keys, good, "  ").is_err());
+        assert_eq!(stt_test(&db, &keys, untimed, "whisper-1", true).unwrap_err(), "whisper-1 can't transcribe meetings: it sent no segment timestamps");
+        assert!(stt_test(&db, &keys, refuses, "openai/gpt-4o-transcribe", true).unwrap_err().ends_with("verbose_json' is not compatible with this model"));
+        assert!(stt_test(&db, &keys, good, "  ", true).is_err());
         assert_eq!(crate::stt::saved(&db.lock().unwrap()).unwrap(), crate::stt::Pick::Local { model: None }, "a failed Test picks nothing");
-        let c = stt_test(&db, &keys, good, "whisper-1").unwrap();
+        let c = stt_test(&db, &keys, good, "whisper-1", true).unwrap();
         assert_eq!((c.segments, c.cost), (2, Cost::Usd { usd: 0.0002 }));
         assert_eq!(crate::stt::saved(&db.lock().unwrap()).unwrap(), crate::stt::Pick::Endpoint { provider: good, model: "whisper-1".into() });
         let e = stt_endpoint(&db.lock().unwrap(), &keys).unwrap().unwrap();
         assert_eq!((e.provider.as_str(), e.model.as_str(), e.off), ("Good", "whisper-1", false));
         crate::stt::use_local(&db.lock().unwrap()).unwrap();
         assert!(stt_endpoint(&db.lock().unwrap(), &keys).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_passing_test_saves_the_endpoint_for_the_pill_and_as_the_setting_only_when_asked() {
+        // AC57
+        let (_t, c) = db();
+        let keys = Memory::default();
+        let good = add_ok(&c, &keys, "openai", "Good", &server(|_, _, _| (200, HEARD.into())).0, "").id;
+        let untimed = add_ok(&c, &keys, "openai", "Untimed", &server(|_, _, _| (200, r#"{"text":"hi"}"#.into())).0, "").id;
+        let db = Mutex::new(c);
+        let read = |k: &str| crate::storage::read_text(&db.lock().unwrap(), k).unwrap();
+        stt_test(&db, &keys, untimed, "w", true).unwrap_err();
+        assert_eq!((read(STT), read(OFFER)), (None, None), "a failed Test writes nothing");
+        stt_test(&db, &keys, good, "whisper-1", false).unwrap();
+        assert_eq!((read(STT), read(OFFER).as_deref()), (None, Some(r#"{"provider":1,"model":"whisper-1"}"#)));
+        stt_test(&db, &keys, good, "large-v3", true).unwrap();
+        let both = Some(r#"{"provider":1,"model":"large-v3"}"#);
+        assert_eq!((read(STT).as_deref(), read(OFFER).as_deref()), (both, both));
     }
 
     #[test]
@@ -1735,7 +1771,7 @@ pub(crate) mod tests {
         let id = add_ok(&c, &keys, "openai", "Cloud", &base, "").id;
         log_on(&c, true);
         let db = Mutex::new(c);
-        stt_test(&db, &keys, id, "whisper-1").unwrap();
+        stt_test(&db, &keys, id, "whisper-1", true).unwrap();
         let x = crate::ai_log::get(tmp.path(), &crate::ai_log::list(tmp.path(), None, false)[0].id).unwrap();
         assert_eq!((x.feature.as_str(), x.method.as_deref(), x.provider.as_deref(), x.model.as_deref()), ("Test", Some("transcribe"), Some("Cloud"), Some("whisper-1")));
     }

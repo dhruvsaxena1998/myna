@@ -782,6 +782,13 @@ impl Meetings {
         Meetings { db, dir, mic, them, active: Default::default(), job: Default::default(), chunk: CHUNK, backoff: Duration::from_secs(2), mirrored: Default::default(), level: Default::default(), paused: Default::default() }
     }
 
+    /// For another module's tests: a failing Endpoint chunk is tried again at once.
+    #[cfg(test)]
+    pub(crate) fn without_backoff(mut self) -> Self {
+        self.backoff = Duration::ZERO;
+        self
+    }
+
     /// Whether Myna can't hear the other people on the call (the mic records regardless).
     pub fn deaf(&self) -> bool {
         self.active.lock().unwrap().as_ref().is_some_and(|a| a.them.lock().unwrap().deaf())
