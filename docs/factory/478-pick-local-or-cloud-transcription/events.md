@@ -184,3 +184,7 @@
 2026-12-07 19:10 [build] foreman: build round 8 done, gate pass (556 Rust, 433 UI)
 2026-12-07 19:10 [trial] foreman: trial round 8 started
 2026-12-07 19:10 [trial] trial: tier high (seventh retrial)
+2026-12-07 19:11 [trial] trial: testimony in, 3 leads
+2026-12-07 19:14 [trial] evidence: verify round 8, 81/81 proved, C81/C82 red on round 7 code and green now
+2026-12-07 19:14 [trial] evidence: no new charges; cargo test 3 runs, only #499 flake failed once
+2026-12-07 19:14 [trial] trial: phase one, 5 prosecutors on opus
