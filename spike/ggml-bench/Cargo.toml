@@ -1,0 +1,22 @@
+[package]
+name = "ggml-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Standalone: not part of Myna's workspace.
+[workspace]
+
+[features]
+whisper = ["dep:whisper-rs"]
+shared = ["transcribe-cpp/shared"]
+
+[dependencies]
+transcribe-cpp = { version = "=0.5.2", features = ["metal"] }
+# As Myna's src-tauri/Cargo.toml has it, minus sortformer.
+parakeet-rs = { version = "=0.4.4", default-features = false, features = ["cpu", "load-dynamic", "api-28"] }
+whisper-rs = { version = "0.16", features = ["metal"], optional = true }
+hound = "3"
+
+[profile.release]
+debug = false
