@@ -176,3 +176,5 @@
 2026-12-07 18:15 [trial] judge: C81 escalated (security, guilty on evidence); C82 guilty (correctness)
 2026-12-07 18:15 [trial] trial: P5 hits bumped, P5 extension proposed, no retro proposals
 2026-12-07 18:15 [trial] foreman: rounds exhausted, 2 blocking charges (one defect), Q37 open
+2026-12-07 19:03 [trial] foreman: Q37 answered (a)
+2026-12-07 19:03 [build] foreman: build round 8 started

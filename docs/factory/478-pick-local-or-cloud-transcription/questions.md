@@ -1,14 +1,5 @@
 ## Open
 
-### Q37: One more build round (trial 7)
-
-Round 7's transaction fixed C79 and C80, but it lets the database refuse at commit (a full disk), after the pick file and the in-memory pick are already gone. A Local pick the database refused is then lost, and Try again uploads the audio to the cloud. Round 6 kept the pick (C81, C82, proven). Fix: hold the pick before the transaction and put it back in memory and the file when the commit fails, plus a test that fails the commit. Phase two ran this fix as a throwaway: green, 67/67.
-
-- (a) Build round 8 for C81/C82, then trial 8.
-- (b) Stop the job here.
-
-Recommendation: (a). It is about ten lines, already shown to work, and it closes the last path found where audio reaches the cloud against a Local pick.
-
 ## Answered
 
 ### Q1: What happens to the Transcribe with setting?
@@ -361,3 +352,14 @@ After round 6, two charges block, each a small fix:
 - (b) Stop the job here.
 
 Recommendation: (a). Both are a few lines, and C79 is again a path where audio reaches the cloud against a Local pick.
+
+### Q37: One more build round (trial 7)
+
+**Answer:** (a) Build round 8 for C81/C82, then trial 8. ("go ahead fix the issue") (user)
+
+Round 7's transaction fixed C79 and C80, but it lets the database refuse at commit (a full disk), after the pick file and the in-memory pick are already gone. A Local pick the database refused is then lost, and Try again uploads the audio to the cloud. Round 6 kept the pick (C81, C82, proven). Fix: hold the pick before the transaction and put it back in memory and the file when the commit fails, plus a test that fails the commit. Phase two ran this fix as a throwaway: green, 67/67.
+
+- (a) Build round 8 for C81/C82, then trial 8.
+- (b) Stop the job here.
+
+Recommendation: (a). It is about ten lines, already shown to work, and it closes the last path found where audio reaches the cloud against a Local pick.
