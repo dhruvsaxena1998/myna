@@ -89,3 +89,6 @@ Not blocking any criterion; the real pill window was never seen.
 3. Click the provider's button; check the pill moves to "Writing up your notes…" and the meeting page names the Endpoint.
 4. Record again and let the countdown run out with no click; check the meeting is written up locally.
 5. Turn Show the recording pill off, record and stop; check the question still shows.
+6. With an Endpoint saved, stop a meeting from the main window's live card; check whether the Meetings list shows anything for that meeting during the 10 s (C6).
+7. With the pill on Liquid Glass over a white window, check that the "Sends audio off this Mac" badge and "· N s" are readable (C12).
+8. While the question shows, join a call (Meet or Teams); check the call offer appears once the question ends (C10).

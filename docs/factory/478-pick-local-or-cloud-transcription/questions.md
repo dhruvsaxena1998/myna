@@ -1,5 +1,51 @@
 ## Open
 
+### Q20: What the main window shows while the pill asks (trial 1, C6 and C9)
+
+**Blocking:** yes — a spec change the trial escalated: what the user sees during the countdown.
+
+During the 10 s choice the meeting stays `recorded` (AC18). The Meetings list then shows nothing for it (the live card goes, no row replaces it), and its page says "Writing up your notes… 0%" though nothing is being written.
+
+- (a) The list shows a row for the meeting and its page says "Waiting for your pick on the pill · N s", both counting down, with no progress bar.
+- (b) As (a), and the page also shows the two buttons (Local, the Endpoint).
+- (c) Leave it as built.
+
+Recommendation: (a). It tells the truth without a second place to pick.
+
+### Q21: A call offer while the pill asks (trial 1, C10)
+
+**Blocking:** yes — a spec change the trial escalated: which state the pill shows when two overlap.
+
+A call detected during the 10 s countdown has its "Start notes" hidden until the pick or the countdown's end, so back-to-back calls can lose their first seconds.
+
+- (a) The call offer wins: the choice ends at once with the default, and the pill shows "Start notes".
+- (b) The choice stays and the call offer waits, as built.
+- (c) Both show together on the pill.
+
+Recommendation: (a). Recording the next call matters more than the few seconds left to pick, and the default is what the user set for meetings they don't think about (Q6).
+
+### Q22: What rule R4 means by "domain_verb" (trial 1, C16 and C17)
+
+**Blocking:** yes — the trial escalated the meaning of a `must` rule; its text changes in this job.
+
+R4 says Tauri command names are "`domain_verb` in snake_case". The new commands `meeting_stt_saved` and `meeting_stt_endpoint` end in no verb. Existing commands do the same (`meeting_stt_local`, `meeting_audio`, `summary_model`, `meeting_page`).
+
+- (a) Reading B: domain first, snake_case; the last part need not be a verb. R4's text says so, and no command is renamed.
+- (b) Reading A: the name ends in a verb. R4's text says so, the two new commands are renamed (e.g. `meeting_stt_saved_get`, `meeting_stt_use_endpoint`), and existing ones stay until touched.
+
+Recommendation: (a). It is how the codebase already reads the rule, and renaming the old commands is churn for no user.
+
+### Q23: The fix for the Local pick that can reach the cloud (trial 1, C1 to C3)
+
+**Blocking:** yes — a guilty security charge at high tier goes to the owner.
+
+If saving the pick fails, a click on Local is written up with the default, and with the default on Endpoint the audio goes to the cloud. A failed read of the pick on Try again or at launch does the same.
+
+- (a) Fix as the judge says: `choose` passes the pick it holds to the write-up, and a failed read of the pick fails the write-up with the reason instead of falling back. Tests for both.
+- (b) As (a), and a failed save of the pick also shows on the meeting's page.
+
+Recommendation: (a). The pick is honoured whether or not it was saved, and nothing falls back.
+
 ## Answered
 
 

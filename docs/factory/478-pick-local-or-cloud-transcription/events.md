@@ -21,3 +21,7 @@
 2026-12-07 09:14 [trial] trial: tier high (stored data, concurrency)
 2026-12-07 09:16 [trial] trial: testimony in, 11 leads
 2026-12-07 09:28 [trial] trial: acceptance matrix 59/61 proved (AC24, AC31 fail)
+2026-12-07 09:31 [trial] trial: phase one done, 15 charges filed; Evidence phase two started
+2026-12-07 09:45 [trial] evidence: C1 confirmed (a Local pick whose save fails goes to the Endpoint); done-checks pass
+2026-12-07 09:47 [trial] trial: rebuttals in
+2026-12-07 09:48 [trial] trial: verdict high, blocking C1-C5; C6, C9, C10, C16, C17 escalated; C3 guilty security goes to the owner
