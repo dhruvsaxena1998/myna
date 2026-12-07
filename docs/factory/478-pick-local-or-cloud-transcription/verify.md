@@ -3,7 +3,39 @@ proved: 81/81
 failing: []
 ---
 
-81/81 proved. None failing. Trial 5's blocking charges C69, C70 and C71 each go red on `e90cda0`'s code and green now, and trial 5's C71 experiment (a 200 ms pause before the write-up takes the lock) now keeps the pick cleared. One new finding (C78): the new I/O branch of the unread-pick message has no test; turning it into "no pick" leaves every test green.
+81/81 proved. None failing. Trial 6's charges C78, C79 and C80 each have a new test that goes red on the old code (C79, C80) or under C78's mutation, and green now. Phase two's C79 and C80 experiments now keep the pick. No new charge. The flaky `a_stopped_meetings_clock_does_not_refresh_the_next_meeting` fails on `main` too and tests code this job doesn't change.
+
+## Round 7
+
+Ran in the courtroom worktree at `121e14d` (code at `1c26763`; the round's diff `b3c5402..1c26763`, `meeting_session.rs` only). Done-checks: `cargo test` 554 passed, 0 failed, 11 ignored, nothing hung (10 min deadline, about 21 s a run); clippy `--all-targets` 14 distinct warning sites, none in `meeting.rs` or `meeting_session.rs`. No frontend file changed, so `pnpm check` and the UI tests weren't rerun. "Old code" is `b3c5402`'s `again` (the manual put-back) with the round's new tests. Every throwaway and mutation was restored with `git checkout`, and the tree was clean afterwards.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC71 | `meeting_session::tests::a_pick_file_that_cant_be_opened_fails_the_write_up_as_an_unread_pick` (new, C78) | C78's mutation (`Err(_) => return Ok(None)` at meeting.rs:1023) → red: the meeting is written up as `done`, no failure. Restored → green | pass |
+| AC80 | `…transcribe_again_that_cant_remove_the_file_keeps_the_column_pick_when_the_database_refuses_a_second_write` (new, C79); `…transcribe_again_that_cant_remove_the_file_keeps_a_pick_this_build_cant_read` (new, C80); `…transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick` | old code → the two new tests red, the existing one green; now all three green | pass |
+| AC1–AC70, AC72–AC79, AC81 | Rounds 1 to 6's proofs | full runs green | pass |
+
+Trial 6's charges, red on the old code and green now.
+
+| Charge | Test or experiment | Old code or mutation | Now |
+|---|---|---|---|
+| C78 | `a_pick_file_that_cant_be_opened_fails_the_write_up_as_an_unread_pick` | with the mutation, red: `[…, Notes(1, "done", 1.0, None), Recent, FollowUp(1)]`, no failed write-up | green: fails with `UNREAD_PICK` and "Couldn't open the file: ", 0 uploads |
+| C79 | `…keeps_the_column_pick_when_the_database_refuses_a_second_write` | red: `(None, 2, Some("Cloud"))`, wanted `(Some(Local { model: None }), 1, None)` | green |
+| C79 | phase two's throwaway, `no_restore` trigger, then `retry` | trial 6: `picked_after_again=None new_uploads=1 endpoint_of=Some("Cloud")` | `again=Err("Couldn't clear this meeting's pick: Operation not permitted (os error 1)") picked_after_again=Some(Local { model: None }) new_uploads=0 endpoint_of=None picked_end=Some(Local { model: None })` |
+| C80 | `…keeps_a_pick_this_build_cant_read` | red: `None`, wanted `Some("{\"kind\":\"future\"}")` | green |
+| C80 | phase two's throwaway, raw values before `again` | trial 6: both `column_after=None` | `{"kind":"future"}` and `"not json"` both kept exactly, `again` Err |
+
+The flaky test, `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting`:
+
+- In the full `cargo test`, it failed 3 of 10 runs on this job's code and 1 of 10 on `main` (`58d5030`). Each time the assertion was the same: `one clock refreshes, not two`, `left: 4, right: 3` (meeting_session.rs:1041; :813 on `main`).
+- Alone, it passed 20 of 20 runs on an idle machine and 20 of 20 with 20 busy processes on 10 cores.
+- This job didn't cause it. `git blame` dates the test to `2ab7b9a8` (2026-11-13), and `git log -L 58d5030..HEAD` finds no commit in this job that touches `clock`, `start`, `show_menu` or `Meetings::running`. Meeting ids come from `last_insert_rowid` and a stop deletes nothing, so two meetings never share an id and the first clock always stops.
+- The test leaves a window of half a tick, 20 ms, between seeing the third menu and counting it. A busy full suite can let the next tick in. This job adds 48 tests, so the suite is busier, which may explain the higher rate.
+- No charge: the flake comes from `main`. It's worth a ticket, because it can fail the gate on any branch.
+
+Fakes against the real commands: no command was added or renamed this round.
+
+Wiki: no wiki page changed this round. The fix keeps what `05-meeting-capture.md` already says: Transcribe again that can't remove the file keeps the pick.
 
 ## Round 6
 
