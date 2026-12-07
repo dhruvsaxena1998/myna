@@ -43,3 +43,5 @@
 2026-12-07 02:43 [trial] trial: no blocking charges (C8, C11 quality; C9 should; C10 unproven)
 2026-12-07 02:43 [pr] foreman: rebased onto origin/main with no conflicts; gate started
 2026-12-07 02:47 [pr] foreman: gate passed on 86101c0; PR #477 opened; waiting for approve (medium)
+2026-12-07 08:23 [build] foreman: round 3 started at the owner's request: add the C8 test (closes C8, C11, C9)
+2026-12-07 08:24 [build] builder: tests green (C8 test red under both mutations, green as written)

@@ -3491,4 +3491,27 @@ pub(crate) mod tests {
         assert_eq!(lines(&m2, id2), lines(&m1, id1));
         assert_eq!(lines(&m1, id1)[0].2, "Me", "Me and Them start together; Me's chunk was made first");
     }
+
+    // trial-1 C3, trial-2 C8/C11: the one read gives each meeting its own lines, in start order, left out by its own
+    // call page's switch. Ids run against start order, and the two meetings' switches differ.
+    #[test]
+    fn every_meetings_lines_in_one_read_are_each_meetings_lines() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = crate::storage::open(tmp.path()).unwrap();
+        db.execute_batch(
+            "INSERT INTO meeting(id, started, state) VALUES (1, 1, 'done'), (2, 2, 'done');
+             INSERT INTO mute_event(meeting, at_ms, state, source) VALUES (1, 0, 'muted', 'teams'), (2, 0, 'muted', 'meet');
+             INSERT INTO segment(id, meeting, start_ms, end_ms, speaker, text, mute) VALUES
+               (10, 1, 3000, 0, 'Me', 'teams secret', 'muted'), (11, 1, 1000, 0, 'Them', 'hello', NULL),
+               (12, 2, 2000, 0, 'Me', 'meet secret', 'muted'), (13, 2, 500, 0, 'Them', 'hi', NULL);",
+        )
+        .unwrap();
+        set(&db, &Notes { keep_teams: true, keep_meet: false, ..get(&db).unwrap() }).unwrap();
+        let all = lines_by_meeting(&db).unwrap();
+        for id in [1, 2] {
+            assert_eq!(all[&id], lines(&db, id).unwrap(), "#{id}");
+        }
+        assert_eq!(all[&1].iter().map(|l| (l.id, l.hidden)).collect::<Vec<_>>(), [(11, false), (10, false)], "Teams keeps muted lines");
+        assert_eq!(all[&2].iter().map(|l| (l.id, l.hidden)).collect::<Vec<_>>(), [(13, false), (12, true)], "Meet leaves them out");
+    }
 }
