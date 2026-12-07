@@ -55,3 +55,33 @@ Matrix 81/81 proved (verify.md `## Round 7`). `cargo test` 554 passed, 11 ignore
 
 L3: `a_stopped_meetings_clock_does_not_refresh_the_next_meeting` failed 3 of 10 full `cargo test` runs on the job's code and 1 of 10 on `main` `58d5030`, always `one clock refreshes, not two` (`left: 4, right: 3`); 40 of 40 alone, idle and loaded. Cause: a timing race in the test (20 ms slack, half a tick), from `2ab7b9a8` (2026-11-13); no job commit touches `clock`, `start`, `show_menu` or `Meetings::running`. The job's 48 extra tests make the suite busier. No charge; filed as a ticket (below).
 Ticket: #499 (the flaky clock test, older than this job).
+
+## Charges
+
+Phase one: standards, compatibility and architecture filed no charges; their notes are below. C81 and C82 are the same defect, filed by two prosecutors.
+
+### C81 (T7S1): The transaction moves the point where the database refuses the write to after the pick file and the in-memory pick are gone; a refusal at COMMIT (disk full in WAL mode) now loses an unsaved Local pick, so Try again uploads the meeting audio to the default Endpoint
+- prosecutor: security
+- class: security
+- where: src-tauri/src/meeting_session.rs:355-358 (`let tx = db.unchecked_transaction()…; stt::keep(&tx, id, None)?; self.drop_unsaved(id)?; tx.commit().map_err(…)?;`)
+- evidence: from the code. WAL mode (storage.rs:97): inside a deferred transaction the `UPDATE` changes cached pages; the WAL write, and any SQLITE_FULL or IOERR, happens at `COMMIT`. `drop_unsaved` (:318-325) has already removed the file and the `unsaved` entry by then. A failed commit rolls back (rusqlite `Transaction::drop`) to the prior column value, which in the AC79 state (a Local pick the database refused) is NULL. `again` returns Err with the pick nowhere: not column, file or memory. Try again: `unsaved()` None → `stt::picked` None → the setting; with the setting on the Endpoint the audio is uploaded. At b3c5402 `keep(&db, id, None)` ran in autocommit, so the refusal failed before `drop_unsaved` and AC79 held. This is L1 and P5's newest detect line. The AC79 test can't see it: its `refuse` trigger fires at UPDATE time. Trust boundary: the Mac to the Endpoint; the user's meeting audio uploaded against an explicit Local pick.
+- experiment: AC79 test setup (Endpoint default, `refuse(&s, "stt_pick")`, `choose(id, false)`, write-up fails). Drop `no_stt_pick`. Fake a refusal at commit with a deferred foreign key: `PRAGMA foreign_keys=ON; CREATE TABLE gate_target(id INTEGER PRIMARY KEY); CREATE TABLE gate(x INTEGER REFERENCES gate_target(id) DEFERRABLE INITIALLY DEFERRED); CREATE TRIGGER at_commit AFTER UPDATE OF stt_pick ON meeting BEGIN INSERT INTO gate VALUES (1); END;`. `s.again(id, &Local)`, then drop the trigger and tables, clear `fail`, `s.retry(id)`. Expected now: Err, file gone, no `unsaved` entry, `picked == None`, then `uploads == 1`, `endpoint_of == Some("Cloud")`. At b3c5402: Err, file and memory kept, 0 uploads, `picked == Some(Local)`. Suggested fix: take the `unsaved` entry before the transaction; if `tx.commit()` fails, put it back in memory and the file (`keep_pick_file`). Add the test.
+- precedent: P5
+
+(security, no other charge: L2 pinned by AC53 (P4) and not made worse; L3 is #499. C78, C79 (refusal at UPDATE), C80 fixed as ruled. P6, P7 unchanged.)
+
+### C82 (T7K1): Transcribe again now removes the pick file before SQLite actually writes; if the commit fails (disk full or I/O error), a Local pick the database refused is lost from the file and memory, and Try again sends the audio to the default Endpoint (AC79, *Must never happen* 2; not so before this round)
+- prosecutor: correctness
+- class: correctness
+- where: src-tauri/src/meeting_session.rs:355-358 (`unchecked_transaction` → `keep(&tx, None)` → `drop_unsaved` → `tx.commit()`); Try again's path at :507 (`stt::picked` → `resolve(None)` → setting)
+- evidence: from the code. WAL (storage.rs:97): the one-row `UPDATE` only changes cached pages; SQLITE_FULL or IOERR shows at :358, after `drop_unsaved` (:357) deleted `stt_pick.json` and the `unsaved` entry. In the AC79 state a failed commit rolls the column back to NULL or an older value; `again` returns Err; Try again finds no file or memory, `picked` None, the default runs. At b3c5402 `keep(&db, id, None)?` was its own autocommit statement and failed before the file was touched. On L1: the fresh witness is right that the pick is lost, and the oath ("Try again still uses the column pick") is false on this path; the fresh witness is wrong that the old code had the same exposure (its failure points all came before the irreversible step; only a crash window is comparable). The AC79 test can't tell: `refuse` is a BEFORE UPDATE trigger.
+- experiment: throwaway copy of `transcribe_again_the_database_refuses_keeps_an_unsaved_local_pick`; keep `refuse` for `choose`, drop `no_stt_pick` before `again`; install a commit hook that turns every commit into a rollback (`sqlite3_commit_hook` via `rusqlite::ffi` returning 1, or the `hooks` feature, `commit_hook(Some(|| true))`), which also fires on autocommit statements, so it is fair to old and new code. `again(id, Local)`, remove the hook, `fail` false, `retry(id)`, wait FollowUp. Expected now: file and memory gone, then `(1, Some(Cloud), None)`. On b3c5402: kept, then `(0, None, Some(Local))`. Fix candidates: on a failed commit put the file (`keep_pick_file`) and memory back from what `drop_unsaved` took; or remove the file only after the commit with a guard holding the pick until then.
+- precedent: P5
+
+(correctness, no other charge: L2 predates, not worse; one connection behind one mutex, no other open transaction, readers don't block a WAL commit; AC73, AC80, AC81 hold; AC79 holds only for a refusal at statement time.)
+
+(architecture: no charges. C80 fixed as ruled (house transaction pattern; put-back and eprintln gone; comment true). L1 noted, not charged: the only new window is an I/O error at commit after the file is gone, which in the AC79 path loses a pick that lived only in the file; under WAL a busy database fails at the UPDATE, not the commit; avoiding it needs a rename-aside step.)
+
+(compatibility: no charges. L2: a kept value this build can't read counts as no pick on Try again and launch, as AC53 pins and as before the round; the newer build's value is no longer destroyed. Nothing stored changes shape.)
+
+(standards: no charges; R2, R4, R5, R7, R8, R10 apply to meeting_session.rs and hold on every added or changed line.)

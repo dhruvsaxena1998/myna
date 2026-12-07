@@ -164,3 +164,9 @@
 2026-12-07 18:09 [trial] evidence: C78, C79, C80 tests red on the old code or the C78 mutation, green now; phase two throwaways keep the pick
 2026-12-07 18:09 [trial] evidence: clock flake 3/10 full runs on the job, 1/10 on main; preexisting, not a charge
 2026-12-07 18:09 [trial] trial: #499 filed (flaky clock test); phase one, 5 prosecutors on opus
+2026-12-07 18:10 [trial] standards: 0 charges (none)
+2026-12-07 18:10 [trial] compatibility: 0 charges
+2026-12-07 18:10 [trial] architecture: 0 charges (none)
+2026-12-07 18:11 [trial] security: 1 charges (security)
+2026-12-07 18:11 [trial] correctness: 1 charges (correctness)
+2026-12-07 18:12 [trial] trial: 2 charges in all, C81 (security) C82 (correctness), the same defect; phase two started
