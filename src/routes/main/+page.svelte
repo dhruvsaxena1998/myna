@@ -37,6 +37,7 @@
   let summaries = $state<Record<number, SummaryRun>>({}); // kept here, so a run's progress survives leaving its page
   let cleanups = $state<Record<number, CleanupRun>>({}); // the same, for transcript cleanup
   let page = $state<Page | null>(null); // the open meeting, loaded before the view swaps so it never pops in
+  let redoing = $state<number | null>(null); // the meeting whose page opens with Transcribe again's dialog open (Q30)
   let meetingError = $state("");
   let current = $state<"meetings" | "history" | "yours" | "nerds" | "ailog">("meetings");
   let fix = $state<number | null>(null);
@@ -86,8 +87,10 @@
       meetingError = String(err);
     }
   }
-  // `show`: switch to Meetings; a reload in the background leaves the user where they are.
-  async function openMeeting(id: number, show = true) {
+  // `show`: switch to Meetings; a reload in the background leaves the user where they are. `redo`: open its
+  // Transcribe again dialog too.
+  async function openMeeting(id: number, show = true, redo = false) {
+    if (show) redoing = redo ? id : null;
     try {
       page = await invoke<Page>("meeting_page", { id });
       meetingError = "";
@@ -257,9 +260,9 @@
       <header data-tauri-drag-region><h1>All meetings</h1></header>
       <div class="content"><ErrorState title="Myna couldn't read your meetings" message={data.meetings.error} /></div>
     {:else if view === "meetings" && page}
-      {#key page.id}<Meeting {page} {folders} onmoved={() => refresh().then(() => page && openMeeting(page.id, false))} progress={progress[page.id]} {asking} unsaved={unsaved[page.id]} summary={summaries[page.id]} cleanup={cleanups[page.id]} error={meetingError} onback={() => ((page = null), (meetingError = ""))} onretry={retry} onlocal={local} oninclude={include} onreload={() => openMeeting(page!.id)} ondelete={() => ((page = null), refresh())} />{/key}
+      {#key page.id}<Meeting {page} {folders} onmoved={() => refresh().then(() => page && openMeeting(page.id, false))} progress={progress[page.id]} {asking} unsaved={unsaved[page.id]} redoFirst={redoing === page.id} summary={summaries[page.id]} cleanup={cleanups[page.id]} error={meetingError} onback={() => ((page = null), (meetingError = ""))} onretry={retry} onlocal={local} oninclude={include} onreload={() => openMeeting(page!.id)} ondelete={() => ((page = null), refresh())} />{/key}
     {:else if view === "meetings"}
-      <Meetings {meetings} {folders} {folder} onpick={(f) => (folder = f)} {running} {progress} {asking} on={notes.on} error={meetingError} onenable={enable} onopen={openMeeting} onretry={retry} onlocal={local} onchange={refresh}
+      <Meetings {meetings} {folders} {folder} onpick={(f) => (folder = f)} {running} {progress} {asking} on={notes.on} error={meetingError} onenable={enable} onopen={openMeeting} onredo={(id) => openMeeting(id, true, true)} onretry={retry} onlocal={local} onchange={refresh}
         onstart={() => invoke("meeting_toggle")} onstop={() => invoke("meeting_toggle")} />
     {:else if !data.traces?.ok || ((view === "nerds" || view === "yours") && !data.all?.ok)}
       {@const failed = !data.traces?.ok ? data.traces : data.all}

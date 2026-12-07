@@ -222,11 +222,25 @@ test("a note a launch said before the main window listened shows on the meeting'
   await expect(page.getByText(why)).toBeHidden();
 });
 
+// A meeting whose pick beside the recording can't be read, as the backend fails it (C59 of trial 4: with the reason).
+const UNREAD = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up. Reason: EOF while parsing an object at line 1 column 1";
+const UNREADABLE = MEETINGS.replace(`failure: "The model fell over.", note: null }`, `failure: ${JSON.stringify(UNREAD)}, note: null, unread_pick: true }`);
+const openUnreadable = (page: Page) => open(page, `meeting_page: ({ id }) => ({ ...${UNREADABLE}.find((m) => m.id === id), segments: [], stt: null, cleanup: null }), ai_get: () => ({ providers: [], main: null, fast: null }), models_list: () => [],`, UNREADABLE);
+
+test("the main window asks for the launch notes only once it listens, so a note said meanwhile isn't lost", async ({ page }) => {
+  // C50 of trial 4 (AC75): the backend says a note just after it answers the getter with none.
+  const why = "Your pick (Cloud) couldn’t be saved: disk full. Myna still uses it for this meeting.";
+  const writing = MEETINGS.replace(`state: "failed", failure: "The model fell over."`, `state: "transcribing", failure: null`);
+  await open(page, `meeting_stt_unsaved: () => (window.__emit("meeting-stt-unsaved", { id: 4, error: ${JSON.stringify(why)} }), {}),
+    meeting_page: ({ id }) => ({ ...${writing}.find((m) => m.id === id), segments: [], stt: null, cleanup: null }),`, writing);
+  await emit(page, "meeting-open", 4);
+  await expect(page.getByText(why, { exact: true })).toBeVisible();
+});
+
 test("a meeting whose pick can't be read says to use Transcribe again, and offers it where Try again was", async ({ page }) => {
   // AC71 (C36 of trial 3, Q26)
-  const unread = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up.";
-  const meetings = MEETINGS.replace(`failure: "The model fell over.", note: null }`, `failure: ${JSON.stringify(unread)}, note: null, unread_pick: true }`);
-  await open(page, `meeting_page: ({ id }) => ({ ...${meetings}.find((m) => m.id === id), segments: [], stt: null, cleanup: null }), ai_get: () => ({ providers: [], main: null, fast: null }), models_list: () => [],`, meetings);
+  const unread = UNREAD;
+  await openUnreadable(page);
   const row = page.getByRole("listitem").filter({ hasText: unread });
   await expect(row.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await emit(page, "meeting-open", 4);
@@ -236,6 +250,24 @@ test("a meeting whose pick can't be read says to use Transcribe again, and offer
   await page.screenshot({ path: "test-results/meeting-stt-unreadable.png" });
   await article.getByRole("button", { name: "Transcribe again" }).click();
   await expect(page.getByRole("dialog", { name: "Transcribe again" })).toBeVisible();
+  expect(await calls(page, "meeting_retry")).toEqual([]);
+});
+
+test("on the Meetings list, a meeting whose pick can't be read offers Transcribe again, which opens its page with the dialog open", async ({ page }) => {
+  // AC77 (C53, C54 of trial 4, Q30)
+  await openUnreadable(page);
+  const row = page.getByRole("listitem").filter({ hasText: UNREAD });
+  await expect(row.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/main-stt-unreadable-row.png" });
+  await row.getByRole("button", { name: "Transcribe again" }).click();
+  await expect(page.getByRole("dialog", { name: "Transcribe again" })).toBeVisible();
+  await expect(page.locator("article").getByText(UNREAD, { exact: true })).toBeAttached();
+  // Opened from its title, the page doesn't open the dialog.
+  await page.getByRole("dialog", { name: "Transcribe again" }).getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Back to meetings" }).click();
+  await page.getByRole("listitem").filter({ hasText: UNREAD }).getByRole("button", { name: "Untitled meeting" }).click();
+  await expect(page.locator("article").getByText(UNREAD, { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Transcribe again" })).toBeHidden();
   expect(await calls(page, "meeting_retry")).toEqual([]);
 });
 

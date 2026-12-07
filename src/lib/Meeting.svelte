@@ -33,8 +33,9 @@
   // `ondelete`: the meeting is gone, so the page closes.
   // `folders` and `onmoved`: Move to in the bar, and the suggested folder under the title (story 11).
   // `asking`: the pill's question after a stop, when it is about this meeting; `unsaved`: why its pick there wasn't kept (#478).
-  let { page, folders = [], onmoved = () => {}, progress, asking = null, unsaved = "", summary, cleanup, error: failed = "", onback, onretry, onlocal, oninclude, onreload, ondelete }: {
-    page: Page; folders?: Folder[]; onmoved?: () => void; progress?: Progress; asking?: SttAsk | null; unsaved?: string; summary?: SummaryRun; cleanup?: CleanupRun; error?: string; onback: () => void; onretry: (id: number) => void; onlocal: (id: number) => void; oninclude: (ids: number[]) => void; onreload: () => Promise<void>; ondelete: () => void;
+  // `redoFirst`: the page opens with Transcribe again's dialog open (the Meetings list's Transcribe again, Q30).
+  let { page, folders = [], onmoved = () => {}, progress, asking = null, unsaved = "", redoFirst = false, summary, cleanup, error: failed = "", onback, onretry, onlocal, oninclude, onreload, ondelete }: {
+    page: Page; folders?: Folder[]; onmoved?: () => void; progress?: Progress; asking?: SttAsk | null; unsaved?: string; redoFirst?: boolean; summary?: SummaryRun; cleanup?: CleanupRun; error?: string; onback: () => void; onretry: (id: number) => void; onlocal: (id: number) => void; oninclude: (ids: number[]) => void; onreload: () => Promise<void>; ondelete: () => void;
   } = $props();
   let copied = $state<"" | "doc" | "panel">("");
   let error = $state("");
@@ -266,6 +267,7 @@
     ...(ai?.providers ?? []).flatMap((p) => sttIds(p).map((model): SttPick => ({ kind: "endpoint", provider: p.id, model })))].map((s) => [sttKey(s), s])));
   const redoPick = $derived(redoPicks.get(redo.key));
   const redoProv = $derived(redoPick?.kind === "endpoint" ? ai?.providers.find((p) => p.id === redoPick.provider) : null);
+  $effect(() => untrack(() => void (redoFirst && openRedo()))); // once, as the page opens
   async function openRedo() {
     await loadAi();
     const saved = await invoke<SttPick>("meeting_stt_get").catch((): SttPick => ({ kind: "local" }));

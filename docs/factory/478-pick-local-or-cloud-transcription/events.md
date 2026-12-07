@@ -96,3 +96,5 @@
 2026-12-07 12:56 [pr] foreman: draft PR #498 opened by the owner's request; #497 fixes to land in it
 2026-12-07 15:33 [trial] foreman: Q29 Q30 Q31 answered (a), Q32 (b) (C64 noted on #495), Q33 (a): round 5 for every open trial 4 charge
 2026-12-07 15:33 [build] foreman: build round 5 started; AC72 changed, AC76-AC79 added
+2026-12-07 15:39 [build] builder: tests red (7 failing)
+2026-12-07 15:48 [build] builder: tests green

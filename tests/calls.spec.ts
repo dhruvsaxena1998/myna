@@ -178,5 +178,11 @@ test(`the badge "${words}" on the pill is at 600 and reads at 4.5:1 over a white
     return Math.min(...[[255, 255, 255], [0, 0, 0]].map((desk) => ratio(over(text, over(soft, over(hud, desk))), over(soft, over(hud, desk)))));
   });
   expect(worst).toBeGreaterThanOrEqual(4.5);
+  // C52, C56 of trial 4: the badge sits level with the buttons beside it.
+  const mid = (el: Element) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+  for (const name of ["Local, default", "Whisper"]) {
+    const [b, a] = [await badge.evaluate(mid), await page.getByRole("button", { name }).evaluate(mid)];
+    expect(Math.abs(b - a), name).toBeLessThan(1);
+  }
   await page.screenshot({ path: `test-results/pill-stt-badge${off ? "" : "-onmac"}.png` });
 });

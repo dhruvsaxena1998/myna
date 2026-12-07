@@ -492,14 +492,31 @@ const PARALLEL: usize = 3;
 const RETRIES: u32 = 3;
 /// How a failed meeting's failure starts when an Endpoint left chunks undone; the meeting offers Transcribe locally.
 pub const INCOMPLETE: &str = "Transcription incomplete";
-/// Why a write-up failed when the meeting's pick beside its recording can't be read: Try again can't help (Q26).
-pub const UNREAD_PICK: &str = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up.";
+/// How a failed meeting's failure starts when its pick beside the recording can't be read: Try again can't help, and
+/// the meeting offers Transcribe again (Q26). Matched as a prefix in rows already stored, so never reword it (C58).
+pub const UNREAD_PICK: &str = "Myna couldn't read your pick for this meeting";
 
 /// Whether the file at `path` was last written before `started` (unix ms): left by an older meeting with the same id,
 /// whose folder Delete couldn't empty (Q27). A file that can't be checked isn't.
-pub fn older(path: &std::path::Path, started: i64) -> bool {
+fn older(path: &std::path::Path, started: i64) -> bool {
     let at = std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
     at.is_some_and(|t| (t.as_millis() as i64) < started)
+}
+
+/// A pick on the pill the database refused, as kept beside the meeting's recording (Q24), with the start of the
+/// meeting it was written for (Q29). An older build doesn't read it.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct PickFile {
+    #[serde(flatten)]
+    pick: crate::stt::Pick,
+    /// None in a file from before Q29: no meeting's, so it isn't used.
+    #[serde(default)]
+    started: Option<i64>,
+}
+
+/// When meeting `id` started, unix ms.
+fn started(db: &Connection, id: i64) -> Result<i64, String> {
+    db.query_row("SELECT started FROM meeting WHERE id = ?1", [id], |r| r.get(0)).map_err(|e| format!("Couldn't read the meeting: {e}"))
 }
 
 /// What an Endpoint sent back for one chunk: its words and what it cost, or why it failed.
@@ -890,14 +907,21 @@ impl Meetings {
         drop(db);
         let folder = self.dir.join("meetings").join(id.to_string());
         // A deleted meeting's id comes back, and its folder may still be there if Delete couldn't remove it: nothing in
-        // it is the new meeting's (Q27). What can't be removed stays, and the write-up ignores it as older than the meeting.
+        // it is the new meeting's (Q27). A pick, kept answers or play file that can't be removed stays, and isn't used
+        // (Q29, Q31). A track that can't be removed would be recorded into or mixed in, so the start fails (Q31).
+        let mut in_the_way = false;
         for e in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
             let gone = if e.file_type().is_ok_and(|t| t.is_dir()) { std::fs::remove_dir_all(e.path()) } else { std::fs::remove_file(e.path()) };
             if let Err(err) = gone {
                 eprintln!("meeting {id}: couldn't clear {} from an older meeting: {err}", e.path().display());
+                let name = e.file_name().to_string_lossy().into_owned();
+                in_the_way |= name.starts_with("mic.") || name.starts_with("them.");
             }
         }
         let open = || -> Result<Active, String> {
+            if in_the_way {
+                return Err("Couldn't start the recording: an older meeting's file is in the way".into());
+            }
             std::fs::create_dir_all(&folder).map_err(|e| format!("Couldn't create {}: {e}", folder.display()))?;
             let wav = Arc::new(Mutex::new(Some(Rec::create(&folder, "mic")?)));
             let them = Arc::new(Mutex::new(Track { wav: Some(Rec::create(&folder, "them")?), ..Default::default() }));
@@ -989,7 +1013,26 @@ impl Meetings {
         self.dir.join("meetings").join(id.to_string()).join("stt_pick.json")
     }
 
-    /// Meeting `id` failed before its write-up began, for `why`.
+    /// Meeting `id`'s pick in the file beside its recording, which the database refused. A file written for another
+    /// meeting with this id (Delete couldn't remove it) isn't this one's (Q29). A file that is there but can't be read
+    /// is an error that starts with `UNREAD_PICK`, never no pick (P5); not being able to read the meeting is another.
+    pub fn file_pick(&self, id: i64) -> Result<Option<crate::stt::Pick>, String> {
+        let file = match std::fs::read(self.pick_file(id)) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            read => read.map_err(|e| e.to_string()).and_then(|b| serde_json::from_slice::<PickFile>(&b).map_err(|e| e.to_string())),
+        };
+        let file = file.map_err(|e| format!("{UNREAD_PICK}. Use Transcribe again to choose how to write it up. Reason: {e}"))?;
+        Ok((file.started == Some(started(&self.db.lock().unwrap(), id)?)).then_some(file.pick))
+    }
+
+    /// Keeps `pick` in the file beside meeting `id`'s recording, naming the meeting's start as `db` has it.
+    pub fn keep_pick_file(&self, db: &Connection, id: i64, pick: &crate::stt::Pick) -> Result<(), String> {
+        let file = PickFile { pick: pick.clone(), started: Some(started(db, id)?) };
+        let json = serde_json::to_vec(&file).map_err(|e| e.to_string())?;
+        std::fs::write(self.pick_file(id), json).map_err(|e| e.to_string())
+    }
+
+    /// Meeting `id` failed, for `why`.
     pub fn fail(&self, id: i64, why: &str) -> Result<(), String> {
         self.db.lock().unwrap().execute("UPDATE meeting SET state = 'failed', failure = ?1 WHERE id = ?2", (why, id)).map(drop).map_err(|e| format!("Couldn't save the meeting: {e}"))
     }
@@ -1023,12 +1066,12 @@ impl Meetings {
     /// back from the speakers, the mic is muted: summed in, every remote word played twice, ~100 ms apart.
     /// shortcut: made once; a line Included later as the user's own stays muted. Remake it on Include if that matters.
     pub fn audio(&self, id: i64) -> Result<PathBuf, String> {
-        let state: Option<String> = self.db.lock().unwrap().query_row("SELECT state FROM meeting WHERE id = ?1", [id], |r| r.get(0)).optional().map_err(|e| format!("Couldn't read the meeting: {e}"))?;
-        match state.as_deref() {
-            None => return Err("That meeting isn't there anymore.".into()),
-            Some("done" | "failed") => {}
+        let row: Option<(String, i64)> = self.db.lock().unwrap().query_row("SELECT state, started FROM meeting WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(|e| format!("Couldn't read the meeting: {e}"))?;
+        let Some((state, started)) = row else { return Err("That meeting isn't there anymore.".into()) };
+        match state.as_str() {
+            "done" | "failed" => {}
             // Still recording or being written up: a mix now would be cut short and kept.
-            Some(_) => return Err("The audio plays once the notes are written up.".into()),
+            _ => return Err("The audio plays once the notes are written up.".into()),
         }
         let folder = self.dir.join("meetings").join(id.to_string());
         // The listening copy as recorded, or as `compact` kept it.
@@ -1036,7 +1079,8 @@ impl Meetings {
         let (mic_hq, them_hq) = (hq("mic"), hq("them"));
         let rich = mic_hq.is_some() || them_hq.is_some();
         let (out, rate) = if rich { (folder.join("play.m4a"), HI) } else { (folder.join("play.wav"), RATE) };
-        if out.exists() {
+        // One older than the meeting is a deleted meeting's with the same id, never this one's (Q31).
+        if out.exists() && !older(&out, started) {
             return Ok(out);
         }
         let _ = std::fs::remove_file(folder.join("mix.wav")); // an older build's mix, echo and all; that build makes it again if it needs it
@@ -1158,7 +1202,7 @@ impl Meetings {
         set("UPDATE meeting SET state = 'transcribing', failure = NULL WHERE id = ?1", &[&id])?;
         let done = crate::ai_log::about(Some(format!("meeting:{id}")), || self.write_up(id, stt, who, with, keep_done, progress));
         if let Err(e) = &done {
-            let _ = set("UPDATE meeting SET state = 'failed', failure = ?1 WHERE id = ?2", &[e, &id]);
+            let _ = self.fail(id, e);
         }
         done
     }
@@ -1217,12 +1261,6 @@ impl Meetings {
         Ok(rows.into_iter().map(|(at, s)| (at, match s.as_str() { "muted" => MuteState::Muted, "unmuted" => MuteState::Unmuted, _ => MuteState::Unknown })).collect())
     }
 
-    /// Whether mic.wav (`len` samples) is more than `MAX_DRIFT` off how long meeting `id` ran, or that isn't known.
-    fn drifted(&self, id: i64, len: usize) -> Result<bool, String> {
-        let (started, ended): (i64, Option<i64>) = self.db.lock().unwrap().query_row("SELECT started, ended FROM meeting WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| format!("Couldn't read the meeting: {e}"))?;
-        Ok(ended.is_none_or(|e| (e - started - len as i64 * 1000 / RATE as i64).abs() > MAX_DRIFT))
-    }
-
     /// The meeting's captions: `(ms from its start, name)`, in time order.
     fn captions(&self, id: i64) -> Result<Vec<(i64, String)>, String> {
         let db = self.db.lock().unwrap();
@@ -1255,9 +1293,11 @@ impl Meetings {
         };
         // With an Endpoint in play the mic is cut at its possibly-muted stretches too, so they stay on this Mac. The
         // timeline counts wall-clock ms, the mic samples: if they drifted apart, or a build before `ended` recorded it, all of the mic stays here.
-        let hidden = if local { vec![] } else if !events.is_empty() && self.drifted(id, mic.len())? { vec![(0, mic.len())] } else { private(&events, mic.len()) };
+        let (started, ended): (i64, Option<i64>) = self.db.lock().unwrap().query_row("SELECT started, ended FROM meeting WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| format!("Couldn't read the meeting: {e}"))?;
+        // More than `MAX_DRIFT` between how long the meeting ran and how long mic.wav is, or that isn't known.
+        let drifted = ended.is_none_or(|e| (e - started - mic.len() as i64 * 1000 / RATE as i64).abs() > MAX_DRIFT);
+        let hidden = if local { vec![] } else if !events.is_empty() && drifted { vec![(0, mic.len())] } else { private(&events, mic.len()) };
         let kept_path = folder.join("endpoint.json");
-        let started: i64 = self.db.lock().unwrap().query_row("SELECT started FROM meeting WHERE id = ?1", [id], |r| r.get(0)).map_err(|e| format!("Couldn't read the meeting: {e}"))?;
         // An older meeting's answers, left in a reused folder, are never this one's (Q27, #494).
         let mut kept: Kept = if older(&kept_path, started) { Kept::default() } else { std::fs::read(&kept_path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() };
         match endpoint {
@@ -1558,7 +1598,7 @@ pub fn list(db: &Connection) -> Result<Vec<Row>, String> {
     let mut rows: Vec<Row> = rows.map_err(|e| format!("Couldn't read your meetings: {e}"))?;
     rows.iter_mut().for_each(|r| {
         r.incomplete = r.state == "failed" && r.failure.as_deref().is_some_and(|f| f.starts_with(INCOMPLETE));
-        r.unread_pick = r.state == "failed" && r.failure.as_deref() == Some(UNREAD_PICK);
+        r.unread_pick = r.state == "failed" && r.failure.as_deref().is_some_and(|f| f.starts_with(UNREAD_PICK));
     });
     Ok(rows)
 }
@@ -3335,6 +3375,56 @@ pub(crate) mod tests {
         m.db.lock().unwrap().execute("UPDATE meeting SET started = ?1 WHERE id = ?2", (crate::now_ms(), id)).unwrap();
         m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
         assert_eq!(bodies.lock().unwrap().len(), 2 * sent, "an older meeting's answers are sent again");
+    }
+
+    #[test]
+    fn playback_ignores_a_play_file_older_than_the_meeting() {
+        // AC78 (C68, Q31): a deleted meeting's play.wav left in the folder of a new meeting with its id.
+        let tmp = tempfile::tempdir().unwrap();
+        let m = meetings(tmp.path(), Fake(0));
+        m.db.lock().unwrap().execute("INSERT INTO meeting(started, state) VALUES (?1, 'done')", [crate::now_ms()]).unwrap();
+        let folder = tmp.path().join("meetings/1");
+        std::fs::create_dir_all(&folder).unwrap();
+        let n = RATE as usize;
+        std::fs::write(folder.join("mic.wav"), wav_bytes(&vec![1000; n])).unwrap();
+        std::fs::write(folder.join("them.wav"), wav_bytes(&vec![10; n])).unwrap();
+        let old = wav_bytes(&[7; 10]);
+        std::fs::write(folder.join("play.wav"), &old).unwrap();
+        std::fs::File::options().write(true).open(folder.join("play.wav")).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
+        let play = m.audio(1).unwrap();
+        assert_ne!(std::fs::read(&play).unwrap(), old, "the old meeting's audio isn't played");
+        assert_eq!(samples(play).len(), n, "the new meeting's own");
+    }
+
+    #[test]
+    fn a_leftover_track_that_cant_be_cleared_fails_the_start_and_says_why() {
+        // AC72 (C68, Q31): a deleted meeting's mic.wav that can't be removed, in the folder of a new meeting with its id.
+        let tmp = tempfile::tempdir().unwrap();
+        let m = meetings(tmp.path(), Fake(RATE as usize));
+        let folder = tmp.path().join("meetings/1");
+        std::fs::create_dir_all(&folder).unwrap();
+        let mic = folder.join("mic.wav");
+        std::fs::write(&mic, "old").unwrap();
+        let lock = |on: bool| assert!(std::process::Command::new("chflags").arg(if on { "uchg" } else { "nouchg" }).arg(&mic).status().unwrap().success());
+        lock(true);
+        let started = m.start(1_000);
+        lock(false);
+        assert_eq!(started, Err("Couldn't start the recording: an older meeting's file is in the way".into()));
+        assert_eq!(m.running(), None);
+        assert_eq!(m.db.lock().unwrap().query_row("SELECT count(*) FROM meeting", [], |r| r.get::<_, i64>(0)).unwrap(), 0, "no meeting is left half started");
+    }
+
+    #[test]
+    fn a_failure_that_starts_with_the_unread_pick_marker_is_an_unread_pick_whatever_follows() {
+        // C58, C59: rows already stored keep their state when the words after the marker change.
+        let tmp = tempfile::tempdir().unwrap();
+        let m = meetings(tmp.path(), Fake(0));
+        let db = m.db.lock().unwrap();
+        for failure in ["Myna couldn't read your pick for this meeting. Older words. (EOF)", "Couldn't read the meeting: disk I/O error"] {
+            db.execute("INSERT INTO meeting(started, state, failure) VALUES (0, 'failed', ?1)", [failure]).unwrap();
+        }
+        let unread: Vec<i64> = list(&db).unwrap().iter().filter(|r| r.unread_pick).map(|r| r.id).collect();
+        assert_eq!(unread, [1]);
     }
 
     /// The chunks the build before #463 made of a track: 2 s cuts, the all-quiet ones skipped.

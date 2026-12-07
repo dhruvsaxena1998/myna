@@ -10,11 +10,12 @@
   import ErrorState from "./ErrorState.svelte";
   import { clock, dayHead, left, meta, writing, type Folder, type Meeting, type Pick, type Progress, type Running, type SttAsk } from "./meetings";
 
-  // `onchange`: a meeting was renamed or deleted, so the list reloads.
+  // `onchange`: a meeting was renamed or deleted, so the list reloads. `onredo`: Transcribe again on a meeting whose pick
+  // can't be read, which opens its page with that dialog open (#478, Q30).
   // `folder`: the sidebar's pick (none is every meeting), `onpick` changes it.
-  let { meetings, folders = [], folder = null, onpick = () => {}, running, progress, asking = null, on, error, onstart, onstop, onenable, onopen, onretry, onlocal, onchange }: {
+  let { meetings, folders = [], folder = null, onpick = () => {}, running, progress, asking = null, on, error, onstart, onstop, onenable, onopen, onredo, onretry, onlocal, onchange }: {
     meetings: Meeting[]; folders?: Folder[]; folder?: Pick; onpick?: (f: Pick) => void; running: Running; progress: Record<number, Progress>; asking?: SttAsk | null; on: boolean; error: string;
-    onstart: () => void; onstop: () => void; onenable: () => void; onopen: (id: number) => void; onretry: (id: number) => void; onlocal: (id: number) => void; onchange: () => void;
+    onstart: () => void; onstop: () => void; onenable: () => void; onopen: (id: number) => void; onredo: (id: number) => void; onretry: (id: number) => void; onlocal: (id: number) => void; onchange: () => void;
   } = $props();
 
   let editing = $state<number | null>(null); // the row whose name is being typed
@@ -232,7 +233,8 @@
                   {/if}
                 </div>
                 {#if m.incomplete}<button class="btn" onclick={() => onlocal(m.id)}>Transcribe locally</button>{/if}
-                {#if m.state === "failed" && !m.unread_pick}<button class="btn" onclick={() => onretry(m.id)}>Try again</button>{/if}
+                {#if m.state === "failed" && m.unread_pick}<button class="btn" aria-haspopup="dialog" onclick={() => onredo(m.id)}>Transcribe again</button>
+                {:else if m.state === "failed"}<button class="btn" onclick={() => onretry(m.id)}>Try again</button>{/if}
                 {#if deleting === m.id}
                   <span class="ask">Delete this meeting and its audio?</span>
                   <!-- Takes focus from the Delete icon it replaced; Esc cancels, like Clear all. -->

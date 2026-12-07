@@ -263,7 +263,7 @@
   .act:hover { background: color-mix(in srgb, var(--hud-fg) 22%, transparent); }
   .act:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
   /* A call's choice: set off by a hairline, one filled button that is the answer most of the time, the other quiet. */
-  .acts.call { gap: 6px; margin-left: 4px; padding-left: 12px; box-shadow: inset 0.5px 0 0 var(--hud-edge); }
+  .acts.call { align-items: center; gap: 6px; margin-left: 4px; padding-left: 12px; box-shadow: inset 0.5px 0 0 var(--hud-edge); }
   .act.primary { height: 28px; padding: 0 14px; border-radius: 14px; background: var(--hud-fg); color: #1c1c1e; font-weight: var(--fw-medium); }
   .act.primary:hover { background: color-mix(in srgb, var(--hud-fg) 88%, transparent); }
   .act.stop { background: var(--rec); color: #fff; }

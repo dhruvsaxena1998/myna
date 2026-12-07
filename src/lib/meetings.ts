@@ -21,7 +21,7 @@ export type Meeting = {
   /** Failed with an Endpoint's chunks undone: Transcribe locally is offered beside Try again. */
   incomplete: boolean;
   /** Failed because its pick beside the recording can't be read: Transcribe again is offered instead of Try again (#478, Q26). */
-  unread_pick?: boolean;
+  unread_pick: boolean;
 };
 /** `hidden`: said while muted, or `echo` (the call heard back through the speakers), and left out; its `text` is empty. `included`: kept by the user, shown with a marker. */
 export type Line = { id: number; speaker: string; /* "Me", a caption name, "Speaker 2"…, or "Them" when voices weren't told apart */ start_ms: number; end_ms: number; text: string; /* as transcript cleanup wrote it, when it did */ clean: string | null; muted: boolean; included: boolean; echo?: boolean; hidden: boolean };
