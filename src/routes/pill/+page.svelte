@@ -41,8 +41,8 @@
   const shown = $derived<Shown | null>(
     meetStarted !== null && call?.state === "ending" ? { state: "ending", left: Math.max(0, Math.ceil((call.at - now) / 1000)) }
     : meetStarted !== null ? (showPill ? { state: "recording", words: meetWords, mini, paused } : null)
+    : call?.state === "offer" ? { state: "detected", title: call.title, label: call.label } // a new call wins over the question (Q21)
     : choice ? { state: "stt-ask", left: Math.max(0, Math.ceil((choice.at - now) / 1000)) }
-    : call?.state === "offer" ? { state: "detected", title: call.title, label: call.label }
     : !notes ? null
     : notes.state === "transcribing" ? { state: "notes", progress: notes.progress }
     : notes.state === "done" ? { state: "notes-saved" }
@@ -271,10 +271,10 @@
   .act.quiet:hover { background: var(--hud-fill); color: var(--hud-fg); }
   /* The provider's name is cut, never the countdown: the full name is the button's title. */
   .act.name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
-  /* HostPill on the dark HUD: Settings' .pill styles don't reach this window. The caution colour is the dark theme's. */
+  /* HostPill on the dark HUD: Settings' .pill styles don't reach this window. */
   .host { margin-right: 8px; } /* .acts pulls the countdown after it in by 8px */
-  .host :global(.pill) { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-full); background: var(--hud-fill); color: var(--hud-2); font-size: var(--fs-caption); }
-  .host :global(.pill.caution) { background: rgba(255,179,64,.16); color: #FFC266; }
+  .host :global(.pill) { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-full); background: var(--hud-fill); color: var(--hud-2); font-size: var(--fs-caption); font-weight: 600; }
+  .host :global(.pill.caution) { background: var(--hud-caution-soft); color: var(--hud-caution-text); }
   .act.x { width: 24px; padding: 0; display: grid; place-items: center; background: none; color: var(--hud-2); }
   .act.x svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: var(--ic-stroke); stroke-linecap: round; stroke-linejoin: round; }
   .act.x svg .fill { fill: currentColor; }

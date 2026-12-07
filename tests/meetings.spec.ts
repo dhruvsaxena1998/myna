@@ -170,6 +170,38 @@ test("after Stop the card says it is writing up the notes, then the meeting join
   expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
 });
 
+test("while the pill asks Local or the Endpoint, the list and the page say it's waiting, counting down, then a pick that wasn't saved shows on the page", async ({ page }) => {
+  // AC62, AC64 (#478)
+  await page.clock.install();
+  const fresh = `{ id: 6, title: "Untitled meeting", started: Date.now(), duration_ms: 60000, source_app: null, state: "recorded", failure: null, note: null }`;
+  await open(page, `meetings_list: () => ${MEETINGS}.concat(window.__fresh ? [window.__fresh] : []).sort((a, b) => b.started - a.started),
+    meeting_page: ({ id }) => ({ ...(id === 6 ? window.__fresh : ${MEETINGS}.find((m) => m.id === id)), segments: [], stt: null, cleanup: null }),`);
+  await page.evaluate((f) => ((window as any).__fresh = new Function(`return (${f})`)()), fresh);
+  const now = await page.evaluate(() => Date.now());
+  await emit(page, "meeting-stt-ask", { id: 6, at: now + 10_000, default: "local", name: "Whisper", off: true });
+  const card = page.getByRole("status").filter({ hasText: "Waiting for your pick on the pill" });
+  await expect(card).toHaveText("Waiting for your pick on the pill · 10 s");
+  await page.clock.runFor(3_000);
+  await expect(card).toHaveText("Waiting for your pick on the pill · 7 s");
+  await expect(page.getByText("Writing up your notes…")).toBeHidden();
+  await page.screenshot({ path: "test-results/main-stt-waiting.png" });
+  await emit(page, "meeting-open", 6);
+  const say = page.getByRole("status").filter({ hasText: "Waiting for your pick on the pill" });
+  await expect(say).toContainText("· 7 s");
+  await page.clock.runFor(2_000);
+  await expect(say).toContainText("· 5 s");
+  await expect(page.getByText(/Writing up your notes|%/)).toBeHidden();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/meeting-stt-waiting.png" });
+  // The pick: the question ends, the write-up starts, and a pick that couldn't be saved says so on the page.
+  await emit(page, "meeting-stt-ask", null);
+  await emit(page, "meeting-stt-unsaved", { id: 6, error: "Your pick couldn’t be saved (disk full). These notes use it, but Try again and a relaunch would use the default for new meetings." });
+  await emit(page, "meeting-notes", { id: 6, state: "transcribing", progress: 0, error: null });
+  await expect(page.getByText("Writing up your notes… 0%")).toBeVisible();
+  await expect(page.getByText("Your pick couldn’t be saved (disk full).", { exact: false })).toBeVisible();
+  await expect(page.getByText("Waiting for your pick on the pill")).toBeHidden();
+});
+
 test("meeting notes off: says so and Turn on meeting notes turns them on", async ({ page }) => {
   await open(page, "", "[]", false);
   await expect(page.getByRole("heading", { name: "Meeting notes are off" })).toBeVisible();

@@ -26,14 +26,15 @@
   import HostPill from "./HostPill.svelte";
   import { press } from "./press";
   import type { Model as LocalModel, Task } from "./models";
-  import { changes, clips, clock, dayHead, groups, hm, meta, sentText, writing, type CleanupRun, type Cost, type Folder, type Page, type Progress, type SttPick, type SummaryRun, type Version } from "./meetings";
+  import { changes, clips, clock, dayHead, groups, hm, meta, sentText, writing, type CleanupRun, type Cost, type Folder, type Page, type Progress, type SttAsk, type SttPick, type SummaryRun, type Version } from "./meetings";
 
   // `onreload`: the page's lines changed in the backend (a speaker renamed), so it reads them again.
   // `error`: why something the main window did for this page (Include, Try again, a reload) failed.
   // `ondelete`: the meeting is gone, so the page closes.
   // `folders` and `onmoved`: Move to in the bar, and the suggested folder under the title (story 11).
-  let { page, folders = [], onmoved = () => {}, progress, summary, cleanup, error: failed = "", onback, onretry, onlocal, oninclude, onreload, ondelete }: {
-    page: Page; folders?: Folder[]; onmoved?: () => void; progress?: Progress; summary?: SummaryRun; cleanup?: CleanupRun; error?: string; onback: () => void; onretry: (id: number) => void; onlocal: (id: number) => void; oninclude: (ids: number[]) => void; onreload: () => Promise<void>; ondelete: () => void;
+  // `asking`: the pill's question after a stop, when it is about this meeting; `unsaved`: why its pick there wasn't kept (#478).
+  let { page, folders = [], onmoved = () => {}, progress, asking = null, unsaved = "", summary, cleanup, error: failed = "", onback, onretry, onlocal, oninclude, onreload, ondelete }: {
+    page: Page; folders?: Folder[]; onmoved?: () => void; progress?: Progress; asking?: SttAsk | null; unsaved?: string; summary?: SummaryRun; cleanup?: CleanupRun; error?: string; onback: () => void; onretry: (id: number) => void; onlocal: (id: number) => void; oninclude: (ids: number[]) => void; onreload: () => Promise<void>; ondelete: () => void;
   } = $props();
   let copied = $state<"" | "doc" | "panel">("");
   let error = $state("");
@@ -54,6 +55,14 @@
   let models = $state<Record<number, Model[]>>({});
   let form = $state({ tpl: "", prompt: "", pick: "" }); // pick: "provider id|model"
   let est = $state<number | null>(null);
+  // The seconds left on the pill's question, while it is about this meeting.
+  let now = $state(Date.now());
+  $effect(() => {
+    if (asking?.id !== page.id) return;
+    now = Date.now();
+    const t = setInterval(() => (now = Date.now()), 250);
+    return () => clearInterval(t);
+  });
 
   // Play: the meeting's audio, both sides mixed, loaded the first time Play is pressed.
   let audio = $state<HTMLAudioElement>();
@@ -493,6 +502,7 @@
         </p>
       {/if}
       {#if page.note}<p class="note">{page.note}</p>{/if}
+      {#if unsaved}<p class="note">{unsaved}</p>{/if}
       {#if mdNote}<p class="note">{mdNote}</p>{/if}
       {#if !writing(page)}
         <div class="player" role="group" aria-label="Meeting audio">
@@ -583,6 +593,8 @@
         <p class="say fail">{page.failure ?? "Myna couldn't write up this meeting."}</p>
         <button class="btn" onclick={() => onretry(page.id)}>Try again</button>
         {#if page.incomplete}<button class="btn" onclick={() => onlocal(page.id)}>Transcribe locally</button>{/if}
+      {:else if writing(page) && asking?.id === page.id}
+        <p class="say" role="status">Waiting for your pick on the pill · {Math.max(0, Math.ceil((asking.at - now) / 1000))} s</p>
       {:else if writing(page)}
         <p class="say" role="status">Writing up your notes… {Math.round((progress?.progress ?? 0) * 100)}%{#if page.stt} · {page.stt.model} on {page.stt.provider} <HostPill off={page.stt.off} what="audio" />{/if}</p>
       {:else}

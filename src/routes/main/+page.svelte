@@ -9,7 +9,7 @@
   import Meeting from "$lib/Meeting.svelte";
   import Meetings from "$lib/Meetings.svelte";
   import type { Notes } from "$lib/MeetingNotes.svelte";
-  import { writing, type Folder, type Pick, type Meeting as Row_, type Page, type Progress, type Running, type SummaryRun, type CleanupRun } from "$lib/meetings";
+  import { writing, type Folder, type Pick, type Meeting as Row_, type Page, type Progress, type Running, type SttAsk, type SummaryRun, type CleanupRun } from "$lib/meetings";
   import AiLog from "$lib/AiLog.svelte";
   import Traces from "$lib/Traces.svelte";
   import Yours from "$lib/Yours.svelte";
@@ -32,6 +32,8 @@
   // svelte-ignore state_referenced_locally
   let running = $state<Running>(data.running);
   let progress = $state<Record<number, Progress>>({});
+  let asking = $state<SttAsk | null>(null); // the pill asks Local or the saved Endpoint for a stopped meeting (#478)
+  let unsaved = $state<Record<number, string>>({}); // why a meeting's pick on the pill wasn't kept. shortcut: in memory, gone after a relaunch; store it if that matters
   let summaries = $state<Record<number, SummaryRun>>({}); // kept here, so a run's progress survives leaving its page
   let cleanups = $state<Record<number, CleanupRun>>({}); // the same, for transcript cleanup
   let page = $state<Page | null>(null); // the open meeting, loaded before the view swaps so it never pops in
@@ -129,6 +131,9 @@
       listen<number>("meeting-folder", ({ payload }) => void refresh().then(() => void (page?.id === payload && openMeeting(payload, false)))),
       // The Title model named a meeting.
       listen<number>("meeting-title", ({ payload }) => void refresh().then(() => void (page?.id === payload && openMeeting(payload, false)))),
+      // A stopped meeting waits for a pick: it shows in the list, saying so, until the write-up's "meeting-notes".
+      listen<SttAsk | null>("meeting-stt-ask", ({ payload }) => ((asking = payload), payload && refresh())),
+      listen<{ id: number; error: string }>("meeting-stt-unsaved", ({ payload }) => void (unsaved[payload.id] = payload.error)),
       listen<SummaryRun>("meeting-summary", ({ payload }) => { summaries[payload.id] = payload; }),
       listen<CleanupRun>("meeting-cleanup", ({ payload }) => {
         cleanups[payload.id] = payload;
@@ -246,9 +251,9 @@
       <header data-tauri-drag-region><h1>All meetings</h1></header>
       <div class="content"><ErrorState title="Myna couldn't read your meetings" message={data.meetings.error} /></div>
     {:else if view === "meetings" && page}
-      {#key page.id}<Meeting {page} {folders} onmoved={() => refresh().then(() => page && openMeeting(page.id, false))} progress={progress[page.id]} summary={summaries[page.id]} cleanup={cleanups[page.id]} error={meetingError} onback={() => ((page = null), (meetingError = ""))} onretry={retry} onlocal={local} oninclude={include} onreload={() => openMeeting(page!.id)} ondelete={() => ((page = null), refresh())} />{/key}
+      {#key page.id}<Meeting {page} {folders} onmoved={() => refresh().then(() => page && openMeeting(page.id, false))} progress={progress[page.id]} {asking} unsaved={unsaved[page.id]} summary={summaries[page.id]} cleanup={cleanups[page.id]} error={meetingError} onback={() => ((page = null), (meetingError = ""))} onretry={retry} onlocal={local} oninclude={include} onreload={() => openMeeting(page!.id)} ondelete={() => ((page = null), refresh())} />{/key}
     {:else if view === "meetings"}
-      <Meetings {meetings} {folders} {folder} onpick={(f) => (folder = f)} {running} {progress} on={notes.on} error={meetingError} onenable={enable} onopen={openMeeting} onretry={retry} onlocal={local} onchange={refresh}
+      <Meetings {meetings} {folders} {folder} onpick={(f) => (folder = f)} {running} {progress} {asking} on={notes.on} error={meetingError} onenable={enable} onopen={openMeeting} onretry={retry} onlocal={local} onchange={refresh}
         onstart={() => invoke("meeting_toggle")} onstop={() => invoke("meeting_toggle")} />
     {:else if !data.traces?.ok || ((view === "nerds" || view === "yours") && !data.all?.ok)}
       {@const failed = !data.traces?.ok ? data.traces : data.all}

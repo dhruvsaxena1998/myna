@@ -145,3 +145,35 @@ test("another meeting's progress leaves the question showing; its own, or a new 
   await emit(page, "meeting", { started: null, mic: null, words: null });
   await expect(page.getByRole("button", { name: "Local, default" })).toHaveCount(0);
 });
+
+test("a call detected while the question shows wins: Start notes shows at once", async ({ page }) => {
+  // AC63: the backend ends the question with the default too; the pill doesn't wait for that.
+  await open(page);
+  const now = await page.evaluate(() => Date.now());
+  await ask(page, now + 10_000);
+  await page.clock.runFor(3_000);
+  await emit(page, "call", { state: "offer", title: "Huddle detected", label: "Slack" });
+  await expect(page.getByRole("button", { name: "Start notes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Local, default" })).toBeHidden();
+  await emit(page, "meeting-stt-ask", null);
+  await expect(page.getByRole("button", { name: "Start notes" })).toBeVisible();
+});
+
+test("the off-device badge on the pill uses the HUD caution tokens at 600 and reads at 4.5:1 over a white or a black desktop", async ({ page }) => {
+  // C12 of trial 1: the HUD is translucent, so it is lightest over a white desktop.
+  await open(page);
+  await ask(page, (await page.evaluate(() => Date.now())) + 10_000);
+  const badge = page.locator(".host .pill.caution");
+  await expect(badge).toHaveText("Sends audio off this Mac");
+  await expect(badge).toHaveCSS("font-weight", "600");
+  const worst = await badge.evaluate((el) => {
+    const rgba = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number).concat(1).slice(0, 4);
+    const over = (f: number[], b: number[]) => f.slice(0, 3).map((v, i) => v * f[3] + b[i] * (1 - f[3]));
+    const lum = (c: number[]) => c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    const hud = rgba(getComputedStyle(el.closest(".hud")!).backgroundColor), soft = rgba(getComputedStyle(el).backgroundColor), text = rgba(getComputedStyle(el).color);
+    return Math.min(...[[255, 255, 255], [0, 0, 0]].map((desk) => ratio(over(text, over(soft, over(hud, desk))), over(soft, over(hud, desk)))));
+  });
+  expect(worst).toBeGreaterThanOrEqual(4.5);
+  await page.screenshot({ path: "test-results/pill-stt-badge.png" });
+});

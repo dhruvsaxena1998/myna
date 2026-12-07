@@ -122,6 +122,22 @@ test("the default on Local and a saved Endpoint: both show", async ({ page }) =>
   }
 });
 
+test("the Endpoint row carries the HostPill whenever one is saved, also while the default is Local; Remove is quiet", async ({ page }) => {
+  // C13, C14 of trial 1
+  await open(page, { kind: "local" }, [OR, LOCAL], "", { kind: "endpoint", provider: 1, model: "openai/whisper-large-v3" });
+  const ep = page.locator(".row.ep");
+  await expect(ep.locator(".pill.caution")).toHaveText("Sends audio off this Mac");
+  await expect(row(page)).toContainText("Stays on this Mac");
+  await expect(page.getByRole("button", { name: "Remove the saved Endpoint" })).toHaveClass(/\bbtn quiet sm\b/);
+  await page.getByRole("button", { name: "Test" }).scrollIntoViewIfNeeded();
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.screenshot({ path: `test-results/settings-meeting-stt-local-offdevice-${theme}.png` });
+  }
+  await page.getByRole("button", { name: "Remove the saved Endpoint" }).click();
+  await expect(ep.locator(".pill")).toHaveCount(0);
+});
+
 test("a Test that passes with Transcribe with on Local model saves it for the pill only", async ({ page }) => {
   // AC60
   await open(page);

@@ -75,7 +75,7 @@
         <input id="stop-on-end" type="checkbox" role="switch" class="switch" checked={notes.stop_on_end} onchange={(e) => save({ ...notes, stop_on_end: e.currentTarget.checked })} />
       </li>
       <li class="row">
-        <span><label class="name" for="show-pill">Show the recording pill</label><span class="desc">Off, nothing floats on screen while recording; the menu bar still shows the time, Pause and Stop. Call offers, the end countdown and the question of what transcribes still show.</span></span>
+        <span><label class="name" for="show-pill">Show the recording pill</label><span class="desc">Off, nothing floats on screen while recording; the menu bar still shows the time, Pause and Stop. Call offers, the end countdown and the choice of Local or Endpoint after each meeting still show.</span></span>
         <input id="show-pill" type="checkbox" role="switch" class="switch" checked={notes.show_pill} onchange={(e) => save({ ...notes, show_pill: e.currentTarget.checked })} />
       </li>
     {/if}

@@ -25,7 +25,8 @@
   const providers = $derived((ai?.providers ?? []).filter((p) => !isAgent(p.kind)));
   const saved = $derived(value.kind === "endpoint" ? value : null);
   const savedProv = $derived(saved ? providers.find((p) => p.id === saved.provider) : undefined);
-  const keptName = $derived(kept ? (providers.find((p) => p.id === kept!.provider)?.name ?? "Unknown provider") : "");
+  const keptProv = $derived(kept ? providers.find((p) => p.id === kept!.provider) : undefined);
+  const keptName = $derived(keptProv?.name ?? "Unknown provider");
   const prov = $derived(providers.find((p) => p.id === pid));
   const usd = (n: number) => "$" + (n >= 0.01 ? n.toFixed(2) : n.toPrecision(2));
   const price = (c: Cost) => (c.kind === "usd" ? usd(c.usd) : c.kind === "free" ? "Free" : "Cost unknown");
@@ -125,6 +126,7 @@
         {:else}Works · {test.c.segments} segment{test.c.segments === 1 ? "" : "s"} · {(test.c.ms / 1000).toFixed(1)} s · {price(test.c.cost)}. {test.asDefault ? "New meetings use it." : "The pill offers it after each meeting."}{/if}
       </span></span>
     <span class="end">
+      {#if keptProv}<HostPill off={keptProv.off_device} what="audio" />{/if}
       <select class="select" aria-label="Provider" value={pid ?? ""} onchange={(e) => ((pid = +e.currentTarget.value), (model = ""), (test = null))}>
         {#if pid === null}<option value="" disabled>Choose a provider</option>{/if}
         {#each providers as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
@@ -138,7 +140,7 @@
         <input class="input" aria-label="Transcription model" placeholder="Model id" spellcheck="false" autocomplete="off" bind:value={model} oninput={() => (test = null)} />
       {/if}
       <button class="btn" disabled={!prov || !model.trim() || test?.st === "run"} onclick={run}>Test</button>
-      {#if kept}<button class="btn" aria-label="Remove the saved Endpoint" onclick={remove}>Remove</button>{/if}
+      {#if kept}<button class="btn quiet sm" aria-label="Remove the saved Endpoint" onclick={remove}>Remove</button>{/if}
     </span>
   </li>
 {/if}
