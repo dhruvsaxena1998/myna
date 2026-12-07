@@ -1,24 +1,30 @@
 import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
-// Meeting speech-to-text (#45): Local model by default; an Endpoint only once its model passes Test.
+// Meeting speech-to-text (#45): Local model by default; an Endpoint only once its model passes Test. The saved Endpoint
+// is kept while the default is Local, for the pill to offer after each meeting (#478).
 const m = { id: "a", name: "Model a", vendor: "V", desc: "d", acc: 4, spd: 4, default: true, size: 1, min_macos: 0, repo: "r", revision: "x", files: [{}], system: false, runtime: false, installed: true, needs: null };
 const OR = { id: 1, kind: "openrouter", name: "OpenRouter", url: "https://openrouter.ai/api/v1", has_key: true, off_device: true };
 const LOCAL = { id: 2, kind: "openai", name: "Whisper server", url: "http://localhost:8000/v1", has_key: false, off_device: false };
 
-async function open(page: Page, stt: unknown = { kind: "local" }, providers: unknown[] = [OR, LOCAL], extra = "") {
+async function open(page: Page, stt: any = { kind: "local" }, providers: unknown[] = [OR, LOCAL], extra = "", saved: unknown = stt.kind === "endpoint" ? stt : null) {
   await fakeTauri(page, `{
     storage_status: () => "/tmp/Myna",
     meeting_get: () => ({ on: true, key: "Ctrl+Alt+KeyM", keep_teams: false }),
     models_list: () => [{ id: "stt", active: "a", models: [${JSON.stringify(m)}] }, { id: "diar", active: null, models: [] }, { id: "meeting_stt", active: "a", models: [${JSON.stringify(m)}] }],
     ai_get: () => ({ providers: ${JSON.stringify(providers)}, main: null, fast: null }),
     ai_models: () => [],
+    agents_read_get: () => ({ on: false }),
     meeting_stt_get: () => (window.__stt ??= ${JSON.stringify(stt)}),
+    meeting_stt_saved: () => (window.__saved === undefined ? (window.__saved = ${JSON.stringify(saved)}) : window.__saved),
     meeting_stt_local: () => { window.__stt = { kind: "local" }; },
+    meeting_stt_endpoint: () => { if (!window.__saved) throw "Test a model first: no Endpoint is saved."; window.__stt = window.__saved; },
+    meeting_stt_remove: () => { window.__stt = { kind: "local" }; window.__saved = null; },
     meeting_stt_models: ({ id }) => id === 1 ? [{ id: "openai/whisper-large-v3" }, { id: "openai/gpt-4o-transcribe" }] : [],
-    meeting_stt_test: ({ provider, model }) => {
+    meeting_stt_test: ({ provider, model, asDefault }) => {
       if (model === "openai/gpt-4o-transcribe") throw "openai/gpt-4o-transcribe can't transcribe meetings: Couldn't reach https://openrouter.ai/api/v1: response_format 'verbose_json' is not compatible with this model";
-      window.__stt = { kind: "endpoint", provider, model };
+      window.__saved = { kind: "endpoint", provider, model };
+      if (asDefault) window.__stt = window.__saved;
       return { ms: 1234, segments: 2, cost: { kind: "usd", usd: 0.0002 } };
     },
     ${extra}
@@ -35,7 +41,7 @@ test("the Local model is the default and says nothing leaves the Mac", async ({ 
   await expect(via(page)).toHaveValue("local");
   await expect(row(page)).toContainText("Nothing leaves this Mac.");
   await expect(row(page)).toContainText("Stays on this Mac");
-  await expect(page.getByRole("button", { name: "Test" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove the saved Endpoint" })).toHaveCount(0);
   expect(await calls(page, "meeting_stt_test")).toEqual([]);
 });
 
@@ -53,7 +59,7 @@ test("an OpenRouter model is picked only once it passes Test, and the setting th
   await expect(page.getByText("Works · 2 segments · 1.2 s · $0.00020. New meetings use it.")).toBeVisible();
   await expect(row(page)).toContainText("openai/whisper-large-v3 · OpenRouter, after the meeting.");
   await expect(row(page)).toContainText("Sends audio off this Mac");
-  expect(await calls(page, "meeting_stt_test")).toEqual([{ provider: 1, model: "openai/gpt-4o-transcribe" }, { provider: 1, model: "openai/whisper-large-v3" }]);
+  expect(await calls(page, "meeting_stt_test")).toEqual([{ provider: 1, model: "openai/gpt-4o-transcribe", asDefault: true }, { provider: 1, model: "openai/whisper-large-v3", asDefault: true }]);
 });
 
 test("another provider's model id is typed in", async ({ page }) => {
@@ -66,12 +72,17 @@ test("another provider's model id is typed in", async ({ page }) => {
   await expect(row(page)).toContainText("Stays on this Mac");
 });
 
-test("back to Local model saves at once", async ({ page }) => {
+test("back to Local model saves at once and keeps the Endpoint, and back to Endpoint needs no Test", async ({ page }) => {
+  // AC38
   await open(page, { kind: "endpoint", provider: 1, model: "openai/whisper-large-v3" });
   await expect(via(page)).toHaveValue("endpoint");
   await via(page).selectOption("local");
-  await expect(row(page)).toContainText("Nothing leaves this Mac.");
+  await expect(row(page)).toContainText("New meetings: the Local model. After each one, the pill offers OpenRouter for 10 s.");
   expect((await calls(page, "meeting_stt_local")).length).toBe(1);
+  await via(page).selectOption("endpoint");
+  await expect(row(page)).toContainText("openai/whisper-large-v3 · OpenRouter, after the meeting.");
+  expect((await calls(page, "meeting_stt_endpoint")).length).toBe(1);
+  expect(await calls(page, "meeting_stt_test")).toEqual([]);
 });
 
 test("a removed provider shows Not set", async ({ page }) => {
@@ -79,12 +90,68 @@ test("a removed provider shows Not set", async ({ page }) => {
   await expect(row(page)).toContainText("Not set: its provider was removed. New meetings wait");
 });
 
-test("Models: Transcribe with comes first, then the Local model or the Endpoint, never both", async ({ page }) => {
+test("Models: Transcribe with comes first, then the Local model while it's the default, then the Endpoint", async ({ page }) => {
+  // AC59
   const names = () => page.getByRole("region", { name: "Models" }).locator(".row .name");
   await open(page);
-  await expect(names()).toHaveText(["Transcribe with", "Speech-to-text model", "Speaker diarization"]);
+  await expect(names()).toHaveText(["Transcribe with", "Speech-to-text model", "Endpoint", "Speaker diarization"]);
+  await expect(page.getByRole("button", { name: "Test" })).toBeVisible();
   await via(page).selectOption("endpoint");
   await expect(names()).toHaveText(["Transcribe with", "Endpoint", "Speaker diarization"]);
+});
+
+test("with no provider that takes audio, there is no Endpoint row", async ({ page }) => {
+  // AC59
+  const CLAUDE = { id: 3, kind: "claude-code", name: "Claude Code", url: "", has_key: false, off_device: true };
+  await open(page, { kind: "local" }, [CLAUDE]);
+  await expect(page.getByRole("region", { name: "Models" }).locator(".row .name")).toHaveText(["Transcribe with", "Speech-to-text model", "Speaker diarization"]);
+});
+
+test("the default on Local and a saved Endpoint: both show", async ({ page }) => {
+  // AC37
+  await open(page, { kind: "local" }, [OR, LOCAL], "", { kind: "endpoint", provider: 2, model: "whisper-1" });
+  await expect(via(page)).toHaveValue("local");
+  await expect(row(page)).toContainText("the pill offers Whisper server");
+  await expect(page.getByRole("combobox", { name: "Provider" })).toHaveValue("2");
+  await expect(page.getByRole("textbox", { name: "Transcription model" })).toHaveValue("whisper-1");
+  await expect(page.getByText("Saved: whisper-1 · Whisper server.")).toBeVisible();
+  await page.getByRole("button", { name: "Test" }).scrollIntoViewIfNeeded();
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.screenshot({ path: `test-results/settings-meeting-stt-saved-${theme}.png` });
+  }
+});
+
+test("a Test that passes with Transcribe with on Local model saves it for the pill only", async ({ page }) => {
+  // AC60
+  await open(page);
+  await page.getByRole("combobox", { name: "Provider" }).selectOption("2");
+  await page.getByRole("textbox", { name: "Transcription model" }).fill("whisper-1");
+  await page.getByRole("button", { name: "Test" }).click();
+  await expect(page.getByText("Works · 2 segments · 1.2 s · $0.00020. The pill offers it after each meeting.")).toBeVisible();
+  await expect(page.getByText("New meetings use it.")).toHaveCount(0);
+  await expect(via(page)).toHaveValue("local");
+  expect(await calls(page, "meeting_stt_test")).toEqual([{ provider: 2, model: "whisper-1", asDefault: false }]);
+});
+
+test("choosing Endpoint with none saved stays the Local model until a Test passes", async ({ page }) => {
+  // AC39
+  await open(page);
+  await via(page).selectOption("endpoint");
+  await expect(row(page)).toContainText("Still the Local model until a model passes Test.");
+  expect(await calls(page, "meeting_stt_endpoint")).toEqual([]);
+});
+
+test("Remove shows only while an Endpoint is saved and puts the Local model back", async ({ page }) => {
+  // AC61
+  await open(page, { kind: "endpoint", provider: 1, model: "openai/whisper-large-v3" });
+  await page.getByRole("button", { name: "Remove the saved Endpoint" }).click();
+  expect((await calls(page, "meeting_stt_remove")).length).toBe(1);
+  await expect(via(page)).toHaveValue("local");
+  await expect(page.getByRole("button", { name: "Remove the saved Endpoint" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Provider" })).toHaveValue("");
+  await expect(page.getByText("Saved:")).toHaveCount(0);
+  await expect(row(page)).toContainText("Nothing leaves this Mac.");
 });
 
 test("a saved Endpoint names the Local model that keeps muted stretches on this Mac", async ({ page }) => {

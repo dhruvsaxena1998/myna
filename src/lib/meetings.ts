@@ -133,6 +133,8 @@ export const meta = (m: Meeting) => [hm(m.started), m.duration_ms === null ? "" 
 
 export type Cost = { kind: "usd"; usd: number } | { kind: "free" } | { kind: "unknown" };
 /** Meeting speech-to-text (stt.rs): a local model (none: meeting notes' own), an Endpoint's model, or Not set (its provider was removed). */
+/** `meeting-stt-ask`: after a stop, the pill asks Local or the saved Endpoint `name` for meeting `id`; `at` (unix ms) is when the default starts. */
+export type SttAsk = { id: number; at: number; default: "local" | "endpoint"; name: string; off: boolean };
 export type SttPick = { kind: "local"; model?: string | null } | { kind: "endpoint"; provider: number; model: string } | { kind: "not_set" };
 /** A kept Summary version (`summary_get`). */
 export type Version = { id: number; template: string; prompt: string; provider: string; model: string; created: number; parts: number; cost: Cost; text: string; edited: boolean };

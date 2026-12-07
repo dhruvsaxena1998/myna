@@ -6,7 +6,7 @@ async function open(page: Page) {
   await fakeTauri(page, `{ pill_look_get: () => ({ style: "capsule", place: "bottom" }) }`);
   await page.clock.install();
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
 }
 const emit = (page: Page, event: string, payload: unknown) => page.evaluate(([e, p]) => (window as any).__emit(e, p), [event, payload] as const);
 const called = (page: Page, cmd: string) => page.evaluate((c) => (window as any).__calls.filter((x: any) => x[0] === c).length, cmd);
@@ -50,4 +50,98 @@ test("the call ending counts down over the recording, with Keep recording and St
   await emit(page, "call", { state: "ending", at: now + 30_000 });
   await page.getByRole("button", { name: "Stop now" }).click();
   expect(await called(page, "call_stop")).toBe(1);
+});
+
+// After a stop (#478): the pill asks Local or the saved Endpoint; the backend counts down and starts the default.
+const ask = (page: Page, at: number, more: object = {}) => emit(page, "meeting-stt-ask", { id: 12, at, default: "local", name: "Whisper", off: true, ...more });
+const args = (page: Page, cmd: string) => page.evaluate((c) => (window as any).__calls.filter((x: any) => x[0] === c).map((x: any) => x[1]), cmd);
+
+test("the question after a stop: Transcribe, Local, the provider and 10 s, the default highlighted", async ({ page }) => {
+  await open(page);
+  const now = await page.evaluate(() => Date.now());
+  await ask(page, now + 10_000);
+  const pill = page.getByRole("status").last();
+  // AC1, AC2, AC4
+  await expect(pill).toContainText("Transcribe:");
+  await expect(pill).toContainText("10 s");
+  await expect(pill).not.toContainText("Writing up your notes…");
+  const local = page.getByRole("button", { name: "Local, default" });
+  const whisper = page.getByRole("button", { name: "Whisper", exact: true });
+  await expect(local).toHaveClass(/primary/);
+  await expect(whisper).not.toHaveClass(/primary/);
+  await expect(pill).toContainText("Sends audio off this Mac");
+  await page.screenshot({ path: "test-results/pill-stt-choice-local-dark.png" });
+  // AC5: whole seconds left, never below 0, and nothing starts from the page's own timer.
+  await page.clock.runFor(3_000);
+  await expect(pill).toContainText("7 s");
+  await page.clock.runFor(9_000);
+  await expect(pill).toContainText("0 s");
+  expect(await called(page, "meeting_stt_choose")).toBe(0);
+  await emit(page, "meeting-stt-ask", null);
+  await expect(page.getByRole("button", { name: "Local, default" })).toBeHidden();
+});
+
+test("the default on the Endpoint highlights the provider, and one on this Mac stays on this Mac", async ({ page }) => {
+  // AC3, AC4
+  await open(page);
+  const now = await page.evaluate(() => Date.now());
+  await ask(page, now + 10_000, { default: "endpoint" });
+  await expect(page.getByRole("button", { name: "Whisper, default" })).toHaveClass(/primary/);
+  await expect(page.getByRole("button", { name: "Local", exact: true })).not.toHaveClass(/primary/);
+  await page.screenshot({ path: "test-results/pill-stt-choice-endpoint-dark.png" });
+  await ask(page, now + 10_000, { off: false });
+  await expect(page.getByRole("status").last()).toContainText("Stays on this Mac");
+});
+
+test("a pick calls the backend once with the meeting and the choice, and the question goes at once", async ({ page }) => {
+  // AC6, AC7
+  await open(page);
+  const now = await page.evaluate(() => Date.now());
+  await ask(page, now + 10_000);
+  await page.getByRole("button", { name: "Local, default" }).click();
+  await expect(page.getByRole("button", { name: "Local, default" })).toBeHidden();
+  await ask(page, now + 10_000, { id: 13 });
+  await page.getByRole("button", { name: "Whisper", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Whisper", exact: true })).toBeHidden();
+  expect(await args(page, "meeting_stt_choose")).toEqual([{ id: 12, endpoint: false }, { id: 13, endpoint: true }]);
+});
+
+test("the question shows with Show the recording pill off, and a long name is cut inside the window", async ({ page }) => {
+  // AC8, AC9
+  await page.setViewportSize({ width: 720, height: 100 }); // the pill window's size (tauri.conf.json)
+  await open(page);
+  await emit(page, "meeting-show", false);
+  const now = await page.evaluate(() => Date.now());
+  const name = "A provider with a forty character name!!";
+  expect(name.length).toBe(40);
+  await ask(page, now + 10_000, { name });
+  const named = page.getByRole("button", { name, exact: true });
+  await expect(named).toBeVisible();
+  await expect(page.getByRole("button", { name: "Local, default" })).toBeVisible();
+  await expect(page.getByRole("status").last().locator("time")).toBeVisible();
+  expect(await named.evaluate((b) => b.scrollWidth > b.clientWidth)).toBe(true);
+  await expect(named).toHaveCSS("text-overflow", "ellipsis");
+  await expect(named).toHaveAttribute("title", name);
+  const hud = (await page.getByRole("status").last().locator(".hud").boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(hud.x).toBeGreaterThanOrEqual(0);
+  expect(hud.x + hud.width).toBeLessThanOrEqual(vp.width);
+});
+
+test("another meeting's progress leaves the question showing; its own, or a new recording, ends it", async ({ page }) => {
+  // AC42, AC43
+  await open(page);
+  const now = await page.evaluate(() => Date.now());
+  await ask(page, now + 10_000);
+  await emit(page, "meeting-notes", { id: 11, state: "transcribing", progress: 0.4, error: null });
+  const pill = page.getByRole("status").last();
+  await expect(pill).toContainText("Transcribe:");
+  await expect(pill).not.toContainText("Writing up your notes…");
+  await emit(page, "meeting-notes", { id: 12, state: "transcribing", progress: 0, error: null });
+  await expect(pill).toContainText("Writing up your notes…");
+  await ask(page, now + 10_000);
+  await emit(page, "meeting", { started: now, mic: null, words: "Mic live" });
+  await expect(pill).toContainText("Recording");
+  await emit(page, "meeting", { started: null, mic: null, words: null });
+  await expect(page.getByRole("button", { name: "Local, default" })).toHaveCount(0);
 });
