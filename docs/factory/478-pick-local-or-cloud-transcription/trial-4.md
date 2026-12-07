@@ -256,3 +256,70 @@ Courtroom at `aefd0ed`; throwaway `zz_ev_*` tests on the existing rigs and a thr
 - **C53 / C54:** partly proven. The row's buttons are only "Untitled meeting", "Rename", "Delete"; the `<li>` has no handler and clicking the sentence does nothing; clicking the title opens the page, which offers Transcribe again.
 
 No new charges. No process left running; no permission needed.
+
+## Rebuttal
+
+The fresh witness rebuts.
+
+### C48
+Partial rebuttal. The rule is the owner's choice: Q27 (a), "the write-up ignores any pick file older than the meeting". The owner turned down (c), writing `started` into the file, which is the charge's first fix (build.md: "Rejected: writing `started` into the file (Q27 (c), not chosen)"), so that fix reverses an answered question (P4). A wall clock stepping back is a case Q27 doesn't mention; experiment (a) stands. A case to escalate, not acquit.
+
+### C49
+Rebuttal: predates the diff. `git log -S` gives f222162 on `main`; `git blame` of meeting.rs:1143,1145,1146 shows f2221628 (2026-11-18). This diff changed only :1144 (`for m in &ids`). Phase zero (b): "Identical on `4f09c5c`". Belongs in a separate issue (P7).
+
+### C50
+no rebuttal
+
+### C51
+no rebuttal. meeting_session.rs:283 maps the `SELECT started` error through `unread`; write_up :507-512 turns any `Err` into `fail(UNREAD_PICK)`; the real reason goes only to `eprintln`, which breaks AC65's "fail its write-up with the reason". On 4f09c5c the same `Err(e)` went through `Transcriber::Unavailable` (old :482), the reason kept and Try again offered.
+
+### C52
+Partial rebuttal: the offset predates this diff. At 4f09c5c, pill :276 has the same `inline-flex; align-items: center; height: 20px`; the diff only deletes `background: var(--hud-fill);`. `.act` 24px is 9405a2ae, `.host` f526dd55. The diff made an existing offset visible. The one-line fix still holds.
+
+### C53
+Partial rebuttal: not a dead end. Phase two: clicking the title opens the page, which offers Transcribe again. Taking Try again off the row follows Q26's reasoning. The row's sentence is AC71's text (meeting.rs:496). No evidence answers that the row has no Transcribe again of its own.
+
+### C54
+Partial rebuttal, as C53 (title opens the page; Meeting.svelte:594; tests/meetings.spec.ts:224-235). `spec-change: yes` is right that the row's own action isn't specified.
+
+### C55
+Rebuttal (P4; predates the diff). Selecting the Settings default is `openRedo` at Meeting.svelte:271-272 (24b8d853); the `autofocus` on Transcribe (:456) is b5850833; both on `main`. spec.md *Out of scope* :173 excludes "Any change to what Transcribe again and Transcribe locally transcribe with", and AC26 says Transcribe again "works as before". The owner chose Transcribe again as this state's way out (Q26 (a)). The HostPill warning shows.
+
+### C56
+Partial rebuttal, as C52. The level check (verify.md:61 step 3) is a manual item, not an AC.
+
+### C57
+Partial rebuttal. AC73 pins failing with the reason, and the message carries it; "Couldn't <do X>: {os error}" is the house pattern (meeting.rs:994, `start`'s "Couldn't create the recording: …"). Adding a next step is not a P4 conflict; no evidence one is offered.
+
+### C58
+Partial rebuttal. A rewording isn't silent: meeting_session.rs:1850 asserts the literal sentence and tests/meetings.spec.ts:226 pins it; changing `UNREAD_PICK` turns the Rust test red. AC71 pins the sentence, so a copy edit is a spec change. Phase two's stored-rows result stands.
+
+### C59
+Partial rebuttal, as C58. The point that the real cause goes only to `eprintln` stands (meeting_session.rs:509).
+
+### C60
+Partial rebuttal on "never compacted": the tail at meeting_session.rs:539-541 runs at the end of every `write_up`; the only way out is Transcribe again, whose `write_up` reaches it. Deferred, not skipped for good. No rebuttal on the duplicated failed-row SQL (`Meetings::fail`, new in 6072ae2f, repeats :1161).
+
+### C61
+no rebuttal. meeting_session.rs:283 and meeting.rs:1260 are new in this diff and both query `started`; `older` is `pub` (:500).
+
+### C62
+Rebuttal: the comment predates the diff (f2221628, on `main`); this diff touched only :1144. Correcting it is reasonable.
+
+### C63
+Partial rebuttal. The behaviour the test steps around predates the diff (f222162); the test's scope is AC74 and it asserts that (:1947). No rebuttal on the missing `shortcut:` comment or assertion naming C49 (:1943-1944).
+
+### C64
+Partial rebuttal (P4). Two of the three mechanisms are Q27 (a) word for word; the third, Delete's best-effort removal after the commit, predates the diff. The root fix was never offered in Q27: debt to raise with the owner.
+
+### C65
+Partial rebuttal. `Row` always serializes the field (meeting.rs:1478, no `skip_serializing_if`). A required TS field wouldn't protect the fixtures: the shared fixture is an untyped template string (tests/meetings.spec.ts:5-9) whose rows already omit the required `incomplete`. The inconsistency in meetings.ts stands.
+
+### C66
+no rebuttal. Phase two shows the regression against 4f09c5c, whose `again` called `keep(None)?` before `drop_unsaved` (old :335-336); the current order is :359-360.
+
+### C67
+no rebuttal (same mechanism as C66).
+
+### C68
+Partial rebuttal on what this diff introduced. `audio`'s `if out.exists()` (meeting.rs:1038-1040, b5850833/9564abcc) and `Rec::create` in `start` (:902-903, b5850833/782b77cb) predate the job. AC72's parenthetical names "its pick, its kept Endpoint answers", both covered (meeting_session.rs:284, meeting.rs:1262). No rebuttal on the track half: `start` returns `Err` against AC72's "if it can't, recording still starts".

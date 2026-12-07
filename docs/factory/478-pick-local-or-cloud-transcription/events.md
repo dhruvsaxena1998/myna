@@ -87,3 +87,4 @@
 2026-12-07 12:35 [trial] correctness: 2 charges (correctness); 21 charges in all, C48-C68
 2026-12-07 12:35 [trial] trial: phase two started
 2026-12-07 12:40 [trial] evidence: phase two, C66 C67 proven (regression from round 3), C68 C58 C55 proven
+2026-12-07 12:42 [trial] trial: rebuttal in (none on C66 C67 C51 C61)
