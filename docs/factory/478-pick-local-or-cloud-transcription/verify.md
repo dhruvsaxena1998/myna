@@ -1,14 +1,46 @@
 ---
-proved: 59/61
-failing: [AC24, AC31]
+proved: 66/66
+failing: []
 ---
 
-59/61 proved
+66/66 proved. None failing. Trial 1's failed rows, AC24 and AC31, now have tests that bite.
+
+## Round 2
+
+Ran in the courtroom worktree at `3c13d37`. Done-checks: `cargo test` 532 passed, 0 failed, 11 ignored, nothing hung; `pnpm check` 0 errors, 0 warnings; `pnpm test:unit` 66/66; `node design/check-contrast.mjs` all pass; clippy `--all-targets` has no warning on a line this job added (the three in `ai.rs` and `lib.rs` are from commits before `58d5030`); `pnpm test:ui` 426 passed and 1 failed, `meeting.spec.ts` "the recording pill shows Recording…", which passed 3 times out of 3 alone and doesn't involve the choice. Rust mutations used the filter `meeting_session:: stt::` (59 tests); UI mutations ran the one spec named. Every mutation was restored with `git checkout`, and the tree was clean afterwards. Rows not listed here carry Round 1's proof; the full runs above keep them green.
 
 | AC | Proof | How it was checked | Result |
 |---|---|---|---|
-| AC24 | `meeting_session::tests::stop_with_nothing_recording_still_sends_the_idle_state` (nothing recording, no saved Endpoint) | no test for a stop whose save fails; the nothing-recording test has no saved Endpoint, so it can't go red on this criterion | fail |
-| AC31 | `stt::tests::meeting_stt_endpoint_holds_an_endpoint_only_while_it_is_the_setting_whatever_the_order` | doesn't bite: with `use_local` no longer deleting `meeting_stt_endpoint`, it stays green (only `local_keeps_…` goes red) | fail |
+| AC4 | `calls.spec.ts` "the off-device badge on the pill uses the HUD caution tokens…" and the Round 1 tests | badge back to the old literal colours → red; green restored | pass |
+| AC11 | `exhibits/pill-stt-badge-{light,dark}.png` | screenshots of the choice with the Endpoint as default; badge text 4.78:1 over a white desktop, 10.47:1 dark (measured on the PNGs) | pass |
+| AC12 | `meeting_session::tests::picking_local_while_the_setting_is_the_endpoint_sends_nothing_and_keeps_the_pick`, `…a_pick_that_cant_be_saved_still_decides_the_write_up_and_the_page_is_told` | a Local click built as an Endpoint pick → both red; `choose` passing `With::Own` → the second red | pass |
+| AC13 | `meeting_session::tests::picking_the_endpoint_while_the_setting_is_local_uses_it_this_once` | an Endpoint click built as Local → red | pass |
+| AC19 | `meeting_session::tests::a_picked_endpoint_that_cant_be_used_fails_with_why_and_offers_try_again` | a pick that can't resolve falls back to the setting → red | pass |
+| AC24 | `meeting_session::tests::a_stop_with_nothing_recording_or_whose_save_fails_asks_nothing` (saved Endpoint, default Endpoint) | `stop` asking with nothing recording → red; `stop` asking after a failed save → red | pass |
+| AC31 | `stt::tests::meeting_stt_endpoint_holds_an_endpoint_only_while_it_is_the_setting_whatever_the_order` | `use_local` no longer writing `meeting_stt_endpoint` to `local` → red (with `local_keeps_…` and `the_setting_is_the_local_model_…`) | pass |
+| AC37 | reading: `lib.rs` `meeting_stt_endpoint_get` registered in `generate_handler!`; `MeetingStt.svelte` and the `meeting-stt.spec.ts` fake call the same name | the rename from `meeting_stt_saved` reached every caller; `meeting-stt.spec.ts` green | pass |
+| AC40 | `exhibits/settings-meeting-stt-local-offdevice-badge-{light,dark}.png` | screenshots: default Local, OpenRouter saved, the Endpoint row carries "Sends audio off this Mac", Remove is `btn quiet sm` | pass |
+| AC42, AC43 | `calls.spec.ts` "another meeting's progress leaves the question showing…" | the choice ranked above a recording → the question test and the AC63 test red; the whole spec green restored | pass |
+| AC48, AC49, AC50, AC52 | `meeting_session::tests::try_again_uses_the_meetings_pick_and_without_one_the_setting`, `…at_launch_nothing_is_asked_and_each_meeting_is_written_up_with_its_pick_else_the_setting` | no pick treated as Local in `write_up` → both red | pass |
+| AC51 | `meeting_session::tests::a_picked_endpoint_that_is_gone_fails_try_again_and_launch_without_falling_back` | a pick that can't resolve falls back to the setting → red | pass |
+| AC53 | `stt::tests::a_meetings_pick_is_kept_as_the_page_sends_it_and_a_bad_one_is_no_pick`, `meeting_session::tests::try_again_uses_the_meetings_pick…` | a read error turned into no pick → the first red; no pick treated as Local → the second red | pass |
+| AC61 | `meeting-stt.spec.ts` "Remove shows only while an Endpoint is saved…", "the Endpoint row carries the HostPill whenever one is saved…; Remove is quiet" | Endpoint row HostPill removed → red; spec green | pass |
+| AC62 | `meetings.spec.ts` "while the pill asks Local or the Endpoint, the list and the page say it's waiting…"; `exhibits/main-stt-waiting-list-*.png`, `exhibits/meeting-stt-waiting-*.png` | list card back to "Writing up…" → red; page back to "Writing up…" → red; no refresh on `meeting-stt-ask` → red | pass |
+| AC63 | `meeting_session::tests::a_call_offer_ends_the_question_and_the_default_writes_the_meeting_up`, `calls.spec.ts` "a call detected while the question shows wins…"; `exhibits/pill-stt-call-during-choice-*.png` | `give_way` a no-op → Rust test red; pill ranking reverted (choice above the offer) → UI test red | pass |
+| AC64 | `meeting_session::tests::a_pick_that_cant_be_saved_still_decides_the_write_up_and_the_page_is_told`, `meetings.spec.ts` (same test as AC62); `exhibits/meeting-stt-unsaved-*.png` | `choose` passing `With::Own` → red, `bodies=1` (trial 1's C1 behaviour); the page's `unsaved` line removed → UI test red | pass |
+| AC65 | `meeting_session::tests::a_pick_that_cant_be_read_fails_try_again_and_launch_and_sends_nothing`, `stt::tests::a_meetings_pick_is_kept_…` | `picked` turning a read error into no pick (`.ok()`) → both red; falling back to the setting on an unusable pick → red | pass |
+| AC66 | reading: `CODE_STANDARDS.md` R4 | says command names are snake_case with the domain first, and the last part need not be a verb | pass |
+
+Note: `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting` went red once, in the `With::Own` mutation run while Playwright ran in parallel. It passed 5 times out of 5 alone, as in Round 1's note.
+
+### Manual checklist
+
+Not blocking any criterion; the real pill and main window were never seen together.
+
+1. With an Endpoint saved, stop a meeting from the main window's live card. Check the Meetings list shows "Waiting for your pick on the pill · N s" counting down, and the meeting's page says the same.
+2. While the pill asks, join a call (Meet or Teams). Check the pill switches to the call's Start notes at once, and the stopped meeting starts writing up with the default.
+3. With the pill on Liquid Glass over a white window, check "Sends audio off this Mac" on the pill reads clearly.
+4. Steps 1 to 5 of Round 1's checklist still apply.
 
 ## Round 1
 

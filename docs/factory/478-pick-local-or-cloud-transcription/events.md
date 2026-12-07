@@ -33,3 +33,7 @@
 2026-12-07 10:04 [build] gate: gate fail: extension tests
 2026-12-07 10:12 [build] gate: gate fail: UI tests
 2026-12-07 10:18 [build] gate: gate pass
+2026-12-07 10:18 [trial] foreman: trial round 2 started
+2026-12-07 10:18 [trial] trial: tier high (retrial)
+2026-12-07 10:20 [trial] trial: testimony in, 8 leads
+2026-12-07 10:32 [trial] trial: acceptance matrix 66/66 proved; C1-C5 fixes bite
