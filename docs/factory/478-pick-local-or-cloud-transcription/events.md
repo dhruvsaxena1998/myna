@@ -9,3 +9,5 @@
 2026-12-07 08:42 [enrich] enrich: criteria added for Q9, Q10 and Q11 (61 criteria, was 41); Q14 to Q19 answered from the answers and the code
 2026-12-07 08:42 [enrich] enrich: Q12 and Q13 asked (non-blocking)
 2026-12-07 08:42 [enrich] enrich: pass (2 non-blocking open)
+2026-12-07 08:43 [enrich] router: builder opus, prosecutor opus, judge opus
+2026-12-07 08:43 [enrich] foreman: enrich passed; high risk, waiting for the owner to confirm the build
