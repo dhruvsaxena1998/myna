@@ -119,3 +119,4 @@
 2026-12-07 16:10 [trial] evidence: phase two, C73/C77 proven (row Transcribe again, Escape or Cancel by keyboard: focus on BODY; from the page's button focus returns to it)
 2026-12-07 16:10 [trial] evidence: phase two, C74 proven (three starts fail on id 1, same notify, no row; meeting_toggle returns nothing), C75 proven (pill hint "Try the Recording shortcut, or Start in the menu.", follow-up toggle fails the same)
 2026-12-07 16:11 [trial] evidence: phase two, C70 C71 proven (regressions from round 4), C73 C74 C75 C77 proven
+2026-12-07 16:12 [trial] trial: rebuttal in (none on C71 C73 C77)

@@ -168,3 +168,34 @@ Courtroom at da80925 (code e90cda0); old code by `git checkout 1148050 -- src-ta
 - **C74: proven.** `meetings/1/mic.wav` locked, `toggle()` three times: each `running=None rows=0 next_id=1`, `Notify("Couldn’t start meeting notes", "Couldn't start the recording: an older meeting's file is in the way")`. Notifications-off half by reading: `notify::send` (notify.rs:31) has no other path; `meeting_toggle` (lib.rs:1037) returns `()`.
 - **C75: proven.** `start_from`: pill hint "Try the Recording shortcut, or Start in the menu.", then a follow-up `toggle()` fails the same way.
 - **C76:** no experiment (exhibits).
+
+## Rebuttal
+
+The builder isn't a live witness, so a fresh defence witness rebutted, with evidence only.
+
+### C69
+Partial (P4). AC76 (spec.md:159) pins "read from the database when it is written", word for word from Q29 (a); `keep_pick_file` (meeting.rs:1029-1033) does that, and the charge carries `spec-change: yes` for it. The loss needs the write refused and the read failed together; when only the file write fails, `save_pick` (meeting_session.rs:293-296) keeps the pick in memory (`mem=true`). Conceded: across a relaunch, the Local pick is lost and audio goes to the default Endpoint in that double-failure state.
+
+### C70
+Partial; regression conceded. The order (meeting_session.rs:350-351) is the fix trial 4's C66 ruling prescribed ("write the column before removing the file while still failing on a failed remove (AC73)", trial-4.md:423), and AC73 (spec.md:156) pins the failure. The precondition, a folder that outlives Delete, has its root fix deferred to #495 (Q32 (b)). Conceded: `picked_after_again=None` then `endpoint_of=Some("Cloud")`, where 1148050 kept Local; the foreign file `file_pick` ignores (meeting.rs:1025) wasn't foreseen, and it breaks *Must never happen* 2.
+
+### C71
+No rebuttal. Read before the lock (meeting_session.rs:486-489); phase two proves the write-back.
+
+### C72
+Partial, on L6 only: `file_pick`'s one caller, `unsaved` (meeting_session.rs:280), holds no `self.db` guard, so nothing deadlocks today. The asymmetry and the race it forced (C71) are conceded.
+
+### C73
+No rebuttal. AC77 (Q30 (a)) explains the unmount, but no AC or answer says where focus goes; phase two proves `BODY`.
+
+### C74
+Partial (P4, predates). AC72 and Q31 (a) pin the failed start and its exact text (meeting.rs:921-923). On `main`, a locked leftover `mic.wav` already fails every start (`git show main:src-tauri/src/meeting.rs` :877, :268 "Couldn't create the recording"; trial-4.md:289), and the notification-only path is on `main` (meeting_session.rs:97). Root cause deferred to #495 (Q32 (b)). Conceded: no path, no next step, and no AC requires one.
+
+### C75
+Predates. The pill text and hint are unchanged on `main` (meeting_session.rs:121-122), and a locked leftover already fails every start there; the failure text is pinned by AC72 and Q31 (a).
+
+### C76
+Partial. The cause is shown because trial 4 found C59 guilty (trial-4.md:402); the AC71 sentence is kept as the prefix and matched with `starts_with` (meeting.rs:1601). Conceded: the suffix is serde's raw text (`e.to_string()`, meeting.rs:1022).
+
+### C77
+No rebuttal. Same defect as C73.
