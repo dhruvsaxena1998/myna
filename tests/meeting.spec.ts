@@ -427,7 +427,7 @@ test("Models: the speech-to-text model and Speaker diarization, with its model's
   await expect(diar).toContainText("Model D");
   await expect(diar).toContainText("Not downloaded · 500 MB");
   await expect(group.getByRole("listitem").filter({ hasText: "Transcribe with" })).toContainText("Nothing leaves this Mac.");
-  expect(await heights(group.getByRole("listitem"))).toEqual([60, 60, 60]);
+  expect(await heights(group.getByRole("listitem"))).toEqual([60, 60, 60, 60]); // the Endpoint row shows beside the Local model (#478 AC59)
   await diar.getByRole("button", { name: "All models" }).click();
   await expect(page.getByRole("heading", { name: "Speaker diarization", level: 1 })).toBeVisible();
 });

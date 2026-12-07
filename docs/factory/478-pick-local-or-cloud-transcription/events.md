@@ -15,3 +15,4 @@
 2026-12-07 08:45 [build] foreman: build round 1 started
 2026-12-07 08:54 [build] builder: tests red (4 failing)
 2026-12-07 08:54 [build] builder: tests green (Rust: storage, stt, session)
+2026-12-07 09:09 [build] gate: gate fail: UI tests
