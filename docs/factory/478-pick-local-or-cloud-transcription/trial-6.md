@@ -101,3 +101,15 @@ C78 (T6E1, evidence) is under *Evidence, phase zero*. Phase one: standards, comp
 (ui: no charges. C73/C77 fix holds (null-safe, scoped test); L1 no worse than the page's own path, and the replacing line is role=status; new text reads cleanly in both themes.)
 
 (ux: no charges. C76 wording matches the ruling; C73/C77 fixed (Escape, keyboard and mouse Cancel tested); L1: after a successful Transcribe the button unmounts later, the same as a dialog opened from the page's own button, so no worse.)
+
+## Evidence, phase two
+
+Courtroom at 8ebba82 (code b3c5402). Two throwaway tests sharing the setup of `transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick` (a's Endpoint pick file immutable, a deleted, b reuses the id, b's Local pick, b's write-up fails), printing only, run on today's code and on a throwaway transaction fix (`let tx = db.unchecked_transaction()…; stt::keep(&tx, id, None)?; self.drop_unsaved(id)?; tx.commit()…`). All reverted, courtroom clean, runs under 1 s. No new charges.
+
+- **C79: proven.** `no_restore` trigger before `again`, dropped after, then `retry(b)`.
+  - Now: `again=Err("Couldn't clear this meeting's pick: Operation not permitted (os error 1)") picked_after_again=None new_uploads=1 endpoint_of=Some("Cloud") picked_end=None`.
+  - With the transaction: `picked_after_again=Some(Local { model: None }) new_uploads=0 endpoint_of=None picked_end=Some(Local { model: None })`.
+- **C80: proven.** b's `stt_pick` set to a raw value that doesn't parse before `again`.
+  - Now: `{"kind":"future"}` → `column_after=None`; `"not json"` → `column_after=None`.
+  - With the transaction: both kept exactly.
+- With the transaction fix, `cargo test --lib meeting_session` passed 65 of 65 (AC80, AC81 and the C66 order tests included).

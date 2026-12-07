@@ -144,3 +144,5 @@
 2026-12-07 17:24 [trial] security: 0 charges
 2026-12-07 17:25 [trial] correctness: 1 charges (correctness)
 2026-12-07 17:25 [trial] trial: 3 charges in all, C78-C80 (2 correctness, 1 quality); phase two started
+2026-12-07 17:27 [trial] evidence: phase two, C79 proven (refused put-back: column NULL, Try again uploads to Cloud), C80 proven (unparseable pick becomes NULL); a transaction throwaway keeps both, module 65/65 green; reverted
+2026-12-07 17:27 [trial] evidence: phase two, C79 C80 proven; a transaction fixes both
