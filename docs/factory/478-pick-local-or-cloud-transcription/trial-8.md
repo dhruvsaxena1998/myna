@@ -96,3 +96,13 @@ Courtroom at 10fcde7 (code 79e835e). Throwaway `c84_experiment`: `offering(true)
   - *Rename aside:* after `stt::keep(&tx,id,None)?`, rename `stt_pick.json` aside, `drop_unsaved` (memory only); on a failed commit rename it back (else write `held` as now) and put `held` back in memory; on success remove the side file. About +12 lines. New test `transcribe_again_the_database_refuses_at_commit_keeps_a_damaged_pick_file`: the file back with "not json", `retry` fails with `UNREAD_PICK`, 0 uploads; red without the fix. Covers a file that can't be opened (chmod 000) too: back, 0 uploads. Needs no free space. One clippy collapsible-if at :368 to rewrite as a let-chain.
   - *Raw bytes:* `fs::read` before, `fs::write` back; same size, but a file that can't be opened is lost and uploads once (red).
 - Throwaways reverted, courtroom clean; patches kept in `/tmp/c84/`. No new charges.
+
+## Rebuttal
+
+A fresh defence witness, with evidence only.
+
+### C83
+No rebuttal on the facts (meeting_session.rs:361-366 repeats :297-300 in the opposite order). Context: trial 7's C81 `next` prescribed the put-back. The rename-aside fix for C84 changes this block to "rename back, else write `held`", so the helper would cover only the fallback; land both in one change. Conceded, non-blocking.
+
+### C84
+Mostly conceded. Mitigation only: the line is the one trial 7's ruling prescribed (C81 `next`; comment at :354-355); P4 covers ACs and answers, not a ruling, and Q26/AC71 (an unreadable pick sends nothing) support the charge; no worse than 1c26763 (1 upload there too), absent at b3c5402; it needs an unreadable file, a refused commit and a click on the pill's Try again (pill/+page.svelte:248). No evidence answers the charge: phase two shows the file gone and 1 upload to "Cloud" after a Local pick (P5). The rename-aside candidate meets both goals (don't block Transcribe again, don't lose the file), 69/69, and covers chmod 000.
