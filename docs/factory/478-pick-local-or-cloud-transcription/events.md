@@ -28,3 +28,5 @@
 2026-12-07 09:51 [trial] foreman: Q23 answered (b)
 2026-12-07 09:52 [trial] foreman: Q20, Q21, Q22 answered (a); spec gains AC62-AC66; precedent P5 kept
 2026-12-07 09:52 [build] foreman: build round 2 started
+2026-12-07 10:02 [build] builder: tests red (6 failing with round 1's fallbacks put back)
+2026-12-07 10:02 [build] builder: tests green
