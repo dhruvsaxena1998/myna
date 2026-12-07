@@ -49,3 +49,5 @@
 2026-12-07 08:29 [trial] foreman: trial round 3 started on the round 3 diff (C8, C9, C11)
 2026-12-07 08:32 [trial] trial: round 3 no blocking charges; C8, C9, C11 closed
 2026-12-07 08:36 [pr] foreman: gate passed on 0e1812b; PR #477 body updated for trial 3; waiting on approve
+2026-12-07 10:58 [pr] foreman: approved by the owner; gate run before merge
+2026-12-07 11:01 [pr] foreman: gate pass before merge (7/7)
