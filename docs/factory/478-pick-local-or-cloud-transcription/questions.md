@@ -1,28 +1,5 @@
 ## Open
 
-### Q12: Transcribe again and Transcribe locally on a meeting that has a pick
-
-**Blocking:** no — it only decides what a launch or a Try again uses after a later Transcribe again or Transcribe locally; the recommended option keeps today's behaviour, and a later change is one line.
-
-Q9 keeps a pick with the meeting for Try again and a launch. It doesn't say what the two other ways to start a write-up do with it. If nothing touches the pick, a Transcribe again with the Local model on a meeting once picked as Endpoint, cut short by a quit, is finished at launch by the Endpoint. Today the default finishes it.
-
-- (a) Transcribe again clears the pick when it starts, so a launch or a Try again after it uses the default, as before this job. Transcribe locally leaves the pick as it is. The criteria are written for this option (AC54, AC55).
-- (b) Both record what the user chose there as the meeting's pick, so Try again and a launch always follow the last choice made for that meeting. This changes what happens after a Transcribe again that failed or was cut short, which the spec keeps out of scope.
-- (c) Neither touches the pick. A launch can then finish a Transcribe again with an old pick.
-
-Recommendation: (a).
-
-### Q13: The saved Endpoint changes while the choice shows
-
-**Blocking:** no — a 10 s window in which a Test passes in Settings; the builder can take the recommended option, and a later change is small.
-
-The choice names a provider. In the 10 s it shows, another Test can pass in Settings and replace the saved Endpoint, or Remove can delete it.
-
-- (a) A pick of the provider's button uses the Endpoint the choice named when the recording stopped. The criterion is written for this option (AC44).
-- (b) A pick uses the Endpoint saved at the moment of the click, and is refused when there is none any more.
-
-Recommendation: (a). The user gets the provider whose name is on the button they clicked.
-
 ## Answered
 
 
@@ -148,3 +125,26 @@ A short meeting can stop while an earlier, long one is still being written up. I
 **Answer:** Added, as the user answered them: AC57 and AC60 for a passing Test that leaves the default as the row says and for its words, AC59 for the Endpoint row beside the Local model row, AC58 and AC61 for Remove. AC31 now counts Remove among its actions. (enrich)
 
 The spec was written while Q10 and Q11 were open. Remove asks for no confirmation, because one Test brings the Endpoint back; it changes no meeting's pick.
+
+### Q12: Transcribe again and Transcribe locally on a meeting that has a pick
+
+**Answer:** (a) Transcribe again clears the pick when it starts; Transcribe locally leaves it as it is. (user)
+
+Q9 keeps a pick with the meeting for Try again and a launch. It doesn't say what the two other ways to start a write-up do with it. If nothing touches the pick, a Transcribe again with the Local model on a meeting once picked as Endpoint, cut short by a quit, is finished at launch by the Endpoint. Today the default finishes it.
+
+- (a) Transcribe again clears the pick when it starts, so a launch or a Try again after it uses the default, as before this job. Transcribe locally leaves the pick as it is. The criteria are written for this option (AC54, AC55).
+- (b) Both record what the user chose there as the meeting's pick, so Try again and a launch always follow the last choice made for that meeting. This changes what happens after a Transcribe again that failed or was cut short, which the spec keeps out of scope.
+- (c) Neither touches the pick. A launch can then finish a Transcribe again with an old pick.
+
+Recommendation: (a).
+
+### Q13: The saved Endpoint changes while the choice shows
+
+**Answer:** (a) A pick of the provider's button uses the Endpoint the choice named when the recording stopped. (user)
+
+The choice names a provider. In the 10 s it shows, another Test can pass in Settings and replace the saved Endpoint, or Remove can delete it.
+
+- (a) A pick of the provider's button uses the Endpoint the choice named when the recording stopped. The criterion is written for this option (AC44).
+- (b) A pick uses the Endpoint saved at the moment of the click, and is refused when there is none any more.
+
+Recommendation: (a). The user gets the provider whose name is on the button they clicked.

@@ -11,3 +11,5 @@
 2026-12-07 08:42 [enrich] enrich: pass (2 non-blocking open)
 2026-12-07 08:43 [enrich] router: builder opus, prosecutor opus, judge opus
 2026-12-07 08:43 [enrich] foreman: enrich passed; high risk, waiting for the owner to confirm the build
+2026-12-07 08:45 [enrich] foreman: Q12, Q13 answered (a); owner confirmed the high-risk build
+2026-12-07 08:45 [build] foreman: build round 1 started
