@@ -351,11 +351,21 @@ impl MeetingSession {
         // A launch or Try again after this uses the setting, as before the pill asked. The column first: a pick the
         // database refused stays until it takes this (C66). A file that then can't go still fails, as it would
         // outrank the cleared column (C43), and the cleared column is never committed, so the meeting keeps the pick it
-        // had, exactly as stored (C70, C79, C80).
+        // had, exactly as stored (C70, C79, C80). A commit the database refuses puts back the pick the file and memory
+        // held (C81). A damaged file holds none, and must not block this, the way out its error names.
+        let held = self.unsaved(&db, id).ok().flatten();
         let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
         stt::keep(&tx, id, None)?;
         self.drop_unsaved(id)?;
-        tx.commit().map_err(|e| e.to_string())?;
+        if let Err(e) = tx.commit() {
+            if let Some((pick, started)) = held {
+                if let Err(f) = self.meetings.keep_pick_file(id, &pick, started) {
+                    eprintln!("meeting {id}: the pick isn't beside the recording either, so a relaunch loses it: {f}");
+                }
+                self.unsaved.lock().unwrap().insert(id, (pick, started));
+            }
+            return Err(e.to_string());
+        }
         drop(db);
         self.write_up(id, With::Ready(t), false);
         Ok(())
@@ -1964,6 +1974,53 @@ mod tests {
         s.retry(id).unwrap();
         until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
         assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id), picked(&s, id)), (0, None, Some(stt::Pick::Local { model: None })));
+    }
+
+    /// Turns every commit on the connection into a rollback, as a disk-full or I/O error at `COMMIT` does in WAL mode.
+    unsafe extern "C" fn roll_back(_: *mut std::ffi::c_void) -> std::ffi::c_int {
+        1
+    }
+
+    #[test]
+    fn transcribe_again_the_database_refuses_at_commit_keeps_an_unsaved_local_pick() {
+        // AC79 (C81, C82): the clearing write is taken, but the commit is refused after the pick file is removed.
+        let ((s, saw_, fail, tmp), _, bodies) = offering(true, LONG, heard);
+        fail.store(true, Ordering::SeqCst);
+        let id = stopped(&s);
+        refuse(&s, "stt_pick");
+        s.choose(id, false).unwrap();
+        done(&saw_, id);
+        {
+            let db = s.db.lock().unwrap();
+            db.execute_batch("DROP TRIGGER no_stt_pick").unwrap();
+            // SAFETY: the handle is the live connection, held under its lock; the hook reads no state.
+            unsafe { rusqlite::ffi::sqlite3_commit_hook(db.handle(), Some(roll_back), std::ptr::null_mut()) };
+        }
+        let again = s.again(id, &stt::Pick::Local { model: None });
+        {
+            let db = s.db.lock().unwrap();
+            // SAFETY: as above; `None` removes the hook.
+            unsafe { rusqlite::ffi::sqlite3_commit_hook(db.handle(), None, std::ptr::null_mut()) };
+        }
+        assert!(again.is_err(), "{again:?}");
+        assert!(pick_file(&tmp, id).exists() && s.unsaved.lock().unwrap().contains_key(&id), "the pick stands, in the file and in memory");
+        fail.store(false, Ordering::SeqCst);
+        saw_.lock().unwrap().clear();
+        s.retry(id).unwrap();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id), picked(&s, id)), (0, None, Some(stt::Pick::Local { model: None })));
+    }
+
+    #[test]
+    fn a_damaged_pick_file_does_not_block_transcribe_again() {
+        // C81: Transcribe again is the way out a damaged pick file's error names, so reading the file can't stop it.
+        let ((s, saw_, _, tmp), id, _, _) = refused_endpoint_pick();
+        s.unsaved.lock().unwrap().remove(&id); // as after a relaunch: only the file has the pick
+        std::fs::write(pick_file(&tmp, id), "not json").unwrap();
+        saw_.lock().unwrap().clear();
+        assert_eq!(s.again(id, &stt::Pick::Local { model: None }), Ok(()));
+        done(&saw_, id);
+        assert_eq!((pick_file(&tmp, id).exists(), picked(&s, id)), (false, None));
     }
 
     #[test]
