@@ -66,3 +66,5 @@
 2026-12-07 11:45 [trial] judge: C35 C39 C40 C41 C45 C46 guilty (quality), C38 C47 acquitted
 2026-12-07 11:45 [trial] trial: #494 filed (C47), P7 proposed, 3 retro proposals pending
 2026-12-07 11:45 [trial] foreman: rounds exhausted, 4 blocking charges, Q26-Q28 open
+2026-12-07 11:56 [trial] foreman: Q26 Q27 Q28 answered (a), P7 approved
+2026-12-07 11:56 [build] foreman: build round 4 started (owner allowed a 4th round)

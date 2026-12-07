@@ -1,36 +1,6 @@
 ## Open
 
-### Q26: What the page offers when a meeting's saved pick can't be read (trial 3, C36)
-
-When the pick file beside the recording can't be read, the write-up fails and nothing is sent, as AC65 requires. The page shows the raw parser error ("EOF while parsing an object at line 1 column 1") and only Try again, which fails the same way every time. The only way out is Transcribe again in the Transcript panel, and nothing points there.
-
-- (a) The page says "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up." and shows Transcribe again where Try again was.
-- (b) Keep Try again, and replace the raw error with the sentence in (a).
-- (c) Leave it as it is.
-
-Recommendation: (a). Try again can never work in this state, so it shouldn't be the button on offer.
-
-### Q27: A leftover pick file used by the next meeting with the same id (trial 3, C42, security)
-
-When Delete can't remove a meeting's folder, the pick file stays. Meeting ids get reused, so the next meeting gets the old pick, and with the default on Local its audio went to the Endpoint in the trial. #494 is the same cause for older data (kept Endpoint answers).
-
-- (a) When a meeting starts and its folder already exists, Myna empties it first; if it can't, the recording still starts but the write-up ignores any pick file older than the meeting.
-- (b) Only remove `stt_pick.json` at start, and leave #494 for later.
-- (c) The pick file records when its meeting started, and Myna ignores a file that doesn't match.
-
-Recommendation: (a). It closes this charge and #494 together, and it never stops a recording from starting.
-
-### Q28: The rounds are used up with 4 blocking charges (trial 3)
-
-C37 (launch note lost), C42 (Q27), C43 (a cleared pick comes back when its file can't be removed) and C44 (a recording started during a slow Delete inherits the deleted meeting's pick) are blocking after 3 build rounds. Each has a small proposed fix in trial-3.md.
-
-- (a) One more build round for the four, plus the cheap quality fixes (C35, C39, C41, C45), then trial 4.
-- (b) Stop the job here.
-
-Recommendation: (a). The fixes are small, and C42 to C44 can send audio to the cloud against your default.
-
 ## Answered
-
 
 ### Q1: What happens to the Transcribe with setting?
 
@@ -246,3 +216,38 @@ The note "Your pick couldn't be saved (disk full). These notes use it, but Try a
 - (b) As (a), but the note stays until Myna quits.
 
 Recommendation: (a). Once the notes are written, the note has nothing left to warn about.
+
+### Q26: What the page offers when a meeting's saved pick can't be read (trial 3, C36)
+
+**Answer:** (a) The page says "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up." and shows Transcribe again where Try again was. (user)
+
+When the pick file beside the recording can't be read, the write-up fails and nothing is sent, as AC65 requires. The page shows the raw parser error ("EOF while parsing an object at line 1 column 1") and only Try again, which fails the same way every time. The only way out is Transcribe again in the Transcript panel, and nothing points there.
+
+- (a) The page says "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up." and shows Transcribe again where Try again was.
+- (b) Keep Try again, and replace the raw error with the sentence in (a).
+- (c) Leave it as it is.
+
+Recommendation: (a). Try again can never work in this state, so it shouldn't be the button on offer.
+
+### Q27: A leftover pick file used by the next meeting with the same id (trial 3, C42, security)
+
+**Answer:** (a) When a meeting starts and its folder already exists, Myna empties it first; if it can't, the recording still starts but the write-up ignores any pick file older than the meeting. (user)
+
+When Delete can't remove a meeting's folder, the pick file stays. Meeting ids get reused, so the next meeting gets the old pick, and with the default on Local its audio went to the Endpoint in the trial. #494 is the same cause for older data (kept Endpoint answers).
+
+- (a) When a meeting starts and its folder already exists, Myna empties it first; if it can't, the recording still starts but the write-up ignores any pick file older than the meeting.
+- (b) Only remove `stt_pick.json` at start, and leave #494 for later.
+- (c) The pick file records when its meeting started, and Myna ignores a file that doesn't match.
+
+Recommendation: (a). It closes this charge and #494 together, and it never stops a recording from starting.
+
+### Q28: The rounds are used up with 4 blocking charges (trial 3)
+
+**Answer:** (a) One more build round for C37, C42, C43, C44, plus C35, C39, C41, C45, then trial 4. (user)
+
+C37 (launch note lost), C42 (Q27), C43 (a cleared pick comes back when its file can't be removed) and C44 (a recording started during a slow Delete inherits the deleted meeting's pick) are blocking after 3 build rounds. Each has a small proposed fix in trial-3.md.
+
+- (a) One more build round for the four, plus the cheap quality fixes (C35, C39, C41, C45), then trial 4.
+- (b) Stop the job here.
+
+Recommendation: (a). The fixes are small, and C42 to C44 can send audio to the cloud against your default.

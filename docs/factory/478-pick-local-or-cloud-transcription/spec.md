@@ -151,6 +151,11 @@ In these criteria, "a saved Endpoint" means one whose provider still exists, and
 | AC69 | [test] | While a write-up whose pick couldn't be saved runs, the meeting's page says "Your pick (<Local or the provider's name>) couldn't be saved: <reason>. Myna still uses it for this meeting.", and the note is gone once the write-up ends ([Q25](questions.md)). |
 | AC70 | [test] | `give_way` tells the pill and the main window the question is over while it holds the pending lock, so a newer meeting's question is never cleared by it ([trial 2](trial-2.md), C22). |
 | AC66 | [reading] | `CODE_STANDARDS.md` R4 says a command name is the domain first, in snake_case, and that its last part need not be a verb ([Q22](questions.md)). |
+| AC71 | [test] | Given a meeting whose pick file beside the recording can't be read, the meeting's page says "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up." and offers Transcribe again where Try again was ([Q26](questions.md)). |
+| AC72 | [test] | When a meeting starts in a folder that already exists (a deleted meeting's id reused), Myna empties the folder first; if it can't, recording still starts and the write-up ignores a pick file older than the meeting. Nothing of the old meeting (its pick, its kept Endpoint answers) is used for the new one ([Q27](questions.md), [#494](https://github.com/dhruvsaxena1998/myna/issues/494)). |
+| AC73 | [test] | Given a pick file that can't be removed, Transcribe again fails with the reason and sends nothing, so a cleared pick never comes back on Try again or a launch ([trial 3](trial-3.md), C43). |
+| AC74 | [test] | Delete and Clear all drop the unsaved pick of exactly the meetings they deleted, so a meeting that reuses a deleted id while Delete runs is written up with the default ([trial 3](trial-3.md), C44). |
+| AC75 | [test] | The "couldn't be saved" note of a write-up that a launch started shows on the meeting's page once the main window opens ([trial 3](trial-3.md), C37). |
 
 ### Docs
 
