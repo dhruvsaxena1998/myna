@@ -156,3 +156,6 @@
 2026-12-07 17:59 [build] builder: tests green
 2026-12-07 17:59 [build] builder: gate fail: Rust tests (flake, rerun)
 2026-12-07 17:59 [build] builder: gate pass
+2026-12-07 18:00 [build] foreman: build round 7 done, gate pass on the second run (554 Rust, 433 UI)
+2026-12-07 18:00 [trial] foreman: trial round 7 started
+2026-12-07 18:00 [trial] trial: tier high (sixth retrial)
