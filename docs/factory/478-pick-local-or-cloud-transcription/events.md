@@ -210,3 +210,7 @@
 2026-12-07 19:41 [build] builder: tests red (1 failing: AC82 fault matrix, 7 of 36 cells upload)
 2026-12-07 19:45 [build] builder: tests green
 2026-12-07 19:49 [build] builder: gate pass
+2026-12-07 19:51 [trial] trial: round 9, tier high (stored data, concurrency, ui)
+2026-12-07 19:53 [trial] trial: testimony in, 7 leads
+2026-12-07 19:56 [trial] evidence: phase zero, 85/85 proved
+2026-12-07 19:57 [trial] trial: phase zero 85/85, no new charges
