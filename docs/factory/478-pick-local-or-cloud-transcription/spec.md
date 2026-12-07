@@ -156,10 +156,12 @@ In these criteria, "a saved Endpoint" means one whose provider still exists, and
 | AC73 | [test] | Given a pick file that can't be removed, Transcribe again fails with the reason and sends nothing, so a cleared pick never comes back on Try again or a launch ([trial 3](trial-3.md), C43). |
 | AC74 | [test] | Delete and Clear all drop the unsaved pick of exactly the meetings they deleted, so a meeting that reuses a deleted id while Delete runs is written up with the default ([trial 3](trial-3.md), C44). |
 | AC75 | [test] | The "couldn't be saved" note of a write-up that a launch started shows on the meeting's page once the main window opens ([trial 3](trial-3.md), C37). |
-| AC76 | [test] | The pick file records the start time of the meeting it belongs to, read from the database when it is written. The write-up ignores a pick file only when that start time doesn't match the meeting's, so a Local pick saved after the clock stepped back is still used and nothing goes to the Endpoint ([Q29](questions.md), [trial 4](trial-4.md), C48). |
+| AC76 | [test] | The pick file records the start time of the meeting it belongs to, taken from what the session already holds for the meeting, so the file is written even when the database can't be read. The write-up ignores a pick file only when that start time doesn't match the meeting's, so a Local pick saved after the clock stepped back is still used and nothing goes to the Endpoint ([Q29](questions.md), [Q34](questions.md), [trial 4](trial-4.md), C48, [trial 5](trial-5.md), C69). |
 | AC77 | [test] | On the Meetings list, a meeting whose pick can't be read shows a Transcribe again button; a click opens the meeting's page with the Transcribe again dialog open ([Q30](questions.md), [trial 4](trial-4.md), C53, C54). |
 | AC78 | [test] | Playback ignores a play file older than the meeting, so a deleted meeting's leftover play file never plays as a new meeting's audio ([Q31](questions.md), [trial 4](trial-4.md), C68). |
 | AC79 | [test] | Given a Local pick the database refused, Transcribe again that fails because the database still refuses keeps the pick (file and memory), so Try again after the database works sends nothing to the Endpoint ([Q33](questions.md), [trial 4](trial-4.md), C66, C67). |
+| AC80 | [test] | Given a Local pick in the column and another meeting's leftover pick file that can't be removed, a Transcribe again that fails leaves the column pick in place, and Try again sends nothing to the Endpoint ([Q35](questions.md), [trial 5](trial-5.md), C70). |
+| AC81 | [test] | A Try again that runs alongside a Transcribe again never writes the cleared pick back: the pick is read under the database lock ([Q35](questions.md), [trial 5](trial-5.md), C71). |
 
 ### Docs
 

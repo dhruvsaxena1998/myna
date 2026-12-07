@@ -123,3 +123,5 @@
 2026-12-07 16:15 [trial] judge: C70 C71 guilty (correctness); C69 escalated (spec-change); C72 C73 C76 C77 guilty (quality); C74 C75 acquitted
 2026-12-07 16:15 [trial] trial: C74/C75 noted on #495, P5 and P7 hits bumped, P5 and P6 extensions proposed, 3 retro proposals pending
 2026-12-07 16:15 [trial] foreman: rounds exhausted, 3 blocking charges, Q34 Q35 open
+2026-12-07 17:01 [trial] foreman: Q34 (b), Q35 (a) answered; P5 and P6 extensions approved
+2026-12-07 17:01 [build] foreman: build round 6 started; AC76 changed, AC80 AC81 added
