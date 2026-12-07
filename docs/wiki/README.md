@@ -79,3 +79,4 @@ There are two kinds of page. A feature page is one feature of the app, in `produ
 - [research/meeting-settings-ux/](research/meeting-settings-ux/research.md): how comparable apps lay out meeting settings, and an inventory of Myna's page.
 - [research/rules-cleanup/](research/rules-cleanup/): model biasing, Apple speech and spoken numbers.
 - [research/stt-catalog/](research/stt-catalog/01-stt-model-candidates.md): public speech-to-text models Myna could offer.
+- [research/gguf-speech-models.md](research/gguf-speech-models.md): GGUF speech models and Silero VAD that Myna can download for transcribe.cpp.
