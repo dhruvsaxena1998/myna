@@ -966,6 +966,12 @@ impl Meetings {
         }
     }
 
+    /// Where meeting `id`'s pick on the pill is kept while the database refuses it (#478): beside its recording, so Delete
+    /// takes it too. An older build doesn't read it.
+    pub fn pick_file(&self, id: i64) -> PathBuf {
+        self.dir.join("meetings").join(id.to_string()).join("stt_pick.json")
+    }
+
     /// The meetings a launch must finish: the app died or quit before they were written up.
     pub fn unfinished(&self) -> Vec<i64> {
         let db = self.db.lock().unwrap();

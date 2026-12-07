@@ -26,7 +26,7 @@
   import HostPill from "./HostPill.svelte";
   import { press } from "./press";
   import type { Model as LocalModel, Task } from "./models";
-  import { changes, clips, clock, dayHead, groups, hm, meta, sentText, writing, type CleanupRun, type Cost, type Folder, type Page, type Progress, type SttAsk, type SttPick, type SummaryRun, type Version } from "./meetings";
+  import { changes, clips, clock, dayHead, groups, hm, left, meta, sentText, writing, type CleanupRun, type Cost, type Folder, type Page, type Progress, type SttAsk, type SttPick, type SummaryRun, type Version } from "./meetings";
 
   // `onreload`: the page's lines changed in the backend (a speaker renamed), so it reads them again.
   // `error`: why something the main window did for this page (Include, Try again, a reload) failed.
@@ -60,7 +60,7 @@
   $effect(() => {
     if (asking?.id !== page.id) return;
     now = Date.now();
-    const t = setInterval(() => (now = Date.now()), 250);
+    const t = setInterval(() => (now = Date.now()), 1000); // as the Meetings list
     return () => clearInterval(t);
   });
 
@@ -594,7 +594,7 @@
         <button class="btn" onclick={() => onretry(page.id)}>Try again</button>
         {#if page.incomplete}<button class="btn" onclick={() => onlocal(page.id)}>Transcribe locally</button>{/if}
       {:else if writing(page) && asking?.id === page.id}
-        <p class="say" role="status">Waiting for your pick on the pill · {Math.max(0, Math.ceil((asking.at - now) / 1000))} s</p>
+        <p class="say" role="status">Waiting for your pick on the pill <span aria-hidden="true">· {left(asking.at, now)} s</span></p>
       {:else if writing(page)}
         <p class="say" role="status">Writing up your notes… {Math.round((progress?.progress ?? 0) * 100)}%{#if page.stt} · {page.stt.model} on {page.stt.provider} <HostPill off={page.stt.off} what="audio" />{/if}</p>
       {:else}

@@ -44,9 +44,10 @@ for (const [theme, t] of [['light', light], ['dark', dark]]) {
   }
   check(theme, { ...t, 'hud-solid': t['hud-bg-solid'] }, 'hud-fg', 'hud-solid', 4.5);
   check(theme, { ...t, 'hud-solid': t['hud-bg-solid'] }, 'hud-2', 'hud-solid', 4.5);
-  // The HUD is lightest over a white desktop: the caution badge on it must still read there.
-  const hudOnWhite = over(parse(t['hud-caution-soft']), over(parse(t['hud-bg']), [255, 255, 255, 1]));
-  if (ratio(parse(t['hud-caution-text']), hudOnWhite) < 4.5) { fails++; console.log(`FAIL ${theme}: hud-caution-text on hud-caution-soft over a white desktop`); }
+  // The HUD is see-through, lightest over a white desktop and darkest over black: both badges on the pill must read on either.
+  for (const [fg, soft] of [['hud-caution-text', 'hud-caution-soft'], ['hud-fg', 'hud-fill']])
+    for (const [desk, rgb] of [['white', [255, 255, 255, 1]], ['black', [0, 0, 0, 1]]])
+      if (ratio(parse(t[fg]), over(parse(t[soft]), over(parse(t['hud-bg']), rgb))) < 4.5) { fails++; console.log(`FAIL ${theme}: ${fg} on ${soft} over a ${desk} desktop`); }
 }
 for (const [theme, t] of [['light', light], ['dark', dark]])
   if (ratio(parse(t['on-solid']), parse(t.danger)) < 4.5) { fails++; console.log(`FAIL ${theme}: on-solid on danger`); }

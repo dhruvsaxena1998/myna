@@ -16,7 +16,7 @@ async function open(page: Page, stt: any = { kind: "local" }, providers: unknown
     ai_models: () => [],
     agents_read_get: () => ({ on: false }),
     meeting_stt_get: () => (window.__stt ??= ${JSON.stringify(stt)}),
-    meeting_stt_endpoint_get: () => (window.__saved === undefined ? (window.__saved = ${JSON.stringify(saved)}) : window.__saved),
+    meeting_stt_offered: () => (window.__saved === undefined ? (window.__saved = ${JSON.stringify(saved)}) : window.__saved),
     meeting_stt_local: () => { window.__stt = { kind: "local" }; },
     meeting_stt_endpoint: () => { if (!window.__saved) throw "Test a model first: no Endpoint is saved."; window.__stt = window.__saved; },
     meeting_stt_remove: () => { window.__stt = { kind: "local" }; window.__saved = null; },

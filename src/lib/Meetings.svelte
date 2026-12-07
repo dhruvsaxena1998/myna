@@ -8,7 +8,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import ClearAll from "./ClearAll.svelte";
   import ErrorState from "./ErrorState.svelte";
-  import { clock, dayHead, meta, writing, type Folder, type Meeting, type Pick, type Progress, type Running, type SttAsk } from "./meetings";
+  import { clock, dayHead, left, meta, writing, type Folder, type Meeting, type Pick, type Progress, type Running, type SttAsk } from "./meetings";
 
   // `onchange`: a meeting was renamed or deleted, so the list reloads.
   // `folder`: the sidebar's pick (none is every meeting), `onpick` changes it.
@@ -191,7 +191,7 @@
     {#each busy as m (m.id)}
       <section class="card" role="status">
         {#if asking?.id === m.id}
-          <span class="dot idle" aria-hidden="true"></span><span class="strong">Waiting for your pick on the pill · {Math.max(0, Math.ceil((asking.at - now) / 1000))} s</span>
+          <span class="dot idle" aria-hidden="true"></span><span class="strong">Waiting for your pick on the pill <span aria-hidden="true">· {left(asking.at, now)} s</span></span>
         {:else}
           <span class="dot idle" aria-hidden="true"></span><span class="strong">Writing up your notes…</span>
           <span class="sub">{percent(m.id)}%</span>

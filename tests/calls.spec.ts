@@ -159,12 +159,13 @@ test("a call detected while the question shows wins: Start notes shows at once",
   await expect(page.getByRole("button", { name: "Start notes" })).toBeVisible();
 });
 
-test("the off-device badge on the pill uses the HUD caution tokens at 600 and reads at 4.5:1 over a white or a black desktop", async ({ page }) => {
-  // C12 of trial 1: the HUD is translucent, so it is lightest over a white desktop.
+for (const [off, words] of [[true, "Sends audio off this Mac"], [false, "Stays on this Mac"]] as const)
+test(`the badge "${words}" on the pill is at 600 and reads at 4.5:1 over a white or a black desktop`, async ({ page }) => {
+  // C12 of trial 1, C25 of trial 2: the HUD is translucent, so it is lightest over a white desktop.
   await open(page);
-  await ask(page, (await page.evaluate(() => Date.now())) + 10_000);
-  const badge = page.locator(".host .pill.caution");
-  await expect(badge).toHaveText("Sends audio off this Mac");
+  await ask(page, (await page.evaluate(() => Date.now())) + 10_000, { off });
+  const badge = page.locator(".host .pill");
+  await expect(badge).toHaveText(words);
   await expect(badge).toHaveCSS("font-weight", "600");
   const worst = await badge.evaluate((el) => {
     const rgba = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number).concat(1).slice(0, 4);
@@ -175,5 +176,5 @@ test("the off-device badge on the pill uses the HUD caution tokens at 600 and re
     return Math.min(...[[255, 255, 255], [0, 0, 0]].map((desk) => ratio(over(text, over(soft, over(hud, desk))), over(soft, over(hud, desk)))));
   });
   expect(worst).toBeGreaterThanOrEqual(4.5);
-  await page.screenshot({ path: "test-results/pill-stt-badge.png" });
+  await page.screenshot({ path: `test-results/pill-stt-badge${off ? "" : "-onmac"}.png` });
 });

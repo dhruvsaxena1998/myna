@@ -33,7 +33,7 @@
   let running = $state<Running>(data.running);
   let progress = $state<Record<number, Progress>>({});
   let asking = $state<SttAsk | null>(null); // the pill asks Local or the saved Endpoint for a stopped meeting (#478)
-  let unsaved = $state<Record<number, string>>({}); // why a meeting's pick on the pill wasn't kept. shortcut: in memory, gone after a relaunch; store it if that matters
+  let unsaved = $state<Record<number, string>>({}); // why a meeting's pick on the pill wasn't kept, while its write-up runs (Q25)
   let summaries = $state<Record<number, SummaryRun>>({}); // kept here, so a run's progress survives leaving its page
   let cleanups = $state<Record<number, CleanupRun>>({}); // the same, for transcript cleanup
   let page = $state<Page | null>(null); // the open meeting, loaded before the view swaps so it never pops in
@@ -122,6 +122,7 @@
       listen<Progress>("meeting-notes", ({ payload }) => {
         const was = progress[payload.id]?.state;
         progress[payload.id] = payload;
+        if (payload.state !== "transcribing") delete unsaved[payload.id]; // the notes are written, or failed: nothing left to warn about
         if (was === payload.state && payload.state === "transcribing") return;
         refresh().then(() => void (page?.id === payload.id && openMeeting(payload.id, false)));
       }),

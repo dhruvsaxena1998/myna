@@ -6,7 +6,7 @@
   import Pill, { WAVE, type Look, type Shown } from "$lib/Pill.svelte";
   import { glassOn, type Look as Appearance } from "$lib/look";
   import HostPill from "$lib/HostPill.svelte";
-  import type { SttAsk } from "$lib/meetings";
+  import { left as secsTo, type SttAsk } from "$lib/meetings"; // `left` is the dictation pill's
 
   let { data } = $props();
   const THUMB = '<path d="M4 11h3v9H4zM7 11l3.5-7a2 2 0 0 1 2 2v3.5h5.2a2 2 0 0 1 2 2.3l-1.1 6a2 2 0 0 1-2 1.7H7"/>'; // as Thumbs.svelte
@@ -42,7 +42,7 @@
     meetStarted !== null && call?.state === "ending" ? { state: "ending", left: Math.max(0, Math.ceil((call.at - now) / 1000)) }
     : meetStarted !== null ? (showPill ? { state: "recording", words: meetWords, mini, paused } : null)
     : call?.state === "offer" ? { state: "detected", title: call.title, label: call.label } // a new call wins over the question (Q21)
-    : choice ? { state: "stt-ask", left: Math.max(0, Math.ceil((choice.at - now) / 1000)) }
+    : choice ? { state: "stt-ask", left: secsTo(choice.at, now) }
     : !notes ? null
     : notes.state === "transcribing" ? { state: "notes", progress: notes.progress }
     : notes.state === "done" ? { state: "notes-saved" }
@@ -273,7 +273,7 @@
   .act.name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
   /* HostPill on the dark HUD: Settings' .pill styles don't reach this window. */
   .host { margin-right: 8px; } /* .acts pulls the countdown after it in by 8px */
-  .host :global(.pill) { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-full); background: var(--hud-fill); color: var(--hud-2); font-size: var(--fs-caption); font-weight: 600; }
+  .host :global(.pill) { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-full); background: var(--hud-fill); color: var(--hud-fg); font-size: var(--fs-caption); font-weight: 600; } /* --hud-2 here is 3.3:1 over a white desktop */
   .host :global(.pill.caution) { background: var(--hud-caution-soft); color: var(--hud-caution-text); }
   .act.x { width: 24px; padding: 0; display: grid; place-items: center; background: none; color: var(--hud-2); }
   .act.x svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: var(--ic-stroke); stroke-linecap: round; stroke-linejoin: round; }

@@ -43,3 +43,5 @@
 2026-12-07 10:42 [trial] trial: verdict high, blocking C18, C19, C22; C18, C19, C30, C31 to the owner; #493 filed
 2026-12-07 10:58 [trial] foreman: Q24 (b), Q25 (a) answered; spec gains AC67-AC70; precedent P6 kept
 2026-12-07 10:58 [build] foreman: build round 3 started
+2026-12-07 11:02 [build] builder: tests red (5 failing)
+2026-12-07 11:09 [build] builder: tests green
