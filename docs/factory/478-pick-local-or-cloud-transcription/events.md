@@ -85,3 +85,5 @@
 2026-12-07 12:33 [trial] architecture: 7 charges (6 quality, 1 architecture-debt)
 2026-12-07 12:34 [trial] security: 1 charge (security)
 2026-12-07 12:35 [trial] correctness: 2 charges (correctness); 21 charges in all, C48-C68
+2026-12-07 12:35 [trial] trial: phase two started
+2026-12-07 12:40 [trial] evidence: phase two, C66 C67 proven (regression from round 3), C68 C58 C55 proven

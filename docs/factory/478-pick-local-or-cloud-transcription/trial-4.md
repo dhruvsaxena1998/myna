@@ -243,3 +243,16 @@ C48 to C51 are Evidence's, in *Evidence, phase zero* above. Standards filed no c
 - evidence: `audio(id)` runs at the end of every write-up and on Play and returns an existing `play.*` as is; with Delete and `start` both unable to remove it, the new meeting plays the deleted meeting's recording. AC72 says "Nothing of the old meeting … is used for the new one". `Rec::create` truncates the tracks with `File::create`; a locked one makes `start` return Err, but AC72 says "if it can't, recording still starts". Low severity: needs an unremovable file.
 - experiment: (macOS) meeting 1 done with `play.m4a` "old", an hour back, `chflags uchg`; Delete; `start` id 1; stop; write up; `audio(1)` returns the old bytes? Then lock a leftover `mic.wav` and check `start` returns Err. Fix for the first: `audio` treats an `older` `out` as absent.
 - spec-change: yes, if the owner keeps "recording still starts" for leftover tracks that can't be truncated, or narrows AC72's wording to the pick and the kept answers
+
+## Evidence, phase two
+
+Courtroom at `aefd0ed`; throwaway `zz_ev_*` tests on the existing rigs and a throwaway Playwright spec, all removed.
+
+- **C66 / C67:** proven, a regression from round 3. Default Endpoint "Cloud", Local failing, `refuse(stt_pick)`, `choose(id,false)`, `done`: `state=failed file=true mem=true uploads=0`. Now: `again` = `Err("disk full")`, then `file=false mem=false`; trigger dropped, `retry` = `Ok`, then `uploads=1 endpoint_of=Some("Cloud") picked_is_some=false`. Round 3 (`4f09c5c`): `again` = `Err("disk full")`, `file=true mem=true`; `retry` → `uploads=0 endpoint_of=None picked_is_some=true` (Local, pick saved).
+- **C68:** both halves proven. Play: `play.m4a`/`play.wav` "OLD MEETING AUDIO", an hour back, `uchg`; Delete `Ok`, folder still holds them; new meeting reuses id 1, write-up `done`; `audio(1)` returns `.../meetings/1/play.m4a` with `old_bytes_returned=true`. Track: locked `mic.wav`; Delete `Ok`, `mic_left=true`; `start` = `Err("Couldn't create the recording: Operation not permitted (os error 1)")` after "couldn't clear …/mic.wav from an older meeting": recording doesn't start.
+- **C58 / C59:** proven. A row failed with today's sentence lists `unread_pick=true`; with the straight apostrophe in "couldn't" changed to a curly one, `unread_pick=false`.
+- **C55:** proven. Default on `openai/whisper-1` (OpenRouter), unread-pick page, Transcribe again: selected `e1:openai/whisper-1`, `document.activeElement` the "Transcribe" button; one Enter sends `meeting_again {id:4, stt:{kind:"endpoint",provider:1,model:"openai/whisper-1"}}`; only the "Sends audio off this Mac" badge warns. Exhibits `meeting-stt-unreadable-redo-{light,dark}.png`.
+- **C52 / C56:** proven, 4 px, both themes: `.host .pill` centre 672, `.act` "Local" centre 676.
+- **C53 / C54:** partly proven. The row's buttons are only "Untitled meeting", "Rename", "Delete"; the `<li>` has no handler and clicking the sentence does nothing; clicking the title opens the page, which offers Transcribe again.
+
+No new charges. No process left running; no permission needed.
