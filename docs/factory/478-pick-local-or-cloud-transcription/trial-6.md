@@ -113,3 +113,16 @@ Courtroom at 8ebba82 (code b3c5402). Two throwaway tests sharing the setup of `t
   - Now: `{"kind":"future"}` → `column_after=None`; `"not json"` → `column_after=None`.
   - With the transaction: both kept exactly.
 - With the transaction fix, `cargo test --lib meeting_session` passed 65 of 65 (AC80, AC81 and the C66 order tests included).
+
+## Rebuttal
+
+A fresh defence witness rebutted, with evidence only.
+
+### C78
+Partial, on class only. The behaviour is right today (trial-6.md phase zero: "…Couldn't open the file: Is a directory (os error 21).", `unread_pick=true`, 0 uploads), and meeting.rs:1021-1027 feeds the I/O arm into the same `UNREAD_PICK` prefix, so it is a missing guard, not a defect. No AC pins a test per arm. Conceded: grep finds no test of "Couldn't open the file" (only hit meeting.rs:1023), the mutation passes the suite, and the path is *Must never happen* 2.
+
+### C79
+No rebuttal on the defect. The fix follows the remedy trial 5 prescribed and the owner took (Q35), and AC80 is met for its case, but neither asked that a failed put-back be handled, so P4 doesn't cover it. Conceded: phase two proves `picked_after_again=None` then `endpoint_of=Some("Cloud")`, and the second case (stt.rs:87 `.ok()` → NULL).
+
+### C80
+Partial, on method only: a manual write-back is what the ruling prescribed and the owner accepted; neither named a transaction. Conceded on substance: the restore is lossy (stt.rs:84-88; phase two), against the comment at meeting_session.rs:351 and AGENTS.md *Compatibility*; the house `unchecked_transaction()` pattern exists (stt.rs:60, :71; transcript.rs:65) and keeps both values, 65/65. Same root cause as C79.
