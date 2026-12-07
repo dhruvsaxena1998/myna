@@ -159,3 +159,8 @@
 2026-12-07 18:00 [build] foreman: build round 7 done, gate pass on the second run (554 Rust, 433 UI)
 2026-12-07 18:00 [trial] foreman: trial round 7 started
 2026-12-07 18:00 [trial] trial: tier high (sixth retrial)
+2026-12-07 18:01 [trial] trial: testimony in, 3 leads
+2026-12-07 18:09 [trial] evidence: round 7 matrix 81/81 proved, none failing
+2026-12-07 18:09 [trial] evidence: C78, C79, C80 tests red on the old code or the C78 mutation, green now; phase two throwaways keep the pick
+2026-12-07 18:09 [trial] evidence: clock flake 3/10 full runs on the job, 1/10 on main; preexisting, not a charge
+2026-12-07 18:09 [trial] trial: #499 filed (flaky clock test); phase one, 5 prosecutors on opus
