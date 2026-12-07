@@ -1,3 +1,122 @@
+## Round 3
+
+Fixes the blocking charges C18, C19 and C22 of trial 2 (with C20 and C21), the owner's rulings Q24 (b) and Q25 (a) (AC67 to AC70), and the guilty quality charges C25 to C33. Gate pass on the second run, Rust tests 532 -> 536 passed (11 ignored before and after), UI tests 427 -> 428.
+
+### What changed
+
+- `src-tauri/src/meeting_session.rs` (C18, C19, AC67, AC68): a pick the database refuses goes into the session's new `unsaved` map and into `stt_pick.json` beside the meeting's recording (`save_pick`). A write-up for the meeting's own pick (Try again, a launch, the countdown's end) reads `unsaved` first (memory, then the file), saves it again, and uses it; once the database takes it, the map entry and the file go (`drop_unsaved`). A file that is there but can't be read fails the write-up with the reason (P5). Transcribe again and Delete drop the unsaved pick too.
+- `src-tauri/src/meeting_session.rs` (AC69, C30, C31): the page's note is now "Your pick (<Local or the provider's name>) couldn’t be saved: <reason>. Myna still uses it for this meeting.", sent at each write-up the database still refuses.
+- `src-tauri/src/meeting_session.rs` (AC70, C20 to C22): one helper, `end`, takes `pending` and tells the pill under the lock; `ask`, `take` and `give_way` all call it (P6).
+- `src-tauri/src/meeting.rs`: `Meetings::pick_file`, the path of `stt_pick.json`.
+- `src-tauri/src/meeting_session.rs` tests: AC67 (Try again while the database refuses, then once it works), AC68 (a new session on the same data finishes the meeting from the file; an unreadable file fails it), Transcribe again and Delete drop an unsaved pick, AC70 (a slow "question over" on one thread and a stop on another), and the AC64 test checks the new note for Local and for the provider.
+- `src/routes/main/+page.svelte` (AC69): the note goes when the meeting's `meeting-notes` says done or failed; the `shortcut:` comment is gone.
+- `src/lib/Meetings.svelte`, `src/lib/Meeting.svelte` (C27 to C29): the seconds sit in an `aria-hidden` span inside the live region, on the list and the page. The pill is unchanged, as ruled.
+- `src/lib/meetings.ts`, `src/lib/Meetings.svelte`, `src/lib/Meeting.svelte`, `src/routes/pill/+page.svelte` (C33): one `left(at, now)` helper for the countdown; the page now ticks every second, as the list does.
+- `src/routes/pill/+page.svelte`, `design/check-contrast.mjs` (C25, C26): the neutral "Stays on this Mac" badge uses `--hud-fg` on `--hud-fill` (4.6:1 over a white desktop, 11:1 over black). The contrast check now checks both badges over a white and a black desktop.
+- `src-tauri/src/lib.rs`, `src/lib/MeetingStt.svelte`, `tests/meeting-stt.spec.ts` (C32): `meeting_stt_endpoint_get` is now `meeting_stt_offered`, after `stt::offered`.
+- `tests/meetings.spec.ts` (AC69, C27), `tests/calls.spec.ts` (C25: the badge test runs for both badges).
+- `docs/wiki/product/stories/05-meeting-capture.md`: the unsaved pick kept beside the recording, the note while the write-up runs, and the decisions of Q24 and Q25. `03-models.md` and `README.md` are unchanged: nothing they describe changed.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** Before, `choose` saved the pick with `stt::keep` and, on failure, only emitted `meeting-stt-unsaved`. `retry`, `resume` and the countdown's end used `With::Own`, which read `stt::picked` and got no pick, so the default ran. Now `choose` calls `save_pick(db, id, pick)` under the database lock and then `write_up(id, With::Pick(pick))`. If `stt::keep` fails, `save_pick` stores the pick in `MeetingSession::unsaved` (a `Mutex<HashMap<i64, Pick>>`), writes it to `meetings/<id>/stt_pick.json` and emits `meeting-stt-unsaved` with the new words. In `write_up`'s thread, `With::Own` calls `unsaved(id)`: the map, then the file. If it finds a pick, it calls `save_pick` again and uses that pick; with none, it calls `stt::picked` as before. A successful save calls `drop_unsaved`, which removes the map entry and the file. `again` calls `drop_unsaved` after clearing the column, and `delete` prunes the map. In the main window, `unsaved[id]` is deleted when `meeting-notes` for that id is not "transcribing". `end(&mut Option<Pending>)` is the one place that takes the question and emits `ask(None)`; `give_way` calls it on a guard that lives to the end of its statement.
+2. **Why this approach:** Q24 (b), the owner's choice: memory covers Try again, and the file covers a relaunch. I save in `choose` synchronously, as before, so the tests that read `stt_pick` right after a click hold, and the note is sent before "transcribing". Rejected: saving only on the write-up thread, since it would change when the pick lands. Rejected: a new table or column for unsaved picks, since the database is what refused. For C25, I reused `--hud-fg` instead of adding tokens, because it already reaches 4.6:1. For C27, `aria-hidden` on the number, the judge's first suggestion, keeps the existing locators. For C33, I picked a 1 s tick for the page, the list's rate, and didn't lift `now` into the route.
+3. **Assumptions:** That the meeting's folder exists and is writable when the database refuses. If it isn't, only memory holds the pick, a relaunch loses it, and the default runs; Q24 (b) accepts that ("only a disk that refuses both writes loses it"), and stderr says so. That nothing but Myna writes `stt_pick.json`; a file that won't parse fails the write-up, and Transcribe again clears it. That a deleted meeting's id can come back (`INTEGER PRIMARY KEY` without AUTOINCREMENT): that is why Delete prunes the map, and the folder goes with the meeting. If removing the folder fails (`let _`), a stale file could reach a new meeting with the same id. I don't know how likely that is. That a 4.6:1 margin holds on real vibrancy: measured from the tokens, not on a Mac.
+4. **Races & failure:** `save_pick` runs under the database lock and takes the `unsaved` lock inside it. `delete` takes them one after the other, never nested the other way, so there is no lock-order inversion. `end` emits under `pending`, so a stop's `ask(Some)` can't be followed by a stale `None` (AC70 test). Suppose the app quits after the file is written: the launch's `resume` reads it, saves it and deletes it (AC68 test). If the app quits between the save and the delete, the file and the column hold the same pick, which is harmless. An older build ignores `stt_pick.json`, doesn't read `stt_pick` and uses its setting, as before. Delete, in either build, removes the folder. No schema, key or stored value an older build reads has changed.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- meeting_session:: stt::` reports 63 passed. Before the fix, 5 failed: AC67, AC68, AC70, the AC64 note, and the clock flake below. `pnpm exec playwright test tests/meetings.spec.ts tests/calls.spec.ts tests/meeting-stt.spec.ts tests/pill.spec.ts tests/meeting.spec.ts` reports 134 passed. `node design/check-contrast.mjs` reports "all contrast checks pass". `pnpm gate` reports "gate passed".
+6. **Blast radius:** `write_up`'s `With::Own` path (`ask`'s earlier meeting and countdown, `give_way`, `retry`, `resume`) now reads the map and does a file read, which usually finds nothing. `again` and `delete` now drop unsaved picks. `Meetings::pick_file` is new and has no other callers. The renamed command has one caller (MeetingStt.svelte) and one test fake. `left` is used in three places. The pill's neutral badge text is brighter, and the caution badge is unchanged. The page's countdown ticks at 1 s instead of 250 ms.
+7. **Not tested:** Not run in the real app, with VoiceOver, on a real full disk, or with real vibrancy over a light wallpaper. The case where both the database and the file write fail is covered by reading only: memory holds the pick for Try again, and a relaunch uses the default, as Q24 accepts. No test covers a file that can't be removed. The tests and code for AC67, AC68 and AC70 were written first and ran red (5 failing, one of them a pre-existing timing flake); the C25, C27 and C33 tests went in with the code. The first gate run failed on `a_stopped_meetings_clock_does_not_refresh_the_next_meeting`, a 40 ms timing test this round doesn't touch. It also failed once on the round 2 tree in this session, at a load average of about 10 from other jobs. It passed 20 of 20 alone and 5 of 5 with its module.
+
+### Gate
+
+- app builds: pass (18 s)
+- Rust tests: pass (45 s), 536 passed, 11 ignored (before: 532 passed, 11 ignored)
+- clippy: pass (21 s), 10 lib and 13 test warnings, the same counts as round 2, none on a changed line
+- frontend types: pass (6 s)
+- unit tests: pass (34 s), 66
+- extension tests: pass (1 s), 30
+- UI tests: pass (100 s), 428 passed (before: 427)
+
+The first run failed at Rust tests: `a_stopped_meetings_clock_does_not_refresh_the_next_meeting` saw 4 menu refreshes instead of 3. This is the load flake described in Oath 7. The second run passed.
+
+<details><summary>Last lines of each check</summary>
+
+```
+== app builds
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.38s
+       Built application at: src-tauri/target/debug/myna
+app builds: pass (18s)
+== Rust tests
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Rust tests: pass (45s)
+== clippy
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 20.08s
+clippy: pass (21s)
+== frontend types
+   │                         ─────────┬─────────  
+   │                                  ╰─────────── Module not found, treating it as an external dependency
+───╯
+
+failed to load config from factory/dashboard/vite.config.ts
+1796622189216 START "."
+1796622189218 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (6s)
+== unit tests
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33910.083125
+unit tests: pass (34s)
+== extension tests
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 207.999583
+extension tests: pass (1s)
+== UI tests
+  ✓  424 tests/pill.spec.ts:176:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (295ms)
+  ✓  425 tests/pill.spec.ts:188:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (265ms)
+  ✓  426 tests/pill.spec.ts:201:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (371ms)
+  ✓  427 tests/pill.spec.ts:226:1 › a new dictation clears the question (267ms)
+  ✓  428 tests/pill.spec.ts:235:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (472ms)
+
+  428 passed (1.7m)
+UI tests: pass (100s)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 2
 
 Fixes the blocking charges C1 to C5 of trial 1, the owner's rulings Q20 to Q23 (AC62 to AC66), and the small guilty charges C7, C8, C11 to C14. Gate pass on the third run, Rust tests 528 -> 532 passed (11 ignored before and after), UI tests 423 -> 427.
