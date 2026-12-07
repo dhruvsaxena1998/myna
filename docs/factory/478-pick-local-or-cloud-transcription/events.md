@@ -37,3 +37,7 @@
 2026-12-07 10:18 [trial] trial: tier high (retrial)
 2026-12-07 10:20 [trial] trial: testimony in, 8 leads
 2026-12-07 10:32 [trial] trial: acceptance matrix 66/66 proved; C1-C5 fixes bite
+2026-12-07 10:36 [trial] trial: phase one done, 12 charges; Evidence phase two started
+2026-12-07 10:39 [trial] evidence: C18 confirmed (an unsaved Local pick reaches the Endpoint on Try again and launch); C20 race forced
+2026-12-07 10:41 [trial] trial: rebuttals in
+2026-12-07 10:42 [trial] trial: verdict high, blocking C18, C19, C22; C18, C19, C30, C31 to the owner; #493 filed
