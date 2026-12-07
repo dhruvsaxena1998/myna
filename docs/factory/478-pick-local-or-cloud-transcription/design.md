@@ -4,26 +4,29 @@ The meeting session keeps one pending choice. `stop` saves the recording, and wh
 
 In storage, `meeting_stt_endpoint` stays the default, as an older build reads it, and a new key `meeting_stt_offer` holds the saved Endpoint ([Q8](questions.md)).
 
-**Stop before you build:** [Q9](questions.md) is open and blocking. The build starts once it is answered and the spec has its criteria. [Q10](questions.md) and [Q11](questions.md) are open and non-blocking: take their recommended options and record them as `format.md` says (*`questions.md`*, *Rounds*).
+A pick on the pill is stored with the meeting, in the new nullable column `meeting.stt_pick` ([Q9](questions.md)). Every write-up that is given no transcriber reads it first, so Try again and a launch use the pick, and a meeting without one uses the default.
+
+[Q12](questions.md) and [Q13](questions.md) are open and non-blocking: take their recommended options, which the criteria already describe, and record them as `format.md` says (*`questions.md`*, *Rounds*).
 
 ## Outputs
 
 | File | Change | Criteria |
 |---|---|---|
-| `src-tauri/src/ai.rs` | The key `meeting_stt_offer`. `stt_test` saves a passing Endpoint under it. `remove` deletes it when it points at the removed provider. | AC27 to AC34 |
-| `src-tauri/src/stt.rs` | The saved Endpoint (`offer`), the default set to Local and to Endpoint, and the transcriber for a pill pick. | AC12, AC13, AC19, AC27 to AC34 |
-| `src-tauri/src/meeting_session.rs` | The pending choice, the countdown, `choose`, a new method on the `World` port that sends the choice to the pill, and `stop` that uses them. | AC10, AC12 to AC25 |
-| `src-tauri/src/lib.rs` | The command `meeting_stt_choose`, the commands for the default and the saved Endpoint, all in `generate_handler!`. | AC6, AC7, AC29, AC30, AC37 to AC39 |
+| `src-tauri/src/storage.rs` | One migration step: `ALTER TABLE meeting ADD COLUMN stt_pick TEXT;`, with a comment in the style of the steps above it. | AC35, AC56 |
+| `src-tauri/src/ai.rs` | The key `meeting_stt_offer`. `stt_test` saves a passing Endpoint under it. `remove` deletes it when it points at the removed provider. | AC27 to AC34, AC57 |
+| `src-tauri/src/stt.rs` | The saved Endpoint (`offer`), the default set to Local and to Endpoint, Remove, and the transcriber of a meeting's pick. | AC12, AC13, AC19, AC27 to AC34, AC51, AC53, AC58 |
+| `src-tauri/src/meeting_session.rs` | The pending choice, the countdown, `choose`, a new method on the `World` port that sends the choice to the pill, and `stop` that uses them. `choose` writes `stt_pick`, `write_up` reads it, `again` clears it. | AC10, AC12 to AC25, AC44 to AC55 |
+| `src-tauri/src/lib.rs` | The command `meeting_stt_choose`, the commands for the default, the saved Endpoint and Remove, and the new argument of `meeting_stt_test`, all in `generate_handler!`. | AC6, AC7, AC29, AC30, AC37 to AC39, AC57, AC58, AC60, AC61 |
 | `src/lib/Pill.svelte` | A new `Shown` state for the choice, capsule only. | AC1 to AC5, AC9 |
-| `src/routes/pill/+page.svelte` | Listens for the choice, draws its two buttons through `actions`, counts down, calls `meeting_stt_choose`. | AC1 to AC9 |
-| `src/lib/MeetingStt.svelte` | The default and the saved Endpoint together, by Q10 (a) and Q11 (a). | AC37 to AC39 |
+| `src/routes/pill/+page.svelte` | Listens for the choice, draws its two buttons through `actions`, counts down, calls `meeting_stt_choose`. | AC1 to AC9, AC42, AC43 |
+| `src/lib/MeetingStt.svelte` | The default and the saved Endpoint together, and the Remove button, by Q10 (a) and Q11 (a). | AC37 to AC39, AC59 to AC61 |
 | `src/lib/meetings.ts` | The type of the choice's payload, if the pill page and a test share it. | AC1 |
-| `tests/pill.spec.ts` or `tests/calls.spec.ts` | UI tests of the choice. The listener count in `open` (`toBe(12)`) grows by one. | AC1 to AC9, AC11 |
-| `tests/meeting-stt.spec.ts` | UI tests of Settings; its fake backend gains the new commands. | AC37 to AC40 |
+| `tests/pill.spec.ts` or `tests/calls.spec.ts` | UI tests of the choice. The listener count in `open` (`toBe(12)`, in `tests/calls.spec.ts` and five times in `tests/meeting.spec.ts`) grows by one. | AC1 to AC9, AC11, AC42, AC43 |
+| `tests/meeting-stt.spec.ts` | UI tests of Settings; its fake backend gains the new commands. | AC37 to AC40, AC59 to AC61 |
 | `README.md` | One line where meeting notes are described. | AC41 |
 | `docs/wiki/product/stories/05-meeting-capture.md`, `03-models.md` | As [`context.md`, *Wiki pages*](context.md#wiki-pages) says. | AC41 |
 
-Not changed: `storage.rs` (no migration), `meeting.rs` (`transcribe` already takes a `Transcriber`), `Meeting.svelte` and `again` (Transcribe again), `calls.rs`, `GLOSSARY.md`, the ADRs.
+Not changed: `meeting.rs` (`transcribe` already takes a `Transcriber`), `Meeting.svelte`, `calls.rs`, `GLOSSARY.md`, the ADRs. In `storage.rs` only the one migration step is added; the `migrations_only_add` test stays as it is.
 
 ## Rules for the builder
 
@@ -36,21 +39,25 @@ Not changed: `storage.rs` (no migration), `meeting.rs` (`transcribe` already tak
 - **Default to Endpoint:** read the saved Endpoint, refuse when there is none (AC30), else write it to both keys (AC29).
 - **A passing Test** (`ai::stt_test`): write `meeting_stt_offer`. Write `meeting_stt_endpoint` too only when the default is to be Endpoint: by Q10 (a), that is when the row in Settings says Endpoint. Give `meeting_stt_test` an argument for it (`as_default: bool`), so one call does both writes under one lock.
 - **A removed provider** (`ai::remove`): `meeting_stt_endpoint` becomes `none` through the `OWN` loop, as today. In the same transaction, delete `meeting_stt_offer` when it points at that provider (AC33). `meeting_stt_offer` is not a row of `OWN`: nothing resolves a feature through it.
-- **Remove** (Q11 (a)): delete both keys.
+- **Remove** (Q11 (a)): delete both keys in one transaction. With nothing saved it does nothing (AC58). It touches no meeting's `stt_pick`: a meeting keeps the Endpoint it was picked with.
+- **The column `meeting.stt_pick`** ([Q9](questions.md), [Q14](questions.md)): the migration adds it, nullable, with no default. It holds a pick in the JSON form of `stt::Pick`, which the code already reads and writes: `{"kind":"local"}` or `{"kind":"endpoint","provider":<id>,"model":"<model>"}`. NULL, or a value that doesn't parse, is no pick (AC53). Nothing else is added to the `meeting` table, and no `Serialize` type that the pages read gains a field.
 - Never write a field into an existing value, never rename a key, no `deny_unknown_fields`. Don't touch the `migrations_only_add` test.
 
 ### The session
 
-- **The pending choice** is one field of `MeetingSession`: `Mutex<Option<…>>` with the meeting's id. Take it with `.take()` under the lock, release the lock, then start the write-up. Never hold this lock, or the database lock, while calling code that takes the other (`AGENTS.md`, *Tests*).
+- **The pending choice** is one field of `MeetingSession`: `Mutex<Option<…>>` with the meeting's id and the saved Endpoint's provider id and model as they were at the stop, so a pick uses the Endpoint the pill named (AC44, [Q13](questions.md)). Take it with `.take()` under the lock, release the lock, then start the write-up. Never hold this lock, or the database lock, while calling code that takes the other (`AGENTS.md`, *Tests*).
 - **`stop`** keeps its order: `stop_tab`, `meetings.stop()`, then the menu, the live card and the recording pill go idle. After `meetings.stop()` returns an id:
   1. If a choice is pending for an earlier meeting, take it and start that write-up with the default (AC20).
   2. Read the saved Endpoint and the default from the database. This reads no Keychain: it needs only the provider's name and `ai::off_device` of its URL.
-  3. No saved Endpoint: `write_up(id, None, true)`, as today (AC22, AC23).
+  3. No saved Endpoint, or a default that is Not set (`stt::saved` gives `Pick::NotSet`): `write_up(id, None, true)`, as today (AC22, AC23, AC45).
   4. Else set the pending choice, send it through the `World` port, and start the countdown thread.
 - **The countdown thread** sleeps for the countdown, then takes the pending choice only if it still holds this meeting's id, and calls `write_up(id, None, true)`. `None` is the default, resolved as today.
 - **The countdown's length** is a field of the session, like `tick`: 10 s in the app, a few milliseconds in the tests. A test never sleeps 10 s.
-- **`choose(id, endpoint: bool)`** takes the pending choice only if it holds `id`; otherwise it returns an error and starts nothing (AC17). Local is `Transcriber::Local(None)`. For the Endpoint, resolve the saved Endpoint on the write-up thread, because it reads the Keychain, and turn a failure into `Transcriber::Unavailable(reason)` as `write_up` does for the setting (AC19). `write_up` today takes a resolved `Transcriber`: change its `with` argument so the resolving runs on its thread, and keep `retry`, `retry_local`, `again` and `resume` as they behave today.
-- **`resume`** stays as it is: it never asks (AC25).
+- **`choose(id, endpoint: bool)`** takes the pending choice only if it holds `id`; otherwise it returns an error and starts nothing (AC17). It writes the pick to the meeting's `stt_pick` (`Pick::Local { model: None }`, or `Pick::Endpoint` with the pending choice's provider and model), then calls `write_up(id, None, true)` (AC46). If the write fails, it still starts the write-up, so the meeting never waits.
+- **`write_up` with no transcriber** resolves on its thread, as today, in this order: the meeting's `stt_pick` when it parses, through `stt::resolve(db, keys, Some(&pick))` with a failure turned into `Transcriber::Unavailable(reason)` (AC19, AC51); else the default, as today. This one read is what gives the pick to `choose`, `retry` and `resume` (AC48 to AC50), and it needs no change to `write_up`'s arguments. Read the column under the database lock and release the lock before resolving goes on.
+- **`retry_local`** stays as it is: it passes `Transcriber::Local(None)` and doesn't touch `stt_pick` (AC54).
+- **`again`** sets the meeting's `stt_pick` to NULL before it starts its write-up, so a launch or a Try again after it uses the default, as before (AC55, [Q12](questions.md)). What it transcribes with doesn't change (AC26).
+- **`resume`** stays as it is: it never asks (AC25), and its `write_up(id, None, true)` now finds the pick (AC50).
 - **The `World` port** gains one method that sends the choice, or its end, to the pill. `Mac` emits it to the `pill` window as the event `meeting-stt-ask`. The `Scripted` fake records it as a `Saw`.
 
   ```json
@@ -58,7 +65,7 @@ Not changed: `storage.rs` (no migration), `meeting.rs` (`transcribe` already tak
   ```
 
   `at` is the time the countdown ends, in ms, as the `call` event's `ending` has it. `default` is `"local"` or `"endpoint"`. `null` ends the choice.
-- **When the choice ends on the pill.** The backend sends `null` when the pending choice is taken. The page also drops the choice on a click, on a `meeting-notes` event, and when a recording starts.
+- **When the choice ends on the pill.** The backend sends `null` when the pending choice is taken. The page also drops the choice on a click, on a `meeting-notes` event for the choice's own meeting id, and when a recording starts (AC43). A `meeting-notes` event for another meeting leaves the choice showing (AC42): an earlier meeting's write-up can still be sending progress.
 - The quit path (`lib.rs`, the `quit` menu item) calls `stop` and exits. It needs no change: the meeting is `recorded`, and the next launch writes it up (AC25).
 
 ### The pill
@@ -67,7 +74,7 @@ Not changed: `storage.rs` (no migration), `meeting.rs` (`transcribe` already tak
 - The text is `Transcribe:`, the buttons `Local` and the provider's name, then `· <n> s` in a `<time>`. The default's button has the accessible name `<label>, default`.
 - `HostPill` (`src/lib/HostPill.svelte`) sits with the provider's button: `<HostPill off={off} what="audio" />`. It is styled for Settings rows. Check it on the dark HUD in the screenshot, and restyle it from the page only if it can't be read there.
 - The provider's name is cut with `text-overflow: ellipsis` at a fixed `max-width`, and the full name is the button's `title` (AC9).
-- In `shown`, the choice comes after the recording states and before a detected call, so a new recording covers it.
+- In `shown`, the choice comes after the recording states and before a detected call and the notes states, so a new recording covers it and another meeting's progress doesn't.
 - The choice shows whatever `showPill` says (AC8).
 - The seconds left are `Math.max(0, Math.ceil((at - now) / 1000))`. The 250 ms `tick` updates `now` only during a call's countdown today: update it during the choice too.
 - Add the choice to the `void [...]` lists of the `hit()` effect and of the two glass effects, so the buttons take clicks and the glass follows the pill's width.
@@ -81,15 +88,16 @@ By Q10 (a) and Q11 (a), in `MeetingStt.svelte`:
 - The select Transcribe with stays and sets the default. Its description says it is the default for new meetings and, when an Endpoint is saved, that the pill asks after each meeting.
 - The Endpoint row shows whenever a provider that is not an Agent exists, also with the select on Local model. The Local model row (`local` snippet) still shows only while the default is Local model.
 - The words after a passing Test: with the select on Endpoint, as today ("New meetings use it."); with it on Local model, that the pill offers it after each meeting.
-- A Remove button on the Endpoint row, shown only while an Endpoint is saved.
+- A Remove button on the Endpoint row, shown only while an Endpoint is saved (AC61). It asks for no confirmation: one Test brings the Endpoint back.
+- `meeting_stt_get` keeps its shape (AC36), so the saved Endpoint reaches the page through a new command.
 - Write the UI text with `.claude/skills/writing-for-humans/SKILL.md`.
 
 Code follows `CODE_STANDARDS.md`. Keep each file's style: short functions with a doc comment that says what.
 
 ## Order of steps
 
-1. **Storage** (`ai.rs`, `stt.rs`), with its tests first: AC27 to AC34 as unit tests beside the three in `stt.rs`, with the helpers `db`, `Memory` and `add_ok` of `ai::tests`. AC31 is one test that runs the actions in several orders and asserts the rule after each.
-2. **The session** (`meeting_session.rs`): the pending choice, the countdown, `choose`. Tests with the `Scripted` fake and the `rig` helper: AC10, AC12 to AC20, AC22 to AC25. For AC16 and AC17, make the pick and the countdown's end meet. Run `cargo test` with a time limit: a hang here is a lock held across `write_up`.
+1. **Storage** (`storage.rs`, `ai.rs`, `stt.rs`), with its tests first: AC27 to AC34, AC57 and AC58 as unit tests beside the three in `stt.rs`, with the helpers `db`, `Memory` and `add_ok` of `ai::tests`. AC31 is one test that runs the actions in several orders and asserts the rule after each. AC56 is a test in `storage.rs` beside `a_newer_database_still_opens_and_is_left_as_it_was`.
+2. **The session** (`meeting_session.rs`): the pending choice, the countdown, `choose`. Tests with the `Scripted` fake and the `rig` helper: AC10, AC12 to AC20, AC22 to AC25, AC44 to AC55. For AC16 and AC17, make the pick and the countdown's end meet. Run `cargo test` with a time limit: a hang here is a lock held across `write_up`.
 3. **The commands** (`lib.rs`): `meeting_stt_choose` runs on its own thread, as `call_stop` does, when it can block.
 4. **The pill** (`Pill.svelte`, the pill page), with UI tests that emit `meeting-stt-ask` through `fakeTauri`, in the way `tests/calls.spec.ts` tests the `ending` countdown with `page.clock`.
 5. **Settings** (`MeetingStt.svelte`) and `tests/meeting-stt.spec.ts`. The nine tests there describe today's behaviour: change the ones Q10 (a) changes, and name each in `build.md`.

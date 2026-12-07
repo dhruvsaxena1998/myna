@@ -9,9 +9,9 @@ created: 2026-12-07
 
 - When a recording stops and a [saved Endpoint](context.md#glossary) exists, the pill asks `Transcribe: [Local] [<provider name>] · 10 s`. A click starts that transcriber. With no click, the [default](context.md#glossary) starts when the countdown ends.
 - Settings keeps a default for new meetings (Local model or Endpoint) beside the saved Endpoint. Choosing Local no longer forgets the Endpoint.
-- Out: a cost estimate, a choice at launch, a disabled cloud option, any change to Transcribe again.
+- A meeting keeps a pick made on the pill: Try again and a launch use it. Out: a cost estimate, a choice at launch, a disabled cloud option.
 - Risk tier: high (*Stored data*, *Concurrency*).
-- 41 criteria: 36 by test, 3 by reading, 2 by screenshot. One question is open and blocking ([Q9](questions.md)); two are open and non-blocking ([Q10](questions.md), [Q11](questions.md)).
+- 61 criteria: 56 by test, 3 by reading, 2 by screenshot. No open question is blocking; two are open and non-blocking ([Q12](questions.md), [Q13](questions.md)).
 
 ## Problem
 
@@ -27,26 +27,26 @@ How the builder does it: [`design.md`](design.md).
 
 **On every stop.** The choice shows after a stop from the pill, the menu bar, the shortcut, the live card, the call-ended countdown and Stop now, and when meeting notes is switched off during a recording. It shows also when Show the recording pill is off.
 
-**When there is no choice.** With no saved Endpoint, or one whose provider was removed, the pill shows no choice and the write-up starts at once, as today. A meeting that a launch finishes (the app quit or died before the write-up was done, the countdown included) shows no choice: the default writes it up.
+**When there is no choice.** With no saved Endpoint, or one whose provider was removed, the pill shows no choice and the write-up starts at once, as today. With a default that is [Not set](context.md#glossary), there is no choice either. A meeting that a launch finishes (the app quit or died before the write-up was done, the countdown included) shows no choice: its pick writes it up when it has one, else the default.
 
-**In Settings › Meeting notes.** The user sees two things at once: the default for new meetings (Local model or Endpoint) and the saved Endpoint. Changing the default to Local model keeps the saved Endpoint, and changing it back needs no new Test. The layout of the rows is [Q10](questions.md) and a way to remove the saved Endpoint is [Q11](questions.md): both are open and non-blocking, and the builder takes the recommended options.
+**In Settings › Meeting notes.** The user sees two things at once: the default for new meetings (Local model or Endpoint) and the saved Endpoint. Changing the default to Local model keeps the saved Endpoint, and changing it back needs no new Test. The Endpoint row shows whenever a provider exists, also while the default is Local model. A Test that passes saves the Endpoint and leaves the default as the row Transcribe with says ([Q10](questions.md)). A Remove button deletes the saved Endpoint and sets the default to Local model ([Q11](questions.md)).
 
-**For an older build.** An [older build](context.md#glossary) on the same data sees an Endpoint only while the default is Endpoint. While the default is Local, it transcribes every meeting locally.
+**For an older build.** An [older build](context.md#glossary) on the same data sees an Endpoint only while the default is Endpoint. While the default is Local, it transcribes every meeting locally. It doesn't read a meeting's pick: its Try again and its launch use its setting, as they always did.
 
-**Not settled yet.** What Try again does on a meeting whose transcriber was picked on the pill, and what a launch does with such a meeting, is [Q9](questions.md): open and blocking. Until it is answered, this spec has no criterion on it.
+**A meeting keeps its pick.** A pick on the pill is stored with the meeting, in the new nullable column `meeting.stt_pick` ([Q9](questions.md)). Try again on that meeting, and a launch that finishes it, use the pick and not the default. A meeting with no pick (the countdown ended, or an older build recorded it) uses the default, as today. Transcribe again clears the pick when it starts, and Transcribe locally leaves it ([Q12](questions.md), open and non-blocking: the builder takes the recommended option).
 
 ## Must never happen
 
 1. **An older build sends a meeting to the cloud while the default is Local.** The setting `meeting_stt_endpoint` holds an Endpoint only while the default is Endpoint. Criteria: [AC27](#storage) to [AC33](#storage). Question: [Q8](questions.md).
-2. **A click on Local, and audio still goes to the Endpoint.** With the default on Endpoint, a click on `Local` sends nothing to the Endpoint, and the later end of the countdown starts nothing. Criteria: [AC12](#which-transcriber-writes-the-meeting-up), [AC16](#which-transcriber-writes-the-meeting-up). Questions: [Q2](questions.md), [Q5](questions.md).
+2. **A click on Local, and audio still goes to the Endpoint.** With the default on Endpoint, a click on `Local` sends nothing to the Endpoint, and the later end of the countdown starts nothing. Try again on that meeting, and a launch that finishes it, send nothing to the Endpoint either. Criteria: [AC12](#which-transcriber-writes-the-meeting-up), [AC16](#which-transcriber-writes-the-meeting-up), [AC46](#a-meeting-keeps-its-pick), [AC48](#a-meeting-keeps-its-pick), [AC50](#a-meeting-keeps-its-pick). Questions: [Q2](questions.md), [Q5](questions.md), [Q9](questions.md).
 3. **One stop starts two write-ups.** A click and the end of the countdown at the same moment start one write-up. Criteria: [AC16](#which-transcriber-writes-the-meeting-up), [AC17](#which-transcriber-writes-the-meeting-up). Question: [Q2](questions.md).
 4. **A meeting waits for a choice for ever.** With nobody at the Mac, a hidden pill, or a pill window that never drew, the write-up starts when the countdown ends. Criteria: [AC14](#which-transcriber-writes-the-meeting-up), [AC15](#which-transcriber-writes-the-meeting-up), [AC8](#the-choice-on-the-pill). Questions: [Q2](questions.md), [Q3](questions.md), [Q6](questions.md).
 5. **The choice delays the save of the recording.** The recording is finished and saved before the choice shows. Criteria: [AC10](#the-choice-on-the-pill). Question: [Q2](questions.md).
-6. **Stored data an older build reads is dropped, renamed or given a new meaning.** The job adds one setting key and no migration. Criteria: [AC27](#storage), [AC35](#storage), [AC36](#storage). Question: [Q8](questions.md).
+6. **Stored data an older build reads is dropped, renamed or given a new meaning.** The job adds one setting key and one nullable column, and changes nothing else that is stored. Criteria: [AC27](#storage), [AC35](#storage), [AC36](#storage), [AC56](#storage). Questions: [Q8](questions.md), [Q9](questions.md).
 
 ## Acceptance criteria
 
-In these criteria, "a saved Endpoint" means one whose provider still exists.
+In these criteria, "a saved Endpoint" means one whose provider still exists, and "a pick" means the value in the meeting's `stt_pick` column.
 
 ### The choice on the pill
 
@@ -63,6 +63,8 @@ In these criteria, "a saved Endpoint" means one whose provider still exists.
 | AC9 | [test] | Given the choice and a provider name of 40 characters, the pill stays inside the pill window: the name is cut with an ellipsis, and both buttons and the countdown are visible. |
 | AC10 | [test] | Given a recording and a saved Endpoint, when the recording stops, the meeting is saved as recorded (its audio finished, its state `recorded`) before the backend sends the choice to the pill. |
 | AC11 | [screenshot] | The pill with the choice: once with the default on Local, once with the default on Endpoint and an off-device provider. |
+| AC42 | [test] | Given the choice for meeting B showing and the write-up of an earlier meeting A still sending progress, the pill keeps showing B's choice, and does not show A's progress. |
+| AC43 | [test] | Given the choice showing, when a new recording starts, the pill shows the recording, and the choice of the earlier meeting does not come back. |
 
 ### Which transcriber writes the meeting up
 
@@ -78,6 +80,7 @@ In these criteria, "a saved Endpoint" means one whose provider still exists.
 | AC19 | [test] | Given the user picks the Endpoint and it can't be used at that moment (for example its key is gone from the Keychain), the write-up fails with the reason, as a default Endpoint that can't be used does today, and the meeting offers Try again and Transcribe locally. |
 | AC20 | [test] | Given the choice showing for meeting A, when a later meeting B is stopped, A's write-up starts with the default at once and the pill shows the choice for B. |
 | AC21 | [reading] | Every path that stops a recording goes through `MeetingSession::stop`: the pill, the menu bar, the shortcut, the live card, the call-ended countdown, Stop now, and meeting notes switched off. None of them starts a write-up by itself. |
+| AC44 | [test] | Given the choice showing, when another Test passes and replaces the saved Endpoint before the pick, a pick of the provider's button transcribes the meeting with the Endpoint the choice named. |
 
 ### Stops that show no choice
 
@@ -86,8 +89,24 @@ In these criteria, "a saved Endpoint" means one whose provider still exists.
 | AC22 | [test] | Given no saved Endpoint (none was ever tested), when a recording stops, no choice is sent to the pill and the write-up starts at once with the Local model. |
 | AC23 | [test] | Given a saved Endpoint whose provider was then removed, when a recording stops, no choice is sent and the write-up starts at once with the default: the Local model when the default was Local, and the failure "Meeting speech-to-text: Not set" when the default was that Endpoint, as today. |
 | AC24 | [test] | Given a stop with nothing recording, or a stop whose save fails, no choice is sent to the pill. |
-| AC25 | [test] | Given a meeting left in state `recorded` or `transcribing` (the app quit or died, during the countdown included) and a saved Endpoint, at launch no choice is sent and the default writes the meeting up. |
+| AC25 | [test] | Given a meeting with no pick left in state `recorded` or `transcribing` (the app quit or died, during the countdown included) and a saved Endpoint, at launch no choice is sent and the default writes the meeting up. |
 | AC26 | [test] | Transcribe again on a meeting's page works as before: its pick transcribes that meeting once, and neither the default nor the saved Endpoint changes. |
+| AC45 | [test] | Given the default is Not set (the provider of `meeting_stt_endpoint` was removed) and `meeting_stt_offer` holds an Endpoint of another provider, when a recording stops, no choice is sent and the write-up starts at once and fails with "Meeting speech-to-text: Not set", as today. |
+
+### A meeting keeps its pick
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC46 | [test] | Given the choice showing, when the user picks, the meeting's `stt_pick` holds the pick before "transcribing" is sent for it: `{"kind":"local"}` for Local, and `{"kind":"endpoint","provider":<id>,"model":"<model>"}` for the Endpoint. |
+| AC47 | [test] | Given the choice showing, when the countdown ends with no pick, the meeting's `stt_pick` stays NULL. |
+| AC48 | [test] | Given the default on Endpoint and a failed meeting whose pick is Local, Try again transcribes it with the Local model and sends nothing to the Endpoint. |
+| AC49 | [test] | Given the default on Local and a failed meeting whose pick is an Endpoint, Try again transcribes it with that Endpoint, keeps the chunks the Endpoint already did, and the default stays Local. |
+| AC50 | [test] | Given a meeting left in state `recorded` or `transcribing` with a pick, at launch no choice is sent and the pick writes the meeting up: the Local model for a Local pick while the default is Endpoint (nothing is sent to the Endpoint), and the picked Endpoint for an Endpoint pick while the default is Local. |
+| AC51 | [test] | Given a meeting whose pick is an Endpoint that can't be used any more (its provider was removed, or its key is gone from the Keychain), Try again and a launch fail the write-up with the reason and send nothing. They don't fall back to the default, and the meeting offers Try again and Transcribe locally. |
+| AC52 | [test] | Given a failed meeting with no pick (`stt_pick` is NULL, as on every meeting an older build recorded), Try again uses the default, as today. |
+| AC53 | [test] | A `stt_pick` value that doesn't parse counts as no pick: Try again and a launch use the default, and nothing fails because of the value. |
+| AC54 | [test] | Given a failed meeting whose pick is an Endpoint, Transcribe locally works as before: the Local model transcribes what is left, the chunks the Endpoint did are kept, and `stt_pick` stays as it was. |
+| AC55 | [test] | Given a written-up meeting with a pick, when Transcribe again starts, `stt_pick` becomes NULL. A launch that finishes that Transcribe again, and a Try again after it failed, use the default, as before this job. |
 
 ### Storage
 
@@ -97,12 +116,15 @@ In these criteria, "a saved Endpoint" means one whose provider still exists.
 | AC28 | [test] | Given the default on Endpoint, when the default is set to Local, the row `meeting_stt_endpoint` is deleted and `meeting_stt_offer` holds that Endpoint. This holds also for the data of AC27. |
 | AC29 | [test] | Given the default on Local and a saved Endpoint, when the default is set to Endpoint, `meeting_stt_endpoint` holds the saved Endpoint's provider and model as `{"provider":<id>,"model":"<model>"}`, the form an older build reads. |
 | AC30 | [test] | Given no saved Endpoint, setting the default to Endpoint is refused with an error and writes nothing. |
-| AC31 | [test] | After each of these actions, in any order, `meeting_stt_endpoint` holds an Endpoint if and only if the default is Endpoint: a Test that passes, a Test that fails, the default set to Local, the default set to Endpoint, a pick on the pill, a Transcribe again. |
+| AC31 | [test] | After each of these actions, in any order, `meeting_stt_endpoint` holds an Endpoint if and only if the default is Endpoint: a Test that passes, a Test that fails, the default set to Local, the default set to Endpoint, a pick on the pill, a Transcribe again, a Remove of the saved Endpoint. |
 | AC32 | [test] | Given `meeting_stt_endpoint` and `meeting_stt_offer` hold different Endpoints (an older build tested another one), the default is Endpoint, and the saved Endpoint is the one in `meeting_stt_endpoint`. |
 | AC33 | [test] | Given a provider is removed: a `meeting_stt_endpoint` that points at it becomes Not set, as today, and a `meeting_stt_offer` that points at it is deleted. A `meeting_stt_offer` that points at another provider stays. |
 | AC34 | [test] | A `meeting_stt_offer` value that doesn't parse counts as no saved Endpoint: no choice shows, and nothing fails. |
-| AC35 | [test] | The `migrations_only_add` test passes without an edit, and `storage.rs` has no new migration. |
+| AC35 | [test] | The `migrations_only_add` test passes without an edit. `storage.rs` gains one migration step, and that step only adds the nullable column `stt_pick` to `meeting`. |
 | AC36 | [reading] | The diff renames, removes or gives a new meaning to no setting key, no Keychain name and no field of a saved type. `meeting_stt_get` returns the same shape as before. |
+| AC56 | [test] | Given a database from before this job, after the migration every meeting's `stt_pick` is NULL. On the migrated database an insert into `meeting` that doesn't name `stt_pick`, as an older build makes it, succeeds and the row reads as no pick. |
+| AC57 | [test] | A Test that passes while the default is to stay Local writes the Endpoint to `meeting_stt_offer` and leaves `meeting_stt_endpoint` absent. A Test that passes while the default is to be Endpoint writes the Endpoint to both keys. A Test that fails writes nothing. |
+| AC58 | [test] | Remove deletes the rows `meeting_stt_endpoint` and `meeting_stt_offer`: the default is Local, there is no saved Endpoint, and the next stop sends no choice. With nothing saved, Remove writes nothing and returns no error. |
 
 ### Settings
 
@@ -111,6 +133,9 @@ In these criteria, "a saved Endpoint" means one whose provider still exists.
 | AC37 | [test] | Given the default on Local and a saved Endpoint, Settings › Meeting notes shows both: the default reads Local model, and the saved Endpoint's provider and model are visible. |
 | AC38 | [test] | Given the default on Endpoint, when the user sets the default to Local model and then back to Endpoint, the saved Endpoint is the same provider and model and no Test is sent. |
 | AC39 | [test] | Given no saved Endpoint, when the user chooses Endpoint as the default, the default stays the Local model until a model passes Test, and Settings says so, as today. |
+| AC59 | [test] | Given the default on Local, no saved Endpoint and a provider that is not an Agent, Settings › Meeting notes shows the Endpoint row with its Test button beside the Local model row. With no such provider, the Endpoint row doesn't show. |
+| AC60 | [test] | Given Transcribe with on Local model, a Test that passes asks the backend to keep the default, Transcribe with still reads Local model, and the words after the Test say the pill offers the Endpoint after each meeting and don't say "New meetings use it." Given Transcribe with on Endpoint, a Test that passes asks the backend to make it the default, and the words end with "New meetings use it.", as today. |
+| AC61 | [test] | The Endpoint row shows a Remove button only while an Endpoint is saved. A click on it calls the backend once. After it, Transcribe with reads Local model, the row names no saved provider or model, and the Remove button is gone. |
 | AC40 | [screenshot] | Settings › Meeting notes with the default on Local and a saved Endpoint, in the light and the dark theme. |
 
 ### Docs
@@ -126,8 +151,9 @@ In these criteria, "a saved Endpoint" means one whose provider still exists.
 - A choice at launch for a meeting the app quit or died in ([Q3](questions.md), [Q7](questions.md)).
 - More than one Endpoint on the choice, or a choice of the model on the pill.
 - A choice of which Local model transcribes; the pill's `Local` is meeting notes' own Local model.
-- Any change to Transcribe again, to Transcribe locally, to how an Endpoint is tested, or to what an Endpoint receives.
-- What Try again and a launch do with a meeting whose transcriber was picked on the pill: [Q9](questions.md), open.
+- Any change to what Transcribe again and Transcribe locally transcribe with, to how an Endpoint is tested, or to what an Endpoint receives.
+- Showing a meeting's pick on its page, or changing it there.
+- A pick for a meeting whose countdown ended, or that an older build recorded: it has none and uses the default.
 - A change for a build that is already installed: an older build never shows the choice.
 
 ## Risk
@@ -136,8 +162,9 @@ Tier: **high**.
 
 | Row of `risk.md` | Why it matches |
 |---|---|
-| Stored data (high) | A new key in the `setting` table (`meeting_stt_offer`), and new rules for when `meeting_stt_endpoint` is written and deleted. |
+| Stored data (high) | A new key in the `setting` table (`meeting_stt_offer`), new rules for when `meeting_stt_endpoint` is written and deleted, and a migration in `storage.rs` that adds the column `meeting.stt_pick`. |
 | Concurrency (high) | The meeting session's stop no longer starts the write-up directly: a pending choice behind a lock, a countdown thread, and a pick that races it. |
-| IPC (medium) | A new command for the pick, new commands or arguments for the default and the saved Endpoint, and a new event to the pill window. |
+| IPC (medium) | A new command for the pick, new commands or arguments for the default, the saved Endpoint and Remove, and a new event to the pill window. |
+| Shared frontend state (medium) | `src/lib/meetings.ts`, which more than one route uses, may gain the type of the choice's payload. |
 
 The diff touches `.svelte` files, so **ui** and **ux** join the panel.

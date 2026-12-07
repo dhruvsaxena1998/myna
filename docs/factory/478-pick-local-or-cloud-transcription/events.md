@@ -6,3 +6,6 @@
 2026-12-07 08:00 [spec] foreman: spec written (41 criteria, tier high); waiting on Q9
 2026-12-07 08:36 [spec] foreman: Q9, Q10, Q11 answered (a)
 2026-12-07 08:37 [enrich] foreman: enrich cycle 1 of 3 started
+2026-12-07 08:42 [enrich] enrich: criteria added for Q9, Q10 and Q11 (61 criteria, was 41); Q14 to Q19 answered from the answers and the code
+2026-12-07 08:42 [enrich] enrich: Q12 and Q13 asked (non-blocking)
+2026-12-07 08:42 [enrich] enrich: pass (2 non-blocking open)

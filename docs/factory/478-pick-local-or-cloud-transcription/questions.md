@@ -1,5 +1,28 @@
 ## Open
 
+### Q12: Transcribe again and Transcribe locally on a meeting that has a pick
+
+**Blocking:** no — it only decides what a launch or a Try again uses after a later Transcribe again or Transcribe locally; the recommended option keeps today's behaviour, and a later change is one line.
+
+Q9 keeps a pick with the meeting for Try again and a launch. It doesn't say what the two other ways to start a write-up do with it. If nothing touches the pick, a Transcribe again with the Local model on a meeting once picked as Endpoint, cut short by a quit, is finished at launch by the Endpoint. Today the default finishes it.
+
+- (a) Transcribe again clears the pick when it starts, so a launch or a Try again after it uses the default, as before this job. Transcribe locally leaves the pick as it is. The criteria are written for this option (AC54, AC55).
+- (b) Both record what the user chose there as the meeting's pick, so Try again and a launch always follow the last choice made for that meeting. This changes what happens after a Transcribe again that failed or was cut short, which the spec keeps out of scope.
+- (c) Neither touches the pick. A launch can then finish a Transcribe again with an old pick.
+
+Recommendation: (a).
+
+### Q13: The saved Endpoint changes while the choice shows
+
+**Blocking:** no — a 10 s window in which a Test passes in Settings; the builder can take the recommended option, and a later change is small.
+
+The choice names a provider. In the 10 s it shows, another Test can pass in Settings and replace the saved Endpoint, or Remove can delete it.
+
+- (a) A pick of the provider's button uses the Endpoint the choice named when the recording stopped. The criterion is written for this option (AC44).
+- (b) A pick uses the Endpoint saved at the moment of the click, and is refused when there is none any more.
+
+Recommendation: (a). The user gets the provider whose name is on the button they clicked.
+
 ## Answered
 
 
@@ -89,3 +112,39 @@ Today choosing Local model forgets the Endpoint. After this job it is kept (Q1),
 - (b) No button in this job.
 
 Recommendation: (a).
+
+### Q14: What the meeting's pick stores, and when it is written
+
+**Answer:** The new nullable column is `meeting.stt_pick`. A pick on the pill writes it before the write-up starts, in the JSON form the code already has for `stt::Pick`: `{"kind":"local"}`, or `{"kind":"endpoint","provider":<id>,"model":"<model>"}`. It stays NULL when the countdown ends with no pick. NULL, or a value that doesn't parse, is no pick, and the default is used as today. (enrich)
+
+Q9 (a) says the pick is stored with the meeting in a new nullable column. The Endpoint's provider and model are stored, not only the word "endpoint", so the meeting keeps the Endpoint it was picked with when the saved Endpoint changes later. Every meeting an older build recorded has NULL, so it behaves as today (Q7). An older build doesn't read the column: its Try again and its launch use its setting. Criteria: AC46, AC47, AC50, AC52, AC53, AC56.
+
+### Q15: A pick whose Endpoint can't be used any more
+
+**Answer:** Try again and a launch fail the write-up with the reason and send nothing. They don't fall back to the default, and the meeting offers Try again and Transcribe locally. (enrich)
+
+This is what a default Endpoint that can't be used does today (`Transcriber::Unavailable`), and what AC19 says for a pick on the pill. A fallback to the default could send a meeting somewhere the user didn't pick, which Q9 (a) rules out. Criterion: AC51.
+
+### Q16: The spec said the job adds no migration
+
+**Answer:** Q9 (a) needs one. The job adds one migration step, which only adds the nullable column `meeting.stt_pick`, and the `migrations_only_add` test passes without an edit. AC35, *Must never happen* 6, the *Stored data* row of *Risk* and `design.md` now say so. (enrich)
+
+The spec was written before Q9 was answered. `AGENTS.md`, *Compatibility*, allows a new nullable column, and `storage::open` still opens a database with a higher `user_version`. Builds up to 0.0.2-beta.7 refuse a newer database, as that section already says for every migration. The tier stays high.
+
+### Q17: A default that is Not set while another Endpoint is saved
+
+**Answer:** No choice shows. The write-up starts at once and fails with "Meeting speech-to-text: Not set", as today. (enrich)
+
+It can happen when an older build tested an Endpoint whose provider was then removed, while `meeting_stt_offer` still holds one of another provider (AC33). The choice's payload has only `local` and `endpoint` for the default, so the spec had no answer. Q4 gives it: with an Endpoint whose provider was removed, the pill shows no choice and the write-up starts as today. Criterion: AC45.
+
+### Q18: The design dropped the choice on any `meeting-notes` event
+
+**Answer:** The pill drops the choice only on a `meeting-notes` event for the choice's own meeting. Another meeting's progress leaves it showing, and a new recording covers it for good. (enrich)
+
+A short meeting can stop while an earlier, long one is still being written up. Its progress events would have removed the choice at once, and the user could never pick (Q2, Q3). Criteria: AC42, AC43.
+
+### Q19: Q10 and Q11 had no criteria
+
+**Answer:** Added, as the user answered them: AC57 and AC60 for a passing Test that leaves the default as the row says and for its words, AC59 for the Endpoint row beside the Local model row, AC58 and AC61 for Remove. AC31 now counts Remove among its actions. (enrich)
+
+The spec was written while Q10 and Q11 were open. Remove asks for no confirmation, because one Test brings the Endpoint back; it changes no meeting's pick.
