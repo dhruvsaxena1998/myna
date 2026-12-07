@@ -136,3 +136,11 @@
 2026-12-07 17:24 [trial] evidence: C69, C70, C71 red on e90cda0's code, green now; flake check 40/40 green
 2026-12-07 17:24 [trial] evidence: new charge C78 (I/O branch of the unread-pick message untested)
 2026-12-07 17:22 [trial] trial: phase one, 7 prosecutors on opus
+2026-12-07 17:23 [trial] standards: 0 charges (none)
+2026-12-07 17:23 [trial] ux: 0 charges (none)
+2026-12-07 17:23 [trial] compatibility: 0 charges (none)
+2026-12-07 17:23 [trial] ui: 0 charges (none)
+2026-12-07 17:23 [trial] architecture: 1 charges (quality)
+2026-12-07 17:24 [trial] security: 0 charges
+2026-12-07 17:25 [trial] correctness: 1 charges (correctness)
+2026-12-07 17:25 [trial] trial: 3 charges in all, C78-C80 (2 correctness, 1 quality); phase two started

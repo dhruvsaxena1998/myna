@@ -67,3 +67,37 @@ Exhibits: `exhibits/t6-meeting-stt-unreadable-page-{light,dark}.png` (text endin
 - evidence: replacing that arm with `Err(_) => return Ok(None)` (an unreadable file counts as no pick, the setting writes the meeting up) leaves `cargo test --lib meeting` at 180 passed, 0 failed. Until this round I/O and parse errors shared one `map_err`; the I/O path now has its own arm and nothing tests it. Behaviour is right today (throwaway above). The missing guard is a *Must never happen* 2 path (P5).
 - experiment: none (shown). Suggested test: the unread-pick test with `create_dir` at the pick file's path, asserting "Couldn't open the file: " and no uploads.
 - precedent: P5
+
+## Charges
+
+C78 (T6E1, evidence) is under *Evidence, phase zero*. Phase one: standards, compatibility, security, ui and ux filed no charges; their notes are below.
+
+### C79 (T6K1): When Transcribe again can't remove the pick file, it writes the old pick back with a second write; if that write fails, the error is only logged and the column stays cleared, so Try again uses the default (it can send audio to the Endpoint against a Local pick)
+- prosecutor: correctness
+- class: correctness
+- where: src-tauri/src/meeting_session.rs:353-361 (`again`: `let had = stt::picked(&db, id)?; stt::keep(&db, id, None)?; if let Err(e) = self.drop_unsaved(id) { if let Err(k) = stt::keep(&db, id, had.as_ref()) { eprintln!(…) } return Err(e); }`)
+- evidence: from the code. The C70 fix puts the column back with a separate `UPDATE` that can fail; that failure goes to `eprintln` only (L2), untested. In the C70 state a failed put-back leaves the column empty, nothing in memory and a file `file_pick` ignores; `again` returns "Couldn't clear this meeting's pick: …", and the next Try again resolves the setting, the Endpoint when it is the default (*Must never happen* 2, AC67/AC68, AC80). A second loss with no failed write: `had` comes from `stt::picked`, which turns a value it can't parse into `None` (stt.rs:87, `.ok()`), e.g. a pick kind a newer Myna wrote, so the put-back writes NULL over it. House fix: `keep(None)` and `drop_unsaved` inside `db.unchecked_transaction()` (stt.rs:60/71, transcript.rs:65), no commit when the remove fails. Rare: the database accepts one write and refuses the next under the same lock, on top of the AC72 leftover file.
+- experiment: from `transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick`; before `s.again(b, &Local)`, `CREATE TRIGGER no_restore BEFORE UPDATE OF stt_pick ON meeting WHEN NEW.stt_pick IS NOT NULL BEGIN SELECT RAISE(ABORT, 'refused'); END`. Expect now: `again` Err, `picked(b) == None`; after dropping the trigger, `retry(b)` gives `uploads == sent + 1`, `endpoint_of == Some("Cloud")`. With a transaction: `picked(b) == Some(Local)`, no upload. Second case: a non-JSON value in b's `stt_pick`, same `again`: NULL afterwards now, kept with a transaction.
+- precedent: P5
+
+(correctness, no charge: C69, C70 (other states), C71 hold; no deadlock, lock order always db → unsaved/notes; L3 the AC81 test never flakes on correct code and could miss only on a heavily loaded machine; L4 cheap.)
+
+### C80 (T6A1): C70's fix puts the column pick back by hand instead of using a SQLite transaction, so the restore is lossy and its failure is only logged
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting_session.rs:353-361 (`again`: `let had = stt::picked(&db, id)?; stt::keep(&db, id, None)?; if let Err(e) = self.drop_unsaved(id) { if let Err(k) = stt::keep(&db, id, had.as_ref()) { eprintln!(…) } return Err(e) }`)
+- evidence: the codebase undoes database writes with `db.unchecked_transaction()` on a held `&Connection` (stt.rs:60, :71, transcript.rs:65, folders.rs:77, meeting.rs:1181). This fix rolls its own compensating write: (1) the restore goes through the typed `stt::picked` (stt.rs:84-88), which turns a column value it can't parse (e.g. a pick kind written by a newer build) into `None`, so on the failure path the column becomes NULL, against the comment's "the meeting keeps the pick it had"; (2) a failed `keep(had)` is only logged (L2), which brings back the C70 state (P5); (3) `again` gains a read that can fail before anything is cleared. Fix: `let tx = db.unchecked_transaction()?; stt::keep(&tx, id, None)?; self.drop_unsaved(id)?; tx.commit()?`; a failed `drop_unsaved` drops the transaction and rolls back to the exact raw value. C66's order and AC73 unchanged.
+- experiment: setup of `transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick`; before `again`, `UPDATE meeting SET stt_pick = '{"kind":"future"}' WHERE id = b`; after `again` returns Err, `SELECT stt_pick`. Expected now NULL; with a transaction `{"kind":"future"}`.
+- precedent: P5
+
+(architecture, no charge: C72 fixed as ruled; the `(id, started)` threading matches `running()`'s shape; L4 the read is a few hundred bytes on the write-up thread, and the lock already covers longer I/O; L3 the ordering under the new code comes from the lock.)
+
+(standards: no charges; R1-R10 checked against every added or changed line.)
+
+(compatibility: no charges. The UNREAD_PICK marker is unchanged, so round 5 rows still match; PickFile format unchanged and the session's start equals the row's (one now, meeting.rs:905, 968); no schema, key or folder change.)
+
+(security: no charges. C69 C70 C71 hold from a security view; every writer of the column and the unsaved map runs under self.db. Out of scope, predates the diff, unproven: Delete and start don't end a pending pill question, so a click on an old pill after Delete and id reuse could save the old meeting's pick on the new meeting's id (the column and memory don't check the start; the file now does). Worth a follow-up ticket.)
+
+(ui: no charges. C73/C77 fix holds (null-safe, scoped test); L1 no worse than the page's own path, and the replacing line is role=status; new text reads cleanly in both themes.)
+
+(ux: no charges. C76 wording matches the ruling; C73/C77 fixed (Escape, keyboard and mouse Cancel tested); L1: after a successful Transcribe the button unmounts later, the same as a dialog opened from the page's own button, so no worse.)
