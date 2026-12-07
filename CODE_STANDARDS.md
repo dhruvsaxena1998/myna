@@ -27,10 +27,10 @@ These are the coding rules of this repo: how code is written here, where no form
 - paths: `src/**/*.svelte`, `src/**/*.ts`
 - why: a command's `Err(String)` rejects with a string, so `e.message` is `undefined` and the user sees nothing. An error that is not from a command (a thrown `Error`) may use `.message`.
 
-### R4: Tauri command names are `domain_verb` in snake_case; event names are kebab-case
+### R4: Tauri command names are snake_case with the domain first, and their last part need not be a verb (`meeting_retry`, `meeting_stt_local`, `summary_model`); event names are kebab-case
 - severity: must
 - paths: `src-tauri/src/**/*.rs`, `src/**/*.{ts,svelte}`
-- why: the name is the contract between Rust and the webview and the extension's fixtures; a one-off style makes it unsearchable and easy to mistype.
+- why: the name is the contract between Rust and the webview and the extension's fixtures; a one-off style makes it unsearchable and easy to mistype. The domain-first reading is the user's ([job 478, Q22](docs/factory/478-pick-local-or-cloud-transcription/questions.md)).
 
 ### R5: Non-test Rust code does not call `.unwrap()` on input that can fail
 - severity: should

@@ -170,6 +170,122 @@ test("after Stop the card says it is writing up the notes, then the meeting join
   expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
 });
 
+test("while the pill asks Local or the Endpoint, the list and the page say it's waiting, counting down, then a pick that wasn't saved shows on the page while the write-up runs", async ({ page }) => {
+  // AC62, AC64, AC69 (#478); C27 of trial 2: the seconds stay out of the live region. C35 of trial 3: the clock is paused, so a
+  // wrong number can't tick down to the right one while an assertion retries.
+  await page.clock.install();
+  const fresh = `{ id: 6, title: "Untitled meeting", started: Date.now(), duration_ms: 60000, source_app: null, state: "recorded", failure: null, note: null }`;
+  await open(page, `meetings_list: () => ${MEETINGS}.concat(window.__fresh ? [window.__fresh] : []).sort((a, b) => b.started - a.started),
+    meeting_page: ({ id }) => ({ ...(id === 6 ? window.__fresh : ${MEETINGS}.find((m) => m.id === id)), segments: [], stt: null, cleanup: null }),`);
+  await page.evaluate((f) => ((window as any).__fresh = new Function(`return (${f})`)()), fresh);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  const now = await page.evaluate(() => Date.now());
+  await emit(page, "meeting-stt-ask", { id: 6, at: now + 10_000, default: "local", name: "Whisper", off: true });
+  const card = page.getByRole("status").filter({ hasText: "Waiting for your pick on the pill" });
+  await expect(card).toHaveText("Waiting for your pick on the pill · 10 s");
+  await page.clock.runFor(3_000);
+  await expect(card).toHaveText("Waiting for your pick on the pill · 7 s");
+  await expect(card.getByText(/^· 7 s$/)).toHaveAttribute("aria-hidden", "true");
+  await expect(page.getByText("Writing up your notes…")).toBeHidden();
+  await page.screenshot({ path: "test-results/main-stt-waiting.png" });
+  await emit(page, "meeting-open", 6);
+  const say = page.getByRole("status").filter({ hasText: "Waiting for your pick on the pill" });
+  await expect(say).toContainText("· 7 s");
+  await page.clock.runFor(2_000);
+  await expect(say).toContainText("· 5 s");
+  await expect(say.getByText(/^· 5 s$/)).toHaveAttribute("aria-hidden", "true");
+  await expect(page.getByText(/Writing up your notes|%/)).toBeHidden();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/meeting-stt-waiting.png" });
+  // The pick: the question ends, the write-up starts, and a pick that couldn't be saved says so on the page.
+  await emit(page, "meeting-stt-ask", null);
+  const why = "Your pick (Local) couldn’t be saved: disk full. Myna still uses it for this meeting.";
+  await emit(page, "meeting-stt-unsaved", { id: 6, error: why });
+  await emit(page, "meeting-notes", { id: 6, state: "transcribing", progress: 0, error: null });
+  await expect(page.getByText("Writing up your notes… 0%")).toBeVisible();
+  await expect(page.getByText(why, { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting for your pick on the pill")).toBeHidden();
+  // The write-up ends: the note goes.
+  await emit(page, "meeting-notes", { id: 6, state: "done", progress: 1, error: null });
+  await expect(page.getByText(why)).toBeHidden();
+});
+
+test("a note a launch said before the main window listened shows on the meeting's page when it opens", async ({ page }) => {
+  // AC75 (C37, C46 of trial 3): the page reads the notes of the write-ups running when it loads.
+  const why = "Your pick (Cloud) couldn’t be saved: disk full. Myna still uses it for this meeting.";
+  const writing = MEETINGS.replace(`state: "failed", failure: "The model fell over."`, `state: "transcribing", failure: null`);
+  await open(page, `meeting_stt_unsaved: () => ({ 4: ${JSON.stringify(why)} }),
+    meeting_page: ({ id }) => ({ ...${writing}.find((m) => m.id === id), segments: [], stt: null, cleanup: null }),`, writing);
+  await emit(page, "meeting-open", 4);
+  await expect(page.getByText(why, { exact: true })).toBeVisible();
+  await emit(page, "meeting-notes", { id: 4, state: "done", progress: 1, error: null });
+  await expect(page.getByText(why)).toBeHidden();
+});
+
+// A meeting whose pick beside the recording can't be read, as the backend fails it (C59 of trial 4: with the reason).
+const UNREAD = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up. The file is damaged.";
+const UNREADABLE = MEETINGS.replace(`failure: "The model fell over.", note: null }`, `failure: ${JSON.stringify(UNREAD)}, note: null, unread_pick: true }`);
+const openUnreadable = (page: Page) => open(page, `meeting_page: ({ id }) => ({ ...${UNREADABLE}.find((m) => m.id === id), segments: [], stt: null, cleanup: null }), ai_get: () => ({ providers: [], main: null, fast: null }), models_list: () => [],`, UNREADABLE);
+
+test("the main window asks for the launch notes only once it listens, so a note said meanwhile isn't lost", async ({ page }) => {
+  // C50 of trial 4 (AC75): the backend says a note just after it answers the getter with none.
+  const why = "Your pick (Cloud) couldn’t be saved: disk full. Myna still uses it for this meeting.";
+  const writing = MEETINGS.replace(`state: "failed", failure: "The model fell over."`, `state: "transcribing", failure: null`);
+  await open(page, `meeting_stt_unsaved: () => (window.__emit("meeting-stt-unsaved", { id: 4, error: ${JSON.stringify(why)} }), {}),
+    meeting_page: ({ id }) => ({ ...${writing}.find((m) => m.id === id), segments: [], stt: null, cleanup: null }),`, writing);
+  await emit(page, "meeting-open", 4);
+  await expect(page.getByText(why, { exact: true })).toBeVisible();
+});
+
+test("a meeting whose pick can't be read says to use Transcribe again, and offers it where Try again was", async ({ page }) => {
+  // AC71 (C36 of trial 3, Q26)
+  const unread = UNREAD;
+  await openUnreadable(page);
+  const row = page.getByRole("listitem").filter({ hasText: unread });
+  await expect(row.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await emit(page, "meeting-open", 4);
+  const article = page.locator("article");
+  await expect(article.getByText(unread, { exact: true })).toBeVisible();
+  await expect(article.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/meeting-stt-unreadable.png" });
+  await article.getByRole("button", { name: "Transcribe again" }).click();
+  await expect(page.getByRole("dialog", { name: "Transcribe again" })).toBeVisible();
+  expect(await calls(page, "meeting_retry")).toEqual([]);
+});
+
+test("on the Meetings list, a meeting whose pick can't be read offers Transcribe again, which opens its page with the dialog open", async ({ page }) => {
+  // AC77 (C53, C54 of trial 4, Q30)
+  await openUnreadable(page);
+  const row = page.getByRole("listitem").filter({ hasText: UNREAD });
+  await expect(row.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/main-stt-unreadable-row.png" });
+  await row.getByRole("button", { name: "Transcribe again" }).click();
+  await expect(page.getByRole("dialog", { name: "Transcribe again" })).toBeVisible();
+  await expect(page.locator("article").getByText(UNREAD, { exact: true })).toBeAttached();
+  // Opened from its title, the page doesn't open the dialog.
+  await page.getByRole("dialog", { name: "Transcribe again" }).getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Back to meetings" }).click();
+  await page.getByRole("listitem").filter({ hasText: UNREAD }).getByRole("button", { name: "Untitled meeting" }).click();
+  await expect(page.locator("article").getByText(UNREAD, { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Transcribe again" })).toBeHidden();
+  expect(await calls(page, "meeting_retry")).toEqual([]);
+});
+
+test("Transcribe again opened from the Meetings list gives focus to the page's Transcribe again when it closes", async ({ page }) => {
+  // C73, C77 of trial 5: the row's button is gone by then, so focus would fall to the body (or stay on the dialog).
+  for (const close of ["Escape", "Cancel by keyboard", "Cancel by mouse"]) {
+    await openUnreadable(page);
+    await page.getByRole("listitem").filter({ hasText: UNREAD }).getByRole("button", { name: "Transcribe again" }).press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Transcribe again" });
+    await expect(dialog).toBeVisible();
+    if (close === "Escape") await page.keyboard.press("Escape");
+    else if (close === "Cancel by keyboard") await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+    else await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator("article").getByRole("button", { name: "Transcribe again" }), close).toBeFocused();
+  }
+});
+
 test("meeting notes off: says so and Turn on meeting notes turns them on", async ({ page }) => {
   await open(page, "", "[]", false);
   await expect(page.getByRole("heading", { name: "Meeting notes are off" })).toBeVisible();

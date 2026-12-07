@@ -16,6 +16,8 @@
     | { state: "detected"; title: string; label: string }
     /** The recorded call's app left: the stop comes in `left` seconds unless the user keeps recording (capsule only). */
     | { state: "ending"; left: number }
+    /** A meeting just stopped: Local or the saved Endpoint (the page's `actions`), else the default in `left` seconds (capsule only). */
+    | { state: "stt-ask"; left: number }
     /** Added as the rules left it: `reason` says why the cleanup didn't count. */
     | { state: "fallback"; reason: string }
     | { state: "error"; title: string; hint: string };
@@ -86,6 +88,8 @@
     {@render icon("warn")}<span>Couldn’t write up your notes</span><span class="sub">{pill.reason}</span>{@render actions?.()}
   {:else if pill.state === "detected"}
     <span class="live" aria-hidden="true"></span><span class="t">{pill.title}</span><span class="sub">{pill.label}</span>{@render actions?.()}
+  {:else if pill.state === "stt-ask"}
+    <span class="t">Transcribe:</span>{@render actions?.()}<span class="sub">· <time>{pill.left} s</time></span>
   {:else if pill.state === "ending"}
     <span class="recdot" aria-hidden="true"></span><span class="t">Call ended</span><span class="sub">Stopping in <time>{pill.left}</time> s</span>{@render actions?.()}
   {:else if note}

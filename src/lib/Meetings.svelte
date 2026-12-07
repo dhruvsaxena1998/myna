@@ -8,13 +8,14 @@
   import { invoke } from "@tauri-apps/api/core";
   import ClearAll from "./ClearAll.svelte";
   import ErrorState from "./ErrorState.svelte";
-  import { clock, dayHead, meta, writing, type Folder, type Meeting, type Pick, type Progress, type Running } from "./meetings";
+  import { clock, dayHead, left, meta, writing, type Folder, type Meeting, type Pick, type Progress, type Running, type SttAsk } from "./meetings";
 
-  // `onchange`: a meeting was renamed or deleted, so the list reloads.
+  // `onchange`: a meeting was renamed or deleted, so the list reloads. `onredo`: Transcribe again on a meeting whose pick
+  // can't be read, which opens its page with that dialog open (#478, Q30).
   // `folder`: the sidebar's pick (none is every meeting), `onpick` changes it.
-  let { meetings, folders = [], folder = null, onpick = () => {}, running, progress, on, error, onstart, onstop, onenable, onopen, onretry, onlocal, onchange }: {
-    meetings: Meeting[]; folders?: Folder[]; folder?: Pick; onpick?: (f: Pick) => void; running: Running; progress: Record<number, Progress>; on: boolean; error: string;
-    onstart: () => void; onstop: () => void; onenable: () => void; onopen: (id: number) => void; onretry: (id: number) => void; onlocal: (id: number) => void; onchange: () => void;
+  let { meetings, folders = [], folder = null, onpick = () => {}, running, progress, asking = null, on, error, onstart, onstop, onenable, onopen, onredo, onretry, onlocal, onchange }: {
+    meetings: Meeting[]; folders?: Folder[]; folder?: Pick; onpick?: (f: Pick) => void; running: Running; progress: Record<number, Progress>; asking?: SttAsk | null; on: boolean; error: string;
+    onstart: () => void; onstop: () => void; onenable: () => void; onopen: (id: number) => void; onredo: (id: number) => void; onretry: (id: number) => void; onlocal: (id: number) => void; onchange: () => void;
   } = $props();
 
   let editing = $state<number | null>(null); // the row whose name is being typed
@@ -81,10 +82,10 @@
   }
   const focusOn = (el: HTMLElement) => el.focus();
 
-  // One tick a second drives the recording's timer.
+  // One tick a second drives the recording's timer, and the countdown of the pill's question after a stop (#478).
   let now = $state(Date.now());
   $effect(() => {
-    if (!running) return;
+    if (!running && !asking) return;
     now = Date.now();
     const t = setInterval(() => (now = Date.now()), 1000);
     return () => clearInterval(t);
@@ -190,8 +191,12 @@
     {/if}
     {#each busy as m (m.id)}
       <section class="card" role="status">
-        <span class="dot idle" aria-hidden="true"></span><span class="strong">Writing up your notes…</span>
-        <span class="sub">{percent(m.id)}%</span>
+        {#if asking?.id === m.id}
+          <span class="dot idle" aria-hidden="true"></span><span class="strong">Waiting for your pick on the pill <span aria-hidden="true">· {left(asking.at, now)} s</span></span>
+        {:else}
+          <span class="dot idle" aria-hidden="true"></span><span class="strong">Writing up your notes…</span>
+          <span class="sub">{percent(m.id)}%</span>
+        {/if}
       </section>
     {/each}
     {#if groups.length}
@@ -228,7 +233,8 @@
                   {/if}
                 </div>
                 {#if m.incomplete}<button class="btn" onclick={() => onlocal(m.id)}>Transcribe locally</button>{/if}
-                {#if m.state === "failed"}<button class="btn" onclick={() => onretry(m.id)}>Try again</button>{/if}
+                {#if m.state === "failed" && m.unread_pick}<button class="btn" aria-haspopup="dialog" onclick={() => onredo(m.id)}>Transcribe again</button>
+                {:else if m.state === "failed"}<button class="btn" onclick={() => onretry(m.id)}>Try again</button>{/if}
                 {#if deleting === m.id}
                   <span class="ask">Delete this meeting and its audio?</span>
                   <!-- Takes focus from the Delete icon it replaced; Esc cancels, like Clear all. -->

@@ -175,7 +175,7 @@ const emit = (page: Page, event: string, payload: unknown) => page.evaluate(([e,
 test("the recording pill says Muted or Mic live, mirrored from Teams, only while mirroring", async ({ page }) => {
   await fakeTauri(page, `{}`);
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   const pill = page.getByRole("status");
   await emit(page, "meeting", { started: Date.now(), mic: "live", words: "Mic live · mirrored from Teams" });
   await expect(pill).toContainText("Mic live · mirrored from Teams");
@@ -189,7 +189,7 @@ test("the recording pill shows Recording, the timer and Mic live, and goes when 
   await fakeTauri(page, `{}`);
   await page.clock.install({ time: 100_000 });
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   const pill = page.getByRole("status");
   await expect(pill).toBeHidden();
   await emit(page, "meeting", { started: 100_000 - 65_000, mic: null, words: "Mic live" });
@@ -203,7 +203,7 @@ test("the recording pill shows Recording, the timer and Mic live, and goes when 
 test("the recording pill hides down to the Myna glyph, a click on it brings it back, and a drag moves the window", async ({ page }) => {
   await fakeTauri(page, `{}`);
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   const pill = page.getByRole("status");
   await emit(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
   await pill.getByRole("button", { name: "Hide recording pill" }).click();
@@ -222,7 +222,7 @@ test("the recording pill hides down to the Myna glyph, a click on it brings it b
 test("while the notes are being written the pill takes the mouse and a drag moves it", async ({ page }) => {
   await fakeTauri(page, `{}`);
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   const pill = page.getByRole("status");
   await emit(page, "meeting-notes", { id: 7, state: "transcribing", progress: 0.3, error: null });
   await expect(pill).toContainText("Writing up your notes…");
@@ -240,7 +240,7 @@ test("Stop on the recording pill asks once, so a stray click can't end the meeti
   await fakeTauri(page, `{ call_stop: () => {} }`);
   await page.clock.install({ time: 100_000 });
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   const pill = page.getByRole("status");
   await emit(page, "meeting", { started: 100_000, mic: null, words: "Mic live" });
   await pill.getByRole("button", { name: "Stop recording" }).click();
@@ -256,7 +256,7 @@ test("Stop on the recording pill asks once, so a stray click can't end the meeti
 test("Pause on the recording pill pauses it, says Paused, and Resume picks it back up", async ({ page }) => {
   await fakeTauri(page, `{ meeting_pause: () => {} }`);
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   const pill = page.getByRole("status");
   const started = Date.now();
   await emit(page, "meeting", { started, mic: null, words: "Mic live" });
@@ -273,7 +273,7 @@ test("after Stop the pill shows the notes being written with progress, then Note
   await fakeTauri(page, `{}`);
   await page.clock.install({ time: 100_000 });
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   const pill = page.getByRole("status");
   await emit(page, "meeting-notes", { id: 7, state: "transcribing", progress: 0, error: null });
   await expect(pill).toHaveText("Writing up your notes…0%");
@@ -291,7 +291,7 @@ test("after Stop the pill shows the notes being written with progress, then Note
 test("Open on Notes saved opens the meeting, and the dismiss button just closes it", async ({ page }) => {
   await fakeTauri(page, `{ meeting_open: () => {} }`);
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   await emit(page, "meeting-notes", { id: 7, state: "done", progress: 1, error: null });
   await page.getByRole("button", { name: "Open" }).click();
   expect(await calls(page, "meeting_open")).toEqual([{ id: 7 }]);
@@ -306,7 +306,7 @@ test("a failure says why and stays; Try again asks the backend and the pill foll
   await fakeTauri(page, `{ meeting_retry: () => {} }`);
   await page.clock.install({ time: 100_000 });
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   const pill = page.getByRole("status");
   await emit(page, "meeting-notes", { id: 7, state: "failed", progress: 0, error: "Download Parakeet v3 in Settings › Speech models" });
   await expect(pill).toHaveText("Couldn’t write up your notesDownload Parakeet v3 in Settings › Speech modelsTry again");
@@ -318,10 +318,24 @@ test("a failure says why and stays; Try again asks the backend and the pill foll
   await expect(pill).toHaveText("Writing up your notes…0%");
 });
 
+test("a failure because the pick can't be read offers Open, not Try again (AC84)", async ({ page }) => {
+  await fakeTauri(page, `{ meeting_open: () => {}, meeting_retry: () => {} }`);
+  await page.goto("/pill");
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
+  const pill = page.getByRole("status");
+  const error = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up. The file is damaged.";
+  await emit(page, "meeting-notes", { id: 7, state: "failed", progress: 0, error, unread_pick: true });
+  await expect(pill).toContainText(error);
+  await expect(pill.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await pill.getByRole("button", { name: "Open" }).click();
+  expect(await calls(page, "meeting_open")).toEqual([{ id: 7 }]);
+  expect(await calls(page, "meeting_retry")).toEqual([]);
+});
+
 test("a retry the backend refuses shows its reason", async ({ page }) => {
   await fakeTauri(page, `{ meeting_retry: () => { throw "That meeting isn't waiting to be tried again."; } }`);
   await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(12);
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
   await emit(page, "meeting-notes", { id: 7, state: "failed", progress: 0, error: "x" });
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("status")).toContainText("That meeting isn't waiting to be tried again.");
@@ -427,7 +441,7 @@ test("Models: the speech-to-text model and Speaker diarization, with its model's
   await expect(diar).toContainText("Model D");
   await expect(diar).toContainText("Not downloaded · 500 MB");
   await expect(group.getByRole("listitem").filter({ hasText: "Transcribe with" })).toContainText("Nothing leaves this Mac.");
-  expect(await heights(group.getByRole("listitem"))).toEqual([60, 60, 60]);
+  expect(await heights(group.getByRole("listitem"))).toEqual([60, 60, 60, 60]); // the Endpoint row shows beside the Local model (#478 AC59)
   await diar.getByRole("button", { name: "All models" }).click();
   await expect(page.getByRole("heading", { name: "Speaker diarization", level: 1 })).toBeVisible();
 });

@@ -5,6 +5,8 @@
   import { fade } from "svelte/transition";
   import Pill, { WAVE, type Look, type Shown } from "$lib/Pill.svelte";
   import { glassOn, type Look as Appearance } from "$lib/look";
+  import HostPill from "$lib/HostPill.svelte";
+  import { left as secsTo, type SttAsk } from "$lib/meetings"; // `left` is the dictation pill's
 
   let { data } = $props();
   const THUMB = '<path d="M4 11h3v9H4zM7 11l3.5-7a2 2 0 0 1 2 2v3.5h5.2a2 2 0 0 1 2 2.3l-1.1 6a2 2 0 0 1-2 1.7H7"/>'; // as Thumbs.svelte
@@ -28,16 +30,19 @@
   let mini = $state(false); // the recording pill hidden down to its level meter; a click brings it back
   let paused = $state(false); // the recording is paused (Pause on the pill)
   // A finished meeting's notes: being written up, saved, or failed. Shown in the same spot once the recording is over.
-  let notes = $state<{ id: number; state: "transcribing" | "done" | "failed"; progress: number; error: string | null } | null>(null);
+  let notes = $state<{ id: number; state: "transcribing" | "done" | "failed"; progress: number; error: string | null; unread_pick?: boolean } | null>(null);
   let notesHide: ReturnType<typeof setTimeout> | undefined;
   // A detected call (calls.rs): the offer to record it, or the countdown to a stop after it ended.
   let call = $state<{ state: "offer"; title: string; label: string } | { state: "ending"; at: number } | null>(null);
   let now = $state(Date.now());
   let showPill = $state(true); // Settings › Meeting notes › Show the recording pill
+  // A meeting just stopped: Local or the saved Endpoint (#478). The backend counts down and ends it; shown whatever showPill says.
+  let choice = $state<SttAsk | null>(null);
   const shown = $derived<Shown | null>(
     meetStarted !== null && call?.state === "ending" ? { state: "ending", left: Math.max(0, Math.ceil((call.at - now) / 1000)) }
     : meetStarted !== null ? (showPill ? { state: "recording", words: meetWords, mini, paused } : null)
-    : call?.state === "offer" ? { state: "detected", title: call.title, label: call.label }
+    : call?.state === "offer" ? { state: "detected", title: call.title, label: call.label } // a new call wins over the question (Q21)
+    : choice ? { state: "stt-ask", left: secsTo(choice.at, now) }
     : !notes ? null
     : notes.state === "transcribing" ? { state: "notes", progress: notes.progress }
     : notes.state === "done" ? { state: "notes-saved" }
@@ -75,6 +80,13 @@
   const dismiss = () => (clearTimeout(notesHide), (notes = null));
   // The call's buttons: what the backend does, then the pill drops it at once.
   const callDo = (cmd: "call_start" | "call_dismiss" | "call_keep" | "call_stop") => ((call = null), invoke(cmd).catch(() => {}));
+  // A pick: the backend writes the meeting up with it; refused only once the countdown already started the default.
+  function choose(endpoint: boolean) {
+    if (!choice) return;
+    const id = choice.id;
+    choice = null;
+    invoke("meeting_stt_choose", { id, endpoint }).catch(() => {}); // refused: the default is writing it up, and "meeting-notes" shows that
+  }
   function openNotes() {
     if (notes) invoke("meeting_open", { id: notes.id }); // the main window shows it (05.4)
     dismiss();
@@ -99,7 +111,7 @@
   }
   const slid = (e: TransitionEvent) => e.target === e.currentTarget && e.propertyName === "translate" && hit(); // not the level bars' transitions
   $effect(() => {
-    void [shown?.state, mini, meetWords, stopAsk]; // the buttons move when the pill's words change
+    void [shown?.state, mini, meetWords, stopAsk, choice]; // the buttons move when the pill's words change
     hit();
   });
   async function rate(rating: "up" | "down") {
@@ -121,7 +133,7 @@
     invoke<{ show_pill?: boolean } | null>("meeting_get").then((n) => (showPill = n?.show_pill !== false), () => {}); // missing: shown
     const tick = setInterval(() => {
       if (pill.state === "listening") secs = Math.floor((Date.now() - started) / 1000);
-      if (call?.state === "ending") now = Date.now();
+      if (call?.state === "ending" || choice) now = Date.now();
       if (meetStarted !== null) meetSecs = Math.max(0, Math.floor((Date.now() - meetStarted) / 1000));
     }, 250);
     const un = [
@@ -137,8 +149,17 @@
         if (payload.state === "fallback") hide = setTimeout(() => (on = false), 2600);
         if (payload.state === "error") hide = setTimeout(() => (on = false), 4000);
       }),
-      listen<{ started: number | null; mic: string | null; words: string | null }>("meeting", ({ payload }) => ((mini &&= payload.started !== null), (paused = payload.mic === "paused"), (meetStarted = payload.started), (meetWords = payload.words ?? ""), (meetSecs = payload.started === null ? 0 : Math.max(0, Math.floor((Date.now() - payload.started) / 1000))))),
+      listen<{ started: number | null; mic: string | null; words: string | null }>("meeting", ({ payload }) => {
+        mini &&= payload.started !== null;
+        paused = payload.mic === "paused";
+        meetStarted = payload.started;
+        meetWords = payload.words ?? "";
+        meetSecs = payload.started === null ? 0 : Math.max(0, Math.floor((Date.now() - payload.started) / 1000));
+        if (payload.started !== null) choice = null; // a new recording: the earlier meeting's question doesn't come back
+      }),
+      listen<SttAsk | null>("meeting-stt-ask", ({ payload }) => ((now = Date.now()), (choice = payload))),
       listen<NonNullable<typeof notes>>("meeting-notes", ({ payload }) => {
+        if (payload.id === choice?.id) choice = null; // another meeting's progress leaves the question showing
         clearTimeout(notesHide);
         notes = payload;
         if (payload.state === "done") notesHide = setTimeout(() => (notes = null), 8000); // a failure stays until it's dealt with
@@ -174,13 +195,13 @@
     invoke("glass_set", { glass });
   }
   $effect(() => {
-    void [appearance && glassOn(appearance), appearance?.glass, appearance?.accent, look.style, look.place, on, meeting, meetStarted, notes?.state, call?.state, ask?.rated, askEl]; // any of these moves or restyles the glass (the backend picks the tint)
+    void [appearance && glassOn(appearance), appearance?.glass, appearance?.accent, look.style, look.place, on, meeting, meetStarted, notes?.state, call?.state, ask?.rated, askEl, choice]; // any of these moves or restyles the glass (the backend picks the tint)
     syncGlass();
   });
   $effect(() => {
     const ro = new ResizeObserver(() => syncGlass()); // the pill's words change its width
     ro.observe(spot.querySelector(".hud")!);
-    void [meetStarted, notes?.state, call?.state]; // the pill is drawn only while recording, offering or showing notes
+    void [meetStarted, notes?.state, call?.state, choice]; // the pill is drawn only while recording, offering, asking or showing notes
     const mh = meetSpot.querySelector(".hud");
     if (mh) ro.observe(mh);
     return () => ro.disconnect();
@@ -211,7 +232,7 @@
   {#if shown}
     <Pill style="capsule" pill={shown} wave={[meetLevel]} secs={meetSecs}>
       {#snippet actions()}
-        <span class="acts" class:call={shown.state === "detected" || shown.state === "ending"}>
+        <span class="acts" class:call={shown.state === "detected" || shown.state === "ending" || shown.state === "stt-ask"}>
           {#if shown.state === "recording"}<button class="act x" aria-label={paused ? "Resume recording" : "Pause recording"} title={paused ? "Resume" : "Pause"} onclick={pause}>
               <svg viewBox="0 0 24 24" aria-hidden="true">{#if paused}<path class="fill" d="M8 5.5v13l10.5-6.5z" />{:else}<path d="M9 6v12M15 6v12" />{/if}</svg></button>
             {#if stopAsk}<button class="act stop" aria-label="Stop recording now" onclick={stop}>Stop?</button>
@@ -219,9 +240,14 @@
             <button class="act x" aria-label="Hide recording pill" title="Hide (click it to bring it back)" onclick={() => (mini = true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg></button>
           {:else if shown.state === "detected"}<button class="act primary" onclick={() => callDo("call_start")}>Start notes</button>
           {:else if shown.state === "ending"}<button class="act primary" onclick={() => callDo("call_keep")}>Keep recording</button><button class="act quiet" onclick={() => callDo("call_stop")}>Stop now</button>
-          {:else if notes?.state === "failed"}<button class="act" onclick={retry}>Try again</button>
+          {:else if shown.state === "stt-ask" && choice}
+            {@const local = choice.default === "local"}
+            <button class="act" class:primary={local} aria-label={local ? "Local, default" : undefined} onclick={() => choose(false)}>Local</button>
+            <button class="act name" class:primary={!local} aria-label={local ? undefined : `${choice.name}, default`} title={choice.name} onclick={() => choose(true)}>{choice.name}</button>
+            <span class="host"><HostPill off={choice.off} what="audio" /></span>
+          {:else if notes?.state === "failed" && !notes.unread_pick}<button class="act" onclick={retry}>Try again</button>
           {:else}<button class="act" onclick={openNotes}>Open</button>{/if}
-          {#if shown.state !== "ending"}
+          {#if shown.state !== "ending" && shown.state !== "stt-ask"}
             <button class="act x" aria-label="Dismiss" onclick={() => (shown.state === "detected" ? callDo("call_dismiss") : dismiss())}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           {/if}
         </span>
@@ -237,12 +263,18 @@
   .act:hover { background: color-mix(in srgb, var(--hud-fg) 22%, transparent); }
   .act:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
   /* A call's choice: set off by a hairline, one filled button that is the answer most of the time, the other quiet. */
-  .acts.call { gap: 6px; margin-left: 4px; padding-left: 12px; box-shadow: inset 0.5px 0 0 var(--hud-edge); }
+  .acts.call { align-items: center; gap: 6px; margin-left: 4px; padding-left: 12px; box-shadow: inset 0.5px 0 0 var(--hud-edge); }
   .act.primary { height: 28px; padding: 0 14px; border-radius: 14px; background: var(--hud-fg); color: #1c1c1e; font-weight: var(--fw-medium); }
   .act.primary:hover { background: color-mix(in srgb, var(--hud-fg) 88%, transparent); }
   .act.stop { background: var(--rec); color: #fff; }
   .act.quiet { height: 28px; background: none; color: var(--hud-2); }
   .act.quiet:hover { background: var(--hud-fill); color: var(--hud-fg); }
+  /* The provider's name is cut, never the countdown: the full name is the button's title. */
+  .act.name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  /* HostPill on the dark HUD: Settings' .pill styles don't reach this window. */
+  .host { margin-right: 8px; } /* .acts pulls the countdown after it in by 8px */
+  .host :global(.pill) { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-full); color: var(--hud-fg); font-size: var(--fs-caption); font-weight: 600; } /* no fill, unlike the buttons beside it; --hud-2 here is 3.3:1 over a white desktop */
+  .host :global(.pill.caution) { background: var(--hud-caution-soft); color: var(--hud-caution-text); }
   .act.x { width: 24px; padding: 0; display: grid; place-items: center; background: none; color: var(--hud-2); }
   .act.x svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: var(--ic-stroke); stroke-linecap: round; stroke-linejoin: round; }
   .act.x svg .fill { fill: currentColor; }

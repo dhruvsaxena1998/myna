@@ -26,14 +26,16 @@
   import HostPill from "./HostPill.svelte";
   import { press } from "./press";
   import type { Model as LocalModel, Task } from "./models";
-  import { changes, clips, clock, dayHead, groups, hm, meta, sentText, writing, type CleanupRun, type Cost, type Folder, type Page, type Progress, type SttPick, type SummaryRun, type Version } from "./meetings";
+  import { changes, clips, clock, dayHead, groups, hm, left, meta, sentText, writing, type CleanupRun, type Cost, type Folder, type Page, type Progress, type SttAsk, type SttPick, type SummaryRun, type Version } from "./meetings";
 
   // `onreload`: the page's lines changed in the backend (a speaker renamed), so it reads them again.
   // `error`: why something the main window did for this page (Include, Try again, a reload) failed.
   // `ondelete`: the meeting is gone, so the page closes.
   // `folders` and `onmoved`: Move to in the bar, and the suggested folder under the title (story 11).
-  let { page, folders = [], onmoved = () => {}, progress, summary, cleanup, error: failed = "", onback, onretry, onlocal, oninclude, onreload, ondelete }: {
-    page: Page; folders?: Folder[]; onmoved?: () => void; progress?: Progress; summary?: SummaryRun; cleanup?: CleanupRun; error?: string; onback: () => void; onretry: (id: number) => void; onlocal: (id: number) => void; oninclude: (ids: number[]) => void; onreload: () => Promise<void>; ondelete: () => void;
+  // `asking`: the pill's question after a stop, when it is about this meeting; `unsaved`: why its pick there wasn't kept (#478).
+  // `redoFirst`: the page opens with Transcribe again's dialog open (the Meetings list's Transcribe again, Q30).
+  let { page, folders = [], onmoved = () => {}, progress, asking = null, unsaved = "", redoFirst = false, summary, cleanup, error: failed = "", onback, onretry, onlocal, oninclude, onreload, ondelete }: {
+    page: Page; folders?: Folder[]; onmoved?: () => void; progress?: Progress; asking?: SttAsk | null; unsaved?: string; redoFirst?: boolean; summary?: SummaryRun; cleanup?: CleanupRun; error?: string; onback: () => void; onretry: (id: number) => void; onlocal: (id: number) => void; oninclude: (ids: number[]) => void; onreload: () => Promise<void>; ondelete: () => void;
   } = $props();
   let copied = $state<"" | "doc" | "panel">("");
   let error = $state("");
@@ -54,6 +56,14 @@
   let models = $state<Record<number, Model[]>>({});
   let form = $state({ tpl: "", prompt: "", pick: "" }); // pick: "provider id|model"
   let est = $state<number | null>(null);
+  // The seconds left on the pill's question, while it is about this meeting.
+  let now = $state(Date.now());
+  $effect(() => {
+    if (asking?.id !== page.id) return;
+    now = Date.now();
+    const t = setInterval(() => (now = Date.now()), 1000); // as the Meetings list
+    return () => clearInterval(t);
+  });
 
   // Play: the meeting's audio, both sides mixed, loaded the first time Play is pressed.
   let audio = $state<HTMLAudioElement>();
@@ -257,6 +267,16 @@
     ...(ai?.providers ?? []).flatMap((p) => sttIds(p).map((model): SttPick => ({ kind: "endpoint", provider: p.id, model })))].map((s) => [sttKey(s), s])));
   const redoPick = $derived(redoPicks.get(redo.key));
   const redoProv = $derived(redoPick?.kind === "endpoint" ? ai?.providers.find((p) => p.id === redoPick.provider) : null);
+  // Opened from the list, the button that opened it is gone: on close, focus goes to the page's own (C73).
+  let fromList = false;
+  let redoBtn = $state<HTMLButtonElement>();
+  function redoClosed() {
+    if (pop === "redo") pop = "";
+    if (fromList) redoBtn?.focus();
+    fromList = false;
+  }
+  // Once, as the page opens.
+  $effect(() => untrack(() => { if (redoFirst) { fromList = true; void openRedo(); } }));
   async function openRedo() {
     await loadAi();
     const saved = await invoke<SttPick>("meeting_stt_get").catch((): SttPick => ({ kind: "local" }));
@@ -432,7 +452,7 @@
 {#if tip}<div class="tip" role="tooltip" style:left="{tip.x}px" style:top="{tip.y}px">{tip.text}</div>{/if}
 
 <!-- svelte-ignore a11y_autofocus -->
-<dialog class="regen" data-pop aria-labelledby="ta-h" aria-describedby="ta-d" bind:this={redoDlg} onclose={() => pop === "redo" && (pop = "")}><form onsubmit={transcribe}>
+<dialog class="regen" data-pop aria-labelledby="ta-h" aria-describedby="ta-d" bind:this={redoDlg} onclose={redoClosed}><form onsubmit={transcribe}>
     <h3 id="ta-h">Transcribe again</h3>
     <p class="help" id="ta-d">Writes the transcript again from the saved audio. Speaker names and cleanup are redone; summaries are kept.</p>
     <label class="field"><span class="label">Model</span>
@@ -493,6 +513,7 @@
         </p>
       {/if}
       {#if page.note}<p class="note">{page.note}</p>{/if}
+      {#if unsaved}<p class="note">{unsaved}</p>{/if}
       {#if mdNote}<p class="note">{mdNote}</p>{/if}
       {#if !writing(page)}
         <div class="player" role="group" aria-label="Meeting audio">
@@ -581,8 +602,11 @@
         </section>
       {:else if page.state === "failed"}
         <p class="say fail">{page.failure ?? "Myna couldn't write up this meeting."}</p>
-        <button class="btn" onclick={() => onretry(page.id)}>Try again</button>
+        {#if page.unread_pick}<button class="btn" aria-haspopup="dialog" bind:this={redoBtn} onclick={openRedo}>Transcribe again</button>
+        {:else}<button class="btn" onclick={() => onretry(page.id)}>Try again</button>{/if}
         {#if page.incomplete}<button class="btn" onclick={() => onlocal(page.id)}>Transcribe locally</button>{/if}
+      {:else if writing(page) && asking?.id === page.id}
+        <p class="say" role="status">Waiting for your pick on the pill <span aria-hidden="true">· {left(asking.at, now)} s</span></p>
       {:else if writing(page)}
         <p class="say" role="status">Writing up your notes… {Math.round((progress?.progress ?? 0) * 100)}%{#if page.stt} · {page.stt.model} on {page.stt.provider} <HostPill off={page.stt.off} what="audio" />{/if}</p>
       {:else}

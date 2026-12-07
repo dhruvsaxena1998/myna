@@ -80,6 +80,9 @@ const MIGRATIONS: &[&str] = &[
     "CREATE TABLE folder(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, created INTEGER NOT NULL);
      ALTER TABLE meeting ADD COLUMN folder INTEGER;
      ALTER TABLE meeting ADD COLUMN folder_hint TEXT;",
+    // `meeting.stt_pick`: the transcriber picked on the pill when the recording stopped (#478), as `stt::Pick` JSON;
+    // NULL is no pick (the countdown ran out, or an older Myna's row), and the setting for new meetings is used.
+    "ALTER TABLE meeting ADD COLUMN stt_pick TEXT;",
 ];
 const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 
@@ -228,6 +231,22 @@ mod tests {
         let key: String = c.query_row("SELECT value FROM setting WHERE key = 'voice_key'", [], |r| r.get(0)).unwrap();
         assert_eq!(key, "Alt+Space");
         c.execute("INSERT INTO word(spelling, heard) VALUES ('Myna', NULL)", []).unwrap(); // an older Myna's insert still works
+    }
+
+    #[test]
+    fn meetings_from_before_the_pick_column_have_no_pick_and_an_older_insert_still_works() {
+        // AC56
+        let tmp = tempfile::tempdir().unwrap();
+        let c = Connection::open(tmp.path().join("myna.sqlite")).unwrap();
+        let n = MIGRATIONS.len() - 1;
+        let before: String = MIGRATIONS[..n].iter().map(|m| format!("{m};")).collect();
+        c.execute_batch(&before).unwrap();
+        c.execute_batch(&format!("INSERT INTO meeting(started, state) VALUES (1, 'done'); PRAGMA user_version = {n};")).unwrap();
+        drop(c);
+        let c = open(tmp.path()).unwrap();
+        c.execute("INSERT INTO meeting(started, state) VALUES (2, 'recorded')", []).unwrap(); // as an older Myna inserts
+        let picks: Vec<Option<String>> = c.prepare("SELECT stt_pick FROM meeting ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(picks, [None, None]);
     }
 
     /// The rule at the top of MIGRATIONS, as a check: an older Myna must keep working on what a newer one wrote.
