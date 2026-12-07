@@ -1,3 +1,19 @@
+---
+tier: high
+blocking: [C78, C79]
+charges:
+  C78: guilty
+  C79: guilty
+  C80: guilty
+---
+
+## Verdict
+
+Tier high. Blocking: C78, C79. Trial 5's C69, C70 and C71 are fixed, red then green, and all 81 criteria are proved. What is left is one hole in this round's C70 fix and one missing test, both on the path where audio could reach the Endpoint against a Local pick. Each fix is a few lines, and phase two already ran the main one. The rounds are used up, so the job goes to the owner.
+
+- C79: when Transcribe again can't remove the pick file, it puts the old pick back with a second write that can fail (only logged), and Try again then uploads to the default Endpoint. Fix: one database transaction (correctness).
+- C78: the new "Couldn't open the file" branch has no test, so a change that read it as "no pick" would pass (correctness).
+
 ## Tier
 
 **High** (fifth retrial, after the owner's sixth build round). Target: the round 6 diff, `e90cda0..b3c5402` without `docs/factory` and the precedents file, with trial 5's blocking charges C69, C70, C71, the owner's rulings Q34 (b) and Q35 (a) (AC76 changed, AC80 and AC81 added), and quality C72, C73/C77, C76. Rows of `risk.md` the new lines match:
@@ -126,3 +142,29 @@ No rebuttal on the defect. The fix follows the remedy trial 5 prescribed and the
 
 ### C80
 Partial, on method only: a manual write-back is what the ruling prescribed and the owner accepted; neither named a transaction. Conceded on substance: the restore is lossy (stt.rs:84-88; phase two), against the comment at meeting_session.rs:351 and AGENTS.md *Compatibility*; the house `unchecked_transaction()` pattern exists (stt.rs:60, :71; transcript.rs:65) and keeps both values, 65/65. Same root cause as C79.
+
+## Rulings
+
+A judge agent (opus) ruled from the charge blocks, both evidence phases and the rebuttal. Pasted verbatim.
+
+### C78: guilty
+- why: The prosecutor showed that replacing the I/O arm at meeting.rs:1023 with `Err(_) => return Ok(None)` still gives 180 passed, 0 failed. The defence conceded this, and conceded that no test contains "Couldn't open the file". I read meeting.rs:1021-1027: the I/O arm is now separate from the parse arm and nothing tests it. It is a *Must never happen* 2 path. The behaviour is right today, but under P5 a fallback to the default must have a test that fails when it breaks.
+- next: Add the suggested test. Use the unread-pick setup, then `create_dir` at `pick_file(id)`. Assert that the error starts with `UNREAD_PICK`, that it contains "Couldn't open the file: ", and that there are 0 uploads. Then confirm that the mutation above fails the test.
+
+### C79: guilty
+- why: meeting_session.rs:353-361 says what the charge claims: a separate `keep(had)` write whose failure only goes to `eprintln`. Phase two shows the `no_restore` trigger leads to `picked_after_again=None`, then `retry` gives `new_uploads=1` and `endpoint_of=Some("Cloud")`, so audio goes to the Endpoint against a Local pick (P5, AC67/AC68/AC80). With a transaction the result is `Some(Local)` and 0 uploads, and `meeting_session` passes 65/65. The defence conceded the defect. P4 doesn't apply: a transaction still "puts the column pick back" as Q35 accepted, so no AC and no scope choice changes.
+- next: In `again`, run `stt::keep(&tx, id, None)` and `self.drop_unsaved(id)` inside `db.unchecked_transaction()`, the pattern at stt.rs:60/71 and transcript.rs:65. Commit only after the file is removed, and remove the `picked`/`keep(had)` restore and the `eprintln`. Keep C66's order (column first, then file). Add the phase-two trigger case as a test: after `again` fails, the pick is still `Some(Local)` and `retry` sends 0 uploads. Update the comment at :350-352.
+
+### C80: guilty
+- why: Same root cause and same fix as C79. stt.rs:87 (`serde_json::from_str(&v).ok()`) turns a value it can't parse into `None`, so the restore writes NULL. Phase two shows `{"kind":"future"}` and `"not json"` both end up `column_after=None` now, and both are kept exactly with a transaction. That contradicts the comment at meeting_session.rs:351 and AGENTS.md *Compatibility*, where a newer build's value is lost. The defence conceded the substance. It was filed as architecture/quality, not as a compatibility charge, so I rule it guilty rather than escalating it. The C79 fix closes it.
+- next: The C79 transaction fix. Add the phase-two raw-value case as a test: set b's `stt_pick` to `{"kind":"future"}` before `again`, and after the Err the raw column value is unchanged.
+
+### After the rulings
+- Architecture debt to ticket: none from these charges. Outside the charges, the security prosecutor noted a follow-up ticket it ruled out of scope and unproven, which predates this diff. Delete and start don't end a pending pill question, so clicking an old pill after a Delete reuses the id could save the old meeting's pick on the new meeting. That belongs with P7.
+- Precedents applied by guilty charges: P5 (C78, C79, C80).
+- Proposed extension to P5 (a bug): to undo a database write when a later step fails, the code reads the old value back through a typed reader and writes it again by hand instead of using a transaction. That compensating write can fail, and only gets logged, or lose a value the reader can't parse, so the code falls back to the default. Check: undoing a write on failure should use `unchecked_transaction()` with no commit, not a second write.
+- Coordinator: P5 hits bumped on the job branch. The pill follow-up and the P5 extension go to the owner.
+
+## Retro
+
+None. C80, the only guilty quality charge, is a bug (a lossy undo), so it went to the P5 extension, not a rule.

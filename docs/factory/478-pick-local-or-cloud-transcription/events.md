@@ -147,3 +147,6 @@
 2026-12-07 17:27 [trial] evidence: phase two, C79 proven (refused put-back: column NULL, Try again uploads to Cloud), C80 proven (unparseable pick becomes NULL); a transaction throwaway keeps both, module 65/65 green; reverted
 2026-12-07 17:27 [trial] evidence: phase two, C79 C80 proven; a transaction fixes both
 2026-12-07 17:28 [trial] trial: rebuttal in (none on C79's defect)
+2026-12-07 17:29 [trial] judge: C78 C79 guilty (correctness); C80 guilty (quality)
+2026-12-07 17:29 [trial] trial: P5 hits bumped, P5 extension proposed, no retro proposals
+2026-12-07 17:29 [trial] foreman: rounds exhausted, 2 blocking charges, Q36 open

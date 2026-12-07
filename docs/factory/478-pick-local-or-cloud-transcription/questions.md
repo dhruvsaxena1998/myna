@@ -1,5 +1,16 @@
 ## Open
 
+### Q36: One more build round (trial 6)
+
+After round 6, two charges block, each a small fix:
+- C79: when Transcribe again can't remove the pick file, it puts the old pick back with a second write; if that write also fails it is only logged, and Try again sends the audio to the default Endpoint. It also wipes a pick value it can't parse (C80). Fix: do the clear inside one database transaction and commit only when the file is gone, the pattern stt.rs already uses. Phase two ran this fix: both cases fixed, 65/65 tests.
+- C78: the new "Couldn't open the file" branch has no test. Fix: one test with a folder where the pick file should be.
+
+- (a) Build round 7 for C78, C79 and C80, then trial 7.
+- (b) Stop the job here.
+
+Recommendation: (a). Both are a few lines, and C79 is again a path where audio reaches the cloud against a Local pick.
+
 ## Answered
 
 ### Q1: What happens to the Transcribe with setting?
