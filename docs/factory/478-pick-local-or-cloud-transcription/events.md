@@ -197,3 +197,6 @@
 2026-12-07 19:22 [trial] evidence: phase two, C84 proved (now and 1c26763: again Err, damaged pick file deleted, Try again uploads to the Endpoint; b3c5402: file kept, 0 uploads); pill Try again reachable for an unread-pick failure; rename-aside fix green, meeting_session 69/69
 2026-12-07 19:22 [trial] evidence: phase two, C84 proven (as round 7, absent at round 6), pill Try again reaches retry; rename-aside fix green
 2026-12-07 19:23 [trial] trial: rebuttal in (C83 conceded, C84 mostly conceded)
+2026-12-07 19:24 [trial] judge: C84 escalated (security, guilty on evidence); C83 guilty (quality)
+2026-12-07 19:24 [trial] trial: P5 hits bumped, P5 extension proposed, pill Try again sent to the owner, no retro proposals
+2026-12-07 19:24 [trial] foreman: rounds exhausted, 1 blocking charge, Q38 Q39 open

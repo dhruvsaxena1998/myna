@@ -1,3 +1,17 @@
+---
+tier: high
+blocking: [C84]
+charges:
+  C83: guilty
+  C84: escalated
+---
+
+## Verdict
+
+Tier high. Blocking: C84. Trial 7's C81/C82 is fixed for a pick Myna can read, red then green, and all 81 criteria are proved. But a pick file Myna can't read (damaged by a full disk, or one it can't open) is deleted and not put back when the commit is refused, and the pill's Try again then uploads the audio to the Endpoint after a Local pick (proven, one click; round 7 had the same hole, round 6 didn't). The fix moves the file aside and back instead of deleting it; it passed as a throwaway in phase two. C84 is a guilty security charge at high tier and the rounds are used up, so the owner rules, together with whether the pill should stop offering Try again for an unreadable pick.
+
+- C84 (escalated, security): a damaged or unopenable pick file plus a refused commit loses the pick, and the pill's Try again uploads. Fix: rename the file aside, rename it back on a failed commit.
+
 ## Tier
 
 **High** (seventh retrial, after the owner's eighth build round). Target: the round 8 diff, `1c26763..79e835e` in `src-tauri`, with trial 7's blocking C81/C82 (one defect). Rows of `risk.md` the new lines match:
@@ -106,3 +120,26 @@ No rebuttal on the facts (meeting_session.rs:361-366 repeats :297-300 in the opp
 
 ### C84
 Mostly conceded. Mitigation only: the line is the one trial 7's ruling prescribed (C81 `next`; comment at :354-355); P4 covers ACs and answers, not a ruling, and Q26/AC71 (an unreadable pick sends nothing) support the charge; no worse than 1c26763 (1 upload there too), absent at b3c5402; it needs an unreadable file, a refused commit and a click on the pill's Try again (pill/+page.svelte:248). No evidence answers the charge: phase two shows the file gone and 1 upload to "Cloud" after a Local pick (P5). The rename-aside candidate meets both goals (don't block Transcribe again, don't lose the file), 69/69, and covers chmod 000.
+
+## Rulings
+
+A judge agent (opus) ruled from the charge blocks, phase two and the rebuttal. Pasted verbatim.
+
+### C84: escalated (guilty on the evidence, security at high tier)
+- why: The cited code says what the charge claims. meeting_session.rs:356 `.ok().flatten()` turns an unreadable pick into `held = None`. `drop_unsaved` (:358, :317-323) deletes the file. On a refused `tx.commit()` (:359-367) only `Some(held)` is put back. After that, `retry` (:327) checks only `failed(id)`. Phase two reproduces this at 79e835e: `again` returns Err, the pick file is gone, `failed()` is true, and `retry` makes 1 upload, ending done with endpoint "Cloud" after a Local pick. At b3c5402 there were 0 uploads. The Playwright run shows the pill's Try again (pill/+page.svelte:248) sends `meeting_retry` for an unread-pick failure, which settles the phase-one disagreement: the user can reach this with one click. The rebuttal concedes the facts. Its mitigations (trial 7 prescribed the line; no worse than 1c26763) are arguments, not evidence against the charge. This is P5: a Local choice falls back to a default that sends audio off the Mac, against Q26/AC65 (an unreadable pick sends nothing). It is guilty security at high tier, so it goes to the owner.
+- next: Use the rename-aside candidate (patch in /tmp/c84/). After `stt::keep(&tx, id, None)?`, rename `stt_pick.json` aside and clear only the memory entry. On a failed commit, rename the file back (else write `held` as now) and put `held` back in memory. On success, remove the side file. Add `transcribe_again_the_database_refuses_at_commit_keeps_a_damaged_pick_file` ("not json" comes back, `retry` fails with UNREAD_PICK, 0 uploads). Cover the chmod 000 case too. Rewrite the collapsible-if at :368 as a let-chain for clippy. Update the comment at :350-355. Reject the raw-bytes candidate: a file that can't be opened still uploads once. No acceptance criterion changes: Q26/AC65 already require this.
+
+### C83: guilty (non-blocking, quality)
+- why: The put-back at meeting_session.rs:361-366 repeats `save_pick`'s :296-299: the same memory insert, the same `keep_pick_file` call and the same eprintln text, in the opposite order. The rebuttal concedes it.
+- next: Land it with the C84 fix. Pull out `fn hold(&self, id, pick, started)` (memory insert, then `keep_pick_file` with the logged failure). Call it from `save_pick` and from the rename-back fallback in `again`. No behaviour change.
+
+### After the rulings
+- Architecture debt: none beyond C83. It is fixed in the same change.
+- Precedents applied: P5 (decides C84). P4 checked: the fix follows Q26/AC65 and undoes no criterion or user choice. P6 and P7 are not touched, since the restore stays under the db guard in `again`.
+- Proposed P5 extension (data-loss path): "A restore-on-failure that rebuilds a fallback copy from its parsed form loses the copy it couldn't parse or open. Check that an unreadable copy survives the failed path too: move it aside and back, don't parse and rewrite." Add C84 to P5's hits (7).
+- Pill Try again (pill/+page.svelte:248): once C84 is fixed, Try again on an unread-pick failure fails safely (UNREAD_PICK, 0 uploads), so it is not a leak. It does contradict Q26's own reasoning ("Try again can never work in this state, so it shouldn't be the button on offer"). Q26 was scoped to the page, and the pill still offers Try again, which fails the same way every time. Changing what the pill shows is a user-visible change, so it is a spec change. The owner should decide it with this escalation: either a small in-job fix (on an unread-pick failure the pill shows Open, pointing to Transcribe again, instead of Try again), or a follow-up ticket. Keeping the pill aligned with the page in this job is recommended, because it also removes the click that made C84 reachable.
+- Coordinator: P5 hits bumped on the job branch.
+
+## Retro
+
+None. C83 is a duplication bug fixed in the same change, not a style rule.

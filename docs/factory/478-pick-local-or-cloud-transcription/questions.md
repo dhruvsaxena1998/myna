@@ -1,5 +1,25 @@
 ## Open
 
+### Q38: One more build round (trial 8)
+
+Round 8 put the pick back when the commit fails, but only a pick Myna can read. If the pick file is damaged (a full disk can leave it empty) or can't be opened, and the commit of Transcribe again is also refused, the file is deleted and not put back. Then the pill's Try again uploads the audio to the cloud after your Local pick (C84, proven, one click). Fix: move the file aside instead of deleting it, and move it back if the commit fails; plus C83 (one shared helper for holding an unsaved pick). Phase two ran this fix: green, 69/69, and it covers both a damaged file and one it can't open.
+
+- (a) Build round 9 for C84 and C83, then trial 9.
+- (b) Stop the job here.
+
+Recommendation: (a). It is about a dozen lines, already shown to work.
+
+### Q39: The pill offers Try again for a meeting whose pick can't be read (trial 8)
+
+**Blocking:** yes
+
+The meeting's page shows only Transcribe again when the pick can't be read (Q26), because Try again can never work there. The pill still shows Try again for that failure. After C84's fix it fails safely every time, but it is a dead button, and it was the click that made C84 reachable.
+
+- (a) In this job: on an unread-pick failure, the pill shows Open (opening the meeting's page, where Transcribe again is) instead of Try again. A new criterion pins it.
+- (b) A follow-up ticket; the pill stays as it is in this job.
+
+Recommendation: (a). It keeps the pill in line with the page and removes the click behind C84, and it is a small change.
+
 ## Answered
 
 ### Q1: What happens to the Transcribe with setting?
