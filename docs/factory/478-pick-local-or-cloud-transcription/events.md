@@ -153,3 +153,6 @@
 2026-12-07 17:50 [trial] foreman: Q36 answered (a)
 2026-12-07 17:50 [build] foreman: build round 7 started
 2026-12-07 17:52 [build] builder: tests red (2 failing)
+2026-12-07 17:59 [build] builder: tests green
+2026-12-07 17:59 [build] builder: gate fail: Rust tests (flake, rerun)
+2026-12-07 17:59 [build] builder: gate pass
