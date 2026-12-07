@@ -318,6 +318,20 @@ test("a failure says why and stays; Try again asks the backend and the pill foll
   await expect(pill).toHaveText("Writing up your notes…0%");
 });
 
+test("a failure because the pick can't be read offers Open, not Try again (AC84)", async ({ page }) => {
+  await fakeTauri(page, `{ meeting_open: () => {}, meeting_retry: () => {} }`);
+  await page.goto("/pill");
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
+  const pill = page.getByRole("status");
+  const error = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up. The file is damaged.";
+  await emit(page, "meeting-notes", { id: 7, state: "failed", progress: 0, error, unread_pick: true });
+  await expect(pill).toContainText(error);
+  await expect(pill.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await pill.getByRole("button", { name: "Open" }).click();
+  expect(await calls(page, "meeting_open")).toEqual([{ id: 7 }]);
+  expect(await calls(page, "meeting_retry")).toEqual([]);
+});
+
 test("a retry the backend refuses shows its reason", async ({ page }) => {
   await fakeTauri(page, `{ meeting_retry: () => { throw "That meeting isn't waiting to be tried again."; } }`);
   await page.goto("/pill");

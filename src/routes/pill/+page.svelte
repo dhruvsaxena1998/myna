@@ -30,7 +30,7 @@
   let mini = $state(false); // the recording pill hidden down to its level meter; a click brings it back
   let paused = $state(false); // the recording is paused (Pause on the pill)
   // A finished meeting's notes: being written up, saved, or failed. Shown in the same spot once the recording is over.
-  let notes = $state<{ id: number; state: "transcribing" | "done" | "failed"; progress: number; error: string | null } | null>(null);
+  let notes = $state<{ id: number; state: "transcribing" | "done" | "failed"; progress: number; error: string | null; unread_pick?: boolean } | null>(null);
   let notesHide: ReturnType<typeof setTimeout> | undefined;
   // A detected call (calls.rs): the offer to record it, or the countdown to a stop after it ended.
   let call = $state<{ state: "offer"; title: string; label: string } | { state: "ending"; at: number } | null>(null);
@@ -245,7 +245,7 @@
             <button class="act" class:primary={local} aria-label={local ? "Local, default" : undefined} onclick={() => choose(false)}>Local</button>
             <button class="act name" class:primary={!local} aria-label={local ? undefined : `${choice.name}, default`} title={choice.name} onclick={() => choose(true)}>{choice.name}</button>
             <span class="host"><HostPill off={choice.off} what="audio" /></span>
-          {:else if notes?.state === "failed"}<button class="act" onclick={retry}>Try again</button>
+          {:else if notes?.state === "failed" && !notes.unread_pick}<button class="act" onclick={retry}>Try again</button>
           {:else}<button class="act" onclick={openNotes}>Open</button>{/if}
           {#if shown.state !== "ending" && shown.state !== "stt-ask"}
             <button class="act x" aria-label="Dismiss" onclick={() => (shown.state === "detected" ? callDo("call_dismiss") : dismiss())}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>

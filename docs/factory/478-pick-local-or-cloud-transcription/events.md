@@ -207,3 +207,5 @@
 2026-12-07 19:38 [enrich] enrich: Setting a pick checked in every failure state: a pill click goes on past a failed file write (AC85), sync before the rename, one lock; AC83 by reading; 8 tests that pin the old clear listed in design.md; Q41 asked (not blocking)
 2026-12-07 19:38 [enrich] enrich: pass (1 non-blocking open)
 2026-12-07 19:39 [build] foreman: enrich passed (85 criteria); build round 9 starts, Q41 takes (a)
+2026-12-07 19:41 [build] builder: tests red (1 failing: AC82 fault matrix, 7 of 36 cells upload)
+2026-12-07 19:45 [build] builder: tests green

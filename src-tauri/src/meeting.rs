@@ -515,7 +515,7 @@ struct PickFile {
 }
 
 /// When meeting `id` started, unix ms.
-fn started(db: &Connection, id: i64) -> Result<i64, String> {
+pub(crate) fn started(db: &Connection, id: i64) -> Result<i64, String> {
     db.query_row("SELECT started FROM meeting WHERE id = ?1", [id], |r| r.get(0)).map_err(|e| format!("Couldn't read the meeting: {e}"))
 }
 
@@ -1031,12 +1031,20 @@ impl Meetings {
         Ok((file.started == Some(started)).then_some((file.pick, started)))
     }
 
-    /// Keeps `pick` in the file beside meeting `id`'s recording, naming the meeting's `started` as the session holds
-    /// it, so the file is written even when the database can't be read (Q34).
+    /// Keeps `pick` in the file beside meeting `id`'s recording, naming the meeting's `started` as the caller holds
+    /// it (Q34). Written aside, synced, then renamed over the old file, so a failure leaves the old file as it was and
+    /// a power cut never leaves it empty (Q42).
     pub fn keep_pick_file(&self, id: i64, pick: &crate::stt::Pick, started: i64) -> Result<(), String> {
+        use std::io::Write;
         let file = PickFile { pick: pick.clone(), started: Some(started) };
         let json = serde_json::to_vec(&file).map_err(|e| e.to_string())?;
-        std::fs::write(self.pick_file(id), json).map_err(|e| e.to_string())
+        let to = self.pick_file(id);
+        let aside = to.with_extension("json.tmp");
+        let kept = std::fs::File::create(&aside).and_then(|mut f| f.write_all(&json).and_then(|_| f.sync_all())).and_then(|_| std::fs::rename(&aside, &to));
+        kept.map_err(|e| {
+            let _ = std::fs::remove_file(&aside); // never read as a pick, and the next call writes over it
+            e.to_string()
+        })
     }
 
     /// Meeting `id` failed, for `why`.

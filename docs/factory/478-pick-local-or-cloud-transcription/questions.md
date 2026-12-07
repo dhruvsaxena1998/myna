@@ -4,6 +4,8 @@
 
 **Blocking:** no — a fault state only; both options send nothing against a Local pick, and changing it later is one line.
 
+**Taken for the build:** (a) Transcribe again goes on, as a click on the pill does: the write-up runs with the choice, and the page shows the note of AC69.
+
 Q40 (a) says Transcribe again fails when the pick file can't be written. It doesn't say what Transcribe again does when the file was written and the database then refuses the pick. On round 8's code it fails with the database's reason. After Q40 the new pick is already in the file and in memory at that point, so it holds for Try again and a launch either way.
 
 - (a) Transcribe again goes on, as a click on the pill does (Q23): the write-up runs with the choice, and the page says "Your pick (…) couldn't be saved: <reason>. Myna still uses it for this meeting." (AC69).
