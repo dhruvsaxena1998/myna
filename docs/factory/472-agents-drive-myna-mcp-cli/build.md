@@ -1,3 +1,239 @@
+## Round 3
+
+The gate passed, every check including the UI tests. Rust tests stay at 539: the test moved from `ability.rs` to `meeting.rs` and was rewritten, so none was added. This round closes the test gap from trial-2's non-blocking C8, C9 and C11, at the owner's request. No production code changed.
+
+### What changed
+
+- `src-tauri/src/meeting.rs`: `every_meetings_lines_in_one_read_are_each_meetings_lines` now sits at the foot of the test module with its own fixture. It has two meetings: one mirrored from Teams, one from Meet, with `keep_teams` on and `keep_meet` off. Each has a muted line, and the line ids run against start order. It compares `lines_by_meeting` with `lines` for each meeting, and checks the order and which line is left out (C8, C11).
+- `src-tauri/src/ability.rs`: the old copy of the test, built on the AC fixture, is removed (C9).
+
+**Mutations.** I made each change to `lines_by_meeting` for one run, then reverted it:
+
+| Mutation | Result |
+|---|---|
+| `ORDER BY meeting, start_ms, id` changed to `ORDER BY meeting, id` | red: `#1` came back as lines 10, 11 instead of 11, 10 |
+| `keep.entry(id)` changed to `keep.entry(0i64)` | red: meeting 2 was given meeting 1's keep setting |
+
+Both were green again after the revert, and `git diff` showed only the test changes.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture.** No production code changed. The test opens a fresh database with `storage::open` in a temp folder. It inserts meetings, `mute_event` rows (`teams` for meeting 1, `meet` for meeting 2) and segments, and sets the switches with `meeting::set`. Then it calls `lines_by_meeting` and `lines` on that connection. Nothing is shared with `ability::tests`.
+2. **Why this approach.** The ruling asked for a test in `meeting.rs` that both mutations turn red. The AC fixture in `ability.rs` has one meeting with lines, inserted in start order, and no mute events, so no mutation could change its answer. I rewrote the test rather than extending that fixture, since other `ability` tests depend on it.
+3. **Assumptions.** `keeps_muted` reads the latest `mute_event` source for each meeting, and `get` reads `meeting_keep_teams` and `meeting_keep_meet`. If either changes, the explicit asserts on `hidden` fail and show it.
+4. **Races & failure.** None. The test holds a plain `Connection`, not the app's `Mutex`, and calls nothing that takes a lock. Nothing that Myna stores changes, so an older build is unaffected.
+5. **Proof.** `cargo test --manifest-path src-tauri/Cargo.toml --lib every_meetings_lines`: 1 passed. Under each mutation in the table above it failed, then passed again after the revert. The full gate is below: 539 passed, 0 failed, 11 ignored.
+6. **Blast radius.** Test code only. `ability::tests::fixture` is still used by the other `ability` and `mcp` tests and is unchanged.
+7. **Not tested.** An `echo` line and an `included` muted line in the one-read path. Both go through the shared `line` function, which the meeting tests already cover. A third call page (`other`), which keeps nothing, is also untested here.
+
+### Gate
+
+- app builds: pass (33 s)
+- Rust tests: pass (32 s)
+- clippy: pass (15 s). No warning in a file this job changed. The warnings are in other files, as on `main`.
+- frontend types: pass (5 s)
+- unit tests: pass (32 s)
+- extension tests: pass (1 s)
+- UI tests: pass (81 s), 413 passed. The diff doesn't touch `src/` or `tests/`, so this check isn't required. `pnpm gate` ran it anyway as its last row, and it passed now that the branch has 26780cc.
+
+Tests before and after: Rust 539 -> 539 (11 ignored both times). Unit, extension and UI (413) unchanged.
+
+<details><summary>app builds</summary>
+
+```
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.27 (src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 27.18s
+       Built application at: src-tauri/target/debug/myna
+app builds: pass (33s)
+```
+
+</details>
+
+<details><summary>Rust tests</summary>
+
+```
+whisper_vad_segments_from_probs: VAD segment 0: start = 9.99, end = 11.61 (duration: 1.62)
+whisper_vad_segments_from_probs: VAD segment 1: start = 11.78, end = 14.14 (duration: 2.36)
+whisper_vad_segments_from_probs: VAD segment 2: start = 14.85, end = 19.07 (duration: 4.22)
+test vad::tests::speech_placed_at_ten_seconds_is_found_there_in_samples ... ok
+test meeting::tests::an_endpoint_gets_only_the_padded_speech_of_a_noisy_track ... ok
+
+test result: ok. 539 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 4.01s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-88de7def97d7efcf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Rust tests: pass (32s)
+```
+
+</details>
+
+<details><summary>clippy</summary>
+
+```
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.19s
+clippy: pass (15s)
+```
+
+</details>
+
+<details><summary>frontend types</summary>
+
+```
+gate: frontend types: pnpm check
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [33m[UNRESOLVED_IMPORT] [0mCould not resolve '@tailwindcss/vite' in vite.config.ts
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m vite.config.ts:3:25 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m3 │[0m [38;5;249mi[0m[38;5;249mm[0m[38;5;249mp[0m[38;5;249mo[0m[38;5;249mr[0m[38;5;249mt[0m[38;5;249m [0m[38;5;249mt[0m[38;5;249ma[0m[38;5;249mi[0m[38;5;249ml[0m[38;5;249mw[0m[38;5;249mi[0m[38;5;249mn[0m[38;5;249md[0m[38;5;249mc[0m[38;5;249ms[0m[38;5;249ms[0m[38;5;249m [0m[38;5;249mf[0m[38;5;249mr[0m[38;5;249mo[0m[38;5;249mm[0m[38;5;249m [0m"@tailwindcss/vite"[38;5;249m;[0m
+ [38;5;240m  │[0m                         ─────────┬─────────  
+ [38;5;240m  │[0m                                  ╰─────────── Module not found, treating it as an external dependency
+[38;5;246m───╯[0m
+
+failed to load config from factory/dashboard/vite.config.ts
+1796612187140 START "."
+1796612187141 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (5s)
+```
+
+</details>
+
+<details><summary>unit tests</summary>
+
+```
+✔ each number is rounded to whole minutes and the second is never in hours (AC44) (0.052083ms)
+✔ without the meeting's length only the minutes sent show (AC45) (0.072333ms)
+✔ a record from before #463 has no minutes text (0.042042ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (1437.389917ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (529.677375ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (993.415958ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1463.355542ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (993.088292ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (903.909333ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1672.820666ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (1297.086917ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (563.555958ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 32700.70025
+unit tests: pass (32s)
+```
+
+</details>
+
+<details><summary>extension tests</summary>
+
+```
+✔ only Teams' and Meet's own https pages are call pages (0.283458ms)
+✔ the constants are the fixture's (0.792ms)
+✔ every message matches the fixture (0.191916ms)
+✔ what the add-on doesn't understand is ignored (0.056167ms)
+✔ frames match the fixture (0.080709ms)
+✔ the bundled file is valid (1.199333ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.154791ms)
+✔ anything off is refused (0.319125ms)
+✔ a selector the page can't compile is refused when the caller can check (0.4655ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.276708ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.122834ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (2.688125ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 216.366333
+extension tests: pass (1s)
+```
+
+</details>
+
+<details><summary>UI tests</summary>
+
+```
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:144:37
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+[WebServer] 8:28:01 am [vite] (client) [Unhandled rejection] TypeError: undefined is not an object (evaluating 'window.__TAURI_EVENT_PLUGIN_INTERNALS__.unregisterListener')
+[WebServer]  > _unlisten node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:100:44
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:144:37
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+  ✓  405 tests/voice.spec.ts:537:1 › Understand and Write show their rows while voice typing is on (281ms)
+  ✓  406 tests/voice.spec.ts:543:1 › the recorders' right edges line up across Dictate and Dictate with cleanup (325ms)
+  ✓  407 tests/voice.spec.ts:559:1 › Set up and the other end buttons share the shortcut buttons' right edge (305ms)
+  ✓  404 tests/pill.spec.ts:150:3 › card: tap mode counts down its last 30 s (9.2s)
+  ✓  408 tests/pill.spec.ts:160:1 › hold mode never counts down (9.6s)
+  ✓  409 tests/pill.spec.ts:176:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (302ms)
+  ✓  410 tests/pill.spec.ts:188:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (271ms)
+  ✓  411 tests/pill.spec.ts:201:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (378ms)
+  ✓  412 tests/pill.spec.ts:226:1 › a new dictation clears the question (269ms)
+  ✓  413 tests/pill.spec.ts:235:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (454ms)
+
+  413 passed (1.4m)
+UI tests: pass (81s)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 2
 
 The gate passed. Every required check passed. The UI tests aren't required, because the diff touches nothing under `src/` or `tests/`. They failed only on the two night-time clock specs that 26780cc fixed on `main`, as in round 1. Rust tests went from 534 to 539. This round fixes C2 (blocking), C3, C4, C5 and C7, and builds AC38 from the owner's ruling on C1. `myna search` on 120,000 lines went from 1.49 s to 0.25 s on a release build.
