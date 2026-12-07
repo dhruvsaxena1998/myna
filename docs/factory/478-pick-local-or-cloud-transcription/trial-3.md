@@ -184,3 +184,46 @@ All runs in the courtroom at `4f09c5c`, throwaway `ev_*` tests using the existin
 - **C47:** new charge, above.
 
 No process left running; no permission needed.
+
+## Rebuttal
+
+The fresh witness rebuts (no author witness in factory mode beyond build.md).
+
+### C35
+no rebuttal
+
+### C36
+Partial rebuttal only. Failing is pinned: AC65 (spec.md:148, Q23) says that when a meeting's pick can't be read, "Try again and a launch fail its write-up with the reason and send nothing to the Endpoint". `unsaved()` (meeting_session.rs:274-284) does exactly that; under P4, falling back would reverse an AC. Myna writes the file only through `serde_json::to_vec(pick)` + `std::fs::write` (:294), so an unparseable file comes from outside Myna or a write cut off part-way. On the UX part, no rebuttal: the failed state renders only Try again (plus Transcribe locally when `page.incomplete`) at Meeting.svelte:592-595; Transcribe again is only in the Transcript panel (:616); the raw serde text is shown as-is.
+
+### C37
+No rebuttal on the mechanism. Limits on impact: the main window starts `visible:false` (tauri.conf.json:23). The note only matters if the database still refuses after the relaunch (`save_pick` returns early when `stt::keep` succeeds, meeting_session.rs:288-291). The pick itself is still used (`write_up` with `With::Own`, :476-485), so *Must never happen* 2 holds; only the note is lost.
+
+### C38
+Rebuttal (P4). AC69 (spec.md:151) pins the note word for word for every write-up whose pick couldn't be saved, with no exception for the file write failing; the owner chose the words in Q25 (a) and foresaw the both-fail case in Q24 (b): "Only a disk that refuses both writes loses it." The note's claim is true when both writes fail: the running write-up uses the pick (:476-485). Adding relaunch wording changes words an AC pins: a spec change for the owner.
+
+### C39
+Partial rebuttal. The shared background predates this round: `.host :global(.pill)` was added in f526dd5 (round 1); this round changes only `color: var(--hud-2)` to `var(--hud-fg)` (the C25 fix, comment at :276). DESIGN.md:92's tokens are app-window tokens the pill window doesn't get (comment at :274). The two still differ in shape: `.act` 24px, 12px radius (:262); badge 20px, caption 600 (:276). That they now look alike is new this round: no rebuttal on that.
+
+### C40
+Partial rebuttal. Three stores are what the owner chose in Q24 (b) ("Keep an unsaved pick in memory ... and also write it to a small file beside the meeting's recording"), P4. The "two encodings" point doesn't hold: both write the same `stt::Pick` serde type; `keep`'s special case (stt.rs:93-94) only drops `"model":null`, and both readers decode it to the same value. No rebuttal on precedence: phase two shows the file outranking a cleared column after `again`; same defect as C43.
+
+### C41
+no rebuttal
+
+### C42
+No rebuttal; phase two proves it. For the record, the folder reuse it depends on predates this job (`let _ = remove_dir_all` f2221628, 2026-11-18; `create_dir_all` on a reused id 4d1b83ab, 2026-11-10). It becomes a cloud-send path only because this diff adds a file read before the database.
+
+### C43
+no rebuttal
+
+### C44
+no rebuttal
+
+### C45
+no rebuttal
+
+### C46
+no rebuttal (the witness answered the same mechanism under C37)
+
+### C47
+Rebuttal: the mechanism predates this diff and no line of this job is on its path. `let _ = remove_dir_all` (meeting.rs:1123) is f2221628; `create_dir_all` (:884) is 4d1b83ab; `endpoint.json` and kept answers are e8d3c01 (#45) and 40b2a46 (#463). This diff's only meeting.rs hunk is the new `pick_file` path (:966). With the default on the Endpoint and no pick, a failed Delete plus id reuse reached the same `endpoint.json` reuse before this job. It belongs in a separate ticket. Its fix note still matters to C42: `start` clearing or refusing a non-empty folder covers both.

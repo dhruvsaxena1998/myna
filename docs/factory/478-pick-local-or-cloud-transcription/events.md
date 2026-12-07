@@ -61,3 +61,4 @@
 2026-12-07 11:35 [trial] correctness: 3 charges (1 correctness, 2 quality); 12 charges in all, C35-C46
 2026-12-07 11:35 [trial] trial: phase two started, 9 experiments
 2026-12-07 11:41 [trial] evidence: phase two, C42 C43 C44 C37 proven, new C47 (correctness)
+2026-12-07 11:42 [trial] trial: rebuttal in (partial on C36 C38 C39 C40 C47)
