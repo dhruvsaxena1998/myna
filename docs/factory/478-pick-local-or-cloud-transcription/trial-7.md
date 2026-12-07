@@ -98,3 +98,13 @@ Courtroom at a8b24ed (code 1c26763). Throwaway test `exp_c81_c82_refusal_at_comm
 - **C81: proven.** Audio uploaded to the Cloud Endpoint against an explicit Local pick; the old code didn't.
 - **C82: proven.** Same run, same defect, a regression from this round.
 - **Fix candidate, green.** Before the transaction `let held = self.unsaved(&db, id).ok().flatten();`; on `Err` from `tx.commit()`, put `held` back in `unsaved` and the file (`keep_pick_file`, logging a failure), then return the error. The experiment passes (`(0, None, Some(Local))`), `cargo test --lib meeting_session` 67/67, clippy clean. Use `.ok().flatten()`, not `?`: with `?`, a damaged pick file would make Transcribe again fail, though it is the way out that error names; no existing test catches the `?` version.
+
+## Rebuttal
+
+A fresh defence witness, with evidence only.
+
+### C81
+No rebuttal; conceded. meeting_session.rs:357 removes the file and the `unsaved` entry (:318-325) before `tx.commit()` at :358 can fail; phase two shows `(1, Some("Cloud"), None)` now against `(0, None, Some(Local))` on b3c5402, which breaks AC79 (spec.md:162); a refusal at commit is still the database refusing. Mitigation, not a defence: the order was prescribed (trial-6.md, C79 `next`: "Commit only after the file is removed"), and the ruling didn't foresee a commit failure. P4 doesn't apply: the phase-two fix changes no AC or answer.
+
+### C82
+No rebuttal; conceded. The same defect, lines and experiment as C81; rule them together under one fix (the phase-two candidate with `.ok().flatten()`, plus a commit-failure test).
