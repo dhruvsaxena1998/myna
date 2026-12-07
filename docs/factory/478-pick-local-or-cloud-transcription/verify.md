@@ -3,7 +3,35 @@ proved: 81/81
 failing: []
 ---
 
-81/81 proved. None failing. Trial 6's charges C78, C79 and C80 each have a new test that goes red on the old code (C79, C80) or under C78's mutation, and green now. Phase two's C79 and C80 experiments now keep the pick. No new charge. The flaky `a_stopped_meetings_clock_does_not_refresh_the_next_meeting` fails on `main` too and tests code this job doesn't change.
+81/81 proved. None failing. Trial 7's C81 and C82 (one defect) have a new test that goes red on round 7's `Transcribe again` and green now, and phase two's commit-hook experiment now keeps the pick. The damaged-file test bites. No new charge. A put-back whose file write also fails keeps the pick in memory for the session; only a relaunch loses it (below).
+
+## Round 8
+
+Ran in the courtroom worktree at `4a03489` (code at `79e835e`; the round's diff `1c26763..79e835e`, `meeting_session.rs` only). Done-checks: `cargo test` run 3 times, 556 passed, 11 ignored, nothing hung (10 min limit, 8 to 23 s a run); run 1 failed only `a_stopped_meetings_clock_does_not_refresh_the_next_meeting` (ticket #499), runs 2 and 3 had 0 failed. Clippy `--all-targets` 14 distinct warning sites, none in `meeting.rs` or `meeting_session.rs`, as in round 7. No frontend file changed, so `pnpm check` and the UI tests weren't rerun. Every throwaway and mutation was restored with `git checkout`, and the tree was clean afterwards.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC79 | `meeting_session::tests::transcribe_again_the_database_refuses_at_commit_keeps_an_unsaved_local_pick` (new, C81, C82); `…transcribe_again_the_database_refuses_keeps_an_unsaved_local_pick` | with round 7's `again` (no `held`, plain `tx.commit()?`) → red at meeting_session.rs:1997, "the pick stands, in the file and in memory". Restored → green | pass |
+| AC71 | `meeting_session::tests::a_damaged_pick_file_does_not_block_transcribe_again` (new), and round 6's and 7's proofs | `?` in place of `.ok().flatten()` → red: `again` gave `Err("Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up. The file is damaged.")`, wanted `Ok(())`. Restored → green | pass |
+| AC1–AC70, AC72–AC78, AC80, AC81 | Rounds 1 to 7's proofs | full runs green, but for #499's flake | pass |
+
+Trial 7's charges, red on the old code and green now.
+
+| Charge | Test or experiment | Round 7's code | Now |
+|---|---|---|---|
+| C81, C82 | `transcribe_again_the_database_refuses_at_commit_keeps_an_unsaved_local_pick` | red: no pick file and no pick in memory after `again` | green |
+| C81, C82 | phase two's throwaway: `refuse` for `choose`, `no_stt_pick` dropped, a commit hook that turns every commit into a rollback, `again(Local)`, hook removed, `retry` | trial 7: file and memory gone, retry `(1, Some("Cloud"), None)` | `again=Err("constraint failed")`, file and memory kept, retry `(0, None, Some(Local { model: None }))` |
+
+A put-back that fails, probed with a throwaway (untested by the build). The commit hook refused the commit and also made a folder where the pick file goes, so `keep_pick_file` failed with "Is a directory (os error 21)":
+
+- The put-back writes the file first, logs its failure, and then puts the pick back in memory anyway. After `again`, memory held `Local { model: None }`.
+- Try again in the same session: `(0, None, Some(Local { model: None }))`. Nothing was sent.
+- After a relaunch with the folder still there, reading the pick fails as unreadable ("Couldn't open the file: Is a directory"), so the write-up fails and sends nothing.
+- After a relaunch with the folder gone, the pick is lost: Try again gave `(1, Some("Cloud"), None)`. This needs three things: the commit refused, the file write refused too, and a relaunch before Try again. The log names it ("a relaunch loses it"), and a Local pick the database refuses at save has the same limit (`save_pick`). On a full disk, an `fs::write` that creates the file but can't write to it would leave an empty file, which reads as damaged and fails safely (reasoned, not run). No charge: every order of the two-store clear has a double failure like this, and this one loses nothing within the session.
+
+Fakes against the real commands: no command was added or renamed this round.
+
+Wiki: no wiki page changed this round. The fix keeps what `docs/wiki/product/stories/05-meeting-capture.md` already says (line 29): a Transcribe again that fails sends nothing and the pick stays.
 
 ## Round 7
 
