@@ -1,3 +1,31 @@
+---
+tier: high
+blocking: [C37, C42, C43, C44]
+charges:
+  C35: guilty
+  C36: escalated
+  C37: guilty
+  C38: acquitted
+  C39: guilty
+  C40: guilty
+  C41: guilty
+  C42: escalated
+  C43: guilty
+  C44: guilty
+  C45: guilty
+  C46: guilty
+  C47: acquitted
+---
+
+## Verdict
+
+Tier high. Blocking: C37, C42, C43, C44. Trial 2's C18, C19 and C22 are fixed, red then green. This was the third build round, so the open charges go to the owner. C36 and C42 are escalated.
+
+- C37: at launch, the "couldn't be saved" note is sent before the main window listens and is lost (correctness).
+- C42: a pick file that a failed Delete left behind is used by the next meeting with the same id, which sends its audio to the Endpoint while the default is Local (security, escalated).
+- C43: a pick file that can't be removed brings back a pick that Transcribe again cleared, on Try again and at launch (correctness).
+- C44: a recording started during a slow Delete or Clear all can inherit the deleted meeting's unsaved pick (correctness).
+
 ## Tier
 
 **High** (second retrial). Target: the round 3 diff, `534cf64..HEAD`, with trial 2's blocking charges C18, C19 and C22. Rows of `risk.md` the new lines match:
@@ -227,3 +255,78 @@ no rebuttal (the witness answered the same mechanism under C37)
 
 ### C47
 Rebuttal: the mechanism predates this diff and no line of this job is on its path. `let _ = remove_dir_all` (meeting.rs:1123) is f2221628; `create_dir_all` (:884) is 4d1b83ab; `endpoint.json` and kept answers are e8d3c01 (#45) and 40b2a46 (#463). This diff's only meeting.rs hunk is the new `pick_file` path (:966). With the default on the Endpoint and no pick, a failed Delete plus id reuse reached the same `endpoint.json` reuse before this job. It belongs in a separate ticket. Its fix note still matters to C42: `start` clearing or refusing a non-empty folder covers both.
+
+## Rulings
+
+The judge agent's rulings, verbatim.
+
+### C35: guilty
+I mutated the countdown to `left(...) + 2` in Meetings.svelte:194 and Meeting.svelte:597, and the test still passed (`1 passed (4.6s)`). tests/meetings.spec.ts:175 calls `page.clock.install()` without pausing, so the retrying `toHaveText("… · 10 s")` just waits for a wrong number to tick down to the right one. Fix: `pauseAt` before the emit, then `runFor`.
+
+### C36: escalated
+The charge has spec-change: yes, and Playwright confirmed it (exhibits `meeting-stt-unreadable-*`): the page shows the raw serde text and only Try again, and Try again fails the same way every time. AC65 (spec.md:148) covers only "a database error, not a value that doesn't parse", so it doesn't pin what happens with an unparseable file. The owner decides the wording and whether Try again stays or points to Transcribe again.
+
+### C37: guilty
+Phase two read Tauri 2.12.5 at the lines it cites: `setup` runs at Ready, `emit_js` delivers only to listeners already registered and buffers nothing, and the listener attaches in a `$effect` after load. A unit timing shows `pick_unsaved` firing 2.5 ms after `resume()`, so the note for a launch write-up is dropped and AC69 isn't met on that path. The rebuttal concedes the mechanism. Fix: the page fetches the current unsaved notes when it loads (a getter over `unsaved`), or the event is replayed.
+
+### C38: acquitted
+P4 applies. AC69 (spec.md:151) pins the note's words for every write-up whose pick couldn't be saved. Q24 (b) (questions.md:205) shows the owner foresaw this exact case ("Only a disk that refuses both writes loses it"), and Q25 (a) chose the words. The note's claim is also true for the write-up that is running.
+
+### C39: guilty
+The computed styles are identical in light and dark: the "Local" `.act` and the "Stays on this Mac" `.host .pill` are both `bg rgba(255,255,255,0.14)` and `fg rgb(245,245,247)`, and pill/+page.svelte:276 against :262 confirms it. The rebuttal agrees that the two looking alike is new this round (the C25 color change). Fix: drop the badge's fill and keep `--hud-fg`, or add a HUD neutral-badge token checked in check-contrast.mjs.
+
+### C40: guilty
+Guilty only on read precedence. With the folder at `chmod 500`, `resume` after a finished `again` brought the old pick back and sent audio to the Endpoint while the default was Local (`bodies 4→8`). That is the same root cause as C43, and the C43 fix covers it. Acquitted on "three stores" (Q24 (b), P4) and on "two encodings": both write the same `stt::Pick` serde type.
+
+### C41: guilty
+meeting_session.rs:1831 asserts the private field `s.unsaved...is_empty()` and never checks that a reused id gets written up with the default. No test runs Clear all (`delete(None)`). C44 proves the delete path is wrong while this test passes. Fix: test the behaviour (the reused id gets the default, nothing goes to the Endpoint) for both Delete and Clear all.
+
+### C42: escalated
+Guilty by experiment, and the class is security: after `uchg` and `delete(Some(A))`, the new meeting reused id 1 with the default on Local, and the result was `bodies_before=4 bodies_after=8 endpoint_of=Some("Cloud")`. Audio left the Mac without the user picking the Endpoint. The folder reuse predates the job, but this diff makes it a cloud-send path by reading the file before the database. Proposed fix: `start` clears or refuses a non-empty folder, which also covers C47.
+
+### C43: guilty
+Proven twice. After `again(id, Local)` with the file locked by `uchg`, both `retry` and `resume` sent audio to the Endpoint while the default was Local (`bodies 4→8`). meeting_session.rs:308 (`let _ = std::fs::remove_file`) swallows the failure. This breaks *Must never happen* 2, the same breach as C42, so the owner should see it with C42. Fix: `drop_unsaved` returns any error except `NotFound`, and `again` fails with it.
+
+### C44: guilty
+Proven but not forced: 8 of 22 runs kept the deleted meeting's entry, and every one of those sent the new meeting to the Endpoint while the default was Local (`bodies 4→8`). meeting_session.rs:356-358 reads `unfinished()` only after `Meetings::delete`, as the charge says. This is the same privacy breach as C42. Fix: `Meetings::delete` returns the deleted ids and `retain` drops exactly those.
+
+### C45: guilty
+With an 80 ms delay at the start of the spawned closure, the test fails on fixed code 3 of 3 times (`left: None, right: Some(2)`), so it passes only when scheduling cooperates (the sleep is at :1848). Fix: the scripted slow `end` signals that it has entered, and `s.stop()` waits for that signal.
+
+### C46: guilty
+Same mechanism and evidence as C37. One fix covers both.
+
+### C47: acquitted
+The rebuttal shows, with commits (f2221628, 4d1b83ab, e8d3c01, 40b2a46), that the path predates this job, and the diff's only meeting.rs hunk (`pick_file`) isn't on it. It's out of scope; file a ticket. The C42 fix of clearing or refusing a non-empty folder in `start` would close it too.
+
+### After the rulings
+
+- Ticket: C47 is filed as #494 (`needs-triage`, *Architecture follow-ups*).
+- Precedents: P5 applied to guilty C40, C43, C44 (and C42, escalated); its hits go to 2. Proposed P7, for the owner: "Per-id state (memory, sidecar files, folders) outlives a Delete and is picked up by a new meeting that reuses the id, because `meeting.id` has no AUTOINCREMENT." Detect: any per-meeting store keyed by id that Delete clears best-effort (`let _`) or after a gap, and that a later read trusts before the database. From C42, C44, C47.
+
+## Retro
+
+### R14: A Playwright test that asserts a countdown or clock value pauses the fake clock first (`page.clock.pauseAt`, then `runFor`)
+- severity: should
+- paths: tests/**/*.spec.ts
+- why: a running clock lets a retrying `toHaveText` wait for a wrong number to tick down to the right one
+- from: C35
+- decision: pending
+
+### R15: A Rust test checks behaviour through the module's functions, not by reading a private field
+- severity: should
+- paths: src-tauri/src/**/*.rs
+- why: a test of a private map passed while the behaviour it guarded was wrong
+- from: C41
+- decision: pending
+
+### R16: A test that orders work on two threads waits on a signal (a channel or flag), never a fixed sleep
+- severity: should
+- paths: src-tauri/src/**/*.rs
+- why: a 50 ms sleep made the AC70 test pass or fail on scheduling, not on the code
+- from: C45
+- decision: pending
+
+Skipped: C39 (DESIGN.md already defines the neutral badge; the charge is a breach of it, not a new idiom). C40, C46: bugs, covered by P5 and the precedent proposal.
+
+The ids follow this job's earlier drafts R10 to R13. `main` has since added its own R10, so all of this job's proposals need new ids when they're kept.

@@ -62,3 +62,7 @@
 2026-12-07 11:35 [trial] trial: phase two started, 9 experiments
 2026-12-07 11:41 [trial] evidence: phase two, C42 C43 C44 C37 proven, new C47 (correctness)
 2026-12-07 11:42 [trial] trial: rebuttal in (partial on C36 C38 C39 C40 C47)
+2026-12-07 11:45 [trial] judge: C37 C43 C44 guilty (correctness), C42 escalated (security), C36 escalated (spec-change)
+2026-12-07 11:45 [trial] judge: C35 C39 C40 C41 C45 C46 guilty (quality), C38 C47 acquitted
+2026-12-07 11:45 [trial] trial: #494 filed (C47), P7 proposed, 3 retro proposals pending
+2026-12-07 11:45 [trial] foreman: rounds exhausted, 4 blocking charges, Q26-Q28 open
