@@ -214,3 +214,15 @@
 2026-12-07 19:53 [trial] trial: testimony in, 7 leads
 2026-12-07 19:56 [trial] evidence: phase zero, 85/85 proved
 2026-12-07 19:57 [trial] trial: phase zero 85/85, no new charges
+2026-12-07 19:58 [trial] standards: 0 charges (none)
+2026-12-07 19:58 [trial] ui: 0 charges
+2026-12-07 19:58 [trial] compatibility: 0 charges
+2026-12-07 19:58 [trial] security: 0 charges (none)
+2026-12-07 19:58 [trial] ux: 1 charges (quality)
+2026-12-07 19:59 [trial] architecture: 2 charges (quality, quality)
+2026-12-07 19:59 [trial] correctness: 1 charges (quality)
+2026-12-07 20:00 [trial] trial: phase one in, 4 charges (all quality): T9C1, T9X1 (one defect), T9A1, T9A2
+2026-12-07 20:02 [trial] evidence: phase two, T9C1/T9X1 pick-file fsync measured: idle median 5 ms, p99 6-12 ms; under a parallel 4 GB dd the first write hits 241-540 ms (p99 of 50), steady median 18-26 ms; round 8's stt::keep alone 0.05 ms; both commands are sync (main thread)
+2026-12-07 20:02 [trial] trial: charges C85-C87 and rebuttals recorded
+2026-12-07 20:03 [trial] judge: C85 guilty (quality), C86 guilty (quality), C87 guilty (quality); none blocking
+2026-12-07 20:04 [trial] trial: verdict, tier high, no blocking charges; C85-C87 to #501; retro R23, R24 pending

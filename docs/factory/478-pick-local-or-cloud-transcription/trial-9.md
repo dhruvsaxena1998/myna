@@ -1,3 +1,16 @@
+---
+tier: high
+blocking: []
+charges:
+  C85: guilty
+  C86: guilty
+  C87: guilty
+---
+
+## Verdict
+
+Tier high. No blocking charges. Round 9 replaces the clear with one pick setter, and trial 8's C83 and C84 are gone: the 36-cell fault matrix (AC82) uploads in 7 cells on round 8 and in none now, and all 85 criteria are proved. Correctness, compatibility, security, standards and ui filed no defect. Three quality charges were found guilty and go to [#501](https://github.com/dhruvsaxena1998/myna/issues/501): a pill click can freeze for up to half a second under heavy disk writes (C85), a second write-aside helper (C86), and the unread-pick test written twice (C87).
+
 ## Tier
 
 **High** (eighth retrial, the round 9 redesign after the diagnosis and Q40). Target: `79e835e..8846ba8`, code in `src-tauri/src/meeting_session.rs`, `src-tauri/src/meeting.rs`, `src/routes/pill/+page.svelte`, `tests/meeting.spec.ts`; trial 8's C83 and C84. Rows of `risk.md` the new lines match:
@@ -50,3 +63,79 @@ Evidence, on `8846ba8` in the courtroom worktree: 85/85 proved, no new charges. 
 - **AC84:** Rust payload test green; the UI test is red with round 8's pill ("Expected: 0, Received: 1" Try again) and green now. Exhibit: [trial-9-pill-open.png](exhibits/trial-9-pill-open.png).
 - **AC81 (weak):** green, but the test calls `save_pick` under the lock directly, not `again`; by reading, `again` holds `db` from the lock through `save_pick` to `drop(db)`. Noted, not charged.
 - **Wiki:** `05-meeting-capture.md` matches the spec and the code.
+
+## Charges
+
+Phase one: standards, ui, compatibility and security filed no charges; correctness T9C1 and ux T9X1 claim one defect; architecture T9A1, T9A2. Ids below: C85 = T9C1 + T9X1, C86 = T9A1, C87 = T9A2.
+
+### C85 (T9C1, T9X1): Every click on the pill and every Transcribe again now does an F_FULLFSYNC on the Tauri main thread while holding the db Mutex
+- prosecutor: correctness
+- class: quality
+- where: src-tauri/src/meeting.rs:1043 (`f.sync_all()`), called from `save_pick` in src-tauri/src/meeting_session.rs:268 (`choose`) and :350 (`again`). Both are sync `#[tauri::command]`s (src-tauri/src/lib.rs:400 `meeting_stt_choose`, :849 `meeting_again`), so they run on the main thread.
+- evidence: Before round 9, the pill click wrote the pick file only when the database refused the pick. Now `save_pick` always writes the file first: create, `sync_all`, rename, then remove. On macOS, Rust's `sync_all` issues `fcntl(F_FULLFSYNC)`, which flushes the drive cache. That costs tens of ms, and can reach hundreds when the disk is busy, as it is just after a stop while the write-up compacts audio. The call runs with `self.db` locked, so write-up threads and every other db user wait as well. AC82 and the other tests show it is correct; this charge is about latency only.
+- experiment: On the courtroom build, time `s.choose(id, false)` and `s.again(id, &Local)` (or `keep_pick_file`) 50 times. Run once on an idle disk and once while a large file is written concurrently (`dd if=/dev/zero of=/tmp/x bs=1m count=4000`). Report the median and p99 against round 8's `choose`, which wrote no file when the database took the pick. Not blocking unless p99 is noticeable on the pill (well over 100 ms).
+
+- also filed as T9X1 (ux): the stall freezes the pill and the main window for the click the person just made; fix could make `meeting_stt_choose` and `meeting_again` `#[tauri::command(async)]` or skip the flush.
+- phase two (Evidence): both commands are sync (lib.rs:400, :849), the db lock is held across `save_pick`. 50 runs each, debug build, APFS: idle disk `keep_pick_file` median 5 ms, p99 6-12 ms; round 8's `stt::keep` 0.05 ms. With `dd` writing 4 GB in parallel: p99 241, 310, 503, 535, 540 ms in 5 runs, every one the first (cold) write of the process; later writes 5-30 ms; the full `save_pick` path never over 47 ms. Proven under heavy parallel disk writes, not on an idle disk.
+
+### C86 (T9A1): `keep_pick_file` adds a second write-aside-then-rename helper next to the one `markdown.rs` already has
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting.rs:1037-1048 (`keep_pick_file`), compare src-tauri/src/markdown.rs:146-153 (`fn write`)
+- evidence: `markdown::write` already writes to `path.with_extension("md.part")`, renames it over the target and removes the part file on error. `keep_pick_file` repeats the same steps inline with `json.tmp`, and adds only `sync_all`. So the codebase now has two private copies of its "never leave half a file" write, and only one of them syncs. Q42 rule 3 asks for the sync. It doesn't ask for a second copy. The fix is one shared helper (aside, sync, rename, clean up on error) that both callers use, which also gives Markdown export the sync. It doesn't change any AC.
+- experiment: none (read the two functions side by side)
+- precedent: none
+
+### C87 (T9A2): Two places now decide "is this failure an unreadable pick" from the error text
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting_session.rs:546 (`notes_payload`), src-tauri/src/meeting.rs:1617 (`list`)
+- evidence: `notes_payload` sets `unread_pick` with `error.is_some_and(|e| e.starts_with(meeting::UNREAD_PICK))`. `meeting::list` sets `r.unread_pick` with `r.failure...starts_with(UNREAD_PICK)`. The pill and the Meetings list/page show different buttons based on this flag, and each copy of the rule can drift from the other, for example if `meetings.fail` ever wraps or prefixes the message (see L3). The fix is a single `meeting::unread_pick(failure: Option<&str>) -> bool` next to `UNREAD_PICK` that both use. design.md says "as `meeting::list` does", which means the same rule, not a second copy, so P4 doesn't apply.
+- experiment: none
+- precedent: none
+
+### No charge
+
+- correctness, no charge: L1 unreachable (`choose` runs once via `take` before an own file can exist; re-save rewrites the pick it read; `again` stops at the file step); L2 predates, AC73 names it (P4); L3 predates, needs two failures, nothing uploads; L5 only "never empty" is promised and kept, round 8 had the same exposure; L7 predates, not worse. C83: put-back and `drop_unsaved` deleted, `save_pick` sole writer. C84: fixed, matches AC82's 36 cells. P4-P7 checked.
+- ux, no charge: L1 left to correctness; L2 is what AC73 says (P4), the same dead end as round 8; L3 predates the diff and Try again then shows the backend's reason; L6 the exhibit shows AC84, and page, list and pill agree; Q40, Q41 owner choices (P4).
+- architecture, no charge: L1, L2, L3 correctness; L4 pinned by Q42 rules 2-3 and design.md (P4); L5 decided by Q42 rule 3; L6 Evidence's; L7 predates, not made worse. Also `or_stop` with always-Ok Result (design.md pins it), AC81 test calling private `save_pick` (design.md), fakeTauri payload matches the Rust literal, README line 24 true, P6/P7 hold.
+- standards: No charges. R1-R9 checked against every added or changed line: no new command or event name (R2, R4), new unwraps only on locks (R5), tests named as sentences in `mod tests` (R7), `notes_payload` documented (R8), pill lines use runes syntax (R1, R9), no new invoke or error-to-text (R3, R6). R10 is on main, not in the worktree's file, so not applied.
+- ui: No charges. The exhibit shows the full reason, Open and Dismiss, no Try again; Open reuses the pill's `.act` button (same size, colour, radius), accessible name "Open". The only change (`+page.svelte:248`) adds `&& !notes.unread_pick`; the failure falls through to `openNotes` (`meeting_open {id}`, then dismiss). L6 answered by the exhibit; L3 left to correctness.
+- compatibility: No charges. No migration; the same `stt_pick` column and `PickFile` JSON; one working file (`stt_pick.json.tmp`) nothing lists or reads; one additive field on `meeting-notes`. v0.0.2-beta.27 has no `stt_pick`, so a downgrade ignores all of it. A round 8 #478 build reads the non-NULL pick Transcribe again now saves, the intended meaning (Q40, P4). L1-L5, L7 are not cross-version; L6 outside the role.
+- security: No charges. No new command, capability, webview path, process or secret. C84 fixed: `again` neither reads nor deletes the file; the rename replaces a damaged file with the Local pick, a locked file or folder fails the rename and changes nothing, a refused write or commit leaves file and memory on Local (AC82, red under the old clear). C83 gone with the put-back and `drop_unsaved`. L1: no reachable path (`choose` runs once per meeting before its own file can exist; the re-save writes back the pick it read; foreign files fail the `started` check). L2, L3: no upload (`retry` re-reads and fails with UNREAD_PICK). L5: same window as before, not made worse. L7: predates the diff; either order uses a pick the user chose.
+
+## Rebuttal
+
+- **C85:** the sync is required, not chosen: questions.md Q42 rule 3 ("The temporary file is synced before the rename. Without it, a power cut can leave an empty `stt_pick.json`, which Myna reads as a pick it can't read.") and design.md "The pick setter (round 9)" step 1. The lock is required too: AC81 (a Try again reads the pick before or after the whole change). Evidence's numbers: idle 5 ms; the 241-540 ms cases are the first write of a process under a 450 MB/s parallel writer.
+- **C86:** no rebuttal.
+- **C87:** no rebuttal.
+
+## Rulings
+
+Judge agent, verbatim:
+
+- **C85: guilty** (quality). The cited code checks out: `keep_pick_file` (meeting.rs:1043) calls `sync_all` under the db lock from the sync commands `meeting_stt_choose` and `meeting_again`, so on the main thread. Phase two measured p99 241 to 540 ms under a parallel 4 GB write, over the charge's own 100 ms bar, if only on the first (cold) write. The rebuttal shows the sync and the lock are required (Q42 rules 2 and 3, AC81), not that they must run on the main thread, so it doesn't answer the stall. Next: make `meeting_stt_choose` and `meeting_again` `#[tauri::command(async)]`, keeping the sync and the lock; don't drop `sync_all` (Q42 rule 3).
+- **C86: guilty** (quality). meeting.rs:1037-1048 repeats markdown.rs:146-153 (`write`): side file, rename over the target, remove on error; the only difference is `sync_all`. No rebuttal. Next: one shared helper (aside, sync, rename, clean up), used by `keep_pick_file` and `markdown::write`.
+- **C87: guilty** (quality). meeting_session.rs:546 and meeting.rs:1617 each repeat `starts_with(UNREAD_PICK)`, and the pill and the Meetings list choose their buttons from it. No rebuttal. Next: `meeting::unread_pick(failure: Option<&str>) -> bool` next to `UNREAD_PICK`, called from both; `list` keeps its `state == "failed"` check.
+
+Blocking: none; all three are quality. Nothing goes to the owner: no `spec-change: yes`, no security or compatibility charge.
+
+**Follow-up:** the three fixes are filed as [#501](https://github.com/dhruvsaxena1998/myna/issues/501) (`needs-triage`, milestone 05 · Meetings) rather than another build round: C85's fix changes which thread two commands run on, which needs its own review at high tier. No architecture debt. **Precedents:** no guilty charge applied one; none proposed (C85 is a latency finding, C86 and C87 are idiom, so they go to the retro).
+
+## Retro
+
+### R23: A rule read back from stored text lives in one predicate next to its marker (`meeting::unread_pick(failure)`); callers never repeat `starts_with(MARKER)`
+- severity: should
+- paths: src-tauri/src/**/*.rs
+- why: two copies of the same test drift, and the pill and the list then disagree about which button to show
+- from: C87
+- decision: pending
+
+### R24: A file written whole goes through the one write-aside helper (write aside, sync, rename, clean up on error); no second inline copy
+- severity: should
+- paths: src-tauri/src/**/*.rs
+- why: copies drift; here only one of the two synced
+- from: C86
+- decision: pending
+
+C85 skipped: a latency finding about which thread a command runs on, not an idiom.
