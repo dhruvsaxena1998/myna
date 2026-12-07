@@ -3,3 +3,4 @@
 2026-12-07 07:54 [spec] foreman: interview round 2 answered (Q6-Q8); interview over
 2026-12-07 08:00 [spec] spec: Q9 asked (blocking), Q10 and Q11 asked (non-blocking)
 2026-12-07 08:00 [spec] spec: pack written (41 criteria)
+2026-12-07 08:00 [spec] foreman: spec written (41 criteria, tier high); waiting on Q9
