@@ -129,13 +129,13 @@ Blocking: none; all three are quality. Nothing goes to the owner: no `spec-chang
 - paths: src-tauri/src/**/*.rs
 - why: two copies of the same test drift, and the pill and the list then disagree about which button to show
 - from: C87
-- decision: pending
+- decision: dropped
 
 ### R24: A file written whole goes through the one write-aside helper (write aside, sync, rename, clean up on error); no second inline copy
 - severity: should
 - paths: src-tauri/src/**/*.rs
 - why: copies drift; here only one of the two synced
 - from: C86
-- decision: pending
+- decision: dropped
 
 C85 skipped: a latency finding about which thread a command runs on, not an idiom.

@@ -229,3 +229,18 @@
 2026-12-07 20:10 [pr] foreman: rebased on main, gate pass (437bcec); PR #498 body updated and ready; waiting for approve (high, Q41 default taken)
 2026-12-07 22:19 [pr] foreman: approved; rebased, gate pass (b1b427c); merging
 2026-12-07 22:23 [pr] foreman: merged (48bbc2e), main gate pass, worktrees removed, done
+2026-12-08 00:03 [pr] foreman: rule R10 dropped
+2026-12-08 00:03 [pr] foreman: rule R11 dropped
+2026-12-08 00:03 [pr] foreman: rule R12 dropped
+2026-12-08 00:03 [pr] foreman: rule R13 dropped
+2026-12-08 00:03 [pr] foreman: rule R14 dropped
+2026-12-08 00:03 [pr] foreman: rule R15 dropped
+2026-12-08 00:03 [pr] foreman: rule R16 dropped
+2026-12-08 00:03 [pr] foreman: rule R17 dropped
+2026-12-08 00:03 [pr] foreman: rule R18 dropped
+2026-12-08 00:03 [pr] foreman: rule R19 dropped
+2026-12-08 00:03 [pr] foreman: rule R20 dropped
+2026-12-08 00:03 [pr] foreman: rule R21 dropped
+2026-12-08 00:03 [pr] foreman: rule R22 dropped
+2026-12-08 00:03 [pr] foreman: rule R23 dropped
+2026-12-08 00:03 [pr] foreman: rule R24 dropped

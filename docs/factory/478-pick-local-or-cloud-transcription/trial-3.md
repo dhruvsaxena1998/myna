@@ -311,21 +311,21 @@ The rebuttal shows, with commits (f2221628, 4d1b83ab, e8d3c01, 40b2a46), that th
 - paths: tests/**/*.spec.ts
 - why: a running clock lets a retrying `toHaveText` wait for a wrong number to tick down to the right one
 - from: C35
-- decision: pending
+- decision: dropped
 
 ### R15: A Rust test checks behaviour through the module's functions, not by reading a private field
 - severity: should
 - paths: src-tauri/src/**/*.rs
 - why: a test of a private map passed while the behaviour it guarded was wrong
 - from: C41
-- decision: pending
+- decision: dropped
 
 ### R16: A test that orders work on two threads waits on a signal (a channel or flag), never a fixed sleep
 - severity: should
 - paths: src-tauri/src/**/*.rs
 - why: a 50 ms sleep made the AC70 test pass or fail on scheduling, not on the code
 - from: C45
-- decision: pending
+- decision: dropped
 
 Skipped: C39 (DESIGN.md already defines the neutral badge; the charge is a breach of it, not a new idiom). C40, C46: bugs, covered by P5 and the precedent proposal.
 

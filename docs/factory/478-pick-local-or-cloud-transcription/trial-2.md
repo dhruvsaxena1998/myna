@@ -390,13 +390,13 @@ Precedent proposed (owner to approve): **P6: an event that mirrors state held un
 - paths: src/**/*.svelte
 - why: a live region whose text changes every second is announced every second, which drowns the screen reader; the recording card's clock in Meetings.svelte already follows this.
 - from: C27
-- decision: pending
+- decision: dropped
 
 ### R13: A `<thing>_get` command returns what `<thing>` or `<thing>_set` writes, and nothing else
 - severity: should
 - paths: src-tauri/src/lib.rs
 - why: commands are paired `X_get`/`X_set` on one value (`pill_look_get/_set`, `history_keep_get/_set`), so a getter named after another command or key misleads the reader.
 - from: C32
-- decision: pending
+- decision: dropped
 
 Skipped: C20, C21 (a race: proposed as precedent P6, not a rule); C25, C26 (a contrast value, which `check-contrast.mjs` can enforce, #493); C33 (one duplicated computation); trial 1's R10 and R11 are still pending.

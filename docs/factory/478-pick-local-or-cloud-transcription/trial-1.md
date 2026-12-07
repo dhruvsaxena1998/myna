@@ -372,13 +372,13 @@ C17: escalated
 - paths: src/**/*.svelte
 - why: a literal escapes `design/check-contrast.mjs` and the light/dark token pairs, so a colour that passes in one theme can fail in the other unseen.
 - from: C12
-- decision: pending
+- decision: dropped
 
 ### R11: A Remove that acts at once, with no confirmation, is `btn quiet sm`; a confirmed destructive Remove is `btn danger`
 - severity: should
 - paths: src/**/*.svelte
 - why: Remove must not look like the row's primary action, and the two kinds are already set by ModelList.svelte and AiProviders.svelte.
 - from: C14
-- decision: pending
+- decision: dropped
 
 Skipped: C7 (naming of one feature's functions, no general idiom), C8 (one duplicated serializer, no general idiom), C11 (one piece of copy).

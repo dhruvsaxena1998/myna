@@ -277,18 +277,18 @@ A judge agent (opus) ruled from the charge blocks, both evidence phases and the 
 - paths: src-tauri/src/**/*.rs
 - why: a helper that locks for itself pushes callers to read outside the lock, which made C71's race
 - from: C72
-- decision: pending
+- decision: dropped
 
 ### R21: A dialog opened on mount, or from a control that unmounts, returns focus to a named control on the page when it closes
 - severity: should
 - paths: src/**/*.svelte
 - why: the browser returns focus to a removed element, so keyboard and VoiceOver users land on `<body>`
 - from: C73, C77
-- decision: pending
+- decision: dropped
 
 ### R22: A failure shown to the user names its cause in plain words in the house form ("Couldn't <do X>: <cause>"); raw parser or serde text goes to the log only
 - severity: should
 - paths: src-tauri/src/**/*.rs
 - why: "EOF while parsing an object at line 1 column 1" means nothing to a user
 - from: C76
-- decision: pending
+- decision: dropped

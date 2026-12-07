@@ -440,20 +440,20 @@ Both halves are proven in phase two. Play: a leftover `play.m4a` is returned wit
 - paths: src-tauri/src/**/*.rs
 - why: matching the whole stored sentence strands every stored row on the first copy edit
 - from: C59
-- decision: pending
+- decision: dropped
 
 ### R18: A test that repairs state the code under test broke (rewrites a file, re-inserts a row) says why in a `shortcut:` comment naming the issue, or asserts the breakage
 - severity: should
 - paths: src-tauri/src/**/*.rs, tests/**/*.ts
 - why: a silent repair hid a data-loss race in the same scenario
 - from: C63
-- decision: pending
+- decision: dropped
 
 ### R19: A TypeScript field mirrors the Rust type: a field the backend always serializes is required, `?` only for `Option` or `skip_serializing_if`
 - severity: should
 - paths: src/lib/**/*.ts
 - why: an optional field the backend always sends lets fixtures and fakes drift unnoticed
 - from: C65
-- decision: pending
+- decision: dropped
 
 Skipped: C50 (a missing test, not an idiom); C52/C56 (a one-off alignment); C60/C61 (structure, not idiom); C67 (a bug, in the P5 proposal).
