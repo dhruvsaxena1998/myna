@@ -120,3 +120,6 @@
 2026-12-07 16:10 [trial] evidence: phase two, C74 proven (three starts fail on id 1, same notify, no row; meeting_toggle returns nothing), C75 proven (pill hint "Try the Recording shortcut, or Start in the menu.", follow-up toggle fails the same)
 2026-12-07 16:11 [trial] evidence: phase two, C70 C71 proven (regressions from round 4), C73 C74 C75 C77 proven
 2026-12-07 16:12 [trial] trial: rebuttal in (none on C71 C73 C77)
+2026-12-07 16:15 [trial] judge: C70 C71 guilty (correctness); C69 escalated (spec-change); C72 C73 C76 C77 guilty (quality); C74 C75 acquitted
+2026-12-07 16:15 [trial] trial: C74/C75 noted on #495, P5 and P7 hits bumped, P5 and P6 extensions proposed, 3 retro proposals pending
+2026-12-07 16:15 [trial] foreman: rounds exhausted, 3 blocking charges, Q34 Q35 open

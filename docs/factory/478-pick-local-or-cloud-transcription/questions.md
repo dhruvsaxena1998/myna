@@ -1,5 +1,29 @@
 ## Open
 
+### Q34: No pick file when the database refuses the pick and can't read the meeting's start (trial 5, C69)
+
+**Blocking:** yes
+
+AC76 (Q29 (a)) says the pick file records the meeting's start, read from the database when the file is written. If that read fails at the same moment the database refuses the pick, no file is written. The pick in memory still covers the rest of the session, but after a relaunch Try again uses the default, and with the default on the Endpoint the audio goes there. Round 4 wrote the file in that state.
+
+- (a) Accept it: it needs two database failures at once, and the pick holds until Myna quits.
+- (b) Still write the file, with the start time the session already holds for the meeting. AC76 changes to say the start comes from the session, not the database.
+- (c) When the file can't be written, fail the write-up with the reason instead of going on with a pick only in memory.
+
+Recommendation: (b). The session knows the start without asking the database, so the file is written in exactly the state it exists for.
+
+### Q35: One more build round (trial 5)
+
+After round 5, three charges block, each a narrow failure state where audio reaches the Endpoint against a Local pick:
+- C69 (Q34).
+- C70: Transcribe again clears a saved Local pick when another meeting's leftover pick file can't be removed, then Try again uploads. Fix: put the column pick back when the file removal fails, or skip a file that isn't this meeting's.
+- C71: a Try again racing a Transcribe again writes the cleared pick back. Fix: read the pick under the database lock again (with C72).
+
+- (a) Build round 6 for C69 to C71 with the Q34 ruling, plus the quality fixes C72, C73/C77 (focus after the dialog) and C76 (plain words instead of the parser error), then trial 6.
+- (b) Stop the job here.
+
+Recommendation: (a). C70 and C71 are regressions from round 4 that send audio to the cloud against a Local pick, and each fix is small.
+
 ## Answered
 
 ### Q1: What happens to the Transcribe with setting?

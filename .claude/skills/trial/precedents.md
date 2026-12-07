@@ -38,7 +38,7 @@ Format, at most 3 lines each:
 
 ### P5: When saving or reading a user's explicit choice fails, the code falls back to a default that can do the opposite of that choice
 - detect: an `Err` from persisting or reading a pick, setting or consent that is logged or `.ok()`'d, after which a default is used; check the default can't contradict the choice (e.g. send data off the Mac after a Local pick)
-- paths: src-tauri/src/** | hits: 3 | last: 2026-12-07
+- paths: src-tauri/src/** | hits: 4 | last: 2026-12-07
 
 ### P6: An event that mirrors state held under a lock is emitted after the lock is released, so a stale event can overwrite a newer one
 - detect: a `.lock()` whose guard ends in one statement, followed by an emit or notify about what it held; check every path that changes that state emits under the same lock
@@ -46,4 +46,4 @@ Format, at most 3 lines each:
 
 ### P7: Per-meeting state (memory, side files, the folder) outlives a Delete and is picked up by a new meeting that reuses the id (`meeting.id` has no AUTOINCREMENT)
 - detect: a per-meeting store keyed by id that Delete clears best-effort (`let _`) or after a gap, and that a later read trusts before the database
-- paths: src-tauri/src/** | hits: 1 | last: 2026-12-07
+- paths: src-tauri/src/** | hits: 2 | last: 2026-12-07

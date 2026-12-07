@@ -1,3 +1,26 @@
+---
+tier: high
+blocking: [C69, C70, C71]
+charges:
+  C69: escalated
+  C70: guilty
+  C71: guilty
+  C72: guilty
+  C73: guilty
+  C74: acquitted
+  C75: acquitted
+  C76: guilty
+  C77: guilty
+---
+
+## Verdict
+
+Tier high. Blocking: C69, C70, C71. Trial 4's C48, C51, C58, C66, C67 and C68 are fixed, red then green, and AC72 and AC76 to AC79 are proved (79/79). But round 5 opened three new ways for audio to reach the Endpoint against a Local pick, each in a narrow failure state. The rounds are used up, so everything open goes to the owner.
+
+- C69: with the pick refused by the database and the read of `started` failing at the same moment, no pick file is written, and after a relaunch the audio goes to the default Endpoint (correctness, escalated: AC76 pins the database as the source).
+- C70: Transcribe again clears a saved Local pick when another meeting's leftover pick file can't be removed, and Try again then uploads (correctness, regression from round 4).
+- C71: a Try again racing a Transcribe again writes the cleared pick back into the column, because the pick is now read before the database lock (correctness, regression from round 4).
+
 ## Tier
 
 **High** (fourth retrial, after the owner's fifth build round). Target: the round 5 diff, `1148050..e90cda0` without `docs/factory`, with trial 4's blocking charges C48, C51, C58, C66, C67, C68, the owner's rulings Q29 (a), Q30 (a), Q31 (a), Q32 (b), Q33 (a) (AC72 changed, AC76 to AC79), and quality C50, C52/C56, C59, C60, C61, C63, C65. Rows of `risk.md` the new lines match:
@@ -199,3 +222,73 @@ Partial. The cause is shown because trial 4 found C59 guilty (trial-4.md:402); t
 
 ### C77
 No rebuttal. Same defect as C73.
+
+## Rulings
+
+A judge agent (opus) ruled from the charge blocks, both evidence phases and the rebuttal. Pasted verbatim.
+
+### C69: escalated
+- why: The evidence is a throwaway test against round 4 (`1148050`). Now `file=false mem=true`, and after a relaunch `uploads=1 endpoint_of=Some("Cloud") picked=None`; round 4 gave `file=true` and `uploads=0 picked=Some(Local)`. The cause is `keep_pick_file` (meeting.rs:1029-1033), which reads `started(db, id)?` before `std::fs::write`, so a failed read means no file is written. This breaks *Must never happen* 2 and AC68, and it is a P5 regression. The rebuttal concedes the loss. It needs a double failure (the database refuses the write and the read fails at the same moment), and within one session the pick in memory still covers it. AC76 (spec.md:159) pins "read from the database when it is written", word for word from Q29 (a). Q29 did not foresee this case, so this goes to the owner, not back to the author.
+- next: the owner picks one. (a) Accept the double-failure case. (b) When `started` can't be read, still write the file with a start time from another source the meeting owns. This changes AC76. (c) When the file can't be written, fail the write-up instead of letting a later launch fall back to the setting.
+- spec-change: yes
+
+### C70: guilty
+- why: Phase two proves a regression from 1148050. Now `again` returns `Err("Couldn't clear this meeting's pick: Operation not permitted")` with `picked_after_again=None`, and the next retry gives `endpoint_of=Some("Cloud")`. On 1148050 Local was kept and nothing was uploaded. The cause is the order at meeting_session.rs:350-351: `keep(None)` runs before `drop_unsaved`, and `drop_unsaved` (:314-321) fails on a foreign leftover file that `file_pick` (meeting.rs:1025) would ignore anyway. The rebuttal concedes it. The class is correctness, not security, so the ruling stands.
+- next: keep trial 4's C66 order (column first). Under the same lock, when `drop_unsaved` fails, write the meeting's previous column pick back before returning the error, so a failed Transcribe again leaves both the column and the file as they were. Alternatively, `drop_unsaved` treats a file that isn't this meeting's (its `started` doesn't match) as not in the way. Add the charge's experiment as a test: `again` gives Err, then `picked == Some(Local)` and `uploads == 0`.
+
+### C71: guilty
+- why: Phase two used a 200 ms sleep before `this.db.lock()` in `write_up` and ran `retry` then `again(Local)`. The result is `picked=Some(Endpoint{provider:1,…})`; on 1148050 it is `picked=None`. The cleared pick is written back to the column through `save_pick` → `keep(Some(P))` (meeting_session.rs:285-286), because `own = this.unsaved(id)` is read before the lock (:486-489). There is no rebuttal.
+- next: read the pick under the database lock again, so `again`'s `keep(None)` and `drop_unsaved` can't run between the read and `save_pick`. This is the same change as C72 (`file_pick` takes `&Connection`). Add a test that forces the interleaving.
+
+### C72: guilty
+- why: The asymmetry is real. `file_pick` takes `self.db.lock()` itself (meeting.rs:1019-1026), while `keep_pick_file` takes a held `&Connection` (:1029). The comment at meeting_session.rs:486 shows this forced the read out from under the lock, which caused the race C71 proves. The deadlock part (L6) is not shown today: `unsaved` (:280) holds no guard, as the rebuttal says. That part carries no weight.
+- next: change it to `file_pick(&self, db: &Connection, id)` and call `unsaved(db, id)` inside the locked branch of `write_up`. That collapses the `Option<Result<Option<Pick>>>` match. Moving the file removal into `Meetings` is optional, not required.
+
+### C73: guilty
+- why: Phase two, Playwright with `openUnreadable`: from the row's Transcribe again, both Escape and Cancel leave `document.activeElement` as `BODY`. The control, opened from the page's own button, leaves focus on `BUTTON "Transcribe again"`. The row button is unmounted before `showModal` (Meeting.svelte:259, :270). There is no rebuttal. This is an accessibility fix inside AC77's flow, with no change to an AC.
+- next: when the redo dialog was opened through `redoFirst`, move focus to the page's Transcribe again button (Meeting.svelte:596) when it closes, whether by Escape, Cancel or a mouse click (a mouse click leaves focus on the closed `DIALOG`). Add the Playwright check.
+
+### C74: acquitted
+- why: P4, and the failure predates this diff. On `main`, a locked leftover `mic.wav` already fails every start (`git show main:src-tauri/src/meeting.rs` :877), and the notification-only path is on `main` (meeting_session.rs:94-97 on main). The owner chose this failure and its exact text in Q31 (a). The reused-id root cause was deferred to #495 by the owner in Q32 (b). The diff only makes the message clearer.
+- next: none. Add "the start error should name the folder or give a next step, and show without notifications" to #495.
+
+### C75: acquitted
+- why: This predates the diff. The pill text and hint at `start_from` are unchanged from `main` (main meeting_session.rs:115-118), and the same leftover already fails every start there. The failure text is pinned by Q31 (a) (P4).
+- next: none. Fold it into the #495 note from C74.
+
+### C76: guilty
+- why: meeting.rs:1022-1024 appends `Reason: {e}`, where `e` is serde's or io's `to_string()`. The exhibits show "EOF while parsing an object at line 1 column 1" on the row, the page and the pill. The rebuttal concedes the suffix is serde's raw text. C59 asked that the cause be shown, not that parser output be shown. The AC71 prefix and the `starts_with` match stay as they are, so no AC changes.
+- next: map the cause to plain words. A parse error becomes "the file is damaged", and an I/O error keeps the OS text in the house form ("…: <cause>"). Keep the `UNREAD_PICK` prefix and update the test that checks the shown text.
+
+### C77: guilty
+- why: This is the same defect as C73, with the same phase-two proof (`BODY` after both Escape and Cancel). There is no rebuttal.
+- next: fixed by C73's fix.
+
+### After the rulings
+- Architecture debt: none new. C74 and C75 add to #495: make a leftover-track start failure name the folder or next step, and show it without notifications.
+- Precedents applied by guilty charges: P5 (C70; C69 is guilty on evidence but escalated) and P7 (C70). Bump P5 to 4 hits and P7 to 2, last 2026-12-07.
+- Proposed extension of P6, for the owner: "or a read of state, moved out from under the lock that guards its writes, is later written back under that lock" (from C71 and C72). Proposed extension of P5's detect line (from C70): "a reorder that fixes one failure in a two-store clear (column, then file) must restore the first store when the second fails".
+- Coordinator: the C74/C75 note was added to #495. P5 and P7 hits bumped on the job branch. Trial 4's P5 extension is still unanswered by the owner.
+
+## Retro
+
+### R20: A helper that reads or writes the database takes the caller's `&Connection`; it never locks `self.db` itself when a sibling helper takes `&Connection`
+- severity: should
+- paths: src-tauri/src/**/*.rs
+- why: a helper that locks for itself pushes callers to read outside the lock, which made C71's race
+- from: C72
+- decision: pending
+
+### R21: A dialog opened on mount, or from a control that unmounts, returns focus to a named control on the page when it closes
+- severity: should
+- paths: src/**/*.svelte
+- why: the browser returns focus to a removed element, so keyboard and VoiceOver users land on `<body>`
+- from: C73, C77
+- decision: pending
+
+### R22: A failure shown to the user names its cause in plain words in the house form ("Couldn't <do X>: <cause>"); raw parser or serde text goes to the log only
+- severity: should
+- paths: src-tauri/src/**/*.rs
+- why: "EOF while parsing an object at line 1 column 1" means nothing to a user
+- from: C76
+- decision: pending
