@@ -40,7 +40,7 @@
   // Read again whenever the providers change: removing one makes it Not set.
   $effect(() => {
     void ai;
-    Promise.all([invoke<SttPick>("meeting_stt_get"), invoke<SttPick | null>("meeting_stt_saved")]).then(([v, k]) => {
+    Promise.all([invoke<SttPick>("meeting_stt_get"), invoke<SttPick | null>("meeting_stt_endpoint_get")]).then(([v, k]) => {
       value = v;
       endpoint = v.kind !== "local";
       kept = k?.kind === "endpoint" ? { provider: k.provider, model: k.model } : null;

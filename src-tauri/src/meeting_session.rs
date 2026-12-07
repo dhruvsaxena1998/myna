@@ -51,6 +51,8 @@ pub trait World: Stt + Voices + 'static {
     /// `meeting-stt-ask`: the pill asks Local or the saved Endpoint for a stopped meeting, `{ id, at, default, name, off }`;
     /// none ends the question.
     fn ask(&self, choice: Option<serde_json::Value>);
+    /// `meeting-stt-unsaved`: meeting `id`'s pick on the pill couldn't be kept, so its page says why.
+    fn pick_unsaved(&self, id: i64, why: &str);
 }
 
 pub struct MeetingSession {
@@ -63,6 +65,15 @@ pub struct MeetingSession {
     countdown: Duration,
     /// The stopped meeting the pill is asking about: at most one.
     pending: Mutex<Option<Pending>>,
+}
+
+/// What a write-up transcribes with.
+enum With {
+    /// The meeting's pick on the pill, else the setting for new meetings.
+    Own,
+    /// A pick on the pill, resolved on the write-up's thread (it reads the Keychain).
+    Pick(stt::Pick),
+    Ready(Transcriber),
 }
 
 /// A meeting waiting for a pick on the pill, with the saved Endpoint as it was at the stop, so a pick uses the one the
@@ -179,14 +190,14 @@ impl MeetingSession {
         self.world.running(None);
         self.world.pill(None, None, None);
         if let Some(id) = id {
-            self.offer(id);
+            self.ask(id);
         }
     }
 
     /// With a saved Endpoint, the pill asks Local or it for meeting `id`, and the setting for new meetings writes it up
     /// when the countdown ends; else it is written up at once. An earlier meeting still being asked about is written up
     /// with the setting now.
-    fn offer(self: &Arc<Self>, id: i64) {
+    fn ask(self: &Arc<Self>, id: i64) {
         let offer = {
             let db = self.db.lock().unwrap();
             match stt::saved(&db) {
@@ -208,18 +219,28 @@ impl MeetingSession {
             }
         };
         if let Some(p) = earlier {
-            self.write_up(p.id, None, true);
+            self.write_up(p.id, With::Own, true);
         }
         if offer.is_none() {
-            return self.write_up(id, None, true);
+            return self.write_up(id, With::Own, true);
         }
         let this = self.clone();
         std::thread::spawn(move || {
             std::thread::sleep(this.countdown);
             if this.take(id).is_some() {
-                this.write_up(id, None, true);
+                this.write_up(id, With::Own, true);
             }
         });
+    }
+
+    /// A call was detected: the pill's question ends now, so it can offer Start notes, and the setting for new meetings
+    /// writes the meeting up.
+    pub fn give_way(self: &Arc<Self>) {
+        let p = self.pending.lock().unwrap().take();
+        if let Some(p) = p {
+            self.world.ask(None);
+            self.write_up(p.id, With::Own, true);
+        }
     }
 
     /// The pending question, if it is still meeting `id`'s; the pill is told it's over.
@@ -232,15 +253,17 @@ impl MeetingSession {
         pending.take()
     }
 
-    /// A click on the pill's Local (`endpoint` false) or the saved Endpoint for meeting `id`: kept with the meeting, so
-    /// Try again and a launch use it too, then written up with it.
+    /// A click on the pill's Local (`endpoint` false) or the saved Endpoint for meeting `id`: written up with it, and kept
+    /// with the meeting, so Try again and a launch use it too. A pick that can't be kept is still the one this write-up
+    /// uses, and the meeting's page says it wasn't kept.
     pub fn choose(self: &Arc<Self>, id: i64, endpoint: bool) -> Result<(), String> {
         let p = self.take(id).ok_or("That meeting is already being written up.")?;
         let pick = if endpoint { stt::Pick::Endpoint { provider: p.provider, model: p.model } } else { stt::Pick::Local { model: None } };
-        if let Err(e) = stt::keep(&self.db.lock().unwrap(), id, Some(&pick)) {
-            eprintln!("meeting {id}: {e}"); // written up with the setting, rather than waiting
+        let kept = stt::keep(&self.db.lock().unwrap(), id, Some(&pick));
+        if let Err(e) = kept {
+            self.world.pick_unsaved(id, &format!("Your pick couldn’t be saved ({e}). These notes use it, but Try again and a relaunch would use the default for new meetings."));
         }
-        self.write_up(id, None, true);
+        self.write_up(id, With::Pick(pick), true);
         Ok(())
     }
 
@@ -249,7 +272,7 @@ impl MeetingSession {
         if !self.meetings.failed(id) {
             return Err("That meeting isn't waiting to be tried again.".into());
         }
-        self.write_up(id, None, true);
+        self.write_up(id, With::Own, true);
         Ok(())
     }
 
@@ -258,7 +281,7 @@ impl MeetingSession {
         if !self.meetings.failed(id) {
             return Err("That meeting isn't waiting to be tried again.".into());
         }
-        self.write_up(id, Some(Transcriber::Local(None)), true);
+        self.write_up(id, With::Ready(Transcriber::Local(None)), true);
         Ok(())
     }
 
@@ -270,7 +293,7 @@ impl MeetingSession {
         let t = stt::resolve(&db, self.world.keys(), Some(pick))?;
         stt::keep(&db, id, None)?; // a launch or Try again after this uses the setting, as before the pill asked
         drop(db);
-        self.write_up(id, Some(t), false);
+        self.write_up(id, With::Ready(t), false);
         Ok(())
     }
 
@@ -297,7 +320,7 @@ impl MeetingSession {
     /// written up before echo handling, newest first, one at a time (a write-up goes first).
     pub fn resume(self: &Arc<Self>) {
         for id in self.meetings.unfinished() {
-            self.write_up(id, None, true);
+            self.write_up(id, With::Own, true);
         }
         let this = self.clone();
         std::thread::spawn(move || this.check_echo());
@@ -392,17 +415,21 @@ impl MeetingSession {
     }
 
     /// Writes up meeting `id` on its own thread, saying how it goes with `meeting-notes`: "transcribing" with progress
-    /// 0 to 1, then "done" or "failed" with the reason. `with` none is the meeting's pick on the pill, else meeting
-    /// speech-to-text's setting, resolved on that thread (it reads the Keychain); a pick that can't be used fails the
-    /// write-up with why, never falling back. `keep_done`: chunks an Endpoint already did are kept, not redone.
-    fn write_up(self: &Arc<Self>, id: i64, with: Option<Transcriber>, keep_done: bool) {
+    /// 0 to 1, then "done" or "failed" with the reason. A pick is resolved on that thread (it reads the Keychain); a
+    /// pick that can't be used, or can't be read, fails the write-up with why, never falling back to the setting.
+    /// `keep_done`: chunks an Endpoint already did are kept, not redone.
+    fn write_up(self: &Arc<Self>, id: i64, with: With, keep_done: bool) {
         let this = self.clone();
         std::thread::spawn(move || {
             let w = &*this.world;
-            let with = with.unwrap_or_else(|| {
-                let db = this.db.lock().unwrap();
-                stt::resolve(&db, w.keys(), stt::picked(&db, id).as_ref()).unwrap_or_else(Transcriber::Unavailable)
-            });
+            let with = match with {
+                With::Ready(t) => t,
+                with => {
+                    let db = this.db.lock().unwrap();
+                    let pick = if let With::Pick(p) = with { Ok(Some(p)) } else { stt::picked(&db, id) };
+                    pick.and_then(|p| stt::resolve(&db, w.keys(), p.as_ref())).unwrap_or_else(Transcriber::Unavailable)
+                }
+            };
             if let Transcriber::Endpoint(e) = &with {
                 // Before "transcribing" is said, so the meeting page shows where its audio goes while it runs.
                 let json = serde_json::json!({ "provider": e.provider, "model": e.model, "off": e.off }).to_string();
@@ -594,7 +621,10 @@ impl World for Mac {
         &*self.0.state::<crate::Data>().inner().keys
     }
     fn ask(&self, choice: Option<serde_json::Value>) {
-        let _ = self.0.emit_to("pill", "meeting-stt-ask", choice);
+        let _ = self.0.emit("meeting-stt-ask", choice); // the pill asks; the main window says it's waiting
+    }
+    fn pick_unsaved(&self, id: i64, why: &str) {
+        let _ = self.0.emit("meeting-stt-unsaved", serde_json::json!({ "id": id, "error": why }));
     }
 }
 
@@ -623,6 +653,7 @@ mod tests {
         Echo(i64),
         Model(String),
         Ask(Option<serde_json::Value>),
+        Unsaved(i64, String),
     }
 
     struct Scripted {
@@ -714,6 +745,9 @@ mod tests {
         }
         fn ask(&self, choice: Option<serde_json::Value>) {
             self.log(Saw::Ask(choice))
+        }
+        fn pick_unsaved(&self, id: i64, why: &str) {
+            self.log(Saw::Unsaved(id, why.into()))
         }
     }
 
@@ -1357,7 +1391,7 @@ mod tests {
         meeting::page(&s.db.lock().unwrap(), id).unwrap().stt.map(|v| v["provider"].as_str().unwrap().to_string())
     }
     fn picked(s: &MeetingSession, id: i64) -> Option<stt::Pick> {
-        stt::picked(&s.db.lock().unwrap(), id)
+        stt::picked(&s.db.lock().unwrap(), id).unwrap()
     }
     /// How many write-ups of meeting `id` ended.
     fn ends(v: &[Saw], id: i64) -> usize {
@@ -1608,5 +1642,78 @@ mod tests {
         until(&saw_, |v| count(v, |x| *x == Saw::FollowUp(id)) >= 2);
         let db = s.db.lock().unwrap();
         assert_eq!((stt::saved(&db).unwrap(), stt::offered(&db).unwrap()), (stt::Pick::Local { model: None }, pick), "the setting and the saved Endpoint stay");
+    }
+
+    /// Makes every write of `column` on meetings fail, as a full disk would.
+    fn refuse(s: &MeetingSession, column: &str) {
+        s.db.lock().unwrap().execute_batch(&format!("CREATE TRIGGER no_{column} BEFORE UPDATE OF {column} ON meeting BEGIN SELECT RAISE(ABORT, 'disk full'); END;")).unwrap();
+    }
+
+    #[test]
+    fn a_stop_with_nothing_recording_or_whose_save_fails_asks_nothing() {
+        // AC24
+        let ((s, saw_, _, _tmp), _, _) = offering(true, LONG, heard);
+        s.stop();
+        s.start();
+        refuse(&s, "state");
+        s.stop();
+        std::thread::sleep(Duration::from_millis(30));
+        let v = saw(&saw_);
+        assert!(v.iter().any(|x| matches!(x, Saw::Notify(t, _) if t == "Couldn’t save the recording")), "{v:?}");
+        assert_eq!(asks(&v), Vec::<Option<serde_json::Value>>::new());
+    }
+
+    #[test]
+    fn a_pick_that_cant_be_saved_still_decides_the_write_up_and_the_page_is_told() {
+        // AC64: a Local click with the default on the Endpoint sends nothing, saved or not.
+        let ((s, saw_, _, _tmp), _, bodies) = offering(true, LONG, heard);
+        let id = stopped(&s);
+        refuse(&s, "stt_pick");
+        s.choose(id, false).unwrap();
+        let v = until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id), picked(&s, id)), (0, None, None));
+        assert!(v.iter().any(|x| matches!(x, Saw::Unsaved(i, why) if *i == id && why.starts_with("Your pick couldn’t be saved (disk full)"))), "{v:?}");
+        // And the other way: an Endpoint click with the default on Local uses the Endpoint.
+        let ((s, saw_, _, _tmp), _, bodies) = offering(false, LONG, heard);
+        let id = stopped(&s);
+        refuse(&s, "stt_pick");
+        s.choose(id, true).unwrap();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id)), (1, Some("Cloud".into())));
+    }
+
+    #[test]
+    fn a_pick_that_cant_be_read_fails_try_again_and_launch_and_sends_nothing() {
+        // AC65
+        let ((s, saw_, fail, _tmp), _, bodies) = offering(true, LONG, heard);
+        fail.store(true, Ordering::SeqCst);
+        let id = stopped(&s);
+        s.choose(id, false).unwrap();
+        done(&saw_, id);
+        fail.store(false, Ordering::SeqCst);
+        s.db.lock().unwrap().execute_batch("ALTER TABLE meeting RENAME COLUMN stt_pick TO x").unwrap();
+        let unread = |v: &[Saw]| v.iter().any(|x| matches!(x, Saw::Notes(i, st, _, Some(e)) if *i == id && st == "failed" && e.contains("Couldn't read the meeting's pick")));
+        saw_.lock().unwrap().clear();
+        s.retry(id).unwrap();
+        assert!(unread(&done(&saw_, id)), "{:?}", saw(&saw_));
+        s.db.lock().unwrap().execute("UPDATE meeting SET state = 'recorded' WHERE id = ?1", [id]).unwrap();
+        saw_.lock().unwrap().clear();
+        s.resume();
+        assert!(unread(&done(&saw_, id)), "{:?}", saw(&saw_));
+        assert!(bodies.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_call_offer_ends_the_question_and_the_default_writes_the_meeting_up() {
+        // AC63
+        let ((s, saw_, _, _tmp), _, bodies) = offering(true, LONG, heard);
+        s.give_way(); // nothing asked: nothing happens
+        assert_eq!(saw(&saw_), vec![]);
+        let id = stopped(&s);
+        s.give_way();
+        let v = until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!(asks(&v).last(), Some(&None), "the pill can show Start notes");
+        assert_eq!((endpoint_of(&s, id), bodies.lock().unwrap().len(), picked(&s, id)), (Some("Cloud".into()), 1, None));
+        assert_eq!(s.choose(id, false), Err("That meeting is already being written up.".into()));
     }
 }

@@ -868,7 +868,7 @@ pub fn feature_set(db: &Connection, key: &str, value: &str) -> Result<(), String
     } else {
         let (provider, model) = value.split_once('|').and_then(|(p, m)| Some((p.parse::<i64>().ok()?, m))).filter(|(_, m)| !m.trim().is_empty()).ok_or("Pick a model")?;
         find(db, provider)?;
-        crate::storage::write_text(db, key, &serde_json::to_string(&Pick { provider, model: model.into() }).map_err(|e| e.to_string())?)
+        return save_endpoint(db, key, provider, model);
     };
     saved.map_err(|e| format!("Couldn't save the model: {e}"))
 }

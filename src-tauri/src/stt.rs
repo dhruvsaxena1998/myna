@@ -79,10 +79,12 @@ pub fn forget(db: &Connection) -> Result<(), String> {
     db.execute("DELETE FROM setting WHERE key IN (?1, ?2)", [ai::STT, ai::OFFER]).map(drop).map_err(|e| format!("Couldn't remove the Endpoint: {e}"))
 }
 
-/// Meeting `id`'s pick on the pill, or none: NULL, or a value that doesn't parse.
-pub fn picked(db: &Connection, id: i64) -> Option<Pick> {
-    let v: Option<String> = db.query_row("SELECT stt_pick FROM meeting WHERE id = ?1", [id], |r| r.get(0)).ok().flatten();
-    v.and_then(|v| serde_json::from_str(&v).ok())
+/// Meeting `id`'s pick on the pill, or none: NULL, a value that doesn't parse, or no such meeting. A read that fails is
+/// an error, never no pick: no pick means the setting, which may be the Endpoint a Local pick kept the audio from.
+pub fn picked(db: &Connection, id: i64) -> Result<Option<Pick>, String> {
+    use rusqlite::OptionalExtension;
+    let v: Option<Option<String>> = db.query_row("SELECT stt_pick FROM meeting WHERE id = ?1", [id], |r| r.get(0)).optional().map_err(|e| format!("Couldn't read the meeting's pick: {e}"))?;
+    Ok(v.flatten().and_then(|v| serde_json::from_str(&v).ok()))
 }
 
 /// Keeps `pick` with meeting `id`, or clears it (none).
@@ -164,10 +166,6 @@ mod tests {
     }
     fn offered_of(c: &Connection) -> Option<(i64, String)> {
         offer(c).unwrap().map(|(r, m)| (r.id, m))
-    }
-    /// The rule an older build relies on: `meeting_stt_endpoint` holds an Endpoint if and only if it is the setting.
-    fn holds_the_rule(c: &Connection) {
-        assert_eq!(read(c, ai::STT).is_some_and(|v| v != "none"), matches!(saved(c).unwrap(), Pick::Endpoint { .. }));
     }
 
     #[test]
@@ -254,21 +252,25 @@ mod tests {
         let p = add_ok(&c, &keys, "openai", "Cloud", &base, "").id;
         let id: i64 = c.query_row("INSERT INTO meeting(started, state) VALUES (1, 'done') RETURNING id", [], |r| r.get(0)).unwrap();
         let db = std::sync::Mutex::new(c);
-        type Step = fn(&std::sync::Mutex<Connection>, &Memory, i64, i64);
+        // Each step gives the default it leaves (Some(true) for the Endpoint), or none when it leaves the default as it was.
+        type Step = fn(&std::sync::Mutex<Connection>, &Memory, i64, i64) -> Option<bool>;
         let steps: [Step; 8] = [
-            |db, k, p, _| drop(ai::stt_test(db, k, p, "w", true)),
-            |db, k, p, _| drop(ai::stt_test(db, k, p, "w", false)),
-            |db, k, p, _| drop(ai::stt_test(db, k, p, " ", true)),
-            |db, _, _, _| use_local(&db.lock().unwrap()).unwrap(),
-            |db, _, _, _| drop(use_endpoint(&db.lock().unwrap())),
-            |db, _, p, id| keep(&db.lock().unwrap(), id, Some(&Pick::Endpoint { provider: p, model: "w".into() })).unwrap(),
-            |db, _, _, id| keep(&db.lock().unwrap(), id, None).unwrap(),
-            |db, _, _, _| forget(&db.lock().unwrap()).unwrap(),
+            |db, k, p, _| ai::stt_test(db, k, p, "w", true).ok().map(|_| true),
+            |db, k, p, _| ai::stt_test(db, k, p, "w", false).ok().and(None),
+            |db, k, p, _| ai::stt_test(db, k, p, " ", true).ok().map(|_| true),
+            |db, _, _, _| use_local(&db.lock().unwrap()).ok().map(|_| false),
+            |db, _, _, _| use_endpoint(&db.lock().unwrap()).ok().map(|_| true),
+            |db, _, p, id| keep(&db.lock().unwrap(), id, Some(&Pick::Endpoint { provider: p, model: "w".into() })).ok().and(None),
+            |db, _, _, id| keep(&db.lock().unwrap(), id, None).ok().and(None),
+            |db, _, _, _| forget(&db.lock().unwrap()).ok().map(|_| false),
         ];
         for order in [[0, 3, 4, 5, 6, 7, 1, 2], [1, 4, 3, 0, 7, 4, 5, 2], [2, 7, 0, 5, 3, 1, 4, 6], [7, 6, 5, 4, 3, 2, 1, 0]] {
+            let mut endpoint = false;
+            forget(&db.lock().unwrap()).unwrap();
             for i in order {
-                steps[i](&db, &keys, p, id);
-                holds_the_rule(&db.lock().unwrap());
+                endpoint = steps[i](&db, &keys, p, id).unwrap_or(endpoint);
+                // The rule an older build relies on, checked against what the step did, not against a read of the same key.
+                assert_eq!(read(&db.lock().unwrap(), ai::STT).is_some_and(|v| v != "none"), endpoint, "after step {i} of {order:?}");
             }
         }
     }
@@ -279,15 +281,18 @@ mod tests {
         let (_t, c) = db();
         let id: i64 = c.query_row("INSERT INTO meeting(started, state) VALUES (1, 'done') RETURNING id", [], |r| r.get(0)).unwrap();
         let raw = || c.query_row("SELECT stt_pick FROM meeting WHERE id = ?1", [id], |r| r.get::<_, Option<String>>(0)).unwrap();
-        assert_eq!(picked(&c, id), None);
+        assert_eq!(picked(&c, id), Ok(None));
         keep(&c, id, Some(&Pick::Local { model: None })).unwrap();
-        assert_eq!((raw().as_deref(), picked(&c, id)), (Some(r#"{"kind":"local"}"#), Some(Pick::Local { model: None })));
+        assert_eq!((raw().as_deref(), picked(&c, id)), (Some(r#"{"kind":"local"}"#), Ok(Some(Pick::Local { model: None }))));
         keep(&c, id, Some(&Pick::Endpoint { provider: 3, model: "m".into() })).unwrap();
         assert_eq!(raw().as_deref(), Some(r#"{"kind":"endpoint","provider":3,"model":"m"}"#));
         c.execute("UPDATE meeting SET stt_pick = 'nonsense' WHERE id = ?1", [id]).unwrap();
-        assert_eq!(picked(&c, id), None);
+        assert_eq!(picked(&c, id), Ok(None));
         keep(&c, id, None).unwrap();
         assert_eq!(raw(), None);
+        assert_eq!(picked(&c, 99), Ok(None), "no such meeting");
+        c.execute_batch("ALTER TABLE meeting RENAME COLUMN stt_pick TO x").unwrap();
+        assert!(picked(&c, id).unwrap_err().starts_with("Couldn't read the meeting's pick"), "AC65: a read that fails is not no pick");
     }
 
     #[test]
