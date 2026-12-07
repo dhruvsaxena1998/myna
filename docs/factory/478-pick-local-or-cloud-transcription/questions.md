@@ -1,14 +1,5 @@
 ## Open
 
-### Q38: One more build round (trial 8)
-
-Round 8 put the pick back when the commit fails, but only a pick Myna can read. If the pick file is damaged (a full disk can leave it empty) or can't be opened, and the commit of Transcribe again is also refused, the file is deleted and not put back. Then the pill's Try again uploads the audio to the cloud after your Local pick (C84, proven, one click). Fix: move the file aside instead of deleting it, and move it back if the commit fails; plus C83 (one shared helper for holding an unsaved pick). Phase two ran this fix: green, 69/69, and it covers both a damaged file and one it can't open.
-
-- (a) Build round 9 for C84 and C83, then trial 9.
-- (b) Stop the job here.
-
-Recommendation: (a). It is about a dozen lines, already shown to work.
-
 ### Q39: The pill offers Try again for a meeting whose pick can't be read (trial 8)
 
 **Blocking:** yes
@@ -383,3 +374,14 @@ Round 7's transaction fixed C79 and C80, but it lets the database refuse at comm
 - (b) Stop the job here.
 
 Recommendation: (a). It is about ten lines, already shown to work, and it closes the last path found where audio reaches the cloud against a Local pick.
+
+### Q38: One more build round (trial 8)
+
+**Answer:** Neither as asked: stop patching one failure ordering per round. Diagnose the root cause with the diagnosing-bugs skill, write a detailed spec for how a meeting's pick is stored and cleared, run enrich on it, then build. ("get the things correct do a enrich first … create a detailed spec on these you have been trying to solve the same bug from past 4 trials. use /diagnosing-bugs and fix it") (user)
+
+Round 8 put the pick back when the commit fails, but only a pick Myna can read. If the pick file is damaged (a full disk can leave it empty) or can't be opened, and the commit of Transcribe again is also refused, the file is deleted and not put back. Then the pill's Try again uploads the audio to the cloud after your Local pick (C84, proven, one click). Fix: move the file aside instead of deleting it, and move it back if the commit fails; plus C83 (one shared helper for holding an unsaved pick). Phase two ran this fix: green, 69/69, and it covers both a damaged file and one it can't open.
+
+- (a) Build round 9 for C84 and C83, then trial 9.
+- (b) Stop the job here.
+
+Recommendation: (a). It is about a dozen lines, already shown to work.

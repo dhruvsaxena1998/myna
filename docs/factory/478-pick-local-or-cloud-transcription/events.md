@@ -200,3 +200,5 @@
 2026-12-07 19:24 [trial] judge: C84 escalated (security, guilty on evidence); C83 guilty (quality)
 2026-12-07 19:24 [trial] trial: P5 hits bumped, P5 extension proposed, pill Try again sent to the owner, no retro proposals
 2026-12-07 19:24 [trial] foreman: rounds exhausted, 1 blocking charge, Q38 Q39 open
+2026-12-07 19:27 [trial] foreman: Q38 answered: diagnose the root cause, detailed spec, enrich, then build
+2026-12-07 19:27 [enrich] foreman: back to spec and enrich for the pick store (trials 4-8 patched one failure ordering each)
