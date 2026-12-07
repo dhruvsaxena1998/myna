@@ -72,3 +72,6 @@
 2026-12-07 12:10 [build] builder: tests green
 2026-12-07 12:12 [build] builder: gate fail: Rust tests (a_stopped_meetings_clock_does_not_refresh_the_next_meeting, load flake); re-run
 2026-12-07 12:16 [build] builder: gate pass
+2026-12-07 12:17 [build] foreman: build round 4 done, gate pass (542 Rust, 430 UI)
+2026-12-07 12:17 [trial] foreman: trial round 4 started
+2026-12-07 12:17 [trial] trial: tier high (third retrial)
