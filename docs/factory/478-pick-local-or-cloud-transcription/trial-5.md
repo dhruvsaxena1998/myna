@@ -152,3 +152,19 @@ No charges. (standards: R1-R10 checked against every added or changed line; R10 
 (compatibility: no charges. L2: no shipped build or main writes stt_pick.json (git log main -S, git grep v0.0.2-beta.27); PickFile only adds a field; rows stored with round 4's full sentence still start with the prefix; no column, key or field added or renamed.)
 
 (security: no charges. C48, C51, C58, C66/C67, C68 fixed from a security view; C69 is the one new route to the Endpoint, already filed. L1: says the window predates the diff (pick resolved before again either way); L4: a locked play.* makes the rename fail, old audio not served; Reason text rendered escaped, no {@html}, nothing private.)
+
+## Evidence, phase two
+
+Courtroom at da80925 (code e90cda0); old code by `git checkout 1148050 -- src-tauri/src`. All throwaway tests and sleeps reverted, tree clean, every Rust run under 2 s. No new charges.
+
+- **C70: proven, regression from 1148050.** Throwaway session test: default "Cloud"; meeting a's refused Endpoint pick left a file, made `chflags uchg`, a deleted; b reuses the id, `choose(b, Local)` with the database accepting, b `failed` with Local in the column; `again(b, Local)`, then `retry(b)`.
+  - Now: `again=Err("Couldn't clear this meeting's pick: Operation not permitted (os error 1)") picked_after_again=None`, then `uploads=2 (was 1) endpoint_of=Some("Cloud") picked=None`.
+  - 1148050: `picked_after_again=Some(Local)`, then `uploads=1 (was 1) endpoint_of=None picked=Some(Local)`.
+- **C71 (and C72, same run): proven, regression from 1148050.** `sleep(200ms)` before `this.db.lock()` in `write_up`; `refused_endpoint_pick()`, state `failed`, `retry(id)` then at once `again(id, Local)`.
+  - Now: `again=Ok(())`, `picked=Some(Endpoint { provider: 1, model: "whisper" }) uploads=1 (was 1) file=false`.
+  - 1148050: `picked=None uploads=1 (was 1) file=false`.
+  - The cleared pick is written back to the column and survives a relaunch. Uploads didn't move because retry keeps chunks already done; the persisted write-back is the proof.
+- **C73 and C77: proven.** Playwright with `openUnreadable`: Escape → `after close=BODY`; Cancel (Enter) → `BODY`; control, opened from the page's own button → `BUTTON "Transcribe again"`. A mouse click on Cancel leaves focus on the closed `DIALOG`.
+- **C74: proven.** `meetings/1/mic.wav` locked, `toggle()` three times: each `running=None rows=0 next_id=1`, `Notify("Couldn’t start meeting notes", "Couldn't start the recording: an older meeting's file is in the way")`. Notifications-off half by reading: `notify::send` (notify.rs:31) has no other path; `meeting_toggle` (lib.rs:1037) returns `()`.
+- **C75: proven.** `start_from`: pill hint "Try the Recording shortcut, or Start in the menu.", then a follow-up `toggle()` fails the same way.
+- **C76:** no experiment (exhibits).

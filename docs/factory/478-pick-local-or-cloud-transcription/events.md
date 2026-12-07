@@ -114,3 +114,8 @@
 2026-12-07 16:06 [trial] security: 0 charges (none)
 2026-12-07 16:06 [trial] correctness: 2 charges (correctness)
 2026-12-07 16:07 [trial] trial: 10 charges in all, C69-C77 (3 correctness, 6 quality); phase two started
+2026-12-07 16:10 [trial] evidence: phase two, C70 proven (again clears b's Local pick, retry uploads to Cloud; 1148050 keeps Local, no upload)
+2026-12-07 16:10 [trial] evidence: phase two, C71/C72 proven (200 ms gap: Endpoint pick written back after Transcribe again on Local; 1148050 leaves it None)
+2026-12-07 16:10 [trial] evidence: phase two, C73/C77 proven (row Transcribe again, Escape or Cancel by keyboard: focus on BODY; from the page's button focus returns to it)
+2026-12-07 16:10 [trial] evidence: phase two, C74 proven (three starts fail on id 1, same notify, no row; meeting_toggle returns nothing), C75 proven (pill hint "Try the Recording shortcut, or Start in the menu.", follow-up toggle fails the same)
+2026-12-07 16:11 [trial] evidence: phase two, C70 C71 proven (regressions from round 4), C73 C74 C75 C77 proven
