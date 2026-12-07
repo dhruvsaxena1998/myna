@@ -194,3 +194,5 @@
 2026-12-07 19:15 [trial] correctness: 0 charges ()
 2026-12-07 19:16 [trial] security: 1 charges (security)
 2026-12-07 19:16 [trial] trial: 2 charges in all, C83 (quality) C84 (security); phase two started
+2026-12-07 19:22 [trial] evidence: phase two, C84 proved (now and 1c26763: again Err, damaged pick file deleted, Try again uploads to the Endpoint; b3c5402: file kept, 0 uploads); pill Try again reachable for an unread-pick failure; rename-aside fix green, meeting_session 69/69
+2026-12-07 19:22 [trial] evidence: phase two, C84 proven (as round 7, absent at round 6), pill Try again reaches retry; rename-aside fix green

@@ -79,3 +79,20 @@ Phase one: compatibility, standards and correctness filed no charges; their note
 (compatibility: no charges. The put-back writes through keep_pick_file, the same PickFile format; a refused commit leaves the column as it was; no stored shape changes.)
 
 (standards: no charges; R2, R4, R5, R7, R8, R10 hold on every added or changed line.)
+
+## Evidence, phase two
+
+Courtroom at 10fcde7 (code 79e835e). Throwaway `c84_experiment`: `offering(true)` (default Cloud), `fail` on; the meeting stops, the database refuses the Local pick, the write-up fails; trigger dropped, memory entry removed, "not json" written to the pick file; `retry` gives the real unread-pick failure ("… The file is damaged.", 0 uploads). Then the `roll_back` hook, `again(id, Local)`, hook removed, `fail` cleared, `retry`.
+
+| Code | `again` | Pick file after | `failed()` | `retry` | Uploads | Ends as |
+|---|---|---|---|---|---|---|
+| now (79e835e) | `Err("constraint failed")` | gone | true | Ok | 1 | done, endpoint "Cloud", picked None |
+| 1c26763 (round 7) | `Err("constraint failed")` | gone | true | Ok | 1 | done, endpoint "Cloud" |
+| b3c5402 (round 6) | `Err("constraint failed")` | kept, "not json" | true | Ok | 0 | still failed, unread pick |
+
+- **C84: proven.** No worse than round 7, absent at round 6.
+- **Reachability (settles the disagreement):** the main window offers only Transcribe again (Meeting.svelte:605, Meetings.svelte:236), but the pill shows Try again for any failed notes (pill/+page.svelte:248), keeps a failure on screen until it's dealt with, and `again`'s Err sends no event, so the failed state stays. A throwaway Playwright test (fakeTauri pill, `meeting-notes` `{id:7, state:"failed", error:"Myna couldn't read your pick… The file is damaged."}`) showed "Couldn't write up your notes", the reason and Try again, and the click recorded `meeting_retry` `[{id:7}]`. Nothing retries a failed meeting on its own: `resume()` (lib.rs:1845) runs only `unfinished()`. So the leak takes the user's click on the pill's Try again.
+- **Fix candidates, both green on "not json", `cargo test --lib meeting_session` 69/69:**
+  - *Rename aside:* after `stt::keep(&tx,id,None)?`, rename `stt_pick.json` aside, `drop_unsaved` (memory only); on a failed commit rename it back (else write `held` as now) and put `held` back in memory; on success remove the side file. About +12 lines. New test `transcribe_again_the_database_refuses_at_commit_keeps_a_damaged_pick_file`: the file back with "not json", `retry` fails with `UNREAD_PICK`, 0 uploads; red without the fix. Covers a file that can't be opened (chmod 000) too: back, 0 uploads. Needs no free space. One clippy collapsible-if at :368 to rewrite as a let-chain.
+  - *Raw bytes:* `fs::read` before, `fs::write` back; same size, but a file that can't be opened is lost and uploads once (red).
+- Throwaways reverted, courtroom clean; patches kept in `/tmp/c84/`. No new charges.
