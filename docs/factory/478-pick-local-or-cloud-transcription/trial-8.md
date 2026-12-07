@@ -50,3 +50,32 @@ Matrix 81/81 proved (verify.md `## Round 8`). Full `cargo test` 3 runs: 556 pass
 - **L3, a failed `keep_pick_file` in the put-back** (throwaway: the hook also makes a folder at the pick path, "Is a directory (os error 21)"): memory is put back anyway; Try again in the session sends nothing `(0, None, Some(Local))`; after a relaunch with the folder still there the read fails as unreadable and nothing is sent; after a relaunch with the folder gone the pick is lost, `(1, Some("Cloud"), None)`. That needs the commit refused, the file write refused and a relaunch, the same accepted limit as `save_pick`. No charge; noted for the judge against AC79's "(file and memory)".
 
 No new charges. Throwaways reverted, courtroom clean.
+
+## Charges
+
+Phase one: compatibility, standards and correctness filed no charges; their notes are below. Correctness and security disagree on L1: correctness holds the Endpoint can only be reached through the user's own new pick, security finds the pill's Try again (no `unread_pick` check) reaches `retry`. Phase two decides it.
+
+### C84 (T8S1): C81 is fixed only for a pick Myna can read; a pick file it can't read is `.ok()`'d to "no pick", deleted and not put back when the commit is refused, which lifts the Q26 block, so Try again on the pill uploads the meeting audio to the default Endpoint after the user's Local click
+- prosecutor: security
+- class: security
+- where: src-tauri/src/meeting_session.rs:356 (`let held = self.unsaved(&db, id).ok().flatten();`), :358-367 (`drop_unsaved` removes the file; on `tx.commit()` Err only `Some(held)` is put back); the reachable Try again: src/routes/pill/+page.svelte:248 (shown for any `failed` notes, no `unread_pick` check) and :97 `meeting_retry`; `retry` (:327) checks only `failed(id)`.
+- evidence: from the code. Q26/P5: an unreadable pick file blocks every write-up (`file_pick` Err `UNREAD_PICK`, meeting.rs:1029; `write_up` :507-518 fails without the setting). The new line turns that Err into `held = None`; `drop_unsaved` deletes the file; a refused commit rolls the column back (NULL in the AC79 state); nothing is restored. Next `retry` → `unsaved` Ok(None) → `stt::picked` None → setting → Endpoint upload. The trigger is correlated: a pick file exists only because the database refused the pick; on a full disk `keep_pick_file`'s `fs::write` can leave an empty file, the damage Q26 quotes ("EOF while parsing… column 1"), and the same full disk refuses the commit of Transcribe again, the way out that error names. A file `fs::read` can't open (EACCES) is the same path. The main window offers only Transcribe again; the pill's Try again stays open and calls `retry`. Not worse than 1c26763 (the file was lost in every case there); absent at b3c5402. Trial 7 phase two chose `.ok().flatten()` over `?` without checking this case.
+- experiment: setup of `a_damaged_pick_file_does_not_block_transcribe_again` (Endpoint default, Local pick refused, memory entry removed, file "not json"); drop `no_stt_pick`, install the `roll_back` commit hook; `s.again(id, &Local)`; remove the hook, clear `fail`; check `failed`, `s.retry(id)`. Expected now: `again` Err, the file gone, retry `(uploads 1, Some("Cloud"), None)`. After a fix: the file back with its damaged bytes, `retry` fails with `UNREAD_PICK`, 0 uploads. Also check the pill keeps "failed" with Try again after `again`'s Err. Fix candidates: read the raw bytes before the transaction and write them back on a failed commit, or rename the file aside before `drop_unsaved` and back on Err (needs no free space, narrows L3). Add the test.
+- precedent: P5
+
+(security, no other charge: L3 same limit as `save_pick`; C81/C82 for a readable pick fixed; P6, P7 untouched.)
+
+### C83 (T8A1): The put-back on a refused commit copies `save_pick`'s "hold an unsaved pick" block (memory insert, `keep_pick_file`, the same eprintln text), so the rule for holding a pick the database won't take lives in two places, already in a different order
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting_session.rs:361-366 (`if let Some((pick, started)) = held { if let Err(f) = self.meetings.keep_pick_file(...) { eprintln!("meeting {id}: the pick isn't beside the recording either, so a relaunch loses it: {f}"); } self.unsaved.lock().unwrap().insert(id, (pick, started)); }`), duplicating :297-300 in `save_pick`
+- evidence: from the code. Both write the same two stores and print the same message; `save_pick` writes memory then the file, the put-back the file then memory. A future change to how an unsaved pick is held (an emit, another store) must be made twice. Fix: `fn hold(&self, id, pick, started)` doing the insert, the file write and the logged failure, called from both; about 4 lines net, no behaviour change. Not blocking.
+- experiment: none
+
+(architecture, no other charge: the fix matches trial 7's ruling point for point; the test-only `unsafe` commit hook is acceptable (true SAFETY comments, removed before the asserts; the safe `hooks` feature would add a production dependency feature for one test); the restore belongs in `again`, under the guard throughout (P6, P7 hold). L1: the restore re-serializes a parsed pick, so a file this build can't parse is deleted and not restored; the ruling chose parse-and-rewrite over rename-aside (double failure); correctness's lead. L2, L3: from the ruled `.ok().flatten()` and the accepted `save_pick` limit.)
+
+(correctness: no charges. L1: the Q26 block was already lifted at 1c26763, not worse here; and it can't reach the Endpoint: again returns before write_up, the failure still starts with UNREAD_PICK, the page offers only Transcribe again, a launch doesn't rerun failed meetings. L2: a file it can't open ends like L1; a failed started SELECT plus an accepted UPDATE plus a refused COMMIT in one lock hold is narrower than C81 and predates the diff. C81/C82 fixed in every state where the pick can be read; P4-P7 hold.)
+
+(compatibility: no charges. The put-back writes through keep_pick_file, the same PickFile format; a refused commit leaves the column as it was; no stored shape changes.)
+
+(standards: no charges; R2, R4, R5, R7, R8, R10 hold on every added or changed line.)

@@ -188,3 +188,9 @@
 2026-12-07 19:14 [trial] evidence: verify round 8, 81/81 proved, C81/C82 red on round 7 code and green now
 2026-12-07 19:14 [trial] evidence: no new charges; cargo test 3 runs, only #499 flake failed once
 2026-12-07 19:14 [trial] trial: phase one, 5 prosecutors on opus
+2026-12-07 19:15 [trial] standards: 0 charges ()
+2026-12-07 19:15 [trial] compatibility: 0 charges ()
+2026-12-07 19:15 [trial] architecture: 1 charges (quality)
+2026-12-07 19:15 [trial] correctness: 0 charges ()
+2026-12-07 19:16 [trial] security: 1 charges (security)
+2026-12-07 19:16 [trial] trial: 2 charges in all, C83 (quality) C84 (security); phase two started
