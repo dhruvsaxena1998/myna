@@ -1,3 +1,4 @@
+pub mod ability;
 mod addon;
 mod agent;
 mod agent_read;
@@ -28,6 +29,7 @@ mod rules;
 mod runtime;
 mod session;
 mod shortcuts;
+mod skill;
 mod speakers;
 mod storage;
 mod stt;

@@ -1547,24 +1547,47 @@ fn mirrored_from(db: &Connection, id: i64) -> Site {
     source.map_or(Site::Teams, |s| Site::parse(&s))
 }
 
-pub(crate) fn lines(db: &Connection, id: i64) -> Result<Vec<Line>, String> {
-    let notes = get(db)?;
-    let keep = match mirrored_from(db, id) {
+const LINE: &str = "SELECT id, COALESCE(label, speaker), start_ms, text, mute, included, clean, end_ms, echo, meeting FROM segment";
+
+/// Whether meeting `id`'s muted lines are kept, by the setting for the call page it was mirrored from.
+fn keeps_muted(notes: &Notes, db: &Connection, id: i64) -> bool {
+    match mirrored_from(db, id) {
         Site::Teams => notes.keep_teams,
         Site::Meet => notes.keep_meet,
         Site::Other => false,
-    };
-    db.prepare("SELECT id, COALESCE(label, speaker), start_ms, text, mute, included, clean, end_ms, echo FROM segment WHERE meeting = ?1 ORDER BY start_ms, id")
-        .and_then(|mut q| {
-            q.query_map([id], |r| {
-                let (mute, included, echo): (Option<String>, bool, bool) = (r.get(4)?, r.get(5)?, r.get(8)?);
-                let muted = mute.as_deref() == Some("muted");
-                let hidden = (muted && !keep || echo) && !included;
-                Ok(Line { id: r.get(0)?, speaker: r.get(1)?, start_ms: r.get(2)?, end_ms: r.get(7)?, text: if hidden { String::new() } else { r.get(3)? }, clean: if hidden { None } else { r.get(6)? }, muted, included, echo, hidden })
-            })
-            .and_then(|r| r.collect())
-        })
+    }
+}
+
+/// A row of `LINE` as a line, left out or not.
+fn line(r: &rusqlite::Row, keep: bool) -> rusqlite::Result<Line> {
+    let (mute, included, echo): (Option<String>, bool, bool) = (r.get(4)?, r.get(5)?, r.get(8)?);
+    let muted = mute.as_deref() == Some("muted");
+    let hidden = (muted && !keep || echo) && !included;
+    Ok(Line { id: r.get(0)?, speaker: r.get(1)?, start_ms: r.get(2)?, end_ms: r.get(7)?, text: if hidden { String::new() } else { r.get(3)? }, clean: if hidden { None } else { r.get(6)? }, muted, included, echo, hidden })
+}
+
+pub(crate) fn lines(db: &Connection, id: i64) -> Result<Vec<Line>, String> {
+    let keep = keeps_muted(&get(db)?, db, id);
+    db.prepare(&format!("{LINE} WHERE meeting = ?1 ORDER BY start_ms, id"))
+        .and_then(|mut q| q.query_map([id], |r| line(r, keep)).and_then(|r| r.collect()))
         .map_err(|e| format!("Couldn't read the meeting: {e}"))
+}
+
+/// Every meeting's lines, as `lines` gives them, in one read: `segment` has no index on `meeting`, so a read per
+/// meeting scans the table once per meeting (1.5 s for 400 meetings of 300 lines, release build).
+pub(crate) fn lines_by_meeting(db: &Connection) -> Result<std::collections::HashMap<i64, Vec<Line>>, String> {
+    let notes = get(db)?;
+    let mut keep = std::collections::HashMap::new();
+    let mut all: std::collections::HashMap<i64, Vec<Line>> = std::collections::HashMap::new();
+    let err = |e: rusqlite::Error| format!("Couldn't read the meeting: {e}");
+    let mut q = db.prepare(&format!("{LINE} ORDER BY meeting, start_ms, id")).map_err(err)?;
+    let mut rows = q.query([]).map_err(err)?;
+    while let Some(r) = rows.next().map_err(err)? {
+        let id: i64 = r.get(9).map_err(err)?;
+        let k = *keep.entry(id).or_insert_with(|| keeps_muted(&notes, db, id));
+        all.entry(id).or_default().push(line(r, k).map_err(err)?);
+    }
+    Ok(all)
 }
 
 /// The one way a meeting's words leave it, for Copy and for anything sent to an AI provider: "Me 00:12\nwhat was said",
@@ -3467,5 +3490,28 @@ pub(crate) mod tests {
         assert_eq!(lines(&m1, id1).len(), 4);
         assert_eq!(lines(&m2, id2), lines(&m1, id1));
         assert_eq!(lines(&m1, id1)[0].2, "Me", "Me and Them start together; Me's chunk was made first");
+    }
+
+    // trial-1 C3, trial-2 C8/C11: the one read gives each meeting its own lines, in start order, left out by its own
+    // call page's switch. Ids run against start order, and the two meetings' switches differ.
+    #[test]
+    fn every_meetings_lines_in_one_read_are_each_meetings_lines() {
+        let tmp = tempfile::tempdir().unwrap();
+        let db = crate::storage::open(tmp.path()).unwrap();
+        db.execute_batch(
+            "INSERT INTO meeting(id, started, state) VALUES (1, 1, 'done'), (2, 2, 'done');
+             INSERT INTO mute_event(meeting, at_ms, state, source) VALUES (1, 0, 'muted', 'teams'), (2, 0, 'muted', 'meet');
+             INSERT INTO segment(id, meeting, start_ms, end_ms, speaker, text, mute) VALUES
+               (10, 1, 3000, 0, 'Me', 'teams secret', 'muted'), (11, 1, 1000, 0, 'Them', 'hello', NULL),
+               (12, 2, 2000, 0, 'Me', 'meet secret', 'muted'), (13, 2, 500, 0, 'Them', 'hi', NULL);",
+        )
+        .unwrap();
+        set(&db, &Notes { keep_teams: true, keep_meet: false, ..get(&db).unwrap() }).unwrap();
+        let all = lines_by_meeting(&db).unwrap();
+        for id in [1, 2] {
+            assert_eq!(all[&id], lines(&db, id).unwrap(), "#{id}");
+        }
+        assert_eq!(all[&1].iter().map(|l| (l.id, l.hidden)).collect::<Vec<_>>(), [(11, false), (10, false)], "Teams keeps muted lines");
+        assert_eq!(all[&2].iter().map(|l| (l.id, l.hidden)).collect::<Vec<_>>(), [(13, false), (12, true)], "Meet leaves them out");
     }
 }
