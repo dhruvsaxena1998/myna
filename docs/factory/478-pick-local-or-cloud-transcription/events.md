@@ -76,3 +76,4 @@
 2026-12-07 12:17 [trial] foreman: trial round 4 started
 2026-12-07 12:17 [trial] trial: tier high (third retrial)
 2026-12-07 12:20 [trial] trial: testimony in, 7 leads
+2026-12-07 12:30 [trial] evidence: 75/75 proved, C37 C42 C43 C44 red then green, 4 charges (T4E1-T4E4)

@@ -1,9 +1,65 @@
 ---
-proved: 70/70
+proved: 75/75
 failing: []
 ---
 
-70/70 proved. None failing. Trial 2's blocking charges C18/C19 and C22 now have tests that go red on the old behaviour. One quality charge: the AC62 test doesn't pin the seconds shown (T3E1).
+75/75 proved. None failing. Trial 3's blocking charges C37, C42, C43 and C44 each go red on the old code (`4f09c5c`) and green now, C44 also with a real start in Delete's window instead of the trigger. Two charges for the owner: a meeting's own Local pick file is ignored, and its audio sent to the Endpoint, when the clock steps back past the meeting's start (T4E1); and Delete still removes the folder of a meeting started in its window, which is older than this job (T4E2).
+
+## Round 4
+
+Ran in the courtroom worktree at `9717e60` (the diff `4f09c5c..HEAD` without `docs/factory`). Done-checks: `cargo test` 542 passed, 0 failed, 11 ignored, nothing hung (10 min deadline); `pnpm check` 0 errors, 0 warnings; `pnpm test:unit` 66/66; `pnpm test:ui` 430/430; `node design/check-contrast.mjs` all pass; `node --test tests/commands.node-test.mjs` 16/16; clippy `--all-targets` 14 distinct warning sites, none on a line this job added (checked against `git diff -U0 58d5030..HEAD`). Rust mutations ran the named test (filter by name, 300 s deadline each); UI mutations ran the named spec. Every mutation was restored with `git checkout`, and the tree was clean afterwards.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC71 | `meeting_session::tests::a_pick_file_that_cant_be_read_fails_the_write_up_with_words_that_point_to_transcribe_again`; `meetings.spec.ts` "a meeting whose pick can't be read says to use Transcribe again…"; `exhibits/meeting-stt-unreadable-v2-*.png`, `exhibits/main-stt-unreadable-row-v2-*.png` | `write_up` back to `Err(e) => Err(e)` → red; `Row.unread_pick` always false → red; the page's `{#if page.unread_pick}` → `false` → UI red (Try again shows); the list's `&& !m.unread_pick` removed → UI red | pass |
+| AC72 | `meeting::tests::a_new_meeting_empties_the_folder_a_deleted_meeting_with_its_id_left`, `meeting::tests::kept_endpoint_answers_older_than_the_meeting_are_not_used`, `meeting_session::tests::a_pick_file_a_failed_delete_left_is_not_used_by_the_next_meeting_with_its_id` | `start` emptying nothing (`.take(0)`) → the first red; the `endpoint.json` age check off → the second red (1 upload, wanted 2); the `stt_pick.json` age check off → the third red (`Some("Cloud")`, the old Endpoint pick) | pass |
+| AC73 | `meeting_session::tests::transcribe_again_fails_and_sends_nothing_while_the_pick_file_cant_be_removed` | `again` swallowing `drop_unsaved`'s error → red | pass |
+| AC74 | `meeting_session::tests::delete_and_clear_all_forget_the_unsaved_pick_of_exactly_the_meetings_they_deleted` | round 3's `retain` against `unfinished()` → red (`(2, Some("Cloud"))`, wanted `(1, None)`). The trigger forces the state; a real start in Delete's window does the same (experiment below) | pass |
+| AC75 | `meeting_session::tests::a_launch_write_ups_unsaved_note_is_there_for_the_page_until_the_write_up_ends`; `meetings.spec.ts` "a note a launch said before the main window listened…"; `exhibits/meeting-stt-unsaved-on-open-*.png` | the note not put in `notes` → red; not taken out when the write-up ends → red; the page ignoring the getter's answer → UI red; round 3's `main/+page.svelte` → UI red. Reading the notes before the listeners are in place stays green (T4E3) | pass |
+| AC65 | `meeting_session::tests::a_pick_that_cant_be_read_fails_try_again_and_launch_and_sends_nothing` | `stt::picked` errors read as no pick → red; green in the full run with `unsaved` now querying `started` | pass |
+| AC67, AC69 | `meeting_session::tests::an_unsaved_local_pick_holds_…`, `…a_pick_that_cant_be_saved_still_decides_…`, `meetings.spec.ts` "while the pill asks…" | green in the full runs; `save_pick`'s success path changed only to log `drop_unsaved`'s error | pass |
+| AC68 | `meeting_session::tests::an_unsaved_pick_is_kept_beside_the_recording_and_a_launch_uses_it` | the meeting's own pick file always read as older → red (`(1, Some("Cloud"), None)`). Holds only while the clock doesn't step back past the meeting's start (T4E1) | pass |
+| AC70 | `meeting_session::tests::give_way_tells_the_pill_under_the_pending_lock_so_a_newer_question_stays` (now signals instead of sleeping, C45) | `give_way` telling the pill after it lets go of the lock → red 3 times out of 3 | pass |
+| AC62 | `meetings.spec.ts` "while the pill asks…" (clock paused, C35) | list shown 2 s high → red ("· 12 s"); page shown 2 s high → red ("· 9 s", wanted "· 7 s"). Trial 3's T3E1 is fixed | pass |
+| AC4, AC11 | `calls.spec.ts` badge tests; `exhibits/pill-stt-onmac-badge-v2-*.png` | the fill back on the neutral badge → red (`rgba(255, 255, 255, 0.14)`). Measured on the page: no fill, `rgb(245, 245, 247)` at 11 px, 600, on `rgba(28, 28, 30, 0.74)`: 6.62:1 over a white desktop, 16.80:1 over black, the same in both themes | pass |
+| AC12, AC63 | `meeting_session::tests::picking_local_while_the_setting_is_the_endpoint_…`, `…a_call_offer_ends_the_question_…` | green in the full run and 5 module runs; code under them unchanged this round | pass |
+| AC1–AC3, AC5–AC10, AC42, AC43 | Round 1 and 2 proofs (`calls.spec.ts`, `pill.spec.ts`, `meeting_session::tests`) | unchanged code; full runs green | pass |
+| AC13–AC26, AC44, AC45 | Round 1 and 2 proofs (`meeting_session::tests`); AC21 by reading | unchanged code; full runs green | pass |
+| AC46–AC55 | Round 1 to 3 proofs (`meeting_session::tests`) | full runs green. AC49 and AC54 keep the Endpoint's chunks: the meeting's own `endpoint.json` read as older → 4 `meeting::tests` red (experiment (c)) | pass |
+| AC27–AC36, AC56–AC58 | Round 1 and 2 proofs (`stt::tests`, `storage::tests`); AC36 by reading | no storage code changed this round; `migrations_only_add` green | pass |
+| AC37–AC40, AC59–AC61 | Round 1 to 3 proofs (`meeting-stt.spec.ts`, exhibits) | unchanged code; full UI run green | pass |
+| AC66 | reading: `CODE_STANDARDS.md` R4 (Round 2) | unchanged | pass |
+| AC41 | reading: `README.md` (unchanged); `05-meeting-capture.md` gains Q26, Q27 and the round's fixes in the page format; `03-models.md` unchanged and still true | read against `context.md` *Wiki pages* and the code | pass |
+
+Trial 3's blocking charges, red on the old code and green now. Throwaway tests in `meeting_session::tests`, removed afterwards; the old code is `meeting.rs`, `meeting_session.rs` and `lib.rs` from `4f09c5c`.
+
+| Charge | Experiment | Old (`4f09c5c`) | Now |
+|---|---|---|---|
+| C42 | default Local; meeting 1's Endpoint pick refused, so it sits in `stt_pick.json`; the file locked with `chflags uchg` (mtime not changed); Delete; a new meeting through the real `start`/`stop` takes id 1; nobody picks | `endpoint_of=Some("Cloud") picked=Some(Endpoint{..})`: the old pick wrote up the new meeting | `endpoint_of=None picked=None`, file still there: the default, Local |
+| C43 | same pick, file locked; Transcribe again with Local while the Local model fails; then Try again; then a launch | `again=Ok`, `retry=Ok`, ends `endpoint_of=Some("Cloud")`: the pick Transcribe again cleared came back | `again=Err("Couldn't clear this meeting's pick: Operation not permitted (os error 1)")`, `retry=Err("That meeting isn't waiting to be tried again.")`: nothing changed; the launch uses the pick that still stands |
+| C44 | a 400 ms sleep put into `Meetings::delete` after it removes the folders; a real `start` lands in it and takes the deleted id; nobody picks | unsaved keys after Delete `[1]`; uploads 1 → 2, `endpoint_of=Some("Cloud")` | unsaved keys `[]`; uploads 1 → 1, `endpoint_of=None` |
+| C37 | `meetings.spec.ts` AC75 test against round 3's `main/+page.svelte` | red: the note isn't found; `git grep meeting_stt_unsaved 4f09c5c` finds nothing | green |
+
+C44's trigger is a fair stand-in: its row lands inside Delete's transaction, where a real start can't (Delete holds the database lock to the commit), but the state `retain` sees is the same as after a real start in the window after the commit, and the real start above goes red on the old code too.
+
+Experiments:
+
+- (a) Clock steps back. Default Endpoint, Local clicked, the pick refused, a relaunch with `stt_pick.json` set 120 s before the meeting's `started`: uploads 0 → 1, `endpoint_of=Some("Cloud")`. Not set back: 0 → 0, Local. The old code: 0 → 0 both ways. T4E1.
+- (b) What `start` empties: only `meetings/<id>/`, where `id` is the row it just inserted. That id can't belong to a live row (the insert would fail), so `start` never removes a live meeting's files. But Delete, which removes folders after its commit, does: with a 400 ms sleep put before Delete's folder removal and a real `start` in it, the new meeting's `mic.wav` is there before the removal, gone after it and after the stop, and the row stays `recorded`. Same result on `4f09c5c`; the code is the same at `58d5030`. T4E2.
+- (c) A meeting's own `endpoint.json` is still used: with it read as older, `meeting::tests` `a_failing_chunk_is_retried_…`, `an_error_of_the_local_model_keeps_…`, `transcribe_locally_keeps_what_the_endpoint_did_…`, `a_retry_sends_only_the_failed_chunk_…` and `kept_endpoint_answers_older_than_the_meeting_are_not_used` go red. In C43 above, a launch after the Endpoint did its chunk sent nothing more. Nothing in the app writes `meeting.started` after `start`.
+
+Fakes against the real commands: `meeting_stt_unsaved` takes no argument and returns `HashMap<i64, String>`, which serde sends as `{"4": "…"}`; the fake returns `{4: "…"}`, the same JSON object, and the page reads keys with `+id`. `Row.unread_pick` is a plain `bool` on `Row` and reaches `meeting_page` through `#[serde(flatten)]`; the fakes set `unread_pick: true` on the meeting.
+
+Note: `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting` went red in 2 of 5 module runs, the same timing test Round 3 described.
+
+### Manual checklist
+
+Not blocking any criterion.
+
+1. Lock a meeting's `stt_pick.json` with `chflags uchg`, then use Transcribe again on it. Check the page shows "Couldn't clear this meeting's pick: …" and nothing starts. Run `chflags nouchg` on the file afterwards.
+2. Make a meeting's pick unreadable (write `{` into its `stt_pick.json` while it's `recorded`), relaunch, and check the page says "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up." with Transcribe again, and the list shows no Try again.
+3. With the pill over a white window and an on-device Endpoint saved, check "Stays on this Mac" reads clearly with no fill, and sits level with the buttons beside it.
+4. Steps 1 and 2 of Round 3's checklist still apply.
 
 ## Round 3
 
