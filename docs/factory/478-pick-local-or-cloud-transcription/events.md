@@ -101,3 +101,7 @@
 2026-12-07 15:53 [build] builder: gate pass
 2026-12-07 15:53 [build] foreman: build round 5 done, gate pass (548 Rust, 432 UI)
 2026-12-07 15:53 [trial] foreman: trial round 5 started
+2026-12-07 15:54 [trial] trial: tier high (fourth retrial)
+2026-12-07 15:56 [trial] trial: testimony in, 7 leads
+2026-12-07 16:03 [trial] evidence: round 5 matrix 79/79 proved; trial 4's C48, C51, C58, C66, C67, C68 red on round 4's lines, green now; 8 t5- exhibits
+2026-12-07 16:03 [trial] evidence: new charge C69 (T5E1), the pick file needs a database read to be written

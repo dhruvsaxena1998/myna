@@ -1,9 +1,48 @@
 ---
-proved: 75/75
+proved: 79/79
 failing: []
 ---
 
-75/75 proved. None failing. Trial 3's blocking charges C37, C42, C43 and C44 each go red on the old code (`4f09c5c`) and green now, C44 also with a real start in Delete's window instead of the trigger. Two charges for the owner: a meeting's own Local pick file is ignored, and its audio sent to the Endpoint, when the clock steps back past the meeting's start (T4E1); and Delete still removes the folder of a meeting started in its window, which is older than this job (T4E2).
+79/79 proved. None failing. Trial 4's blocking charges C48, C51, C58, C66/C67 and C68 each go red with round 4's line put back and green now; C50's test now bites. One new finding (T5E1): the pick file now needs the database to read the meeting's start when it is written, so when that read fails too, a relaunch loses a Local pick and Try again sends the audio to the Endpoint; round 4 kept the file.
+
+## Round 5
+
+Ran in the courtroom worktree at `159cf13` (code at `e90cda0`; the round's diff `1148050..e90cda0` without `docs/factory`). Done-checks: `cargo test` 548 passed, 0 failed, 11 ignored, nothing hung (10 min deadline); `pnpm check` 0 errors, 0 warnings; `pnpm test:unit` 66/66; `node --test tests/commands.node-test.mjs` 16/16; `node design/check-contrast.mjs` all pass; `pnpm test:ui` 432/432; clippy `--all-targets` 14 distinct warning sites, none on a line this job added (checked against `git diff -U0 58d5030..HEAD`). Rust mutations ran the named test (filter by name, 300 s deadline each); UI mutations ran the named spec. Every mutation was restored with `git checkout`, and the tree was clean afterwards.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC76 | `meeting_session::tests::a_local_pick_saved_after_the_clock_stepped_back_is_still_used` | `file_pick` back to round 4's date rule (`!older(file, started)`) → red: `(1, Some("Cloud"), None)`, wanted `(0, None, Some(Local))`. The pick file holds `started` (asserted). Only while the database can read `started` when the pick is saved (T5E1) | pass |
+| AC77 | `meetings.spec.ts` "on the Meetings list, a meeting whose pick can't be read offers Transcribe again, which opens its page with the dialog open"; `exhibits/t5-main-stt-unreadable-row-*.png`, `exhibits/t5-meeting-stt-redo-from-list-*.png` | the row's Transcribe again `{#if}` → `false` → red (Try again shows instead); `redoFirst && openRedo()` → `false && …` → red (no dialog) | pass |
+| AC78 | `meeting::tests::playback_ignores_a_play_file_older_than_the_meeting` | `audio` back to `if out.exists()` → red (the old bytes are returned) | pass |
+| AC79 | `meeting_session::tests::transcribe_again_the_database_refuses_keeps_an_unsaved_local_pick` | round 4's order in `again` (`drop_unsaved` before `keep(None)`) → red | pass |
+| AC72 | `meeting::tests::a_leftover_track_that_cant_be_cleared_fails_the_start_and_says_why`, `meeting::tests::a_new_meeting_empties_the_folder_…`, `meeting::tests::kept_endpoint_answers_older_than_the_meeting_are_not_used`, `meeting_session::tests::a_pick_file_a_failed_delete_left_is_not_used_by_the_next_meeting_with_its_id` | `if in_the_way` → `if false && in_the_way` → red (`Err("Couldn't create the recording: Operation not permitted (os error 1)")`, wanted the new sentence). The pick-file test now relies on `started`, not a backdated file; it stays green under round 4's date rule too, since the file really is older than the new meeting. Others: Round 4's proofs, green in the full run | pass |
+| AC65, AC71 | `meeting_session::tests::a_database_error_reading_the_meeting_fails_with_its_reason_not_as_an_unreadable_pick`; `…a_pick_file_that_cant_be_read_fails_the_write_up_…` (now with the reason); `meeting::tests::a_failure_that_starts_with_the_unread_pick_marker_is_an_unread_pick_whatever_follows`; `meetings.spec.ts` AC71 test | the `started` error mapped to `UNREAD_PICK` (round 4's behaviour) → the first red; the list's `starts_with` back to round 4's whole-string match → the third red (`[]`, wanted `[1]`) | pass |
+| AC75 | `meetings.spec.ts` "the main window asks for the launch notes only once it listens, …" (new, C50) | the getter called before the listeners are created → red. A weaker mutation, `Promise.all([])` in place of `Promise.all(un)`, stays green: the fake `listen` registers when called, not when its promise settles | pass |
+| AC4, AC11 | `calls.spec.ts` badge tests (now also level, C52); `exhibits/t5-pill-stt-badge-*.png`, `exhibits/t5-pill-stt-onmac-badge-*.png` | `align-items: center` taken off `.acts.call` → both red (4 px off). Measured for the exhibits: the badge, Local and Whisper centres all at y=676, both badges, light and dark | pass |
+| AC1–AC3, AC5–AC10, AC12–AC64, AC66–AC70, AC73, AC74 | Rounds 1 to 4's proofs | full runs green; AC73's test unchanged and green with the new order in `again` | pass |
+
+Trial 4's blocking charges, red on the old code and green now. "Old code" is the round 4 line put back into today's file (the code was restructured, so the new tests don't compile on `1148050` as is); for C66/C67 and C68 the line put back is exactly round 4's.
+
+| Charge | Test | Old (round 4's line) | Now |
+|---|---|---|---|
+| C48 | `a_local_pick_saved_after_the_clock_stepped_back_is_still_used` | red: `(1, Some("Cloud"), None)` | green |
+| C51 | `a_database_error_reading_the_meeting_fails_with_its_reason_not_as_an_unreadable_pick` | red: the failure starts with `UNREAD_PICK` | green |
+| C58 | `a_failure_that_starts_with_the_unread_pick_marker_is_an_unread_pick_whatever_follows` | red: `[]`, wanted `[1]` | green |
+| C66, C67 | `transcribe_again_the_database_refuses_keeps_an_unsaved_local_pick` | red: the pick file and memory gone after `again` fails | green |
+| C68 (play) | `playback_ignores_a_play_file_older_than_the_meeting` | red: the old bytes play | green |
+| C68 (track) | `a_leftover_track_that_cant_be_cleared_fails_the_start_and_says_why` | red: `Err("Couldn't create the recording: …")`; the start failed on round 4 too, now with the words AC72 asks for (Q31) | green |
+
+Experiment (T5E1). The pick file now needs a database read (`started`) to be written. Default Endpoint "Cloud"; `stt_pick` refused by the `refuse` trigger and the `started` column renamed, so reading it fails too; Local clicked; then the column back, the trigger dropped, the meeting set back to `recorded`, relaunch, resume. Now: `file=false mem=true`, then `uploads=1 endpoint_of=Some("Cloud") picked=None`. Round 4 (`1148050`, both files): `file=true mem=true`, then `uploads=0 endpoint_of=None picked=Some(Local)`. By reading, Try again after a relaunch takes the same path: `With::Own`, no file, `stt::picked`, the setting.
+
+Fakes against the real commands: no command was added or renamed this round. `Row.unread_pick` is now a required `boolean` in `meetings.ts`, and `Row` always sends it.
+
+### Manual checklist
+
+Not blocking any criterion.
+
+1. Lock a leftover `mic.wav` of a deleted meeting (`chflags uchg`) in `Myna Dev/meetings/<next id>/`, start a meeting, and check the error "Couldn't start the recording: an older meeting's file is in the way". Run `chflags nouchg` afterwards.
+2. On a meeting whose `stt_pick.json` holds `{`, click Transcribe again on the Meetings list row and check the meeting's page opens with the Transcribe again dialog; open the same meeting from its title and check the dialog doesn't open.
+3. Round 4's checklist still applies; its step 3 (the badge level with the buttons) is now pinned by `calls.spec.ts`.
 
 ## Round 4
 
