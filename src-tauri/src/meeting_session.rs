@@ -350,15 +350,12 @@ impl MeetingSession {
         let t = stt::resolve(&db, self.world.keys(), Some(pick))?;
         // A launch or Try again after this uses the setting, as before the pill asked. The column first: a pick the
         // database refused stays until it takes this (C66). A file that then can't go still fails, as it would
-        // outrank the cleared column (C43), and the column gets its pick back, so the meeting keeps the pick it had (C70).
-        let had = stt::picked(&db, id)?;
-        stt::keep(&db, id, None)?;
-        if let Err(e) = self.drop_unsaved(id) {
-            if let Err(k) = stt::keep(&db, id, had.as_ref()) {
-                eprintln!("meeting {id}: its pick couldn't be put back: {k}");
-            }
-            return Err(e);
-        }
+        // outrank the cleared column (C43), and the cleared column is never committed, so the meeting keeps the pick it
+        // had, exactly as stored (C70, C79, C80).
+        let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
+        stt::keep(&tx, id, None)?;
+        self.drop_unsaved(id)?;
+        tx.commit().map_err(|e| e.to_string())?;
         drop(db);
         self.write_up(id, With::Ready(t), false);
         Ok(())
@@ -1860,6 +1857,24 @@ mod tests {
         assert!(bodies.lock().unwrap().is_empty());
     }
 
+    #[test]
+    fn a_pick_file_that_cant_be_opened_fails_the_write_up_as_an_unread_pick() {
+        // C78 (AC71, P5): a folder where the pick file goes can't be opened; it isn't read as no pick.
+        let ((s, saw_, _, tmp), _, bodies) = offering(true, LONG, heard);
+        let id = stopped(&s);
+        refuse(&s, "stt_pick");
+        s.choose(id, false).unwrap();
+        done(&saw_, id);
+        s.db.lock().unwrap().execute_batch(&format!("DROP TRIGGER no_stt_pick; UPDATE meeting SET state = 'recorded' WHERE id = {id};")).unwrap();
+        std::fs::remove_file(pick_file(&tmp, id)).unwrap();
+        std::fs::create_dir(pick_file(&tmp, id)).unwrap();
+        let (s, saw_) = relaunch(&s, &tmp);
+        s.resume();
+        let v = done(&saw_, id);
+        assert!(v.iter().any(|x| matches!(x, Saw::Notes(i, st, _, Some(e)) if *i == id && st == "failed" && e.starts_with(meeting::UNREAD_PICK) && e.contains("Couldn't open the file: "))), "{v:?}");
+        assert_eq!(bodies.lock().unwrap().len(), 0);
+    }
+
     /// What the test Endpoint was sent, one body per upload.
     type Uploads = Arc<Mutex<Vec<Vec<u8>>>>;
 
@@ -1969,9 +1984,9 @@ mod tests {
         assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id), picked(&s, id)), (0, None, Some(stt::Pick::Local { model: None })));
     }
 
-    #[test]
-    fn transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick() {
-        // AC80 (C70, Q35): the default is the Endpoint; meeting a's Endpoint pick file outlives Delete, locked.
+    /// AC80's setup (C70, Q35): the default is the Endpoint; meeting a's Endpoint pick file outlives Delete, locked;
+    /// meeting b takes a's id, its Local pick is saved, and its write-up fails. Unlock the file before asserting.
+    fn local_pick_over_a_locked_foreign_file() -> (Rig, i64, std::path::PathBuf, Uploads, usize) {
         let ((s, saw_, fail, tmp), _, bodies) = offering(true, LONG, heard);
         let a = stopped(&s);
         refuse(&s, "stt_pick");
@@ -1981,13 +1996,20 @@ mod tests {
         let file = pick_file(&tmp, a);
         immutable(&file, true);
         s.delete(Some(a)).unwrap();
-        // Meeting b takes a's id, its Local pick is saved, and its write-up fails.
         saw_.lock().unwrap().clear();
         fail.store(true, Ordering::SeqCst);
         let b = stopped(&s);
+        assert_eq!(b, a);
         s.choose(b, false).unwrap();
         done(&saw_, b);
         let sent = bodies.lock().unwrap().len();
+        ((s, saw_, fail, tmp), b, file, bodies, sent)
+    }
+
+    #[test]
+    fn transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick() {
+        // AC80 (C70, Q35)
+        let ((s, saw_, fail, _tmp), b, file, bodies, sent) = local_pick_over_a_locked_foreign_file();
         let again = s.again(b, &stt::Pick::Local { model: None });
         let after_again = picked(&s, b);
         fail.store(false, Ordering::SeqCst);
@@ -1996,8 +2018,38 @@ mod tests {
         until(&saw_, |v| v.contains(&Saw::FollowUp(b)));
         immutable(&file, false);
         assert!(again.as_ref().is_err_and(|e| e.starts_with("Couldn't clear this meeting's pick: ")), "{again:?}");
-        assert_eq!((b, after_again), (a, Some(stt::Pick::Local { model: None })));
+        assert_eq!(after_again, Some(stt::Pick::Local { model: None }));
         assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, b), picked(&s, b)), (sent, None, Some(stt::Pick::Local { model: None })));
+    }
+
+    #[test]
+    fn transcribe_again_that_cant_remove_the_file_keeps_the_column_pick_when_the_database_refuses_a_second_write() {
+        // C79 (AC80, P5): the database takes the write that clears the pick and refuses any that puts one back.
+        let ((s, saw_, fail, _tmp), b, file, bodies, sent) = local_pick_over_a_locked_foreign_file();
+        s.db.lock().unwrap().execute_batch("CREATE TRIGGER no_restore BEFORE UPDATE OF stt_pick ON meeting WHEN NEW.stt_pick IS NOT NULL BEGIN SELECT RAISE(ABORT, 'disk full'); END;").unwrap();
+        let again = s.again(b, &stt::Pick::Local { model: None });
+        s.db.lock().unwrap().execute_batch("DROP TRIGGER no_restore").unwrap();
+        let after_again = picked(&s, b);
+        fail.store(false, Ordering::SeqCst);
+        saw_.lock().unwrap().clear();
+        s.retry(b).unwrap();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(b)));
+        immutable(&file, false);
+        assert!(again.as_ref().is_err_and(|e| e.starts_with("Couldn't clear this meeting's pick: ")), "{again:?}");
+        assert_eq!((after_again, bodies.lock().unwrap().len(), endpoint_of(&s, b)), (Some(stt::Pick::Local { model: None }), sent, None));
+    }
+
+    #[test]
+    fn transcribe_again_that_cant_remove_the_file_keeps_a_pick_this_build_cant_read() {
+        // C80 (AC80, Compatibility): a pick kind a newer Myna wrote stays exactly as it was.
+        let ((s, _, _, _tmp), b, file, _, _) = local_pick_over_a_locked_foreign_file();
+        let raw = || -> Option<String> { s.db.lock().unwrap().query_row("SELECT stt_pick FROM meeting WHERE id = ?1", [b], |r| r.get(0)).unwrap() };
+        s.db.lock().unwrap().execute("UPDATE meeting SET stt_pick = ?1 WHERE id = ?2", rusqlite::params![r#"{"kind":"future"}"#, b]).unwrap();
+        let again = s.again(b, &stt::Pick::Local { model: None });
+        let after_again = raw();
+        immutable(&file, false);
+        assert!(again.is_err(), "{again:?}");
+        assert_eq!(after_again.as_deref(), Some(r#"{"kind":"future"}"#));
     }
 
     #[test]

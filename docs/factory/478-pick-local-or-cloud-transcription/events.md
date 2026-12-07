@@ -152,3 +152,4 @@
 2026-12-07 17:29 [trial] foreman: rounds exhausted, 2 blocking charges, Q36 open
 2026-12-07 17:50 [trial] foreman: Q36 answered (a)
 2026-12-07 17:50 [build] foreman: build round 7 started
+2026-12-07 17:52 [build] builder: tests red (2 failing)
