@@ -150,3 +150,5 @@
 2026-12-07 17:29 [trial] judge: C78 C79 guilty (correctness); C80 guilty (quality)
 2026-12-07 17:29 [trial] trial: P5 hits bumped, P5 extension proposed, no retro proposals
 2026-12-07 17:29 [trial] foreman: rounds exhausted, 2 blocking charges, Q36 open
+2026-12-07 17:50 [trial] foreman: Q36 answered (a)
+2026-12-07 17:50 [build] foreman: build round 7 started
