@@ -1,3 +1,17 @@
+---
+tier: high
+blocking: [C81, C82]
+charges:
+  C81: escalated
+  C82: guilty
+---
+
+## Verdict
+
+Tier high. Blocking: C81, C82, one defect. Trial 6's C78, C79 and C80 are fixed, red then green, and all 81 criteria are proved. But the transaction round 7 added lets the database refuse at `COMMIT`, after the pick file and the in-memory pick are gone. A Local pick the database refused is then lost, and Try again uploads the audio to the Endpoint (proven with a commit hook; round 6 kept the pick). The fix is about ten lines and passed as a throwaway in phase two. The rounds are used up, and C81 is a guilty security charge at high tier, so the owner rules.
+
+- C81 (escalated, security) / C82 (guilty, correctness): a refusal at commit loses an unsaved Local pick, and Try again sends the audio to the cloud. Fix: hold the pick before the transaction and put it back in memory and the file when the commit fails.
+
 ## Tier
 
 **High** (sixth retrial, after the owner's seventh build round). Target: the round 7 diff, `b3c5402..f495a98` in `src-tauri`, with trial 6's blocking charges C78, C79 and quality C80. Rows of `risk.md` the new lines match:
@@ -108,3 +122,26 @@ No rebuttal; conceded. meeting_session.rs:357 removes the file and the `unsaved`
 
 ### C82
 No rebuttal; conceded. The same defect, lines and experiment as C81; rule them together under one fix (the phase-two candidate with `.ok().flatten()`, plus a commit-failure test).
+
+## Rulings
+
+A judge agent (opus) ruled from the charge blocks, phase two and the rebuttal. Pasted verbatim.
+
+### C81: escalated
+- why: The charge is guilty on the evidence. It is a security charge at high tier, so it goes to the owner. meeting_session.rs:355-358 matches what the charge says: `drop_unsaved` (:318-325) deletes `stt_pick.json` and the `unsaved` entry, and only after that can `tx.commit()` fail. The database is in WAL mode (storage.rs:97). Phase two installed a commit hook that turns every commit into a rollback, and so is fair to both versions. Current code (1c26763) gives `(1, Some("Cloud"), None)`: the meeting audio is uploaded to the Endpoint against an explicit Local pick. b3c5402 gives `(0, None, Some(Local))`. This breaks AC79 (spec.md:162) and is P5. The defence conceded. P4 does not apply: the fix changes no acceptance criterion and no scope answer. No spec change is needed, so the owner only has to confirm the fix below.
+- next: Use the phase-two fix that passed. Before the transaction, `let held = self.unsaved(&db, id).ok().flatten();`. Use `.ok().flatten()`, not `?`, so a damaged pick file can't block Transcribe again. If `tx.commit()` returns `Err`, put `held` back in `unsaved` and back in the file (`keep_pick_file`, logging a failure to write it), then return the error. Add the phase-two commit-hook case as a permanent test next to `transcribe_again_the_database_refuses_keeps_an_unsaved_local_pick`. After `again` fails, it asserts that the file and memory are kept, `picked == Some(Local)`, and `retry` makes 0 uploads. Update the comment at :350-353 to cover a refusal at commit.
+
+### C82: guilty
+- why: It is the same defect at the same lines as C81 and was proven by the same phase-two run. The pick file and the memory entry are gone, and Try again uploads to Cloud. b3c5402 keeps the pick and makes 0 uploads, so this round introduced it. The AC79 test can't catch it because its `refuse` trigger fails at the UPDATE, not at the commit. The defence conceded.
+- next: The C81 fix and its test. They close this charge too.
+
+### After the rulings
+- Architecture debt: none.
+- Precedents applied by the guilty charge (and by the escalated one, which is guilty on the evidence): P5 (C81, C82).
+- Proposed P5 extension (a bug): a fix wraps a store write in a transaction and, before the commit, does a step that can't be undone (deleting a fallback file or a memory copy). It treats the statement as the point of failure. But in WAL mode, a disk-full or I/O error, or a deferred constraint, shows up only at `COMMIT`, after the fallback is gone. Check: anything irreversible done inside a transaction is either restored when the commit returns `Err` or moved to after the commit. A test that makes the write fail with a BEFORE trigger doesn't exercise a failure at commit, so add a commit-hook test (`sqlite3_commit_hook` returning 1).
+- Note: trial-6's C79 `next` ("Commit only after the file is removed") set the order that caused this regression. The extension above is the lesson from that ruling.
+- Coordinator: P5 hits bumped on the job branch. Ticket #499 filed (the flaky clock test).
+
+## Retro
+
+None. No guilty quality charge.

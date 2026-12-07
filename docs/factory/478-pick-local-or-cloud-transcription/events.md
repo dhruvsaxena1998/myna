@@ -173,3 +173,6 @@
 2026-12-07 18:13 [trial] evidence: phase two, C81 and C82 proven by a commit-hook rollback (pick file and memory lost, Try again uploads to Cloud; b3c5402 keeps both, 0 uploads); fix candidate (put back on a failed commit) green, meeting_session 67 passed
 2026-12-07 18:14 [trial] evidence: phase two, C81 C82 proven (regression from round 6); fix candidate green
 2026-12-07 18:14 [trial] trial: rebuttal in (none on C81 C82)
+2026-12-07 18:15 [trial] judge: C81 escalated (security, guilty on evidence); C82 guilty (correctness)
+2026-12-07 18:15 [trial] trial: P5 hits bumped, P5 extension proposed, no retro proposals
+2026-12-07 18:15 [trial] foreman: rounds exhausted, 2 blocking charges (one defect), Q37 open
