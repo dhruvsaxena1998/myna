@@ -4,3 +4,5 @@
 2026-12-07 08:00 [spec] spec: Q9 asked (blocking), Q10 and Q11 asked (non-blocking)
 2026-12-07 08:00 [spec] spec: pack written (41 criteria)
 2026-12-07 08:00 [spec] foreman: spec written (41 criteria, tier high); waiting on Q9
+2026-12-07 08:36 [spec] foreman: Q9, Q10, Q11 answered (a)
+2026-12-07 08:37 [enrich] foreman: enrich cycle 1 of 3 started
