@@ -1,3 +1,91 @@
+## Round 2
+
+Fixes the blocking charges C1 to C5 of trial 1, the owner's rulings Q20 to Q23 (AC62 to AC66), and the small guilty charges C7, C8, C11 to C14. Gate pass on the third run, Rust tests 528 -> 532 passed (11 ignored before and after), UI tests 423 -> 427.
+
+### What changed
+
+- `src-tauri/src/meeting_session.rs` (C1, C2, C3, AC64): `write_up` takes `With` (`Own`, `Pick`, `Ready`). `choose` passes the pick it holds, so the click decides the write-up whether or not `stt::keep` saved it. A failed save calls the new `World::pick_unsaved`, which emits `meeting-stt-unsaved` to the main window. `Own` (Try again, a launch, the countdown's end) fails the write-up with the reason when the pick can't be read (AC65).
+- `src-tauri/src/meeting_session.rs` (AC63): `give_way` ends the pending question and writes the meeting up with the default. `Mac::ask` now emits `meeting-stt-ask` to every window, so the main window hears it too (AC62). `MeetingSession::offer` is renamed `ask` (C7).
+- `src-tauri/src/meeting_session.rs` tests: AC24 (a stop with nothing recording, and one whose save fails, both with a saved Endpoint, C5), AC64 (a trigger aborts the `stt_pick` UPDATE; a Local click sends nothing; an Endpoint click still uses the Endpoint), AC65 (the `stt_pick` column renamed: Try again and a launch fail with the reason and send nothing), AC63.
+- `src-tauri/src/stt.rs`: `picked` returns `Result<Option<Pick>, String>`. NULL, a value that doesn't parse and a missing meeting are no pick; a read error is an error (C3). The AC31 test checks `meeting_stt_endpoint` against the default each step leaves, not against a read of the same key (C4).
+- `src-tauri/src/ai.rs`: `feature_set`'s Endpoint branch calls `save_endpoint`, so the stored form is written in one place (C8).
+- `src-tauri/src/lib.rs`: a call offer calls `give_way` before the pill shows it (AC63). The command `meeting_stt_saved` is now `meeting_stt_endpoint_get` (C7).
+- `src/routes/main/+page.svelte`, `src/lib/Meetings.svelte`, `src/lib/Meeting.svelte`: during the countdown the Meetings list shows the meeting's card and its page says "Waiting for your pick on the pill · N s", both counting down, with no progress (AC62). The page shows why a pick wasn't saved (AC64). It is kept in memory, marked as a `shortcut:`.
+- `src/routes/pill/+page.svelte`: a call offer ranks above the question (AC63). The off-device badge uses the new tokens `--hud-caution-text` and `--hud-caution-soft` at weight 600 (C12).
+- `design/tokens.css`, `extension/tokens.css`, `design/check-contrast.mjs`: the two HUD caution tokens, and a check that the badge reads at 4.5:1 over the HUD on a white desktop (4.77:1; 10.6:1 on black).
+- `src/lib/MeetingStt.svelte`: the Endpoint row carries HostPill whenever an Endpoint is saved (C13), and Remove is `btn quiet sm` (C14). `src/lib/MeetingNotes.svelte`: "the choice of Local or Endpoint after each meeting" (C11).
+- Tests: `tests/meetings.spec.ts` (AC62, AC64), `tests/calls.spec.ts` (AC63; the badge's weight and contrast over a white and a black desktop), `tests/meeting-stt.spec.ts` (C13, C14, screenshots `settings-meeting-stt-local-offdevice-{light,dark}.png`; the fake renamed).
+- `CODE_STANDARDS.md`: R4 says a command name is snake_case with the domain first, and its last part need not be a verb (AC66). No command is renamed for R4.
+- Docs: `docs/wiki/product/stories/05-meeting-capture.md` (the waiting text, a call offer during the question, a pick that can't be saved or read, and the decisions of Q20, Q21 and Q23) and `03-models.md` (the label on the Endpoint row). `README.md` is unchanged: its line on the choice still holds.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** Before, `choose` wrote the pick with `stt::keep`, logged a failure, and called `write_up(id, None, true)`. `write_up` then read `stt::picked` (`.ok().flatten()`) and fell back to the default. Now `choose` calls `write_up(id, With::Pick(pick), true)`, and the write-up thread resolves that pick with `stt::resolve` under the database lock (a Keychain read for an Endpoint). If `keep` fails, `World::pick_unsaved` emits `meeting-stt-unsaved` `{ id, error }`, which `main/+page.svelte` keeps in `unsaved[id]` and passes to `Meeting.svelte`. `retry`, `resume` and the countdown's end use `With::Own`: `stt::picked` returns `Err` on a read error, which becomes `Transcriber::Unavailable(reason)`. `retry_local` and `again` use `With::Ready`. In `watch_calls` (lib.rs), `Do::Offer` calls `MeetingSession::give_way`, which takes `pending`, emits `meeting-stt-ask` null and writes the meeting up with `With::Own`. `Mac::ask` uses `emit` (every window). The main window stores the payload in `asking`, refreshes the list when it isn't null, and `Meetings.svelte` and `Meeting.svelte` count down from `asking.at`.
+2. **Why this approach:** I followed the judge's `next:` for C1 to C3: the pick is resolved on the write-up thread, because `meeting_stt_choose` is a sync command and would otherwise read the Keychain on the main thread. I chose `With` over a closure argument, and over resolving in `choose`, for that reason. Rejected for AC64: writing the warning to the meeting's `note` column. The write that just failed would probably fail too. Rejected for AC62: a new `meeting-notes` state such as "waiting". That would break AC18 ("no transcribing progress is sent") in spirit, and every `meeting-notes` listener would need to learn it. Rejected for C12: the dark theme's `--caution-*` tokens. They measure 3.75:1 over the HUD on a white desktop.
+3. **Assumptions:** That `emit` to every window costs nothing extra for windows that don't listen. If it did, the cost is one small event per stop. That the main window stays loaded while hidden (it does today, `onFocusChanged`), so it hears `meeting-stt-ask`. A main window opened fresh during the countdown shows "Writing up your notes… 0%" until the pick, because nothing asks the backend for the pending question. That the HUD behind the badge is at its lightest as `--hud-bg` over white. Vibrancy and blur over a bright wallpaper weren't measured on a real Mac. That a call offer during the countdown always means a new call. `give_way` ends the question on any offer.
+4. **Races & failure:** `give_way`, `take` (pick or countdown) and `ask` all take the question under the `pending` lock, so exactly one of them writes the meeting up. AC63's test checks that a later `choose` is refused. If `keep` fails, the write-up still uses the pick (AC64 test). A Try again or launch after that uses the default, which the page warns about. That warning is in memory only and is lost on relaunch (`shortcut:` comment). A read error of `stt_pick` fails the write-up and sends nothing (AC65 test); the meeting offers Try again. An older build is unaffected: no stored data changed in this round. The new tokens are CSS only.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- meeting_session:: stt::` passes. With round 1's code put back (`With::Own` in `choose`, `.ok()` on the read in `picked`, `use_local` without its `feature_set`), six tests fail: the AC64, AC65 and AC31 tests among them. `pnpm exec playwright test tests/calls.spec.ts tests/meetings.spec.ts tests/meeting-stt.spec.ts` passes. `node design/check-contrast.mjs` gives "all contrast checks pass". `pnpm gate` gives `gate passed`, recorded for tree 180010d. Screenshots: `test-results/main-stt-waiting.png`, `meeting-stt-waiting.png`, `pill-stt-badge.png` and `settings-meeting-stt-local-offdevice-{light,dark}.png`.
+6. **Blast radius:** `write_up`'s callers: `ask`, `give_way`, `choose`, `retry`, `retry_local`, `again` and `resume`. `stt::picked`'s callers: `write_up` and tests. Every call offer from the watcher now calls `give_way`, which does nothing when no question is pending. `meeting-stt-ask` now reaches the main window and the Settings window too; Settings doesn't listen. The command `meeting_stt_saved` was renamed `meeting_stt_endpoint_get`; its only caller, `MeetingStt.svelte`, and the test fake are updated. The new `--hud-caution-*` tokens are used only by the pill page. `extension/tokens.css` is a copy, as its test requires.
+7. **Not tested:** Not test-first. The new tests and the code went in together, because the tests call new API (`give_way`, `pick_unsaved`). I showed that they bite by putting round 1's fallbacks back (6 failing). Not run in the real app: a full disk, a broken `stt_pick` column, a real call during the countdown, or the badge over a real light wallpaper with vibrancy. A main window opened fresh during the countdown doesn't show the waiting text (assumption 3). AC62's list card counts down on a 1 s tick, so it can lag the pill by up to a second. The pill's neutral "Stays on this Mac" badge (`--hud-2` on `--hud-fill`) wasn't changed; C12 charged only the caution badge.
+
+### Gate
+
+- app builds: pass (51 s)
+- Rust tests: pass (72 s), 532 passed, 11 ignored (before: 528 passed, 11 ignored)
+- clippy: pass (23 s), 10 lib and 13 test warnings, the same counts as round 1, none on a changed line
+- frontend types: pass (7 s)
+- unit tests: pass (34 s), 66
+- extension tests: pass (1 s), 30
+- UI tests: pass (139 s), 427 passed (before: 423)
+
+The first run failed at extension tests: `extension/tokens.css` must be a copy of `design/tokens.css`, and it was copied. The second failed at UI tests: `tests/meeting.spec.ts` "the recording pill shows Recording, the timer…" read `1:10` for `1:05`, a timing test this round doesn't change. It passed 5 of 5 alone, and the third run passed.
+
+<details><summary>Last lines of each check</summary>
+
+```
+app builds:
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 47.03s
+       Built application at: src-tauri/target/debug/myna
+app builds: pass (51s)
+Rust tests:
+test result: ok. 532 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 10.61s
+Rust tests: pass (72s)
+clippy:
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+clippy: pass (23s)
+frontend types:
+COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (7s)
+unit tests:
+ℹ tests 66
+ℹ pass 66
+ℹ fail 0
+unit tests: pass (34s)
+extension tests:
+ℹ tests 30
+ℹ pass 30
+ℹ fail 0
+extension tests: pass (1s)
+UI tests:
+  ✓  427 tests/pill.spec.ts:235:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (491ms)
+  427 passed (2.3m)
+UI tests: pass (139s)
+gate passed
+the pass is recorded for tree 180010d
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 1
 
 Gate pass on the second run, Rust tests 506 -> 528 passed (11 ignored before and after), UI tests 413 -> 423.
