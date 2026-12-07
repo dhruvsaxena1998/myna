@@ -47,3 +47,7 @@
 2026-12-07 11:09 [build] builder: tests green
 2026-12-07 11:11 [build] gate: gate fail: Rust tests (a_stopped_meetings_clock_does_not_refresh_the_next_meeting, a timing test this round doesn't change, load 10)
 2026-12-07 11:16 [build] gate: gate pass
+2026-12-07 11:17 [trial] foreman: trial round 3 started
+2026-12-07 11:17 [trial] trial: tier high (second retrial)
+2026-12-07 11:19 [trial] trial: testimony in, 7 leads
+2026-12-07 11:30 [trial] evidence: 70/70 proved, C18 C19 C22 red then green, 1 charge (T3E1, quality)

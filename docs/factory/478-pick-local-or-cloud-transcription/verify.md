@@ -1,9 +1,48 @@
 ---
-proved: 66/66
+proved: 70/70
 failing: []
 ---
 
-66/66 proved. None failing. Trial 1's failed rows, AC24 and AC31, now have tests that bite.
+70/70 proved. None failing. Trial 2's blocking charges C18/C19 and C22 now have tests that go red on the old behaviour. One quality charge: the AC62 test doesn't pin the seconds shown (T3E1).
+
+## Round 3
+
+Ran in the courtroom worktree at `4f09c5c`. Done-checks: `cargo test` 536 passed, 0 failed, 11 ignored, nothing hung; `pnpm check` 0 errors, 0 warnings; `pnpm test:unit` 66/66; `pnpm test:ui` 428/428; `node design/check-contrast.mjs` all pass; clippy `--all-targets` has no warning on a line this job added (the ones in `lib.rs`, `ai.rs` and `voice.rs` come from commits before `58d5030`). Rust mutations used the filter `meeting_session::` (53 tests); UI mutations ran the spec named. Every mutation was restored with `git checkout`, and the tree was clean afterwards. Rows not listed here carry Round 2's proof; the full runs above keep them green.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC12 | `meeting_session::tests::picking_local_while_the_setting_is_the_endpoint_…`, `…a_pick_that_cant_be_saved_still_decides_the_write_up_…` | `end` no longer telling the pill → the first red; the note's old wording → the second red | pass |
+| AC37 | reading: `lib.rs:370` `meeting_stt_offered`, registered in `generate_handler!`; `MeetingStt.svelte:44` and the `meeting-stt.spec.ts` fake use the same name; `git grep meeting_stt_endpoint_get` outside the pack finds nothing | the rename reached every caller; `meeting-stt.spec.ts` green | pass |
+| AC51, AC53 | `meeting_session::tests::a_picked_endpoint_that_is_gone_fails_…`, `…try_again_uses_the_meetings_pick_…`, `…at_launch_nothing_is_asked_…` | `write_up` skipping `stt::picked` when there is no unsaved pick → all three red | pass |
+| AC62 | `meetings.spec.ts` "while the pill asks Local or the Endpoint, …"; `exhibits/main-stt-countdown-aria-*.png`, `exhibits/meeting-stt-countdown-aria-*.png` | the list and the page still say "Waiting for your pick on the pill · N s" and count down. The seconds aren't pinned: list and page shown 2 s high still pass (T3E1). `left` one second high → `calls.spec.ts` red | pass |
+| AC63 | `meeting_session::tests::a_call_offer_ends_the_question_and_the_default_writes_the_meeting_up` | `end` no longer telling the pill → red | pass |
+| AC64 | `meeting_session::tests::a_pick_that_cant_be_saved_still_decides_the_write_up_and_the_page_is_told`, `meetings.spec.ts` (same test as AC62) | the note's old wording → red; the page's note kept after the write-up → UI test red | pass |
+| AC65 | `meeting_session::tests::a_pick_that_cant_be_read_fails_try_again_and_launch_and_sends_nothing`, `…an_unsaved_pick_is_kept_beside_the_recording_and_a_launch_uses_it` | `write_up` skipping `stt::picked` → the first red; an unreadable `stt_pick.json` read as no pick → the second red | pass |
+| AC67 | `meeting_session::tests::an_unsaved_local_pick_holds_on_try_again_and_is_saved_once_the_database_works` | `write_up` back to `stt::picked` only (trial 2's behaviour) → red; no saving again on the write-up → red; the file left behind → red | pass |
+| AC68 | `meeting_session::tests::an_unsaved_pick_is_kept_beside_the_recording_and_a_launch_uses_it` | file not written → red; file ignored → red; file not removed → red; old `write_up` → red | pass |
+| AC69 | `meeting_session::tests::a_pick_that_cant_be_saved_…` (Local and Cloud wordings), `…an_unsaved_local_pick_holds_…`, `meetings.spec.ts` (same test as AC62); `exhibits/meeting-stt-unsaved-running-*.png`, `exhibits/meeting-stt-unsaved-ended-*.png` | the old wording → both Rust tests red; `delete unsaved[id]` removed from the main window → UI test red | pass |
+| AC70 | `meeting_session::tests::give_way_tells_the_pill_under_the_pending_lock_so_a_newer_question_stays` | `give_way` back to emitting after the lock (trial 2's code) → red; green 5 times out of 5 restored | pass |
+
+Trial 2's fixes, run as experiments (a throwaway test, removed afterwards; default on Endpoint, Local clicked, `stt_pick` refused):
+
+- C18/C19, Try again after the database works again: old `write_up` → `bodies=1 endpoint=Some("Cloud") picked=None`; now → `bodies=0 endpoint=None picked=Some(Local)`.
+- C18/C19, launch in the same session: old → `bodies=1 endpoint=Some("Cloud")`; now → `bodies=0 picked=Some(Local)`.
+- C18/C19, relaunch where only `stt_pick.json` survives: old → `bodies=1 endpoint=Some("Cloud") file_after=true`; now → `bodies=0 picked=Some(Local) file_after=false`.
+- C22: `ask(None)` slowed 200 ms in `give_way` while meeting 2 stops: the old code → AC70 test red; now the last ask is meeting 2's and `pending` is meeting 2.
+- `stt_pick.json` there but unreadable: a directory → failed, "Couldn't read the meeting's pick: Is a directory (os error 21)", `bodies=0`; mode `000` → failed, "Permission denied (os error 13)", `bodies=0`; `{` → failed (in the AC68 test).
+- The file goes once the database takes the pick (`file_after=false` above), and Delete removes it: `file before=true after=false memory_empty=true`.
+
+Exhibits: the pill's "Stays on this Mac" badge (`exhibits/pill-stt-onmac-badge-*.png`) measures 4.64:1 over a white desktop and 11.16:1 over black, `--hud-fg` on `--hud-fill`, 11 px at 600, the same in both themes. The countdown markup on the list and the page is `Waiting for your pick on the pill <span aria-hidden="true">· 8 s</span>`.
+
+Note: `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting` went red 5 times in 19 runs of the module, 1 of them on clean code with nothing else running. The test is older than the job and unchanged by it; it sleeps on a 40 ms tick.
+
+### Manual checklist
+
+Not blocking any criterion.
+
+1. With VoiceOver on, stop a meeting with an Endpoint saved, with the main window on the Meetings list and then on the meeting's page. Check "Waiting for your pick on the pill" is spoken once, not once a second.
+2. With the pill over a white window, an on-device Endpoint saved (a local Whisper server), check "Stays on this Mac" on the pill reads clearly.
+3. Steps 1 to 3 of Round 2's checklist still apply.
 
 ## Round 2
 
