@@ -31,3 +31,4 @@
 2026-12-07 10:02 [build] builder: tests red (6 failing with round 1's fallbacks put back)
 2026-12-07 10:02 [build] builder: tests green
 2026-12-07 10:04 [build] gate: gate fail: extension tests
+2026-12-07 10:12 [build] gate: gate fail: UI tests
