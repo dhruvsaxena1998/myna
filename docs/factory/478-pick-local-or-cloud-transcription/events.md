@@ -88,3 +88,7 @@
 2026-12-07 12:35 [trial] trial: phase two started
 2026-12-07 12:40 [trial] evidence: phase two, C66 C67 proven (regression from round 3), C68 C58 C55 proven
 2026-12-07 12:42 [trial] trial: rebuttal in (none on C66 C67 C51 C61)
+2026-12-07 12:45 [trial] judge: C51 C67 guilty (correctness); C66 (security), C58 (compatibility), C48 C68 escalated
+2026-12-07 12:45 [trial] judge: C53 C54 C64 escalated (spec-change); C50 C52 C56 C59 C60 C61 C63 C65 guilty (quality); C49 C55 C57 C62 acquitted
+2026-12-07 12:45 [trial] trial: #495 (C49) and #496 (C55) filed, P5 extension proposed, 3 retro proposals pending
+2026-12-07 12:45 [trial] foreman: rounds exhausted, 6 blocking charges, Q29-Q33 open

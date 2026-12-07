@@ -1,3 +1,40 @@
+---
+tier: high
+blocking: [C48, C51, C58, C66, C67, C68]
+charges:
+  C48: escalated
+  C49: acquitted
+  C50: guilty
+  C51: guilty
+  C52: guilty
+  C53: escalated
+  C54: escalated
+  C55: acquitted
+  C56: guilty
+  C57: acquitted
+  C58: escalated
+  C59: guilty
+  C60: guilty
+  C61: guilty
+  C62: acquitted
+  C63: guilty
+  C64: escalated
+  C65: guilty
+  C66: escalated
+  C67: guilty
+  C68: escalated
+---
+
+## Verdict
+
+Tier high. Blocking: C48, C51, C58, C66, C67, C68. Trial 3's C37, C42, C43 and C44 are fixed, red then green. This trial follows the owner's extra fourth round, so everything open goes to the owner. C48, C53, C54, C58, C64, C66 and C68 are escalated.
+
+- C66 / C67: Transcribe again now drops an unsaved Local pick before the database write that fails in the same state, so the next Try again sends the audio to the Endpoint. A regression from round 3 (security, escalated; correctness).
+- C48: with the clock stepped back, a meeting's own Local pick file counts as older and is ignored, and the audio goes to the Endpoint (correctness, escalated: the rule is Q27 (a)).
+- C51: a database error reading `started` is reported as an unreadable pick, and the reason is lost (correctness).
+- C58: the unread-pick state is keyed on the exact stored sentence, so a copy edit strands rows already failed with the old text (compatibility, escalated).
+- C68: a leftover play file that can't be removed plays as the new meeting's audio, and a leftover track that can't be truncated stops recording, against AC72 (correctness, escalated).
+
 ## Tier
 
 **High** (third retrial, after the owner's fourth build round). Target: the round 4 diff, `4f09c5c..HEAD` without `docs/factory`, with trial 3's blocking charges C37, C42, C43, C44, the owner's rulings Q26 (a) and Q27 (a) (AC71 to AC75), and quality C35, C39, C41, C45. Rows of `risk.md` the new lines match:
@@ -323,3 +360,100 @@ no rebuttal (same mechanism as C66).
 
 ### C68
 Partial rebuttal on what this diff introduced. `audio`'s `if out.exists()` (meeting.rs:1038-1040, b5850833/9564abcc) and `Rec::create` in `start` (:902-903, b5850833/782b77cb) predate the job. AC72's parenthetical names "its pick, its kept Endpoint answers", both covered (meeting_session.rs:284, meeting.rs:1262). No rebuttal on the track half: `start` returns `Err` against AC72's "if it can't, recording still starts".
+
+## Rulings
+
+The judge agent's rulings, verbatim.
+
+### C48: escalated
+Experiment (a) shows a real regression: with the clock stepped back, a meeting's own Local pick file is ignored. The result is `uploads 0->1 endpoint_of=Some("Cloud")`, where the old code gave `0->0`, and that breaks *Must never happen* 2 and AC68. The rule that causes it is the owner's Q27 (a), "older than the meeting". The charge's first fix is Q27 (c), which the owner turned down. Any fix (an owned timestamp, or failing instead of falling back to the default) reverses or extends Q27, so the owner decides.
+
+### C49: acquitted
+This predates the diff. Blame gives f2221628 on `main`, this diff changed only meeting.rs:1144, and experiment (b) is identical on `4f09c5c`. It is a real data-loss race (P7) outside scope: file a ticket.
+
+### C50: guilty
+Evidence's mutation (calling `meeting_stt_unsaved` before the listeners are registered) stays green, so nothing pins the order behind trial 3's blocking C37. There is no rebuttal. Next: make the AC75 test fail when the getter runs before the listeners.
+
+### C51: guilty
+Both sides cite the same path. meeting_session.rs:283 maps a `SELECT started` database error through `unread`, and write_up :507-512 turns it into `fail(UNREAD_PICK)`, with the real reason going only to `eprintln`. AC65 says the write-up fails "with the reason", and on `4f09c5c` this path kept the reason and offered Try again. Next: let a database error keep its own failure path.
+
+### C52: guilty
+Phase two measured it in both themes: `.host .pill` centre 672, `.act` "Local" centre 676. The offset is older, but this diff removed the fill that hid it, which made it worse. The one-line centring fix is conceded.
+
+### C53: escalated
+Phase two disproves "dead end": clicking the title opens the page, which offers Transcribe again. Still, the row's sentence names a control that isn't on the list. AC71 and Q26 pin only the page, and giving the row an action changes what the user sees, so I add spec-change: yes. Decide it together with C54.
+
+### C54: escalated
+`spec-change: yes` stands, and the rebuttal agrees the row's own action isn't specified. The owner picks one: a Transcribe again or Open button on the row, or list copy that points to the page.
+
+### C55: acquitted
+Phase two reproduces it: the Settings default is selected and Transcribe is focused. But the dialog's selection (24b8d853) and its autofocus (b5850833) predate the diff. Changing them falls under spec.md *Out of scope* :173 and AC26 ("works as before"), and the owner chose Transcribe again as this state's way out in Q26 (a), so P4 applies. The user still makes an explicit choice in a dialog that shows "Sends audio off this Mac". A focus change in that dialog could be its own ticket.
+
+### C56: guilty
+This is the same proven 4 px offset as C52 (phase two) and the same fix. Merge it with C52.
+
+### C57: acquitted
+The message carries the reason, as AC73 requires, and follows the house "Couldn't <do X>: {error}" pattern (meeting.rs:994, `start`). There is no evidence that a page can be left with no way forward, or that a next step exists to offer.
+
+### C58: escalated
+Phase two proved it: changing the apostrophe in `UNREAD_PICK` turns `unread_pick` false for rows that already failed with the old text. A guilty compatibility charge at high tier goes to the owner. The literal test only forces whoever edits the copy to update it; it does nothing for stored rows. The fix (a stable marker prefix matched with `starts_with`, as `INCOMPLETE` is) needs no spec change.
+
+### C59: guilty
+The mechanism is the same one phase two proved for C58. It is also conceded that the real cause goes only to `eprintln` (meeting_session.rs:509). The fix is shared with C58.
+
+### C60: guilty
+The duplicated failed-row SQL (`Meetings::fail`, new in 6072ae2f, against meeting.rs:1161) and the second exit that emits "failed" are conceded. The rebuttal disproves "never compacted": the tail at meeting_session.rs:539-541 runs on the next write-up. Next: route the pick error through `transcribe`'s one failure path.
+
+### C61: guilty
+It is conceded that meeting_session.rs:283 and meeting.rs:1260 are both new and both query `started`, with `older` public at :500. This split is the direct cause of C51. Next: `Meetings` owns the pick-file check, `older` becomes private, and `started` is read once.
+
+### C62: acquitted
+The comment at meeting.rs:1143 predates the diff (f2221628), and this diff touched only :1144, so it doesn't make the comment worse. Correct it under C49's ticket.
+
+### C63: guilty
+The test lines at meeting_session.rs:1943-1944 are new in this diff. They silently rewrite `mic.wav` after Delete with no assertion and no `shortcut:` comment naming C49 (conceded). Next: assert what Delete leaves of the new folder, or add a `shortcut:` comment that names C49's ticket.
+
+### C64: escalated
+Two of the three mechanisms are Q27 (a) word for word. The root fix (Delete removes each folder before its row, under the job lock) replaces and extends Q27, and Q27 never offered it. It would also close C48 and C49. The owner decides between doing it in this job and a debt ticket.
+
+### C65: guilty
+At meetings.ts:24, `incomplete` is required and `unread_pick?` is optional, though `Row` always sends the field (conceded). The rebuttal does disprove the point about fixtures. The fix is to make the field required.
+
+### C66: escalated
+This is guilty on evidence: phase two shows a regression from `4f09c5c`. Now `again` returns `Err("disk full")` with `file=false mem=false`, and the next `retry` gives `uploads=1 endpoint_of=Some("Cloud")`, breaking *Must never happen* 2, AC67 and AC68 (P5). It goes to the owner only because it is a guilty security charge at high tier. The fix needs no spec change: restore the pick when `keep(None)` fails, or write the column before removing the file while still failing on a failed remove (AC73).
+
+### C67: guilty
+This is the same proven regression as C66 (phase two, meeting_session.rs:359-360), with no rebuttal. Fix it together with C66.
+
+### C68: escalated
+Both halves are proven in phase two. Play: a leftover `play.m4a` is returned with `old_bytes_returned=true`. Track: with `mic.wav` locked, `start` returns `Err("Couldn't create the recording: …")`. The track half contradicts AC72's "if it can't, recording still starts". Keeping that promise for a file that can't be removed or truncated likely means recording under a different track name. The other way out is to narrow AC72, and its parenthetical ("its pick, its kept Endpoint answers") reads either way for the play half. The charge's `spec-change: yes` stands, so the owner decides.
+
+### After the rulings
+
+- Tickets: C49 (with C62's comment) is #495; C55 is #496. C64 becomes a ticket if the owner defers it (Q32).
+- Precedents: P5 applied to guilty C66/C67 and C48; its hits go to 3. Proposed, for the owner: extend P5's detect line with "a fix that reorders 'remove the fallback copy' before 'write the store': check what is left when that write fails in the same state that created the fallback" (from C66, C67).
+
+## Retro
+
+### R17: A state the code reads back from stored text is a stable marker (a prefix matched with `starts_with`, as `INCOMPLETE`), never the whole user-facing sentence
+- severity: must
+- paths: src-tauri/src/**/*.rs
+- why: matching the whole stored sentence strands every stored row on the first copy edit
+- from: C59
+- decision: pending
+
+### R18: A test that repairs state the code under test broke (rewrites a file, re-inserts a row) says why in a `shortcut:` comment naming the issue, or asserts the breakage
+- severity: should
+- paths: src-tauri/src/**/*.rs, tests/**/*.ts
+- why: a silent repair hid a data-loss race in the same scenario
+- from: C63
+- decision: pending
+
+### R19: A TypeScript field mirrors the Rust type: a field the backend always serializes is required, `?` only for `Option` or `skip_serializing_if`
+- severity: should
+- paths: src/lib/**/*.ts
+- why: an optional field the backend always sends lets fixtures and fakes drift unnoticed
+- from: C65
+- decision: pending
+
+Skipped: C50 (a missing test, not an idiom); C52/C56 (a one-off alignment); C60/C61 (structure, not idiom); C67 (a bug, in the P5 proposal).
