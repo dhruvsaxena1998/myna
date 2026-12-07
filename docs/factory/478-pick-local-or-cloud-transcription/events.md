@@ -128,3 +128,6 @@
 2026-12-07 17:05 [build] builder: tests red (5 failing)
 2026-12-07 17:08 [build] builder: tests green
 2026-12-07 17:12 [build] builder: gate pass
+2026-12-07 17:13 [build] foreman: build round 6 done, gate pass (551 Rust, 433 UI)
+2026-12-07 17:13 [trial] foreman: trial round 6 started
+2026-12-07 17:13 [trial] trial: tier high (fifth retrial)
