@@ -77,3 +77,11 @@
 2026-12-07 12:17 [trial] trial: tier high (third retrial)
 2026-12-07 12:20 [trial] trial: testimony in, 7 leads
 2026-12-07 12:30 [trial] evidence: 75/75 proved, C37 C42 C43 C44 red then green, 4 charges (T4E1-T4E4)
+2026-12-07 12:31 [trial] trial: phase one, 7 prosecutors on opus
+2026-12-07 12:31 [trial] standards: no charges
+2026-12-07 12:32 [trial] ui: 2 charges (quality)
+2026-12-07 12:32 [trial] ux: 4 charges (quality, 1 spec-change)
+2026-12-07 12:33 [trial] compatibility: 1 charge (compatibility)
+2026-12-07 12:33 [trial] architecture: 7 charges (6 quality, 1 architecture-debt)
+2026-12-07 12:34 [trial] security: 1 charge (security)
+2026-12-07 12:35 [trial] correctness: 2 charges (correctness); 21 charges in all, C48-C68

@@ -83,7 +83,7 @@ Own experiments:
 
 Exhibits: `meeting-stt-unreadable-v2-*`, `main-stt-unreadable-row-v2-*`, `meeting-stt-unsaved-on-open-*`, `pill-stt-onmac-badge-v2-*` (no fill, 6.62:1 over white, 16.80:1 over black; the badge text sits about 4 px above the button labels). Wiki: matches the code, no charge.
 
-### T4E1: A meeting's own Local pick file is ignored when the clock has stepped back, and the audio goes to the default Endpoint
+### C48 (T4E1): A meeting's own Local pick file is ignored when the clock has stepped back, and the audio goes to the default Endpoint
 - prosecutor: evidence
 - class: correctness
 - where: src-tauri/src/meeting_session.rs `unsaved` → `meeting::older`
@@ -91,7 +91,7 @@ Exhibits: `meeting-stt-unreadable-v2-*`, `main-stt-unreadable-row-v2-*`, `meetin
 - experiment: none (shown)
 - precedent: P5
 
-### T4E2: A meeting started between Delete's commit and its folder removal takes the deleted id, and Delete then removes its live recording
+### C49 (T4E2): A meeting started between Delete's commit and its folder removal takes the deleted id, and Delete then removes its live recording
 - prosecutor: evidence
 - class: correctness
 - where: src-tauri/src/meeting.rs `Meetings::delete`, `remove_dir_all` after the commit
@@ -99,16 +99,147 @@ Exhibits: `meeting-stt-unreadable-v2-*`, `main-stt-unreadable-row-v2-*`, `meetin
 - experiment: none (shown)
 - precedent: P7
 
-### T4E3: No test pins "listeners first, then the getter" for the launch note
+### C50 (T4E3): No test pins "listeners first, then the getter" for the launch note
 - prosecutor: evidence
 - class: quality
 - where: tests/meetings.spec.ts AC75 test; src/routes/main/+page.svelte
 - evidence: calling `meeting_stt_unsaved` before the listeners are registered stays green.
 - experiment: none
 
-### T4E4: A database error reading `started` is reported as an unreadable pick
+### C51 (T4E4): A database error reading `started` is reported as an unreadable pick
 - prosecutor: evidence
 - class: correctness
 - where: src-tauri/src/meeting_session.rs `unsaved`, the `SELECT started` query
 - evidence: reading: `map_err(|e| unread(…))?` sends the error into `write_up`'s `Err` branch, which calls `fail(UNREAD_PICK)`; `unread_pick` then hides Try again, which would work once the database recovers.
 - experiment: a test that makes the `SELECT started` fail (e.g. a dropped column or a trigger) and checks the failure text.
+
+## Charges
+
+C48 to C51 are Evidence's, in *Evidence, phase zero* above. Standards filed no charges. Phase-one ids are kept in brackets.
+
+### C52 (T4U1): With its fill gone, the "Stays on this Mac" badge text floats about 4 px above the Local and Endpoint labels beside it
+- prosecutor: ui
+- class: quality
+- where: src/routes/pill/+page.svelte:276 (`.host :global(.pill)`, 20px inline-flex inside `.host` at :247/:275), against `.act` at :262 (24px)
+- evidence: exhibits/pill-stt-onmac-badge-v2-{light,dark}.png: badge text centre at about y=672, "Local"/"Whisper" at about y=676. The v1 exhibits had the offset, but the filled capsule hid it. Fix: centre the badge on the row (`align-items: center` or `align-self: center`).
+- experiment: compare `getBoundingClientRect()` vertical centres of `.host .pill` and `.act` "Local", light and dark.
+
+### C53 (T4U2): The unread-pick row on the Meetings list says "Use Transcribe again" but offers no such button, and this diff removed its Try again, so the row is a dead end
+- prosecutor: ui
+- class: quality
+- where: src/lib/Meetings.svelte:235 (`m.state === "failed" && !m.unread_pick` hides Try again, nothing in its place); failure text at :217
+- evidence: exhibits/main-stt-unreadable-row-v2-{light,dark}.png: only the red sentence, no button; Transcribe again exists only on the page (Meeting.svelte:594, :617). Every other failed row has an action. AC71 pins only the page, so P4 doesn't cover the list. Fix: a Transcribe again button on the row that opens the meeting with the dialog, or a button that opens the meeting.
+- experiment: list the row's buttons; check whether clicking the row opens the page.
+
+### C54 (T4X1): The Meetings list row tells the user to "Use Transcribe again" but offers no Transcribe again, and no button at all
+- prosecutor: ux
+- class: quality
+- where: src/lib/Meetings.svelte:235 (with :217)
+- evidence: exhibit `main-stt-unreadable-row-v2-light.png`; the instruction names a control not on this screen. AC71 and Q26 pin only the page; the list behaviour is the builder's choice, recorded only in the wiki, so P4 doesn't cover it. Expected: the row offers Transcribe again (opening the page with the dialog), or an "Open" action.
+- experiment: none
+- spec-change: yes
+
+### C55 (T4X2): The way out of the unread-pick state opens a dialog with the Settings default selected and Transcribe focused, so one Enter can send audio to the Endpoint the user turned down
+- prosecutor: ux
+- class: quality
+- where: src/lib/Meeting.svelte:594 (new button) → `openRedo` :271-273, :457 (`autofocus` on Transcribe)
+- evidence: In this state the meeting's pick is lost; often it was a refused Local click (Q24). `openRedo` selects the Settings default (`meeting_stt_get`), focus lands on Transcribe; with the default on the Endpoint, the first Enter uploads. Only the HostPill "Sends audio off this Mac" warns. The dialog is older, but this diff makes it the only action in a state built to keep a Local pick off the Endpoint. Expected: focus on the Model select with no submit focused, or "Local model" selected when the lost pick can't be known.
+- experiment: default on an off-device Endpoint, page in the unread-pick state, click Transcribe again, screenshot; record the selected option and `document.activeElement`.
+
+### C56 (T4X3): Without its fill, "Stays on this Mac" floats about 4 px above the button labels beside it
+- prosecutor: ux
+- class: quality
+- where: src/routes/pill/+page.svelte:276
+- evidence: exhibit `pill-stt-onmac-badge-v2-dark.png`: badge at about y=672, "Local", "Whisper", "· 10 s" at about 676. The round 4 manual checklist step 3 asks that it sits level. Expected: share the buttons' text baseline.
+- experiment: none
+
+### C57 (T4X4): "Couldn't clear this meeting's pick: <os error>" gives no next step, and on the unread-pick page it shows behind the only button on offer
+- prosecutor: ux
+- class: quality
+- where: src-tauri/src/meeting_session.rs:305; shown in the dialog at src/lib/Meeting.svelte:453
+- evidence: the reason is raw OS text ("Operation not permitted (os error 1)"). A pick file that can't be read and can't be removed leaves the page with Transcribe again as its only action, and it fails with this message: no way forward. AC73 pins failing with the reason; adding a next step keeps that (no P4).
+- experiment: none
+
+### C58 (T4M1): The unread-pick state is keyed on the exact English failure sentence, so rewording `UNREAD_PICK` strands rows already failed with the old text
+- prosecutor: compatibility
+- class: compatibility
+- where: src-tauri/src/meeting.rs:496 (`UNREAD_PICK`), meeting.rs `list` (`r.failure.as_deref() == Some(UNREAD_PICK)`)
+- evidence: a user-facing sentence stored in `meeting.failure` is used as a marker, matched by whole-string equality. A later copy edit turns `unread_pick` false for every row failed with the earlier wording, which then shows Try again, the dead end Q26 removed. The constant uses a straight apostrophe while `save_pick`'s note uses a curly one, so a typography pass would trigger it. The existing `INCOMPLETE` is a short stable prefix matched with `starts_with`. Fix: a stable prefix, or pin the stored string with a comment and a literal test (R10 on main).
+- experiment: none (a test failing a row with today's text, changing the constant and listing it would show `unread_pick=false`)
+
+### C59 (T4A1): `unread_pick` treats the exact page sentence stored in `failure` as a state key, so a later change to the copy quietly brings back Try again on stored meetings
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting.rs:496, :1561
+- evidence: same mechanism as C58. The row also loses the real cause, which goes only to `eprintln`. Fix: a stable marker prefix (as `INCOMPLETE`), `starts_with`. Deeper (debt): a nullable `failure_kind` column.
+- experiment: write a failed row with `failure = UNREAD_PICK`, change one word of the const, call `meeting::list`; expect `unread_pick == false`.
+
+### C60 (T4A2): The unread-pick path is a second way to fail a write-up: it bypasses `Meetings::transcribe`'s failure recording, copies its SQL into `Meetings::fail`, and skips `compact`
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting_session.rs:507-512 (early return), src-tauri/src/meeting.rs:993-995 (`fail`) against meeting.rs:1161
+- evidence: `write_up` now has two exits that each emit "failed"; the failed-row SQL exists twice; the early return skips `idle`, `audio()` and `compact`, so the 48 kHz copy is never compacted. Fix: `transcribe` calls `self.fail`, and the pick error reaches the one tail.
+- experiment: none
+
+### C61 (T4A3): Deciding which files in a meeting folder belong to the meeting is split between two modules; the session/meeting seam is worse than at C40
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting_session.rs:279-290 (`unsaved(&self, db, id)` with its own `SELECT started`), src-tauri/src/meeting.rs:1260 (another `SELECT started` with `older`, beside `drifted`'s at :1222)
+- evidence: `meeting::older` is public; each caller pairs it with its own query. The session now queries `meeting` and applies the folder-age rule, which is why a database error reading `started` becomes UNREAD_PICK (C51). Fix: `Meetings` owns the side files (e.g. `Meetings::kept_pick(id)`), `older` private, `started` read once.
+- experiment: none
+- precedent: P7
+
+### C62 (T4A4): Delete's comment still says a leftover folder is harmless, which Q27 and P7 contradict
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting.rs:1143
+- evidence: "The rows are gone, so a folder left behind is only wasted space, never a broken meeting." This diff changes `delete` and adds three mechanisms because a leftover folder does break the next meeting with that id.
+- experiment: none
+- precedent: P7
+
+### C63 (T4A5): The AC74 test writes `mic.wav` back by hand after Delete, which hides that Delete removed the recording of the meeting that reused the id
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting_session.rs:1943-1944
+- evidence: the test checks the forgotten pick and silently repairs a data-loss behaviour (C49, T4L3) in the same scenario; if Delete's ordering changes, nothing turns red. Fix: assert what Delete leaves of the new folder, or a `shortcut:` comment naming C49 and its issue.
+- experiment: none
+- precedent: P7
+
+### C64 (T4A6): One invariant ("a new id's folder holds nothing of an older meeting") is kept by three best-effort mechanisms instead of one fix at the root
+- prosecutor: architecture
+- class: architecture-debt
+- where: src-tauri/src/meeting.rs:1143-1146, :892-899, :498-503
+- evidence: Delete is best effort after a gap; `start` empties and only logs; `older` depends on the wall clock (C48). Root fix: Delete removes each folder before its row, under the meetings job lock, so no id is reused while its folder exists.
+- experiment: none
+- precedent: P7
+
+### C65 (T4A7): The frontend type marks `unread_pick` optional though the command always sends it
+- prosecutor: architecture
+- class: quality
+- where: src/lib/meetings.ts:24
+- evidence: `incomplete: boolean` is required, `unread_pick?: boolean` optional; fixtures and fakes can drop it unnoticed. Fix: `unread_pick: boolean` and add it to the shared fixture.
+- experiment: none
+
+### C66 (T4S1): Transcribe again deletes the only copy of an unsaved Local pick before the database write that is likely to fail, so the next Try again sends the audio to the default Endpoint
+- prosecutor: security
+- class: security
+- where: src-tauri/src/meeting_session.rs:359-360 (`again`)
+- evidence: This round moved `drop_unsaved(id)?` ahead of `stt::keep(&db, id, None)?`. If `keep(None)` fails, the unsaved pick is gone from memory and file and the column was never written (the database refused it, which is why it was unsaved). The meeting is still `failed`; `retry` → `unsaved()` `Ok(None)` → `stt::picked` `None` → the setting. Default on Endpoint → the audio goes to the cloud after two Local picks. Breaks *Must never happen* 2, AC67, AC68. The `refuse` trigger (`BEFORE UPDATE OF stt_pick`) also refuses `SET stt_pick = NULL`, as a full or locked database would. On `4f09c5c` the order was `keep(None)?` first, so `again` failed with the pick intact. The new AC73 test drops the trigger before `again`, so `keep(None)` always succeeds there. Fix: restore the pick when `keep(None)` fails, or write the column first and remove the file after, still failing `again` on a failed remove (C43) without leaving a cleared column below a stale file.
+- experiment: `offering(true, LONG, heard)`, `stopped`, `refuse(&s,"stt_pick")`, Local fails, `choose(id,false)`, `done`. Keep the trigger; `s.again(id, &Local)` → Err; assert the pick file gone and `unsaved` empty. `DROP TRIGGER no_stt_pick`; `retry`; `done`. Expect uploads 0→≥1 and `endpoint_of == Some("Cloud")` now; on `4f09c5c` the file stays, 0→0, Local.
+- precedent: P5
+
+### C67 (T4K1): Transcribe again now drops the unsaved pick before `keep(None)`; when the database refuses that write too, the Local pick is lost and Try again sends the audio to the default Endpoint
+- prosecutor: correctness
+- class: correctness
+- where: src-tauri/src/meeting_session.rs:359-360, :326-333
+- evidence: same mechanism as C66, filed independently: a pick is in `unsaved` only because the database refused an UPDATE of `stt_pick`; `keep(None)` is the same UPDATE, so in exactly that state it fails too. Round 3's order returned with the memory pick intact. The reorder that fixes C43 opens this (T4L5, *Must never happen* 2).
+- experiment: as C66.
+- precedent: P5
+
+### C68 (T4K2): AC72's leftover handling covers only `stt_pick.json` and `endpoint.json`: a leftover `play.m4a`/`play.wav` that can't be removed plays as the new meeting's audio, and a leftover track that can't be truncated stops recording from starting
+- prosecutor: correctness
+- class: correctness
+- where: src-tauri/src/meeting.rs:892-899 (`start` empties; its comment says what stays the write-up ignores), :1039 (`audio`: `if out.exists() { return Ok(out) }`, no `older` check), :902 (`Rec::create(&folder, "mic")?`)
+- evidence: `audio(id)` runs at the end of every write-up and on Play and returns an existing `play.*` as is; with Delete and `start` both unable to remove it, the new meeting plays the deleted meeting's recording. AC72 says "Nothing of the old meeting … is used for the new one". `Rec::create` truncates the tracks with `File::create`; a locked one makes `start` return Err, but AC72 says "if it can't, recording still starts". Low severity: needs an unremovable file.
+- experiment: (macOS) meeting 1 done with `play.m4a` "old", an hour back, `chflags uchg`; Delete; `start` id 1; stop; write up; `audio(1)` returns the old bytes? Then lock a leftover `mic.wav` and check `start` returns Err. Fix for the first: `audio` treats an `older` `out` as absent.
+- spec-change: yes, if the owner keeps "recording still starts" for leftover tracks that can't be truncated, or narrows AC72's wording to the pick and the kept answers
