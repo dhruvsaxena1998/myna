@@ -1,9 +1,45 @@
 ---
-proved: 79/79
+proved: 81/81
 failing: []
 ---
 
-79/79 proved. None failing. Trial 4's blocking charges C48, C51, C58, C66/C67 and C68 each go red with round 4's line put back and green now; C50's test now bites. One new finding (T5E1): the pick file now needs the database to read the meeting's start when it is written, so when that read fails too, a relaunch loses a Local pick and Try again sends the audio to the Endpoint; round 4 kept the file.
+81/81 proved. None failing. Trial 5's blocking charges C69, C70 and C71 each go red on `e90cda0`'s code and green now, and trial 5's C71 experiment (a 200 ms pause before the write-up takes the lock) now keeps the pick cleared. One new finding (C78): the new I/O branch of the unread-pick message has no test; turning it into "no pick" leaves every test green.
+
+## Round 6
+
+Ran in the courtroom worktree at `d24dc64` (code at `b3c5402`; the round's diff `e90cda0..b3c5402`). Done-checks: `cargo test` 551 passed, 0 failed, 11 ignored, nothing hung (10 min deadline, 22 s); `pnpm check` 0 errors, 0 warnings; `pnpm test:unit` all pass; `pnpm test:ui` 433/433; clippy `--all-targets` 13 distinct warning sites, none in `meeting.rs` or `meeting_session.rs`. "Old code" is `fe107a0`: the round's new tests on top of `e90cda0`'s code, unchanged. Every throwaway and mutation was restored with `git checkout`, and the tree was clean afterwards.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC76 | `meeting_session::tests::a_pick_the_database_refuses_is_kept_beside_the_recording_even_when_the_meeting_cant_be_read` (new); `…a_local_pick_saved_after_the_clock_stepped_back_is_still_used` | on `e90cda0`'s code → red at "the pick file is written" (no file when `started` can't be read). Now the file is written and, after a relaunch, `(0, None, Some(Local))`: nothing sent, no Endpoint, the Local pick kept | pass |
+| AC80 | `meeting_session::tests::transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick` (new) | on `e90cda0`'s code → red: `(1, None)`, wanted `(1, Some(Local))`; the column pick is gone after the failed Transcribe again | pass |
+| AC81 | `meeting_session::tests::a_try_again_racing_transcribe_again_never_writes_the_cleared_pick_back` (new) | on `e90cda0`'s code → red: `(Some(Endpoint { provider: 1, model: "whisper" }), false)`, wanted `(None, false)` | pass |
+| AC71 | `meeting_session::tests::a_pick_file_that_cant_be_read_fails_the_write_up_with_words_that_point_to_transcribe_again` (now "The file is damaged."); `meetings.spec.ts` AC71 and AC77 tests; `exhibits/t6-meeting-stt-unreadable-page-*.png` | on `e90cda0`'s code → red (serde's text instead of the plain words). The I/O branch ("Couldn't open the file: …") has no test (C78); a throwaway with a folder in place of the file gave "Couldn't open the file: Is a directory (os error 21).", `unread_pick=true`, 0 uploads | pass |
+| AC77 | `meetings.spec.ts` "Transcribe again opened from the Meetings list gives focus to the page's Transcribe again when it closes" (new, C73, C77), and round 5's proofs | with `e90cda0`'s `Meeting.svelte` → red on Escape (`Received: inactive`). Mouse and keyboard Cancel are checked in the same loop on the new code | pass |
+| AC1–AC70, AC72–AC75, AC78, AC79 | Rounds 1 to 5's proofs | full runs green | pass |
+
+Trial 5's blocking charges, red on the old code and green now.
+
+| Charge | Test or experiment | `e90cda0` | Now |
+|---|---|---|---|
+| C69 | `a_pick_the_database_refuses_is_kept_beside_the_recording_even_when_the_meeting_cant_be_read` (trial 5's experiment, made a test) | red: no pick file | green: file written, after a relaunch `(0, None, Some(Local))` |
+| C70 | `transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick` (trial 5's experiment, made a test) | red: `picked` after `again` is `None` | green: `again` fails with "Couldn't clear this meeting's pick: …", the column keeps Local, Try again sends nothing |
+| C71 | `a_try_again_racing_transcribe_again_never_writes_the_cleared_pick_back` | red: `Some(Endpoint)` | green: `None` |
+| C71 | trial 5's experiment, throwaway: 200 ms sleep before the write-up takes the lock (on `e90cda0`, between the read and the lock), `retry` then `again(Local)` | red: `picked=Some(Endpoint { provider: 1, model: "whisper" })` | green: `picked=None`, 0 uploads |
+
+Builder's notes:
+
+- `a_stopped_meetings_clock_does_not_refresh_the_next_meeting`: 20 runs alone, 20 runs of the whole `meeting_session` module (63 tests) and one full run: all green. Not flaky in these runs.
+- The I/O branch of the unread-pick message: untested. With `Err(_) => return Ok(None)` in its place (an unreadable file read as no pick, so the setting writes it up), all 180 `meeting` tests stay green. Filed as C78.
+- A failed restore in `again` (the column takes `None`, then refuses the old pick under the same lock): only logs, untested. It needs the database to accept one write and refuse the next while the lock is held. No charge.
+
+Fakes against the real commands: no command was added or renamed this round.
+
+Wiki: `05-meeting-capture.md` changed this round and says each of the round's changes (the start from the recording, the plain-word reasons, the focus, the pick kept in the meeting and the file).
+
+### Manual checklist
+
+Not blocking any criterion. Round 5's checklist still applies.
 
 ## Round 5
 
