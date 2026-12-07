@@ -87,7 +87,7 @@ Done when: the answer and its `Sources:` list are shown, or the user is told tha
 
 ## Receipts
 
-`factory-router`, `factory-spec`, `factory-enrich`, `factory-builder` and the research subagent write their full output into the job's files themselves and return only a receipt:
+`factory-router`, `factory-spec`, `factory-enrich`, `factory-builder`, the research subagent and the diagnosis subagent write their full output into the job's files themselves and return only a receipt:
 
 ```
 status: pass | fail | blocked
@@ -156,9 +156,14 @@ Done when: the worktree exists, `state.md` says `spec`, the issue is marked star
 
 ## 2. Spec: interview
 
-Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touches, and the issue's comments. Then interview the user with the [grilling](../grilling/SKILL.md) skill, grounded in what you read: use the glossary's words, name the ADRs a choice touches, and don't ask what the code or docs already answer.
+Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touches, and the issue's comments.
+
+**A bug job** (the issue is labelled `bug`, or the request reports something broken, throwing, failing or slow) is diagnosed before the spec is written. Start the diagnosis subagent, which follows the `diagnosing-bugs` skill (*Diagnosis*), with the user's symptom. Interview the user while it runs; when it returns, show its ranked hypotheses in the same message as your next questions, and ask about any the user can rule out or re-rank. The spec waits for its receipt.
+
+Then interview the user with the [grilling](../grilling/SKILL.md) skill, grounded in what you read: use the glossary's words, name the ADRs a choice touches, and don't ask what the code or docs already answer.
 
 - Record every question and answer in `questions.md` as you go (*Every step*, *Questions*).
+- **Failure model:** when a guarantee the job needs is about security or data loss (audio sent to the cloud, a file lost), settle which failures the feature must survive and which may fail loudly and do nothing (a full disk, a refused write, a crash partway).
 - When the user says an answer can wait, put the question under `## Open`, set `waiting: questions` and `open_questions`, and move on. The job pauses at the end of the interview until they're answered, in this session or any later one (`/factory <id>`).
 - When a question needs facts from outside the repo, start a background research subagent (`general-purpose`, research model) with the [research](../research/SKILL.md) skill, writing to `research/<topic>.md`. Its brief asks it to return a receipt (*Receipts*). Don't wait for it unless the next question depends on it.
 - When a question is about how something should look or feel, build a throwaway prototype in the worktree with the [prototype](../prototype/SKILL.md) skill, show it, and keep only the screenshots (`exhibits/`) and `prototype.md`. Delete the prototype code before step 4.
@@ -168,6 +173,17 @@ Then start `factory-spec` with the worktree path, the pack path and the issue. I
 After `factory-spec` returns, count the questions (*Every step*, *State*). When a blocking question is open, ask as *Every step*, *Questions*, *Asking* says. When every open question is non-blocking, start enrich without a wait.
 
 Done when: the interview is over, `spec.md`, `design.md` and `context.md` exist, and every open question is under `## Open`.
+
+### Diagnosis
+
+The `diagnosing-bugs` skill (`.claude/skills/diagnosing-bugs/SKILL.md`, `/diagnosing-bugs`) is how the factory diagnoses: for a bug job (step 2), for a recurring charge (step 5) and at `rounds-exhausted` (step 5). It needs to run code, so you start a `general-purpose` subagent on the `spec` model from `state.md` `models`, in the worktree. Its brief says:
+
+- Read `.claude/skills/diagnosing-bugs/SKILL.md` and follow it, Phases 1 to 3 only: a loop that goes red on the bug, the repro minimised, then 3 to 5 ranked falsifiable hypotheses. A subagent can't call the Skill tool, so it follows the file. It changes no product code.
+- For a recurring charge, the loop is a fault-matrix or property test across every failure state of the promise the charges broke.
+- Write `research/diagnosis.md` in the pack, newest section first: the loop command and its last output, the minimised repro, the hypotheses with their predictions, and the cause the loop confirmed, if one. A cause that is in the spec (a criterion that contradicts a *Must never happen* item, or a missing one) is named as that.
+- Commit the loop test on the job branch, and return a receipt (*Receipts*).
+
+When it returns, write its result to `questions.md` as a blocking question for the owner, with the ranked hypotheses and a recommended fix, and ask it (*Every step*, *Questions*). For a bug job, ask it with the interview questions. A cause in the spec is a spec change: the owner's answer updates `spec.md`, and enrich runs again before the next build round.
 
 ## 3. Enrich
 
@@ -209,7 +225,8 @@ Run `/trial` (the `trial` skill) in **factory mode**: the target is `$(git -C <w
 
 - Charges with `spec-change: yes`, or guilty security or compatibility charges at high tier: set `waiting: spec-change`, show them to the user, and ask them to rule (change the spec, reject the charge, or edit it). Update `spec.md` and `questions.md` with their decision.
 - An escalated `standards` charge about what a `must` rule means: set `waiting: spec-change`, show the charge to the user and ask them to rule. Record their decision in `questions.md`. Hand it to the builder in the next round with the other spec-change rulings: the builder changes the rule's text in `CODE_STANDARDS.md` on the job branch to say what the user decided, and fixes the code when the user ruled the charge guilty. Run that round even when the ruling leaves no blocking charge: the rule's text must still change in this job.
-- Any blocking charges left: next round, step 4. After `max_rounds`, set `waiting: rounds-exhausted` with the open charges.
+- **A recurring charge:** a blocking charge that breaks the same promise (the same AC, *Must never happen* item or precedent) as a blocking charge of an earlier round. The judge's fix fixed one case of it and missed the cause. Start no build round with that fix: run a *Diagnosis* with the promise named, and wait on its question to the owner (`waiting: questions`).
+- Any other blocking charges left: next round, step 4. After `max_rounds`, set `waiting: rounds-exhausted` with the open charges, and ask the owner how to go on, with these options in this order: diagnose first (a *Diagnosis* of the open charges), one more round, or stop the job.
 - None: step 6. The tier the trial set is the job's `risk`.
 
 Done when: the trial has no blocking charges and the user has ruled on every escalation.

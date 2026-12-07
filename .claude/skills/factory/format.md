@@ -27,7 +27,7 @@ Committed. The lasting record of the job.
 | `design.md` | factory-spec, checked by factory-enrich | How the builder carries out the spec: its outputs, rules, order of steps and scripts |
 | `context.md` | factory-spec | ADRs, `GLOSSARY.md` terms and code areas the job relies on, each with a link and one line on why; then `## Glossary` |
 | `questions.md` | foreman, factory-spec, factory-enrich | The questions and their answers: *`questions.md`* below |
-| `research/*.md` | research subagent | One file per question researched |
+| `research/*.md` | research subagent, diagnosis subagent | One file per question researched; `diagnosis.md` for a diagnosis (factory skill, *Diagnosis*) |
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
 | `build.md` | factory-builder | One `## Round <n>` per build round: *Rounds* below |
 | `verify.md` | Evidence (`/trial`, phase zero), foreman | The acceptance matrix: *`verify.md`* below |

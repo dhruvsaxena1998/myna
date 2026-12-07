@@ -12,6 +12,8 @@ Weigh only evidence. A rebuttal that only argues ("this can't happen because..."
 
 **Escalate** to the user when two pieces of evidence conflict, or when you can't decide. Write down what would settle it.
 
+**`next` is a suggestion.** The author proves a fix against a test of the promise the charge broke (its AC or *Must never happen* item), not only against the charge's steps.
+
 **Spec change:** keep a charge's `spec-change: yes`, and add it yourself when the fix you'd write in `next` would change an acceptance criterion, what the user sees, or the scope. Those go to the user, not back to the author.
 
 **Standards charges:** read the rule's text in `CODE_STANDARDS.md` and the cited line before ruling.
@@ -25,6 +27,6 @@ Output, one per charge:
 ```
 C<n>: guilty | unproven | acquitted | escalated
 - why: one line, citing the evidence or file:line that decided it
-- next: the fix it needs, the experiment that would settle it, or "none"
+- next: the fix you suggest, the experiment that would settle it, or "none"
 - spec-change: yes, or omit
 ```
