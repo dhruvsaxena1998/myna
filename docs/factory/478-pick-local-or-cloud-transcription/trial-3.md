@@ -62,9 +62,101 @@ Exhibits: `meeting-stt-unsaved-{running,ended}-*`, `pill-stt-onmac-badge-*` (4.6
 
 The pre-existing `a_stopped_meetings_clock_does_not_refresh_the_next_meeting` failed 5 times in 19 runs, once on clean code. The job doesn't touch it; no charge.
 
-### T3E1: The AC62 UI test doesn't pin the seconds on the list or the page: a countdown shown 2 s too high still passes
+### C35 (T3E1): The AC62 UI test doesn't pin the seconds on the list or the page: a countdown shown 2 s too high still passes
 - prosecutor: evidence
 - class: quality
 - where: tests/meetings.spec.ts:175-190
 - evidence: `page.clock.install()` with no pause, so the retrying `toHaveText("… · 10 s")` waits until the wrong number ticks down to the right one. With `left(...) + 2` in Meetings.svelte:194 and Meeting.svelte:597 the test still passes (`1 passed (4.6s)`). Only `calls.spec.ts` catches a wrong shared helper. Fix: `page.clock.pauseAt(...)` before the emit, then `runFor`.
 - experiment: none
+
+## Charges
+
+Phase one: standards and compatibility filed no charges. Phase-one ids are kept in brackets.
+
+### C35: The AC62 UI test doesn't pin the seconds on the list or the page: a countdown shown 2 s too high still passes
+See *Evidence, phase zero* (T3E1). prosecutor: evidence; class: quality; where: tests/meetings.spec.ts:175-190; experiment: none.
+
+### C36 (T3X1): A pick that Myna can't read, saved beside the recording, makes the write-up fail for good, and the page offers only Try again, which fails the same way every time
+- prosecutor: ux
+- class: quality
+- where: src-tauri/src/meeting_session.rs:278 (`unsaved`), with src/lib/Meeting.svelte:592-595
+- evidence: An unparseable or unreadable `stt_pick.json` fails the write-up with "Couldn't read the meeting's pick: <raw serde/io error>" (phase zero: "EOF while parsing an object at line 1 column 1"). The failed state shows that and a primary Try again (Meeting.svelte:594). Try again goes through `With::Own`, hits the same file and fails again, every time. The only way out is Transcribe again (Meeting.svelte:616, runs `drop_unsaved`), and the message doesn't point there. AC65 pins failing with the reason and sending nothing; it doesn't pin the words or a button that can't succeed. Expected: words a person can act on, and Try again hidden or pointing to Transcribe again.
+- experiment: Write `{` into `meetings/<id>/stt_pick.json` for a `recorded` meeting, relaunch, screenshot the failed state; click Try again, screenshot again.
+- precedent: P5
+- spec-change: yes
+
+### C37 (T3X2): At launch, the note "Your pick (…) couldn't be saved" is probably sent before the main window listens, so the launch write-up AC69 covers shows no note
+- prosecutor: ux
+- class: correctness
+- where: src-tauri/src/lib.rs:1838 (`resume()` in `setup`), src-tauri/src/meeting_session.rs:288-302 (`save_pick` emits `meeting-stt-unsaved`), src/routes/main/+page.svelte:137
+- evidence: Round 3 adds a launch path that reads `stt_pick.json` and, if the database still refuses, emits the note again from the write-up thread within milliseconds of `setup`, before the main window's JS has registered its listener. AC69 covers any write-up whose pick couldn't be saved; its tests cover only `choose` and `retry`. Inferred from `setup` order, not observed.
+- experiment: In a dev build, refuse `stt_pick` (trigger `no_stt_pick`), leave a meeting `recorded` with a Local `stt_pick.json`, relaunch, open the meeting's page during the write-up, screenshot. Check whether the listener sees the event at all.
+
+### C38 (T3X3): When the database and the file both refuse the pick, the note still promises "Myna still uses it for this meeting", and a relaunch then quietly uses the default, which can be the Endpoint
+- prosecutor: ux
+- class: quality
+- where: src-tauri/src/meeting_session.rs:294-302
+- evidence: When the file write fails too, the only trace is an `eprintln!` (:296). The note is the same as when the file was written; it goes when the write-up ends and lives only in memory (+page.svelte:36). A relaunch before a save uses the default; with the default on Endpoint the audio goes to the cloud, and nothing tells the person. Q24 (b) accepted the loss but neither Q24 nor Q25 decided whether the person is told. Expected: in that case the note adds that a relaunch will use the default.
+- experiment: none
+- precedent: P4 (the loss is pinned by Q24; the words of the warning in that case are not)
+- spec-change: yes
+
+### C39 (T3U1): The C25 fix makes the neutral "Stays on this Mac" badge look exactly like the pill's non-primary "Local" button, and it no longer follows DESIGN.md's neutral badge
+- prosecutor: ui
+- class: quality
+- where: src/routes/pill/+page.svelte:276 (`.host :global(.pill)`: `background: var(--hud-fill); color: var(--hud-fg)`), compared with :262 (`.act`)
+- evidence: In exhibits/pill-stt-onmac-badge-{light,dark}.png, "Local" (a button) and "Stays on this Mac" (a badge) are two grey capsules with the same fill and text; only height and size tell them apart, so the badge reads as a third choice. DESIGN.md:92 defines the neutral badge as `--fill-hover` / `--text-2`. Fixes that keep 4.5:1: drop the fill and keep `--hud-fg`, or add a brighter HUD neutral-badge text token asserted in check-contrast.mjs.
+- experiment: On the pill's choice with an on-device Endpoint, light and dark, read the computed `background-color` and `color` of `.act:not(.primary)` and `.host .pill`; confirm they are identical.
+
+### C40 (T3A1): A meeting's pick now lives in three stores (the `stt_pick` column, the `unsaved` map, `stt_pick.json`) and no one module owns them; the read order lets the least trusted copy win
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting_session.rs:274-310, :474-484, :358; src-tauri/src/meeting.rs:969-972; src-tauri/src/stt.rs:84-99
+- evidence: `stt.rs` encodes the column (`keep` special-cases `Pick::Local{model:None}`), `save_pick` encodes the file with plain `serde_json::to_vec`, so one value has two encodings. `meeting.rs` gives only a path; `Meetings::delete`'s `remove_dir_all` (:1123, `let _`) removes the file without knowing it. `meeting_session.rs` does raw `std::fs` I/O and decides precedence. `write_up` reads the copies before the database and `drop_unsaved` swallows `remove_file` errors, so a file that wasn't removed outranks the database even after `again` cleared the pick (Q12 (a), AC55). Deeper fix: one owner holding the column, map and file, with one encoder, reporting a failed removal.
+- experiment: `chmod 500` the meeting folder after a refused pick creates `stt_pick.json`, let the database work again, run `again(id, Local)` to completion, make the meeting unfinished and `resume`. Does the old pick come back?
+- precedent: P5
+
+### C41 (T3A2): The Delete half of the new test checks a private field, not behaviour, and Clear all isn't tested
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting_session.rs:1814-1831, against :358
+- evidence: :1823 and :1831 assert `s.unsaved.lock().unwrap().is_empty()`. No test checks that a new meeting reusing a deleted id is written up with the default. The `retain` branch for Clear all (`id` none) is never run by a test (T3L5).
+- experiment: none
+
+### C42 (T3S1): A `stt_pick.json` left behind by a failed Delete is used by the next meeting that reuses the id, so that meeting's audio can go to a cloud Endpoint the user never picked for it
+- prosecutor: security
+- class: security
+- where: src-tauri/src/meeting.rs:1121-1123 (with meeting_session.rs:274-281 and 476-481, meeting.rs:884)
+- evidence: `meeting.id` is `INTEGER PRIMARY KEY` without AUTOINCREMENT (storage.rs:27), so deleting the newest meeting frees its id. `Meetings::delete` ignores `remove_dir_all` errors (:1123). `start` reuses the folder with `create_dir_all` (:884), keeping its contents. On the next meeting with that id, every `With::Own` write-up reads the file before the database and saves the file's pick into the new row. The new meeting's audio goes to the Endpoint named in an old meeting's refused pick while the default is Local and nobody picked (*Must never happen* 1 and 2).
+- experiment: Default on Endpoint, refuse `stt_pick`. Stop meeting A (newest), click Endpoint so the file holds it, let the write-up end, drop the trigger. `chflags uchg meetings/<A>/stt_pick.json`. Delete A. Set default to Local, start and stop a new meeting, check its id equals A, let the countdown end. Expect if guilty: an Endpoint body recorded and the new row's `stt_pick` is the Endpoint pick. Fix direction: `start` removes any `stt_pick.json` in the folder it opens (or fails), or the file records the meeting's `started` and is ignored on mismatch.
+- precedent: P5
+
+### C43 (T3S2): `drop_unsaved` swallows a failed `remove_file`, and since the file outranks the database, a pick that Transcribe again cleared comes back on the next Try again or launch
+- prosecutor: security
+- class: correctness
+- where: src-tauri/src/meeting_session.rs:306-308 (from `again` at about :336, and `save_pick`'s success path)
+- evidence: `again` clears the column, then `drop_unsaved` empties the map and does `let _ = std::fs::remove_file(...)`. If removal fails the file stays. If `again`'s `With::Ready` write-up fails, Try again (or a launch) reads the file, re-saves and uses the old pick, never reaching the cleared column or the setting. With an old Endpoint pick in the file and the setting on Local, Try again after Transcribe again sends the audio to the Endpoint. A locked or immutable file fails only the remove.
+- experiment: Default on Local, Endpoint saved. Refuse `stt_pick`, click Endpoint so the file holds it, let the write-up finish, drop the trigger. `chflags uchg` the file. `again(id, Local)` with the Local model failing, then `retry(id)`. Expect if guilty: an Endpoint body recorded. Fix direction: `drop_unsaved` returns the error unless `NotFound`, and `again` fails with it.
+- precedent: P5
+
+### C44 (T3K1): Delete and Clear all can keep a deleted meeting's unsaved pick and give it to a new meeting that reuses the id, which the comment at :357 says this code prevents
+- prosecutor: correctness
+- class: correctness
+- where: src-tauri/src/meeting_session.rs:356-358 (`delete`), with meeting.rs:1100-1125 and meeting.rs:878-879; storage.rs:27
+- evidence: `delete` reads `left = unfinished()` only after `Meetings::delete` has run `remove_dir_all` on every deleted folder (seconds on a Clear all of large recordings). The retain rule `id.is_some_and(|id| id != *m) || left.contains(m)` can only keep `m == id` when id X was reused: (1) X is the highest id with an unsaved pick in memory; (2) delete X or clear all; (3) before `unfinished()` runs a recording starts and the `INSERT` reuses X; (4) X is `recording`, so in `left`, so the entry is kept; (5) the new meeting's `With::Own` write-up reads memory first and uses and saves the deleted meeting's pick. Old pick Endpoint + default Local → audio leaves the Mac unchosen (Must never 2). Fix: `Meetings::delete` returns the deleted ids and `retain(|m, _| !deleted.contains(m))`, or `drop_unsaved` each.
+- experiment: `offering(true, LONG, heard)` rig, default on Endpoint. `refuse(&s,"stt_pick")`, `s.choose(id,true)` for the max id, wait for FollowUp, `DROP TRIGGER no_stt_pick`. Second thread spins until `SELECT COUNT(*) FROM meeting WHERE id=X` is 0, then `INSERT INTO meeting(started,state) VALUES(0,'recording')`. Put several MB in `meetings/X/`. `s.delete(Some(X))`, join. Assert `s.unsaved` contains X and the new row has id X. Default to Local, row to `recorded`, `s.resume()`, assert `bodies` non-empty. Variant with `delete(None)`.
+- precedent: P5
+
+### C45 (T3K2): The AC70 test depends on a 50 ms sleep, so under load it fails on correct code
+- prosecutor: correctness
+- class: quality
+- where: src-tauri/src/meeting_session.rs:1835-1855 (sleep at :1848)
+- evidence: The test only checks the fix if the spawned thread is inside `end`, holding `pending`, before `s.stop()` runs 50 ms later. Otherwise the order flips and both asserts fail on correct code. A 40 ms-tick test in this module already flaked 5/19 under load (T3L6). Fix: the scripted `ask` signals entry into the slow branch and `s.stop()` waits for it.
+- experiment: Add `sleep(80 ms)` at the start of the spawned closure, before `SLOW_END.set(true)`, on fixed code. Expected red. Optionally run the module 50 times beside a CPU hog.
+
+### C46 (T3K3): At launch, the "couldn't be saved" note is likely emitted before the main window listens, so the page never shows it for that write-up
+- prosecutor: correctness
+- class: quality
+- where: src-tauri/src/meeting_session.rs:366-368, src-tauri/src/lib.rs:1838, src/routes/main/+page.svelte:137
+- evidence: Same mechanism as C37, filed independently: `resume` → `write_up` → `save_pick` → `pick_unsaved` (:302) emits a few ms after setup; the listener attaches after JS loads, and `unsaved` has no getter. Impact limited: the database must keep refusing across the relaunch while the file write succeeded.
+- experiment: As C37, or log the emit time against when `listen("meeting-stt-unsaved")` resolves.
