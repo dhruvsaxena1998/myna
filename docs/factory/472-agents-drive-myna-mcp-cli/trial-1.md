@@ -164,6 +164,6 @@ C5 is debt inside this job's own new code (`ability.rs`), so it goes to the buil
 - paths: `src-tauri/src/**/*.rs`
 - why: a test that derives its expectation from the code under test passes by construction and pins nothing.
 - from: C4
-- decision: pending
+- decision: kept
 
 C3 is a performance defect, not style: skipped. C7 follows C1's ruling: skipped.

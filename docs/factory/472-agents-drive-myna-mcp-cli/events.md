@@ -53,3 +53,4 @@
 2026-12-07 11:01 [pr] foreman: gate pass before merge (7/7)
 2026-12-07 11:06 [pr] foreman: merged as #477; gate pass on main
 2026-12-07 11:06 [pr] foreman: done
+2026-12-07 11:34 [pr] foreman: rule R10 kept

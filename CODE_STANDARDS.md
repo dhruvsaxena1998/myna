@@ -57,6 +57,11 @@ These are the coding rules of this repo: how code is written here, where no form
 - paths: `src/**/*.svelte`
 - why: one props style keeps components readable at a glance.
 
+### R10: A test that pins an outside contract (an MCP schema, CLI output) compares against a literal, never against a value built from the same source as the code
+- severity: should
+- paths: `src-tauri/src/**/*.rs`
+- why: a test that derives its expectation from the code under test passes by construction and pins nothing.
+
 ## Retired
 
 None.
