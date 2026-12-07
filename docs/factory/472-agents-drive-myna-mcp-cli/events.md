@@ -46,3 +46,5 @@
 2026-12-07 08:23 [build] foreman: round 3 started at the owner's request: add the C8 test (closes C8, C11, C9)
 2026-12-07 08:24 [build] builder: tests green (C8 test red under both mutations, green as written)
 2026-12-07 08:28 [build] builder: gate pass
+2026-12-07 08:29 [trial] foreman: trial round 3 started on the round 3 diff (C8, C9, C11)
+2026-12-07 08:32 [trial] trial: round 3 no blocking charges; C8, C9, C11 closed
