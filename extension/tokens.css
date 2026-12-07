@@ -100,6 +100,7 @@
   /* HUD: the dictation pill and recording pill are dark in both themes, like system HUDs */
   --hud-bg: rgba(28,28,30,.74); --hud-bg-solid: #1C1C1E; --hud-fg: #F5F5F7; --hud-2: rgba(245,245,247,.72);
   --hud-fill: rgba(255,255,255,.14); --hud-edge: rgba(255,255,255,.20);
+  --hud-caution-text: #FFE2AD; --hud-caution-soft: rgba(255,179,64,.12); /* the off-device badge on the HUD, readable over a white desktop */
 
   /* Shadows: only floating things get blur and offset */
   --shadow-control: 0 1px 2px rgba(0,0,0,.06);
