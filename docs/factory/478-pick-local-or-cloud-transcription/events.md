@@ -105,3 +105,12 @@
 2026-12-07 15:56 [trial] trial: testimony in, 7 leads
 2026-12-07 16:03 [trial] evidence: round 5 matrix 79/79 proved; trial 4's C48, C51, C58, C66, C67, C68 red on round 4's lines, green now; 8 t5- exhibits
 2026-12-07 16:03 [trial] evidence: new charge C69 (T5E1), the pick file needs a database read to be written
+2026-12-07 16:05 [trial] trial: phase one, 7 prosecutors on opus
+2026-12-07 16:05 [trial] standards: 0 charges ()
+2026-12-07 16:06 [trial] ui: 1 charges (quality)
+2026-12-07 16:06 [trial] architecture: 1 charges (quality)
+2026-12-07 16:06 [trial] compatibility: 0 charges (none)
+2026-12-07 16:06 [trial] ux: 4 charges (quality)
+2026-12-07 16:06 [trial] security: 0 charges (none)
+2026-12-07 16:06 [trial] correctness: 2 charges (correctness)
+2026-12-07 16:07 [trial] trial: 10 charges in all, C69-C77 (3 correctness, 6 quality); phase two started

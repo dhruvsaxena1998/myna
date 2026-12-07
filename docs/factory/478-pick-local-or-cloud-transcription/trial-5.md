@@ -76,3 +76,79 @@ New charge:
 - experiment: none (shown)
 - precedent: P5
 - spec-change: yes (AC76 names the database as the source of `started`)
+
+## Charges
+
+C69 (T5E1, evidence) is under *Evidence, phase zero*. Phase one: standards, compatibility and security filed no charges; their notes are below.
+
+### C70 (T5K1): Transcribe again now clears a saved pick when a leftover pick file from another meeting with the same id can't be removed, so the next Try again sends the audio to the default Endpoint
+- prosecutor: correctness
+- class: correctness
+- where: src-tauri/src/meeting_session.rs:350-351 (`again`: `stt::keep(&db, id, None)?` then `self.drop_unsaved(id)?`), :314-321 (`drop_unsaved` fails on any remove error), src-tauri/src/meeting.rs:1015-1024 (`file_pick` returns `Ok(None)` for another meeting's file)
+- evidence: the comment at :347-349 ("the meeting keeps the pick it had") holds only when file and memory belong to this meeting. In the AC72 state the leftover `stt_pick.json` belongs to a deleted meeting, can't be removed, and names another `started`, so `file_pick` ignores it. Meeting b saved Local in the column (database accepted). `again(b, …)`: `keep(None)` clears b's column, then `drop_unsaved` fails on the foreign file, `again` returns `Err("Couldn't clear this meeting's pick: …")`. Memory empty, file not b's: b has no pick. `retry` → `unsaved` `Ok(None)` → `stt::picked` `None` → the setting; with the default on the Endpoint the audio goes to the cloud against a Local pick (*Must never happen* 2, AC67/AC68). On 1148050 `drop_unsaved` ran first, so `again` failed with the column intact. Needs an unremovable leftover (AC72/C68 precondition). Predates: in this state Transcribe again can never succeed for b.
+- experiment: setup of `a_pick_file_a_failed_delete_left_is_not_used_by_the_next_meeting_with_its_id` (`refused_endpoint_pick`, `immutable(&file, true)`, Delete a, new b with the same id); default Endpoint "Cloud", Local fails, b picks Local with the database accepting, b ends `failed` with `picked(b) == Some(Local)`. `s.again(b, &Local)` → Err; assert `picked(&s, b) == Some(Local)` (expect `None` now). Local back on, `retry(b)`, wait `FollowUp`: expect `uploads >= 1, endpoint_of == Some("Cloud")` now; on 1148050 `again` Err, column Local, `uploads == 0`.
+- precedent: P5
+
+### C71 (T5K2): The pick is now read before the database lock, so a Try again racing a Transcribe again can write the cleared pick back into the column and transcribe with it
+- prosecutor: correctness
+- class: correctness
+- where: src-tauri/src/meeting_session.rs:486-489 (`own = this.unsaved(id)` before `this.db.lock()`), :342-345 (`save_pick` → `stt::keep(db, id, Some(p))`), :343-352 (`again`)
+- evidence: meeting `failed`, pick P unsaved (memory or file), database accepting again. `retry` passes `failed()`, its thread reads P without the db lock. `again` takes the lock, runs `keep(None)` and `drop_unsaved`, releases. The retry thread then locks and `save_pick(P)`: `keep(Some(P))` succeeds, P is back in the column and survives a relaunch, and P is transcribed. If P is an Endpoint and the user chose Local in Transcribe again, the audio goes to that Endpoint, and later Try again or launches keep using P. On 1148050 `unsaved` ran under the lock `again` holds. The duplicate write-up itself predates the diff (old code ran it with the setting); new is the persisted write-back and use of P. Narrow window; db mutex contention (Keychain read in `stt::resolve`) widens it.
+- experiment: throwaway build with `std::thread::sleep(200ms)` between the `own` read and `this.db.lock()` in `write_up`. Setup as `transcribe_again_the_database_refuses_keeps_an_unsaved_local_pick` but an unsaved Endpoint pick; drop the trigger, meeting failed. `retry(id)` then at once `again(id, &Local)`; wait both. Assert `picked(&s, id)`: expect `Some(Endpoint)` now, `None` on 1148050. Count uploads.
+
+(correctness, no charge: C66/C67 reorder holds in every other failure state; L4 a `uchg` play file makes the rename fail with EPERM, never old bytes; L6 no deadlock today.)
+
+### C72 (T5A1): `file_pick` takes the database lock itself while its partner `keep_pick_file` takes a held `&Connection`, which forced the pick read out from under the lock in `write_up` (the L1 race) and made the dispatch there a two-level match over `Option<Result<Option<Pick>>>`
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting.rs:1019-1026 (`file_pick` calls `started(&self.db.lock().unwrap(), id)`), meeting.rs:1029 (`keep_pick_file(&self, db: &Connection, …)`), src-tauri/src/meeting_session.rs:486-503
+- evidence: the comment at meeting_session.rs:486 says the read moved outside the lock. In round 4, `unsaved(&self, db, id)` read the pick under the same lock `again` holds through `keep(None)` and `drop_unsaved`. Now a Try again can read the pick, a Transcribe again on the same failed meeting can clear column and file (`settled` accepts "failed", meeting_session.rs:343-351), then the Try again's `save_pick` → `stt::keep(Some(old))` writes the cleared pick back (L1). Also L6: `file_pick` deadlocks any future caller holding `self.db`. Fix: `file_pick(&self, db: &Connection, id)`, `unsaved` back under the lock; `drop_unsaved`'s file removal moves into `Meetings`, `pick_file` no longer `pub`.
+- experiment: session test, refused Local pick in memory, meeting failed; pause between `unsaved(id)` and `this.db.lock()` in `write_up` (or loop `retry` against `again`); call `again(id, &Local)` in the gap; check `picked(&s, id)` after both. Expect `Some(old pick)` now, `None` with the read under the lock.
+- precedent: P6
+
+(architecture, no charge: C60 fixed, one failure tail; C61 fixed as ruled; C63 fixed, shortcut comment at meeting_session.rs:1996; C65 fixed, meetings.ts:24 required.)
+
+### C73 (T5U1): Transcribe again from the Meetings list opens the dialog with nothing to return focus to, so Cancel or Esc drops keyboard focus on `<body>`
+- prosecutor: ui
+- class: quality
+- where: src/lib/Meeting.svelte:270 (`$effect(() => untrack(() => void (redoFirst && openRedo())))`), with the list button at src/lib/Meetings.svelte:236 and the swap at src/routes/main/+page.svelte:263
+- evidence: from code. The row's Transcribe again calls `openMeeting(id, true, true)`, which swaps the list out for `<Meeting>`, so the focused button leaves the DOM. `openRedo` runs from the mount effect and `showModal()` opens the dialog (Meeting.svelte:259); the `autofocus` primary button gets focus (exhibit t5-meeting-stt-redo-from-list-*.png). On close the browser returns focus to the element focused before `showModal`, which is gone, and nothing moves focus on mount. A keyboard or VoiceOver user who cancels lands at the top of the document, not on the page's Transcribe again (Meeting.svelte:596). Opened from the page's own button, focus returns to that button.
+- experiment: Playwright with `openUnreadable` (tests/meetings.spec.ts): Tab to the row's "Transcribe again", Enter, Escape, read `document.activeElement`. Expected now `BODY`; should be the page's "Transcribe again". Same with Cancel.
+
+### C74 (T5X1): Once a leftover track blocks a start, every later start fails the same way, and the user is never told where the file is or what to do
+- prosecutor: ux
+- class: quality
+- where: src-tauri/src/meeting.rs:905-924, src-tauri/src/meeting_session.rs:124-129, src/routes/main/+page.svelte:266
+- evidence: `start` inserts the row, finds a `mic.*`/`them.*` it can't remove, and fails; the row is rolled back (test `a_leftover_track_that_cant_be_cleared_fails_the_start_and_says_why` asserts `count(*) == 0`). `meeting.id` is `INTEGER PRIMARY KEY` with no AUTOINCREMENT (storage.rs:27), so the next start gets the same id, folder and failure, every time. The user can't record until they find `meetings/<id>/mic.wav` and delete it by hand. The cause shows only in a macOS notification (meeting_session.rs:128); `notify::send` sends nothing when notifications are off or the build isn't a .app bundle. The main window's Start notes is `invoke("meeting_toggle")` with no error path. The message names no file, folder or next step.
+- experiment: lock `meetings/<next id>/mic.wav` with `chflags uchg`, start three times; expect all three to fail with the same id. With notifications off, check the main window shows nothing after Start notes.
+- precedent: P4, P7
+- spec-change: yes (a way forward, e.g. naming the folder with Show in Finder, or an error near Start notes, changes what the user sees)
+
+### C75 (T5X2): When a call's Start notes hits the leftover track, the pill drops the cause and suggests retries that fail the same way
+- prosecutor: ux
+- class: quality
+- where: src-tauri/src/meeting_session.rs:148-153
+- evidence: `start_from` calls `start()`, which sends the cause only to a notification, then shows the pill warning "Couldn’t start meeting notes" with the hint "Try the Recording shortcut, or Start in the menu." The hint predates this diff, but this diff adds a start failure both suggestions reproduce exactly (same id, same folder). The pill is the surface the code's own comment says the user reliably sees.
+- experiment: fake World: a leftover locked `mic.wav` for the next id, `start_from("Zoom")`; assert the `PillWarning` hint, and that a follow-up `toggle()` fails the same way.
+
+### C76 (T5X3): The unread-pick message now ends in a raw parser error, "Reason: EOF while parsing an object at line 1 column 1", on the list row, the page and the pill
+- prosecutor: ux
+- class: quality
+- where: src-tauri/src/meeting.rs:1024
+- evidence: exhibits t5-main-stt-unreadable-row-light.png and t5-meeting-stt-redo-from-list-light.png. The serde text means nothing to a user and doubles the row's height in red. "Reason:" appears nowhere else; every other failure is "Couldn't …: <cause>" (e.g. meeting.rs:519). C59 asked that the cause not go only to `eprintln`; a plain cause ("the file is damaged", or the I/O error) would do it without the parser's line and column.
+- experiment: none (the exhibits show it)
+
+### C77 (T5X4): After the dialog opened from the row's Transcribe again is closed with Cancel or Escape, keyboard focus is lost
+- prosecutor: ux
+- class: quality
+- where: src/lib/Meetings.svelte:236, src/lib/Meeting.svelte:270, :446
+- evidence: the row button calls `onredo`, which swaps to the meeting page, so the button is unmounted before `openRedo` calls `showModal()`. On close, focus returns to an element that is gone, so it falls to `<body>`, not the page's Transcribe again (Meeting.svelte:596). Not C55 (initial focus inside the dialog).
+- experiment: Playwright with `openUnreadable`: focus the row's Transcribe again, Enter, Escape; expect the page's Transcribe again focused, predict `BODY`.
+
+(ux, no charge: L7 flow works per AC77; the pill's notes-failed state offering Try again for an unread pick predates the diff.)
+
+No charges. (standards: R1-R10 checked against every added or changed line; R10 does not apply to the pick file, an internal store.)
+
+(compatibility: no charges. L2: no shipped build or main writes stt_pick.json (git log main -S, git grep v0.0.2-beta.27); PickFile only adds a field; rows stored with round 4's full sentence still start with the prefix; no column, key or field added or renamed.)
+
+(security: no charges. C48, C51, C58, C66/C67, C68 fixed from a security view; C69 is the one new route to the Endpoint, already filed. L1: says the window predates the diff (pick resolved before again either way); L4: a locked play.* makes the rename fail, old audio not served; Reason text rendered escaped, no {@html}, nothing private.)
