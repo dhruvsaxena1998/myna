@@ -1,3 +1,96 @@
+## Round 5
+
+Fixes trial 4's blocking charges C66 and C67 (AC79), C51, C58, C48 (Q29, AC76) and C68 (Q31, AC72 and AC78), the Q30 row button (C53, C54, AC77), and the guilty quality charges C50, C52/C56, C59, C60, C61, C63 and C65. C64 is left to #495 (Q32). Gate pass on the first run: Rust tests 542 -> 548 passed (11 ignored before and after), UI tests 430 -> 432.
+
+### What changed
+
+- `src-tauri/src/meeting_session.rs` (C66, C67, AC79): `again` clears the column first, then the pick file and memory. When the database refuses the clear, Transcribe again fails with the reason and the unsaved pick stays, in the file and in memory. A file that can't be removed after that still fails Transcribe again (AC73), and the pick it holds stays the meeting's.
+- `src-tauri/src/meeting.rs`, `src-tauri/src/meeting_session.rs` (C48, C61, AC76): the pick file is now a `PickFile`, the pick with `started` beside it (`#[serde(default)]`, so a file without it still loads). `Meetings::keep_pick_file` writes it with the meeting's start read from the database. `Meetings::file_pick` reads it, and ignores a file whose `started` isn't the meeting's. The session's `unsaved` takes memory, else `file_pick`. `older` is private, and kept only for `endpoint.json` and the play file. `write_up` reads `started` once, with `ended`, and the drift check (`drifted`) is inline.
+- `src-tauri/src/meeting.rs`, `src-tauri/src/meeting_session.rs` (C51, C58, C59, C60): `UNREAD_PICK` is now the stable marker "Myna couldn't read your pick for this meeting", matched with `starts_with`, as `INCOMPLETE` is. An unreadable file fails with the marker, then ". Use Transcribe again to choose how to write it up. Reason: <cause>". A database error reading the meeting fails with "Couldn't read the meeting: <cause>", so the meeting offers Try again. Both go through `write_up`'s one tail (notes, `recent`, `audio` and `compact`), and `transcribe` records its failure through `Meetings::fail`, so the failed-row SQL is written once.
+- `src-tauri/src/meeting.rs` (C68, AC72, AC78): `start` fails with "Couldn't start the recording: an older meeting's file is in the way" when a leftover `mic.*` or `them.*` can't be removed. `audio` makes the play file again when the one there is older than the meeting.
+- `src/lib/Meetings.svelte`, `src/routes/main/+page.svelte`, `src/lib/Meeting.svelte` (C53, C54, AC77): a failed row whose pick can't be read shows Transcribe again. A click opens the meeting's page with the Transcribe again dialog open (`openMeeting(id, true, true)`, the page's `redoFirst` prop).
+- `src/lib/meetings.ts` (C65): `unread_pick` is required.
+- `src/routes/pill/+page.svelte` (C52, C56): `.acts.call` centres its items, so the badge and both buttons sit on one centre line.
+- Rust tests: `transcribe_again_the_database_refuses_keeps_an_unsaved_local_pick` (AC79), `a_local_pick_saved_after_the_clock_stepped_back_is_still_used` (AC76), `a_database_error_reading_the_meeting_fails_with_its_reason_not_as_an_unreadable_pick` (C51), `playback_ignores_a_play_file_older_than_the_meeting` (AC78), `a_leftover_track_that_cant_be_cleared_fails_the_start_and_says_why` (AC72), `a_failure_that_starts_with_the_unread_pick_marker_is_an_unread_pick_whatever_follows` (C58). The AC71 test expects the reason in the failure. The AC72 pick-file test no longer backdates the file: it relies on the file naming the old meeting's start. The AC74 test has a `shortcut:` comment naming C49 and #495 where it puts `mic.wav` back (C63).
+- UI tests: `tests/meetings.spec.ts` gains AC77 and C50 (the getter's fake says a note just after it answers with none, so a getter called before the listeners loses it). `tests/calls.spec.ts`: the badge's centre is within 1 px of both buttons'.
+- `docs/wiki/product/stories/05-meeting-capture.md`: the pick file naming its meeting, the play file and leftover tracks, the row's Transcribe again, the database-error failure, Transcribe again keeping a refused pick, and the decisions of Q29, Q31 and Q32. `README.md` and `03-models.md` are unchanged: README doesn't go down to the failed row's buttons.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** Before, `MeetingSession::unsaved(db, id)` ran its own `SELECT started` and compared it with the pick file's mtime (`meeting::older`, public), and turned any error, a database one included, into a failure that `write_up` replaced with the fixed sentence `UNREAD_PICK`, written through `Meetings::fail` on a second exit that skipped `idle`, `audio` and `compact`. `again` removed the pick file and memory before `stt::keep(None)`. `list` set `unread_pick` on an exact match. Now `Meetings::file_pick(id)` reads `stt_pick.json` as a `PickFile { pick (flattened), started: Option<i64> }` and returns the pick only when `started` equals the row's `started`. An unreadable file is an `Err` that starts with `UNREAD_PICK` and carries the cause; a database error is `Err("Couldn't read the meeting: …")`. `Meetings::keep_pick_file(db, id, pick)` writes the file with the row's `started` from the connection `save_pick` already holds. In `write_up`, `With::Own` calls `unsaved(id)` before it locks the database (the file check locks it itself). An `Err` from there skips transcribing and goes to `Meetings::fail(id, &e)`, then the same tail as every write-up. `Meetings::transcribe` records its own failure with `self.fail`. `again` runs `stt::keep(None)?` before `drop_unsaved(id)?`. `Meetings::start` notes when a leftover named `mic.*` or `them.*` couldn't be removed, and `open` then returns the new error, so the row and folder are cleaned up by the existing error path. `Meetings::audio` reads `state, started` in one query and rebuilds a play file older than `started`. In the frontend, the main window holds `redoing` (a meeting id), set by `openMeeting(id, show, redo)` when `show`, and `Meeting.svelte` runs `openRedo()` once when it mounts with `redoFirst`.
+2. **Why this approach:** AC79: of the two fixes the judge named, I write the column first, because it needs no restore step. If the column clears and the file then can't go, the file still holds the pick the meeting had, so a failed Transcribe again leaves the meeting's effective pick as it was. Rejected: restoring memory and file after a failed `keep(None)`, which is more code and has its own failure. AC76 follows Q29 (a). A file with no `started` (only rounds 1 to 4 of this branch wrote that, never shipped) counts as no meeting's. Rejected: treating it as this meeting's, which could use an older meeting's pick. C51: a database error fails the write-up before it starts, with its own words, instead of going through `Transcriber::Unavailable` as on `4f09c5c`. That way nothing is transcribed while the meeting can't be read, the reason is kept, and Try again is offered. C58: the marker is the first clause of the AC71 sentence, so the page still shows the whole sentence, and the reason follows it. Rejected: a new `failure_kind` column (the architecture prosecutor's "deeper" fix), since a prefix is enough and adds no storage. C52: one line, `align-items: center` on the call row. It also levels the stt-ask buttons, a 28 px default beside a 24 px one, which were 2 px apart. Centring only the badge's wrapper fixed it against one button but not the other. AC77: the dialog opens from a prop on mount, so no new event or command.
+3. **Assumptions:** That `started` in the `meeting` table never changes after `start`. Nothing writes it today. If something did, a meeting's own pick file would be ignored and the default used. That two meetings with the same id never start in the same millisecond. They can't: the id is only reused after Delete, and a write-up runs in between. That a play file is never written before its meeting started; with the clock stepped back, Play would only make the mix again, which is harmless. That only `mic.*` and `them.*` are tracks a new recording writes or Play mixes in. If a future track had another name, a leftover of it would be used. That a database refusing `UPDATE … stt_pick` also refuses `UPDATE … stt_pick = NULL`, as the test's trigger does.
+4. **Races & failure:** `write_up` reads the pick file before it takes the database lock, and `file_pick` takes the lock once, for `started`. A pick saved between those reads is in memory, which comes first, so nothing is lost. `keep_pick_file` runs under the lock `save_pick` already holds and doesn't take it again. A crash between `keep(None)` and the file removal in `again` leaves the column cleared and the file there: a launch then uses the file's pick, the meeting's pick before Transcribe again. That's the same as a failed Transcribe again. A failed `Meetings::fail` (the database is down) sends its own error as the failure and leaves the row in its earlier state. Try again or a launch then reads it again. Older builds don't read `stt_pick.json`. A row failed with the new text shows the text and Try again there, which uses that build's setting. The change adds no column, key or field an older build reads.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- meeting` before the fix: 7 failed at their assertions (AC79 `again` returned `Ok` with the pick gone; AC76 the file had no `started`; C51 failed with the fixed sentence; AC71 had no reason; AC78 returned the old play bytes; AC72 said "Couldn't create the recording"; C58 `unread_pick` false). After: 177 passed. `pnpm exec playwright test tests/meetings.spec.ts tests/calls.spec.ts tests/pill.spec.ts tests/meeting.spec.ts`: 123 passed. Before the frontend change, the AC77 test timed out waiting for the row's Transcribe again, and the badge test was 4 px off against Local (2 px against Whisper with only the badge centred). C50: with `meeting_stt_unsaved` called before the listeners in `main/+page.svelte`, the new test fails and the old AC75 test passes; reverted. `pnpm gate`: every check passes, the counts are under Gate.
+6. **Blast radius:** Every `With::Own` write-up (Try again, launch) reads the pick file through `Meetings`. Every pick the database refuses writes `started` into the file. Every write-up's failure now goes through `Meetings::fail` (same SQL as before). `audio` runs one query instead of two and can rebuild a stale play file. `start` can now fail where it used to fail with another message. `Row.unread_pick` matches more rows (any starting with the marker). `Meetings.svelte` has a new required prop `onredo`, with one caller. The pill's call row is centred for the call offer and the call-ended countdown too; their buttons are the same height, so they don't move.
+7. **Not tested:** Not run in the real app. The row button and the dialog were checked with `fakeTauri` only. A real clock step was simulated by backdating the file's mtime. The badge alignment was measured in Playwright's WebKit, not the Tauri webview. A leftover `them.wav` that can't be removed is covered by the same name check as `mic.wav`, which is the one tested. A file without `started` isn't tested: one comparison. `chflags` needs APFS or HFS+.
+
+### Gate
+
+- app builds: pass (24 s)
+- Rust tests: pass (51 s), 548 passed, 11 ignored (before: 542 passed, 11 ignored)
+- clippy: pass (17 s), 10 lib and 13 test warnings, the same counts as round 4, none on a changed line
+- frontend types: pass (5 s), 0 errors, 0 warnings
+- unit tests: pass (31 s), 66
+- extension tests: pass (1 s), 30
+- UI tests: pass (97 s), 432 passed (before: 430)
+
+<details><summary>Last lines of each check</summary>
+
+```
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 20.15s
+app builds: pass (24s)
+test result: ok. 548 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 7.83s
+...
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Rust tests: pass (51s)
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.15s
+clippy: pass (17s)
+1796638806683 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (5s)
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30867.185209
+unit tests: pass (31s)
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 232.57975
+extension tests: pass (1s)
+  ✓  431 tests/pill.spec.ts:226:1 › a new dictation clears the question (285ms)
+  ✓  432 tests/pill.spec.ts:235:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (461ms)
+
+  432 passed (1.6m)
+UI tests: pass (97s)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 4
 
 Fixes the blocking charges C37, C42, C43 and C44 of trial 3, with C40, C41 and C46, the owner's rulings Q26 (a) and Q27 (a) (AC71 to AC75), and the guilty quality charges C35, C39 and C45. This also closes the cause of #494 for new meetings: a new meeting never takes an older meeting's kept Endpoint answers. Gate pass on the second run, Rust tests 536 -> 542 passed (11 ignored before and after), UI tests 428 -> 430.
