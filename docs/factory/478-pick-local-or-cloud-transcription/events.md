@@ -99,3 +99,5 @@
 2026-12-07 15:39 [build] builder: tests red (7 failing)
 2026-12-07 15:48 [build] builder: tests green
 2026-12-07 15:53 [build] builder: gate pass
+2026-12-07 15:53 [build] foreman: build round 5 done, gate pass (548 Rust, 432 UI)
+2026-12-07 15:53 [trial] foreman: trial round 5 started
