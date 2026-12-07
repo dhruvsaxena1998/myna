@@ -206,3 +206,4 @@
 2026-12-07 19:32 [enrich] foreman: Q39, Q40 answered (a); spec: Setting a pick, AC26/55/73/79/80/81 changed, AC82-AC84 added
 2026-12-07 19:38 [enrich] enrich: Setting a pick checked in every failure state: a pill click goes on past a failed file write (AC85), sync before the rename, one lock; AC83 by reading; 8 tests that pin the old clear listed in design.md; Q41 asked (not blocking)
 2026-12-07 19:38 [enrich] enrich: pass (1 non-blocking open)
+2026-12-07 19:39 [build] foreman: enrich passed (85 criteria); build round 9 starts, Q41 takes (a)
