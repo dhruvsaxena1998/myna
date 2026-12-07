@@ -1,28 +1,5 @@
 ## Open
 
-### Q24: Try again and a launch after a pick that couldn't be saved (trial 2, C18 and C19)
-
-**Blocking:** yes — a guilty charge with a spec change: where a meeting's audio may go.
-
-If the database refuses to save a Local pick and then works again, Try again on that meeting, or a launch that finishes it, reads no pick and uses the default. With the default on Endpoint, the audio goes to the cloud, which *Must never happen* 2 forbids. After a relaunch, "no pick" looks the same as "the countdown ran out", so Myna can't tell the pick was lost unless it is kept somewhere else.
-
-- (a) Keep an unsaved pick in memory for Try again, and try to save it again at each write-up. After a relaunch that lost it, the default writes the meeting up, and *Must never happen* 2 gets that one exception.
-- (b) As (a), and also write the pick to a small file beside the meeting's recording when the database refuses it. A launch reads that file, so the pick survives a relaunch too. Only a disk that refuses both writes loses it.
-- (c) After a pick that couldn't be saved, Try again and a launch fail that meeting's write-up with the reason and send nothing; the owner then uses Transcribe again or Transcribe locally.
-
-Recommendation: (b). It keeps *Must never happen* 2 whole, and the recording's folder is already written by every meeting.
-
-### Q25: The note when a pick couldn't be saved (trial 2, C30 and C31)
-
-**Blocking:** yes — a spec change: what the meeting's page says, and for how long.
-
-The note "Your pick couldn't be saved (disk full). These notes use it, but Try again and a relaunch would use the default for new meetings." stays on the page after the notes are done, names no transcriber, and describes the fallback that Q24 removes.
-
-- (a) While the write-up runs, the page says "Your pick (<Local or the provider's name>) couldn't be saved: <reason>. Myna still uses it for this meeting." The note goes when the write-up ends.
-- (b) As (a), but the note stays until Myna quits.
-
-Recommendation: (a). Once the notes are written, the note has nothing left to warn about.
-
 ## Answered
 
 
@@ -217,3 +194,26 @@ R4 says Tauri command names are "`domain_verb` in snake_case". The new commands 
 - (b) Reading A: the name ends in a verb. R4's text says so, the two new commands are renamed (e.g. `meeting_stt_saved_get`, `meeting_stt_use_endpoint`), and existing ones stay until touched.
 
 Recommendation: (a). It is how the codebase already reads the rule, and renaming the old commands is churn for no user.
+
+### Q24: Try again and a launch after a pick that couldn't be saved (trial 2, C18 and C19)
+
+**Answer:** (b) Keep an unsaved pick in memory for Try again and try to save it again at each write-up, and also write it to a small file beside the meeting's recording when the database refuses it; a launch reads that file, so the pick survives a relaunch. (user)
+
+If the database refuses to save a Local pick and then works again, Try again on that meeting, or a launch that finishes it, reads no pick and uses the default. With the default on Endpoint, the audio goes to the cloud, which *Must never happen* 2 forbids. After a relaunch, "no pick" looks the same as "the countdown ran out", so Myna can't tell the pick was lost unless it is kept somewhere else.
+
+- (a) Keep an unsaved pick in memory for Try again, and try to save it again at each write-up. After a relaunch that lost it, the default writes the meeting up, and *Must never happen* 2 gets that one exception.
+- (b) As (a), and also write the pick to a small file beside the meeting's recording when the database refuses it. A launch reads that file, so the pick survives a relaunch too. Only a disk that refuses both writes loses it.
+- (c) After a pick that couldn't be saved, Try again and a launch fail that meeting's write-up with the reason and send nothing; the owner then uses Transcribe again or Transcribe locally.
+
+Recommendation: (b). It keeps *Must never happen* 2 whole, and the recording's folder is already written by every meeting.
+
+### Q25: The note when a pick couldn't be saved (trial 2, C30 and C31)
+
+**Answer:** (a) While the write-up runs, the page says "Your pick (<Local or the provider's name>) couldn't be saved: <reason>. Myna still uses it for this meeting." The note goes when the write-up ends. (user)
+
+The note "Your pick couldn't be saved (disk full). These notes use it, but Try again and a relaunch would use the default for new meetings." stays on the page after the notes are done, names no transcriber, and describes the fallback that Q24 removes.
+
+- (a) While the write-up runs, the page says "Your pick (<Local or the provider's name>) couldn't be saved: <reason>. Myna still uses it for this meeting." The note goes when the write-up ends.
+- (b) As (a), but the note stays until Myna quits.
+
+Recommendation: (a). Once the notes are written, the note has nothing left to warn about.

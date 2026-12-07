@@ -11,7 +11,7 @@ created: 2026-12-07
 - Settings keeps a default for new meetings (Local model or Endpoint) beside the saved Endpoint. Choosing Local no longer forgets the Endpoint.
 - A meeting keeps a pick made on the pill: Try again and a launch use it. Out: a cost estimate, a choice at launch, a disabled cloud option.
 - Risk tier: high (*Stored data*, *Concurrency*).
-- 66 criteria: 60 by test, 4 by reading, 2 by screenshot. Every question is answered; AC62 to AC66 came from trial 1 ([Q20](questions.md) to [Q23](questions.md)).
+- 70 criteria: 64 by test, 4 by reading, 2 by screenshot. Every question is answered; AC62 to AC66 came from trial 1 ([Q20](questions.md) to [Q23](questions.md)), AC67 to AC70 from trial 2 ([Q24](questions.md), [Q25](questions.md)).
 
 ## Problem
 
@@ -38,7 +38,7 @@ How the builder does it: [`design.md`](design.md).
 ## Must never happen
 
 1. **An older build sends a meeting to the cloud while the default is Local.** The setting `meeting_stt_endpoint` holds an Endpoint only while the default is Endpoint. Criteria: [AC27](#storage) to [AC33](#storage). Question: [Q8](questions.md).
-2. **A click on Local, and audio still goes to the Endpoint.** With the default on Endpoint, a click on `Local` sends nothing to the Endpoint, and the later end of the countdown starts nothing. Try again on that meeting, and a launch that finishes it, send nothing to the Endpoint either. Criteria: [AC12](#which-transcriber-writes-the-meeting-up), [AC16](#which-transcriber-writes-the-meeting-up), [AC46](#a-meeting-keeps-its-pick), [AC48](#a-meeting-keeps-its-pick), [AC50](#a-meeting-keeps-its-pick). Questions: [Q2](questions.md), [Q5](questions.md), [Q9](questions.md).
+2. **A click on Local, and audio still goes to the Endpoint.** With the default on Endpoint, a click on `Local` sends nothing to the Endpoint, and the later end of the countdown starts nothing. Try again on that meeting, and a launch that finishes it, send nothing to the Endpoint either. Criteria: [AC12](#which-transcriber-writes-the-meeting-up), [AC16](#which-transcriber-writes-the-meeting-up), [AC46](#a-meeting-keeps-its-pick), [AC48](#a-meeting-keeps-its-pick), [AC50](#a-meeting-keeps-its-pick). Questions: [Q2](questions.md), [Q5](questions.md), [Q9](questions.md). The same holds when the pick couldn't be saved: [AC64](#found-by-trial-1), [AC67](#found-by-trial-1), [AC68](#found-by-trial-1) ([Q24](questions.md)).
 3. **One stop starts two write-ups.** A click and the end of the countdown at the same moment start one write-up. Criteria: [AC16](#which-transcriber-writes-the-meeting-up), [AC17](#which-transcriber-writes-the-meeting-up). Question: [Q2](questions.md).
 4. **A meeting waits for a choice for ever.** With nobody at the Mac, a hidden pill, or a pill window that never drew, the write-up starts when the countdown ends. Criteria: [AC14](#which-transcriber-writes-the-meeting-up), [AC15](#which-transcriber-writes-the-meeting-up), [AC8](#the-choice-on-the-pill). Questions: [Q2](questions.md), [Q3](questions.md), [Q6](questions.md).
 5. **The choice delays the save of the recording.** The recording is finished and saved before the choice shows. Criteria: [AC10](#the-choice-on-the-pill). Question: [Q2](questions.md).
@@ -146,6 +146,10 @@ In these criteria, "a saved Endpoint" means one whose provider still exists, and
 | AC63 | [test] | Given the choice showing, when a call is detected, the choice ends at once, the default writes the meeting up, and the pill shows the call's "Start notes" offer ([Q21](questions.md)). |
 | AC64 | [test] | Given the default on Endpoint and a click on Local whose pick can't be saved, no audio goes to the Endpoint, the Local model writes the meeting up, and the meeting's page says the pick couldn't be saved ([Q23](questions.md)). |
 | AC65 | [test] | Given a meeting whose pick can't be read (a database error, not a value that doesn't parse), Try again and a launch fail its write-up with the reason and send nothing to the Endpoint ([Q23](questions.md)). |
+| AC67 | [test] | Given the default on Endpoint, a click on Local whose pick can't be saved, and a Local write-up that fails, Try again after the database works again sends nothing to the Endpoint and the Local model writes the meeting up ([Q24](questions.md)). |
+| AC68 | [test] | Given a Local pick the database refused, the pick is written to a file beside the meeting's recording, and a launch that finishes the meeting uses it and sends nothing to the Endpoint ([Q24](questions.md)). |
+| AC69 | [test] | While a write-up whose pick couldn't be saved runs, the meeting's page says "Your pick (<Local or the provider's name>) couldn't be saved: <reason>. Myna still uses it for this meeting.", and the note is gone once the write-up ends ([Q25](questions.md)). |
+| AC70 | [test] | `give_way` tells the pill and the main window the question is over while it holds the pending lock, so a newer meeting's question is never cleared by it ([trial 2](trial-2.md), C22). |
 | AC66 | [reading] | `CODE_STANDARDS.md` R4 says a command name is the domain first, in snake_case, and that its last part need not be a verb ([Q22](questions.md)). |
 
 ### Docs

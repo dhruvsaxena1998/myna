@@ -41,3 +41,5 @@
 2026-12-07 10:39 [trial] evidence: C18 confirmed (an unsaved Local pick reaches the Endpoint on Try again and launch); C20 race forced
 2026-12-07 10:41 [trial] trial: rebuttals in
 2026-12-07 10:42 [trial] trial: verdict high, blocking C18, C19, C22; C18, C19, C30, C31 to the owner; #493 filed
+2026-12-07 10:58 [trial] foreman: Q24 (b), Q25 (a) answered; spec gains AC67-AC70; precedent P6 kept
+2026-12-07 10:58 [build] foreman: build round 3 started
