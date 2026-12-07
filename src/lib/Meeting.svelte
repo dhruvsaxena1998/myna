@@ -267,7 +267,16 @@
     ...(ai?.providers ?? []).flatMap((p) => sttIds(p).map((model): SttPick => ({ kind: "endpoint", provider: p.id, model })))].map((s) => [sttKey(s), s])));
   const redoPick = $derived(redoPicks.get(redo.key));
   const redoProv = $derived(redoPick?.kind === "endpoint" ? ai?.providers.find((p) => p.id === redoPick.provider) : null);
-  $effect(() => untrack(() => void (redoFirst && openRedo()))); // once, as the page opens
+  // Opened from the list, the button that opened it is gone: on close, focus goes to the page's own (C73).
+  let fromList = false;
+  let redoBtn = $state<HTMLButtonElement>();
+  function redoClosed() {
+    if (pop === "redo") pop = "";
+    if (fromList) redoBtn?.focus();
+    fromList = false;
+  }
+  // Once, as the page opens.
+  $effect(() => untrack(() => { if (redoFirst) { fromList = true; void openRedo(); } }));
   async function openRedo() {
     await loadAi();
     const saved = await invoke<SttPick>("meeting_stt_get").catch((): SttPick => ({ kind: "local" }));
@@ -443,7 +452,7 @@
 {#if tip}<div class="tip" role="tooltip" style:left="{tip.x}px" style:top="{tip.y}px">{tip.text}</div>{/if}
 
 <!-- svelte-ignore a11y_autofocus -->
-<dialog class="regen" data-pop aria-labelledby="ta-h" aria-describedby="ta-d" bind:this={redoDlg} onclose={() => pop === "redo" && (pop = "")}><form onsubmit={transcribe}>
+<dialog class="regen" data-pop aria-labelledby="ta-h" aria-describedby="ta-d" bind:this={redoDlg} onclose={redoClosed}><form onsubmit={transcribe}>
     <h3 id="ta-h">Transcribe again</h3>
     <p class="help" id="ta-d">Writes the transcript again from the saved audio. Speaker names and cleanup are redone; summaries are kept.</p>
     <label class="field"><span class="label">Model</span>
@@ -593,7 +602,7 @@
         </section>
       {:else if page.state === "failed"}
         <p class="say fail">{page.failure ?? "Myna couldn't write up this meeting."}</p>
-        {#if page.unread_pick}<button class="btn" aria-haspopup="dialog" onclick={openRedo}>Transcribe again</button>
+        {#if page.unread_pick}<button class="btn" aria-haspopup="dialog" bind:this={redoBtn} onclick={openRedo}>Transcribe again</button>
         {:else}<button class="btn" onclick={() => onretry(page.id)}>Try again</button>{/if}
         {#if page.incomplete}<button class="btn" onclick={() => onlocal(page.id)}>Transcribe locally</button>{/if}
       {:else if writing(page) && asking?.id === page.id}

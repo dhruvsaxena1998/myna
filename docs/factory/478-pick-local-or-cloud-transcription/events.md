@@ -125,3 +125,4 @@
 2026-12-07 16:15 [trial] foreman: rounds exhausted, 3 blocking charges, Q34 Q35 open
 2026-12-07 17:01 [trial] foreman: Q34 (b), Q35 (a) answered; P5 and P6 extensions approved
 2026-12-07 17:01 [build] foreman: build round 6 started; AC76 changed, AC80 AC81 added
+2026-12-07 17:05 [build] builder: tests red (5 failing)

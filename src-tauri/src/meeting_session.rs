@@ -65,9 +65,9 @@ pub struct MeetingSession {
     countdown: Duration,
     /// The stopped meeting the pill is asking about: at most one.
     pending: Mutex<Option<Pending>>,
-    /// Picks on the pill the database refused, by meeting, until a write-up saves them (Q24). A copy of each is in the
-    /// file beside the meeting's recording, for a launch.
-    unsaved: Mutex<std::collections::HashMap<i64, stt::Pick>>,
+    /// Picks on the pill the database refused, with the meeting's start, by meeting, until a write-up saves them (Q24).
+    /// A copy of each is in the file beside the meeting's recording, for a launch.
+    unsaved: Mutex<std::collections::HashMap<i64, (stt::Pick, i64)>>,
     /// The page's note for each write-up running with an unsaved pick, for a main window that opens after it was said.
     notes: Mutex<std::collections::HashMap<i64, String>>,
 }
@@ -85,6 +85,8 @@ enum With {
 /// pill named.
 struct Pending {
     id: i64,
+    /// The meeting's start, which its pick file names (Q34).
+    started: i64,
     provider: i64,
     model: String,
 }
@@ -187,22 +189,22 @@ impl MeetingSession {
     /// Stops the recording, keeps it, and starts writing it up, or asks the pill what with first.
     pub fn stop(self: &Arc<Self>) {
         self.world.stop_tab();
-        let id = self.meetings.stop().unwrap_or_else(|e| {
+        let stopped = self.meetings.stop().unwrap_or_else(|e| {
             self.world.notify("Couldn’t save the recording", &e);
             None
         });
         self.world.menu_idle();
         self.world.running(None);
         self.world.pill(None, None, None);
-        if let Some(id) = id {
-            self.ask(id);
+        if let Some((id, started)) = stopped {
+            self.ask(id, started);
         }
     }
 
-    /// With a saved Endpoint, the pill asks Local or it for meeting `id`, and the setting for new meetings writes it up
+    /// With a saved Endpoint, the pill asks Local or it for meeting `id` (started at `started`), and the setting for new meetings writes it up
     /// when the countdown ends; else it is written up at once. An earlier meeting still being asked about is written up
     /// with the setting now.
-    fn ask(self: &Arc<Self>, id: i64) {
+    fn ask(self: &Arc<Self>, id: i64, started: i64) {
         let offer = {
             let db = self.db.lock().unwrap();
             match stt::saved(&db) {
@@ -218,7 +220,7 @@ impl MeetingSession {
                 Some((default, (r, model))) => {
                     let default = if matches!(default, stt::Pick::Local { .. }) { "local" } else { "endpoint" };
                     self.world.ask(Some(serde_json::json!({ "id": id, "at": at, "default": default, "name": r.name, "off": crate::ai::off_device(&r.url) })));
-                    pending.replace(Pending { id, provider: r.id, model: model.clone() })
+                    pending.replace(Pending { id, started, provider: r.id, model: model.clone() })
                 }
                 None => self.end(&mut pending),
             }
@@ -266,23 +268,25 @@ impl MeetingSession {
     pub fn choose(self: &Arc<Self>, id: i64, endpoint: bool) -> Result<(), String> {
         let p = self.take(id).ok_or("That meeting is already being written up.")?;
         let pick = if endpoint { stt::Pick::Endpoint { provider: p.provider, model: p.model } } else { stt::Pick::Local { model: None } };
-        self.save_pick(&self.db.lock().unwrap(), id, &pick);
+        self.save_pick(&self.db.lock().unwrap(), id, &pick, p.started);
         self.write_up(id, With::Pick(pick), true);
         Ok(())
     }
 
-    /// Meeting `id`'s pick that the database refused: in memory, else in the file beside its recording, which a launch
-    /// reads (`Meetings::file_pick`).
-    fn unsaved(&self, id: i64) -> Result<Option<stt::Pick>, String> {
+    /// Meeting `id`'s pick that the database refused, with its start: in memory, else in the file beside its
+    /// recording, which a launch reads (`Meetings::file_pick`). Read under the lock `db` comes from, which Transcribe
+    /// again holds while it clears the pick (C71).
+    fn unsaved(&self, db: &Connection, id: i64) -> Result<Option<(stt::Pick, i64)>, String> {
         if let Some(p) = self.unsaved.lock().unwrap().get(&id) {
             return Ok(Some(p.clone()));
         }
-        self.meetings.file_pick(id)
+        self.meetings.file_pick(db, id)
     }
 
     /// Saves `pick` with meeting `id`, at each write-up it decides, until the database takes it. While the database
-    /// refuses, the pick is kept in memory and beside the recording, and the meeting's page says so.
-    fn save_pick(&self, db: &Connection, id: i64, pick: &stt::Pick) {
+    /// refuses, the pick is kept in memory and beside the recording, naming the meeting's `started`, and the meeting's
+    /// page says so.
+    fn save_pick(&self, db: &Connection, id: i64, pick: &stt::Pick, started: i64) {
         let e = match stt::keep(db, id, Some(pick)) {
             Ok(()) => {
                 // Harmless: the file holds the pick the database now has, and Transcribe again won't run until it goes.
@@ -290,8 +294,8 @@ impl MeetingSession {
             }
             Err(e) => e,
         };
-        self.unsaved.lock().unwrap().insert(id, pick.clone());
-        if let Err(f) = self.meetings.keep_pick_file(db, id, pick) {
+        self.unsaved.lock().unwrap().insert(id, (pick.clone(), started));
+        if let Err(f) = self.meetings.keep_pick_file(id, pick, started) {
             eprintln!("meeting {id}: the pick isn't beside the recording either, so a relaunch loses it: {f}");
         }
         let name = match pick {
@@ -346,9 +350,15 @@ impl MeetingSession {
         let t = stt::resolve(&db, self.world.keys(), Some(pick))?;
         // A launch or Try again after this uses the setting, as before the pill asked. The column first: a pick the
         // database refused stays until it takes this (C66). A file that then can't go still fails, as it would
-        // outrank the cleared column (C43), and the meeting keeps the pick it had.
+        // outrank the cleared column (C43), and the column gets its pick back, so the meeting keeps the pick it had (C70).
+        let had = stt::picked(&db, id)?;
         stt::keep(&db, id, None)?;
-        self.drop_unsaved(id)?;
+        if let Err(e) = self.drop_unsaved(id) {
+            if let Err(k) = stt::keep(&db, id, had.as_ref()) {
+                eprintln!("meeting {id}: its pick couldn't be put back: {k}");
+            }
+            return Err(e);
+        }
         drop(db);
         self.write_up(id, With::Ready(t), false);
         Ok(())
@@ -483,25 +493,23 @@ impl MeetingSession {
         let this = self.clone();
         std::thread::spawn(move || {
             let w = &*this.world;
-            // Read before the database is locked: the file names its meeting's start, read from there.
-            let own = match with {
-                With::Own => Some(this.unsaved(id)),
-                _ => None,
-            };
-            let with = match (with, own) {
-                (With::Ready(t), _) => Ok(t),
-                (_, Some(Err(e))) => Err(e),
-                (with, own) => {
+            let with = match with {
+                With::Ready(t) => Ok(t),
+                with => {
                     let db = this.db.lock().unwrap();
-                    let pick = match (with, own) {
-                        (With::Pick(p), _) => Ok(Some(p)),
-                        (_, Some(Ok(Some(p)))) => {
-                            this.save_pick(&db, id, &p);
-                            Ok(Some(p))
-                        }
-                        _ => stt::picked(&db, id),
+                    let own = match with {
+                        With::Pick(p) => Ok(Some(p)),
+                        _ => this.unsaved(&db, id).map(|own| {
+                            own.map(|(p, started)| {
+                                this.save_pick(&db, id, &p, started);
+                                p
+                            })
+                        }),
                     };
-                    Ok(pick.and_then(|p| stt::resolve(&db, w.keys(), p.as_ref())).unwrap_or_else(Transcriber::Unavailable))
+                    own.map(|own| {
+                        let pick = own.map_or_else(|| stt::picked(&db, id), |p| Ok(Some(p)));
+                        pick.and_then(|p| stt::resolve(&db, w.keys(), p.as_ref())).unwrap_or_else(Transcriber::Unavailable)
+                    })
                 }
             };
             let done = match with {

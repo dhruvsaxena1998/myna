@@ -1013,21 +1013,28 @@ impl Meetings {
         self.dir.join("meetings").join(id.to_string()).join("stt_pick.json")
     }
 
-    /// Meeting `id`'s pick in the file beside its recording, which the database refused. A file written for another
-    /// meeting with this id (Delete couldn't remove it) isn't this one's (Q29). A file that is there but can't be read
-    /// is an error that starts with `UNREAD_PICK`, never no pick (P5); not being able to read the meeting is another.
-    pub fn file_pick(&self, id: i64) -> Result<Option<crate::stt::Pick>, String> {
+    /// Meeting `id`'s pick in the file beside its recording, which the database refused, with the start it names. A
+    /// file written for another meeting with this id (Delete couldn't remove it) isn't this one's (Q29). A file that is
+    /// there but can't be read is an error that starts with `UNREAD_PICK`, never no pick (P5); not being able to read
+    /// the meeting is another. `db` is held by the caller, so nothing clears the pick between this read and its use.
+    pub fn file_pick(&self, db: &Connection, id: i64) -> Result<Option<(crate::stt::Pick, i64)>, String> {
         let file = match std::fs::read(self.pick_file(id)) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            read => read.map_err(|e| e.to_string()).and_then(|b| serde_json::from_slice::<PickFile>(&b).map_err(|e| e.to_string())),
+            Err(e) => Err(format!("Couldn't open the file: {e}.")),
+            Ok(b) => serde_json::from_slice::<PickFile>(&b).map_err(|e| {
+                eprintln!("meeting {id}: the pick file: {e}");
+                "The file is damaged.".to_string()
+            }),
         };
-        let file = file.map_err(|e| format!("{UNREAD_PICK}. Use Transcribe again to choose how to write it up. Reason: {e}"))?;
-        Ok((file.started == Some(started(&self.db.lock().unwrap(), id)?)).then_some(file.pick))
+        let file = file.map_err(|e| format!("{UNREAD_PICK}. Use Transcribe again to choose how to write it up. {e}"))?;
+        let started = started(db, id)?;
+        Ok((file.started == Some(started)).then_some((file.pick, started)))
     }
 
-    /// Keeps `pick` in the file beside meeting `id`'s recording, naming the meeting's start as `db` has it.
-    pub fn keep_pick_file(&self, db: &Connection, id: i64, pick: &crate::stt::Pick) -> Result<(), String> {
-        let file = PickFile { pick: pick.clone(), started: Some(started(db, id)?) };
+    /// Keeps `pick` in the file beside meeting `id`'s recording, naming the meeting's `started` as the session holds
+    /// it, so the file is written even when the database can't be read (Q34).
+    pub fn keep_pick_file(&self, id: i64, pick: &crate::stt::Pick, started: i64) -> Result<(), String> {
+        let file = PickFile { pick: pick.clone(), started: Some(started) };
         let json = serde_json::to_vec(&file).map_err(|e| e.to_string())?;
         std::fs::write(self.pick_file(id), json).map_err(|e| e.to_string())
     }
@@ -1472,8 +1479,9 @@ impl Meetings {
         r
     }
 
-    /// Stops the recording and keeps it: the audio is finished and the meeting is marked recorded.
-    pub fn stop(&self) -> Result<Option<i64>, String> {
+    /// Stops the recording and keeps it: the audio is finished and the meeting is marked recorded. Returns its id and
+    /// start (unix ms).
+    pub fn stop(&self) -> Result<Option<(i64, i64)>, String> {
         let Some(a) = self.active.lock().unwrap().take() else { return Ok(None) };
         (a.stop)();
         self.level.store(0, std::sync::atomic::Ordering::Relaxed);
@@ -1495,7 +1503,7 @@ impl Meetings {
             .unwrap()
             .execute("UPDATE meeting SET duration_ms = ?1, state = 'recorded', ended = ?3 WHERE id = ?2", (ms, a.id, a.started + a.begun.elapsed().as_millis() as i64))
             .map_err(|e| format!("Couldn't save the meeting: {e}"))?;
-        Ok(Some(a.id))
+        Ok(Some((a.id, a.started)))
     }
 }
 
@@ -2001,7 +2009,7 @@ pub(crate) mod tests {
         assert_eq!(m.start(2_000), Ok(id), "a second start leaves the recording alone");
         assert_eq!(m.running(), Some((id, 1_000)));
         assert!(m.level() > 0.5, "the fake mic is loud: {}", m.level());
-        assert_eq!(m.stop().unwrap(), Some(id));
+        assert_eq!(m.stop().unwrap(), Some((id, 1_000)));
         assert_eq!(m.level(), 0.0, "the menu bar wave goes flat once it stops");
         assert_eq!((m.running(), m.stop()), (None, Ok(None)));
         let r = hound::WavReader::open(tmp.path().join(format!("meetings/{id}/mic.wav"))).unwrap();
