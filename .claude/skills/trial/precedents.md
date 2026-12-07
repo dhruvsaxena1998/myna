@@ -35,3 +35,7 @@ Format, at most 3 lines each:
 ### P4: A charge asks to undo what an acceptance criterion pins, or a scope choice the user made in `questions.md`
 - detect: the fix would change a behaviour an AC states word for word, or reverse an answered question; acquit as matching the spec, and escalate only when the charge shows a case the user didn't foresee
 - paths: ** | hits: 3 | last: 2026-12-04
+
+### P5: When saving or reading a user's explicit choice fails, the code falls back to a default that can do the opposite of that choice
+- detect: an `Err` from persisting or reading a pick, setting or consent that is logged or `.ok()`'d, after which a default is used; check the default can't contradict the choice (e.g. send data off the Mac after a Local pick)
+- paths: src-tauri/src/** | hits: 1 | last: 2026-12-07

@@ -11,7 +11,7 @@ created: 2026-12-07
 - Settings keeps a default for new meetings (Local model or Endpoint) beside the saved Endpoint. Choosing Local no longer forgets the Endpoint.
 - A meeting keeps a pick made on the pill: Try again and a launch use it. Out: a cost estimate, a choice at launch, a disabled cloud option.
 - Risk tier: high (*Stored data*, *Concurrency*).
-- 61 criteria: 56 by test, 3 by reading, 2 by screenshot. No open question is blocking; two are open and non-blocking ([Q12](questions.md), [Q13](questions.md)).
+- 66 criteria: 60 by test, 4 by reading, 2 by screenshot. Every question is answered; AC62 to AC66 came from trial 1 ([Q20](questions.md) to [Q23](questions.md)).
 
 ## Problem
 
@@ -137,6 +137,16 @@ In these criteria, "a saved Endpoint" means one whose provider still exists, and
 | AC60 | [test] | Given Transcribe with on Local model, a Test that passes asks the backend to keep the default, Transcribe with still reads Local model, and the words after the Test say the pill offers the Endpoint after each meeting and don't say "New meetings use it." Given Transcribe with on Endpoint, a Test that passes asks the backend to make it the default, and the words end with "New meetings use it.", as today. |
 | AC61 | [test] | The Endpoint row shows a Remove button only while an Endpoint is saved. A click on it calls the backend once. After it, Transcribe with reads Local model, the row names no saved provider or model, and the Remove button is gone. |
 | AC40 | [screenshot] | Settings › Meeting notes with the default on Local and a saved Endpoint, in the light and the dark theme. |
+
+### Found by trial 1
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC62 | [test] | Given the choice showing, the Meetings list shows a row for the meeting, and the meeting's page says "Waiting for your pick on the pill · N s", both counting down, with no progress bar and no "Writing up your notes…" ([Q20](questions.md)). |
+| AC63 | [test] | Given the choice showing, when a call is detected, the choice ends at once, the default writes the meeting up, and the pill shows the call's "Start notes" offer ([Q21](questions.md)). |
+| AC64 | [test] | Given the default on Endpoint and a click on Local whose pick can't be saved, no audio goes to the Endpoint, the Local model writes the meeting up, and the meeting's page says the pick couldn't be saved ([Q23](questions.md)). |
+| AC65 | [test] | Given a meeting whose pick can't be read (a database error, not a value that doesn't parse), Try again and a launch fail its write-up with the reason and send nothing to the Endpoint ([Q23](questions.md)). |
+| AC66 | [reading] | `CODE_STANDARDS.md` R4 says a command name is the domain first, in snake_case, and that its last part need not be a verb ([Q22](questions.md)). |
 
 ### Docs
 
