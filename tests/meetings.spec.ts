@@ -223,7 +223,7 @@ test("a note a launch said before the main window listened shows on the meeting'
 });
 
 // A meeting whose pick beside the recording can't be read, as the backend fails it (C59 of trial 4: with the reason).
-const UNREAD = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up. Reason: EOF while parsing an object at line 1 column 1";
+const UNREAD = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up. The file is damaged.";
 const UNREADABLE = MEETINGS.replace(`failure: "The model fell over.", note: null }`, `failure: ${JSON.stringify(UNREAD)}, note: null, unread_pick: true }`);
 const openUnreadable = (page: Page) => open(page, `meeting_page: ({ id }) => ({ ...${UNREADABLE}.find((m) => m.id === id), segments: [], stt: null, cleanup: null }), ai_get: () => ({ providers: [], main: null, fast: null }), models_list: () => [],`, UNREADABLE);
 
@@ -269,6 +269,21 @@ test("on the Meetings list, a meeting whose pick can't be read offers Transcribe
   await expect(page.locator("article").getByText(UNREAD, { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Transcribe again" })).toBeHidden();
   expect(await calls(page, "meeting_retry")).toEqual([]);
+});
+
+test("Transcribe again opened from the Meetings list gives focus to the page's Transcribe again when it closes", async ({ page }) => {
+  // C73, C77 of trial 5: the row's button is gone by then, so focus would fall to the body (or stay on the dialog).
+  for (const close of ["Escape", "Cancel by keyboard", "Cancel by mouse"]) {
+    await openUnreadable(page);
+    await page.getByRole("listitem").filter({ hasText: UNREAD }).getByRole("button", { name: "Transcribe again" }).press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Transcribe again" });
+    await expect(dialog).toBeVisible();
+    if (close === "Escape") await page.keyboard.press("Escape");
+    else if (close === "Cancel by keyboard") await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+    else await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator("article").getByRole("button", { name: "Transcribe again" }), close).toBeFocused();
+  }
 });
 
 test("meeting notes off: says so and Turn on meeting notes turns them on", async ({ page }) => {

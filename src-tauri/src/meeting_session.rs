@@ -1841,7 +1841,7 @@ mod tests {
         s.db.lock().unwrap().execute_batch(&format!("DROP TRIGGER no_stt_pick; UPDATE meeting SET state = 'recorded' WHERE id = {id};")).unwrap();
         std::fs::write(pick_file(&tmp, id), "{").unwrap();
         let (s, saw_) = relaunch(&s, &tmp);
-        let unread = Saw::Notes(id, "failed".into(), 0.0, Some("Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up. Reason: EOF while parsing an object at line 1 column 1".into()));
+        let unread = Saw::Notes(id, "failed".into(), 0.0, Some("Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up. The file is damaged.".into()));
         s.resume();
         assert!(done(&saw_, id).contains(&unread), "{:?}", saw(&saw_));
         saw_.lock().unwrap().clear();
@@ -1941,6 +1941,72 @@ mod tests {
         s.retry(id).unwrap();
         until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
         assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id), picked(&s, id)), (0, None, Some(stt::Pick::Local { model: None })));
+    }
+
+    #[test]
+    fn a_pick_the_database_refuses_is_kept_beside_the_recording_even_when_the_meeting_cant_be_read() {
+        // AC76 (C69, Q34): the start the file names comes from the session, so a relaunch still has the Local pick.
+        let ((s, saw_, _, tmp), _, bodies) = offering(true, LONG, heard);
+        let id = stopped(&s);
+        refuse(&s, "stt_pick");
+        s.db.lock().unwrap().execute_batch("ALTER TABLE meeting RENAME COLUMN started TO x").unwrap();
+        s.choose(id, false).unwrap();
+        done(&saw_, id);
+        let kept = pick_file(&tmp, id).exists();
+        s.db.lock().unwrap().execute_batch(&format!("ALTER TABLE meeting RENAME COLUMN x TO started; DROP TRIGGER no_stt_pick; UPDATE meeting SET state = 'recorded' WHERE id = {id};")).unwrap();
+        assert!(kept, "the pick file is written");
+        let (s, saw_) = relaunch(&s, &tmp);
+        s.resume();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
+        assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id), picked(&s, id)), (0, None, Some(stt::Pick::Local { model: None })));
+    }
+
+    #[test]
+    fn transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick() {
+        // AC80 (C70, Q35): the default is the Endpoint; meeting a's Endpoint pick file outlives Delete, locked.
+        let ((s, saw_, fail, tmp), _, bodies) = offering(true, LONG, heard);
+        let a = stopped(&s);
+        refuse(&s, "stt_pick");
+        s.choose(a, true).unwrap();
+        done(&saw_, a);
+        s.db.lock().unwrap().execute_batch("DROP TRIGGER no_stt_pick").unwrap();
+        let file = pick_file(&tmp, a);
+        immutable(&file, true);
+        s.delete(Some(a)).unwrap();
+        // Meeting b takes a's id, its Local pick is saved, and its write-up fails.
+        saw_.lock().unwrap().clear();
+        fail.store(true, Ordering::SeqCst);
+        let b = stopped(&s);
+        s.choose(b, false).unwrap();
+        done(&saw_, b);
+        let sent = bodies.lock().unwrap().len();
+        let again = s.again(b, &stt::Pick::Local { model: None });
+        let after_again = picked(&s, b);
+        fail.store(false, Ordering::SeqCst);
+        saw_.lock().unwrap().clear();
+        s.retry(b).unwrap();
+        until(&saw_, |v| v.contains(&Saw::FollowUp(b)));
+        immutable(&file, false);
+        assert!(again.as_ref().is_err_and(|e| e.starts_with("Couldn't clear this meeting's pick: ")), "{again:?}");
+        assert_eq!((b, after_again), (a, Some(stt::Pick::Local { model: None })));
+        assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, b), picked(&s, b)), (sent, None, Some(stt::Pick::Local { model: None })));
+    }
+
+    #[test]
+    fn a_try_again_racing_transcribe_again_never_writes_the_cleared_pick_back() {
+        // AC81 (C71, C72): a Try again's write-up starts while Transcribe again holds the database lock and clears the
+        // pick. The test holds the lock only around code that doesn't take it; the write-up's own thread waits for it.
+        let ((s, saw_, _, tmp), id, _, _) = refused_endpoint_pick();
+        saw_.lock().unwrap().clear();
+        {
+            let db = s.db.lock().unwrap();
+            s.write_up(id, With::Own, true);
+            std::thread::sleep(Duration::from_millis(100));
+            stt::keep(&db, id, None).unwrap();
+            s.drop_unsaved(id).unwrap();
+        }
+        done(&saw_, id);
+        assert_eq!((picked(&s, id), pick_file(&tmp, id).exists()), (None, false));
     }
 
     #[test]
