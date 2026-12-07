@@ -51,3 +51,5 @@
 2026-12-07 08:36 [pr] foreman: gate passed on 0e1812b; PR #477 body updated for trial 3; waiting on approve
 2026-12-07 10:58 [pr] foreman: approved by the owner; gate run before merge
 2026-12-07 11:01 [pr] foreman: gate pass before merge (7/7)
+2026-12-07 11:06 [pr] foreman: merged as #477; gate pass on main
+2026-12-07 11:06 [pr] foreman: done
