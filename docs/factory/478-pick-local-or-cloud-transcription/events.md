@@ -17,3 +17,7 @@
 2026-12-07 08:54 [build] builder: tests green (Rust: storage, stt, session)
 2026-12-07 09:09 [build] gate: gate fail: UI tests
 2026-12-07 09:14 [build] gate: gate pass
+2026-12-07 09:14 [trial] foreman: trial round 1 started
+2026-12-07 09:14 [trial] trial: tier high (stored data, concurrency)
+2026-12-07 09:16 [trial] trial: testimony in, 11 leads
+2026-12-07 09:28 [trial] trial: acceptance matrix 59/61 proved (AC24, AC31 fail)
