@@ -227,3 +227,4 @@
 2026-12-07 20:03 [trial] judge: C85 guilty (quality), C86 guilty (quality), C87 guilty (quality); none blocking
 2026-12-07 20:04 [trial] trial: verdict, tier high, no blocking charges; C85-C87 to #501; retro R23, R24 pending
 2026-12-07 20:10 [pr] foreman: rebased on main, gate pass (437bcec); PR #498 body updated and ready; waiting for approve (high, Q41 default taken)
+2026-12-07 22:19 [pr] foreman: approved; rebased, gate pass (b1b427c); merging
