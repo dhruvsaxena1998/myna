@@ -74,6 +74,7 @@ a { color: var(--series-1); }
   <h3>Short answer</h3>
   <ul>
     <li><b>Scribe is cheap.</b> $0.20 per hour of audio direct from ElevenLabs, about $0.22 through OpenRouter. The $12 to $15 a month that Wispr Flow or Granola charge buys <b>60 to 75 hours</b> of Scribe audio. Most people never send that much.</li>
+    <li><b>In India, Wispr Flow is much cheaper.</b> Pro is ₹320 a month (about $3.60) and Teams ₹693 a seat (about $7.90), checked on 7 December 2026. At ₹320, Wispr costs less than Myna + Scribe once you send more than about 18 hours a month to the cloud.</li>
     <li><b>Myna's dictation costs nothing</b> when it runs on the local model (Parakeet or Whisper), so the only cloud spend is meetings, Hinglish, or a hard recording you choose to send.</li>
     <li><b>Myna already does both jobs.</b> Dictation and meeting notes (capture, speakers, summary) work today. Summaries run on the AI provider the user already has: a local model, OpenRouter, or their own Claude Code or Codex subscription, so they add nothing to the bill.</li>
     <li><b>Cloud transcription is the user's choice.</b> Local models handle it by default; Scribe is opt-in. With a direct ElevenLabs adapter, each user's own Free plan covers about 4.5 hours a month at $0.</li>
@@ -102,7 +103,7 @@ a { color: var(--series-1); }
       <div class="chk"><input id="kt" type="checkbox"><label for="kt">Keyterm prompting (+$0.05/h, direct only)</label></div>
     </div>
     <div class="ctl"><label>Wispr Flow Pro billing</label>
-      <select id="wbill"><option value="12">Annual, $12/month ($144/year)</option><option value="15">Monthly, $15/month</option></select>
+      <select id="wbill"><option value="12">Annual, $12/month ($144/year)</option><option value="15">Monthly, $15/month</option><option value="3.6">India, ₹320/month (~$3.60)</option></select>
     </div>
     <div class="ctl"><label>AI cleanup + summaries for Myna, $/month <output id="o-llm"></output></label><input id="llm" type="range" min="0" max="5" step="0.25" value="0">
       <div class="muted small">$0 when summaries and cleanup run on a local model or the user's Claude Code or Codex subscription. Through OpenRouter, an estimate: a fraction of a cent per dictation, a few cents per meeting summary.</div></div>
@@ -175,7 +176,7 @@ a { color: var(--series-1); }
     <thead><tr><th></th><th><span class="swatch" style="background:var(--series-1)"></span> Myna</th><th><span class="swatch" style="background:var(--series-2)"></span> Wispr Flow</th><th><span class="swatch" style="background:var(--series-3)"></span> Granola</th></tr></thead>
     <tbody>
       <tr><td>Main job</td><td>Dictation and meeting notes</td><td>Dictation, plus a Notetaker</td><td>Meeting notes, plus voice typing</td></tr>
-      <tr><td>Price</td><td>$0 local; Scribe at $0.20 to $0.22 per audio hour, after the user's ElevenLabs free hours; summaries on the user's own provider or subscription</td><td>Free tier; Pro $15/month or $12/month annual; Growth $18 to $33/seat</td><td>Basic free; Business $14/user/month; Enterprise $35</td></tr>
+      <tr><td>Price</td><td>$0 local; Scribe at $0.20 to $0.22 per audio hour, after the user's ElevenLabs free hours; summaries on the user's own provider or subscription</td><td>Free tier; Pro $15/month or $12/month annual; Growth $18 to $33/seat. India: Pro ₹320/month, Teams ₹693/seat</td><td>Basic free; Business $14/user/month; Enterprise $35</td></tr>
       <tr><td>Free tier limit</td><td>None (your own models and keys)</td><td>Weekly dictation allowance; weekly meeting limit</td><td>30 days of meeting history</td></tr>
       <tr><td>Dictation today</td><td class="yes">Yes</td><td class="yes">Yes, its core product</td><td class="yes">Yes ("Voice typing")</td></tr>
       <tr><td>Meeting notes today</td><td class="yes">Yes: capture, speakers, summary with versions</td><td class="yes">Yes (Notetaker)</td><td class="yes">Yes, its core product</td></tr>
@@ -202,7 +203,7 @@ a { color: var(--series-1); }
 <div class="card">
   <p class="verdict" id="verdict"></p>
   <ol>
-    <li><b>Keep building Myna.</b> It already does what Wispr Flow and Granola charge $12 to $15 a month for, and the summaries ride on a provider or subscription the user already pays for.</li>
+    <li><b>Keep building Myna.</b> It already does what Wispr Flow and Granola charge $12 to $15 a month for, and the summaries ride on a provider or subscription the user already pays for. In India the price gap is small (Wispr Pro is ₹320, about $3.60), so there the case rests on local-first privacy and Hinglish, not on cost.</li>
     <li><b>Keep local as the default, cloud as opt-in.</b> Local models are enough for most transcription. Let the user decide per meeting or per setting when to send audio to Scribe (Hinglish, a noisy call, a recording worth the accuracy).</li>
     <li><b>Build the direct ElevenLabs adapter.</b> It's the biggest cost cut left: each user's Free plan covers about 4.5 hours a month, so a light cloud user pays $0, and heavier use is $0.20/h instead of about $0.22/h. Keep OpenRouter as the one-key fallback.</li>
     <li><b>Switch only if you stop wanting to build.</b> The cost that decides this is your time, not the API bill.</li>
@@ -214,7 +215,7 @@ a { color: var(--series-1); }
   <ul>
     <li><a href="https://elevenlabs.io/pricing/api">ElevenLabs API pricing</a>: Scribe v2 $0.20/h, Realtime $0.22/h, plans and hour tiers, pay-as-you-go credits.</li>
     <li><a href="https://openrouter.ai/elevenlabs/scribe-v2">OpenRouter, elevenlabs/scribe-v2</a>: $0.000061/s, "no markup", <code>/api/v1/audio/transcriptions</code>.</li>
-    <li><a href="https://wisprflow.ai/pricing">Wispr Flow pricing</a>: Free, Pro $15 monthly or $12 annual, Growth, Enterprise.</li>
+    <li><a href="https://wisprflow.ai/pricing">Wispr Flow pricing</a>: Free, Pro $15 monthly or $12 annual, Growth, Enterprise. India prices (Pro ₹320, Teams ₹693 a month) checked by hand on 7 December 2026.</li>
     <li><a href="https://www.granola.ai/pricing">Granola pricing</a>: Basic $0, Business $14, Enterprise $35; voice typing on all plans.</li>
     <li>Myna repo: <code>docs/wiki/research/hinglish-stt.md</code>, <code>hinglish-stt-models.md</code>, <code>docs/wiki/product/spec.md</code>, README.</li>
   </ul>
@@ -264,7 +265,7 @@ function render() {
   $('t-myna').textContent = money(m);
   $('t-myna-sub').textContent = `${h.total.toFixed(1)} h of audio to Scribe (${h.dictH.toFixed(1)} dictation, ${h.meetH.toFixed(1)} meetings) at $${s.rate.toFixed(2)}/h` + (s.free ? `, first ${s.free} h free` : '') + `, plus ${money(s.llm)} AI.`;
   $('t-wispr').textContent = money(s.wispr);
-  $('t-wispr-sub').textContent = s.wispr === 12 ? 'Billed $144 a year. Unlimited dictation and Notetaker history.' : 'Billed monthly. Unlimited dictation and Notetaker history.';
+  $('t-wispr-sub').textContent = s.wispr === 12 ? 'Billed $144 a year. Unlimited dictation and Notetaker history.' : s.wispr === 3.6 ? 'India price, ₹320 a month at about ₹88 to the dollar.' : 'Billed monthly. Unlimited dictation and Notetaker history.';
   $('t-gran').textContent = money(s.granola);
 
   const be = x => Math.max(0, (x - s.llm) / s.rate + s.free);
