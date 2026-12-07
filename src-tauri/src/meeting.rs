@@ -492,6 +492,15 @@ const PARALLEL: usize = 3;
 const RETRIES: u32 = 3;
 /// How a failed meeting's failure starts when an Endpoint left chunks undone; the meeting offers Transcribe locally.
 pub const INCOMPLETE: &str = "Transcription incomplete";
+/// Why a write-up failed when the meeting's pick beside its recording can't be read: Try again can't help (Q26).
+pub const UNREAD_PICK: &str = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up.";
+
+/// Whether the file at `path` was last written before `started` (unix ms): left by an older meeting with the same id,
+/// whose folder Delete couldn't empty (Q27). A file that can't be checked isn't.
+pub fn older(path: &std::path::Path, started: i64) -> bool {
+    let at = std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+    at.is_some_and(|t| (t.as_millis() as i64) < started)
+}
 
 /// What an Endpoint sent back for one chunk: its words and what it cost, or why it failed.
 type Answer = Result<(Vec<Segment>, crate::ai::Cost), String>;
@@ -880,6 +889,14 @@ impl Meetings {
         let id = db.last_insert_rowid();
         drop(db);
         let folder = self.dir.join("meetings").join(id.to_string());
+        // A deleted meeting's id comes back, and its folder may still be there if Delete couldn't remove it: nothing in
+        // it is the new meeting's (Q27). What can't be removed stays, and the write-up ignores it as older than the meeting.
+        for e in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let gone = if e.file_type().is_ok_and(|t| t.is_dir()) { std::fs::remove_dir_all(e.path()) } else { std::fs::remove_file(e.path()) };
+            if let Err(err) = gone {
+                eprintln!("meeting {id}: couldn't clear {} from an older meeting: {err}", e.path().display());
+            }
+        }
         let open = || -> Result<Active, String> {
             std::fs::create_dir_all(&folder).map_err(|e| format!("Couldn't create {}: {e}", folder.display()))?;
             let wav = Arc::new(Mutex::new(Some(Rec::create(&folder, "mic")?)));
@@ -970,6 +987,11 @@ impl Meetings {
     /// takes it too. An older build doesn't read it.
     pub fn pick_file(&self, id: i64) -> PathBuf {
         self.dir.join("meetings").join(id.to_string()).join("stt_pick.json")
+    }
+
+    /// Meeting `id` failed before its write-up began, for `why`.
+    pub fn fail(&self, id: i64, why: &str) -> Result<(), String> {
+        self.db.lock().unwrap().execute("UPDATE meeting SET state = 'failed', failure = ?1 WHERE id = ?2", (why, id)).map(drop).map_err(|e| format!("Couldn't save the meeting: {e}"))
     }
 
     /// The meetings a launch must finish: the app died or quit before they were written up.
@@ -1096,8 +1118,8 @@ impl Meetings {
     }
 
     /// Deletes meeting `id`, or every meeting when none, with its transcript, summaries and audio. One still recording
-    /// or being written up is left alone.
-    pub fn delete(&self, id: Option<i64>) -> Result<(), String> {
+    /// or being written up is left alone. The ids it deleted come back: a new meeting may already have one of them.
+    pub fn delete(&self, id: Option<i64>) -> Result<Vec<i64>, String> {
         let err = |e: rusqlite::Error| format!("Couldn't delete the meeting: {e}");
         let ids: Vec<i64> = {
             let db = self.db.lock().unwrap();
@@ -1119,10 +1141,10 @@ impl Meetings {
             return Err("That meeting is still being recorded or written up.".into());
         }
         // The rows are gone, so a folder left behind is only wasted space, never a broken meeting.
-        for m in ids {
+        for m in &ids {
             let _ = std::fs::remove_dir_all(self.dir.join("meetings").join(m.to_string()));
         }
-        Ok(())
+        Ok(ids)
     }
 
     /// Writes up meeting `id` from its two tracks: Me from the mic, Them from the call, merged by time, `with` the
@@ -1235,7 +1257,9 @@ impl Meetings {
         // timeline counts wall-clock ms, the mic samples: if they drifted apart, or a build before `ended` recorded it, all of the mic stays here.
         let hidden = if local { vec![] } else if !events.is_empty() && self.drifted(id, mic.len())? { vec![(0, mic.len())] } else { private(&events, mic.len()) };
         let kept_path = folder.join("endpoint.json");
-        let mut kept: Kept = std::fs::read(&kept_path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let started: i64 = self.db.lock().unwrap().query_row("SELECT started FROM meeting WHERE id = ?1", [id], |r| r.get(0)).map_err(|e| format!("Couldn't read the meeting: {e}"))?;
+        // An older meeting's answers, left in a reused folder, are never this one's (Q27, #494).
+        let mut kept: Kept = if older(&kept_path, started) { Kept::default() } else { std::fs::read(&kept_path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() };
         match endpoint {
             Some(Ok(e)) if !keep_done || (kept.provider.as_str(), kept.model.as_str()) != (e.provider.as_str(), e.model.as_str()) => kept = Kept { provider: e.provider.clone(), model: e.model.clone(), off: e.off, chunks: vec![] },
             _ if !keep_done => kept.chunks.clear(),
@@ -1450,6 +1474,8 @@ pub struct Row {
     pub note: Option<String>,
     /// Failed with an Endpoint's chunks undone: it offers Transcribe locally beside Try again.
     pub incomplete: bool,
+    /// Failed because its pick beside the recording can't be read: it offers Transcribe again instead of Try again (Q26).
+    pub unread_pick: bool,
     /// The folder it's filed in (`folders.rs`); none is the Inbox.
     pub folder: Option<i64>,
     /// A suggested folder not yet taken or dismissed, `{folder}`, or why suggesting failed, `{error}`.
@@ -1527,10 +1553,13 @@ pub struct Page {
 pub fn list(db: &Connection) -> Result<Vec<Row>, String> {
     let sql = "SELECT m.id, m.title, m.started, m.duration_ms, m.source_app, m.state, m.failure, m.note, f.id, m.folder_hint FROM meeting m LEFT JOIN folder f ON f.id = m.folder WHERE m.state <> 'recording' ORDER BY m.started DESC, m.id DESC";
     let rows = db.prepare(sql).and_then(|mut q| {
-        q.query_map([], |r| Ok(Row { id: r.get(0)?, title: r.get(1)?, started: r.get(2)?, duration_ms: r.get(3)?, source_app: r.get(4)?, state: r.get(5)?, failure: r.get(6)?, note: r.get(7)?, incomplete: false, folder: r.get(8)?, hint: r.get::<_, Option<String>>(9)?.and_then(|h| serde_json::from_str(&h).ok()) })).and_then(|r| r.collect())
+        q.query_map([], |r| Ok(Row { id: r.get(0)?, title: r.get(1)?, started: r.get(2)?, duration_ms: r.get(3)?, source_app: r.get(4)?, state: r.get(5)?, failure: r.get(6)?, note: r.get(7)?, incomplete: false, unread_pick: false, folder: r.get(8)?, hint: r.get::<_, Option<String>>(9)?.and_then(|h| serde_json::from_str(&h).ok()) })).and_then(|r| r.collect())
     });
     let mut rows: Vec<Row> = rows.map_err(|e| format!("Couldn't read your meetings: {e}"))?;
-    rows.iter_mut().for_each(|r| r.incomplete = r.state == "failed" && r.failure.as_deref().is_some_and(|f| f.starts_with(INCOMPLETE)));
+    rows.iter_mut().for_each(|r| {
+        r.incomplete = r.state == "failed" && r.failure.as_deref().is_some_and(|f| f.starts_with(INCOMPLETE));
+        r.unread_pick = r.state == "failed" && r.failure.as_deref() == Some(UNREAD_PICK);
+    });
     Ok(rows)
 }
 
@@ -1904,6 +1933,24 @@ pub(crate) mod tests {
         }
         let m = meetings_with(tmp.path(), Fake(RATE as usize), Refuses);
         assert!(m.start(1).is_ok() && m.deaf());
+    }
+
+    #[test]
+    fn a_new_meeting_empties_the_folder_a_deleted_meeting_with_its_id_left() {
+        // AC72 (#494): Delete couldn't remove meeting 1's folder, and the id comes back.
+        let tmp = tempfile::tempdir().unwrap();
+        let m = meetings(tmp.path(), Fake(RATE as usize));
+        let folder = tmp.path().join("meetings/1");
+        std::fs::create_dir_all(folder.join("old")).unwrap();
+        for f in ["stt_pick.json", "endpoint.json", "mic.m4a", "old/x"] {
+            std::fs::write(folder.join(f), "old").unwrap();
+        }
+        assert_eq!(m.start(1_000), Ok(1));
+        m.stop().unwrap();
+        for f in ["stt_pick.json", "endpoint.json", "mic.m4a", "old"] {
+            assert!(!folder.join(f).exists(), "{f}");
+        }
+        assert!(folder.join("mic.wav").exists());
     }
 
     #[test]
@@ -3271,6 +3318,23 @@ pub(crate) mod tests {
         assert_eq!(sent_len(&bodies), at(1.6));
         assert_eq!(state(&m, id), ("done".into(), None));
         assert!(said(&m, id).iter().all(|l| l.2 != "old"));
+    }
+
+    #[test]
+    fn kept_endpoint_answers_older_than_the_meeting_are_not_used() {
+        // AC72 (#494): a deleted meeting's endpoint.json that couldn't be removed, in the folder of a new meeting with its id.
+        let tmp = tempfile::tempdir().unwrap();
+        let (m, id, e, bodies) = endpoint_meeting(tmp.path(), Default::default());
+        write_samples(tmp.path(), id, "mic.wav", &[hum(3.0), talk(1.0), hum(3.0)].concat());
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        let sent = bodies.lock().unwrap().len();
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        assert_eq!(bodies.lock().unwrap().len(), sent, "the meeting's own answers are kept");
+        let kept = tmp.path().join(format!("meetings/{id}/endpoint.json"));
+        std::fs::File::options().write(true).open(&kept).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
+        m.db.lock().unwrap().execute("UPDATE meeting SET started = ?1 WHERE id = ?2", (crate::now_ms(), id)).unwrap();
+        m.transcribe(id, &Ears::default(), &Voiced(Err("x".into())), &e, true, &mut |_| {}).unwrap();
+        assert_eq!(bodies.lock().unwrap().len(), 2 * sent, "an older meeting's answers are sent again");
     }
 
     /// The chunks the build before #463 made of a track: 2 s cuts, the all-quiet ones skipped.

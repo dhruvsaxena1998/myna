@@ -171,12 +171,14 @@ test("after Stop the card says it is writing up the notes, then the meeting join
 });
 
 test("while the pill asks Local or the Endpoint, the list and the page say it's waiting, counting down, then a pick that wasn't saved shows on the page while the write-up runs", async ({ page }) => {
-  // AC62, AC64, AC69 (#478); C27 of trial 2: the seconds stay out of the live region.
+  // AC62, AC64, AC69 (#478); C27 of trial 2: the seconds stay out of the live region. C35 of trial 3: the clock is paused, so a
+  // wrong number can't tick down to the right one while an assertion retries.
   await page.clock.install();
   const fresh = `{ id: 6, title: "Untitled meeting", started: Date.now(), duration_ms: 60000, source_app: null, state: "recorded", failure: null, note: null }`;
   await open(page, `meetings_list: () => ${MEETINGS}.concat(window.__fresh ? [window.__fresh] : []).sort((a, b) => b.started - a.started),
     meeting_page: ({ id }) => ({ ...(id === 6 ? window.__fresh : ${MEETINGS}.find((m) => m.id === id)), segments: [], stt: null, cleanup: null }),`);
   await page.evaluate((f) => ((window as any).__fresh = new Function(`return (${f})`)()), fresh);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
   const now = await page.evaluate(() => Date.now());
   await emit(page, "meeting-stt-ask", { id: 6, at: now + 10_000, default: "local", name: "Whisper", off: true });
   const card = page.getByRole("status").filter({ hasText: "Waiting for your pick on the pill" });
@@ -206,6 +208,35 @@ test("while the pill asks Local or the Endpoint, the list and the page say it's 
   // The write-up ends: the note goes.
   await emit(page, "meeting-notes", { id: 6, state: "done", progress: 1, error: null });
   await expect(page.getByText(why)).toBeHidden();
+});
+
+test("a note a launch said before the main window listened shows on the meeting's page when it opens", async ({ page }) => {
+  // AC75 (C37, C46 of trial 3): the page reads the notes of the write-ups running when it loads.
+  const why = "Your pick (Cloud) couldn’t be saved: disk full. Myna still uses it for this meeting.";
+  const writing = MEETINGS.replace(`state: "failed", failure: "The model fell over."`, `state: "transcribing", failure: null`);
+  await open(page, `meeting_stt_unsaved: () => ({ 4: ${JSON.stringify(why)} }),
+    meeting_page: ({ id }) => ({ ...${writing}.find((m) => m.id === id), segments: [], stt: null, cleanup: null }),`, writing);
+  await emit(page, "meeting-open", 4);
+  await expect(page.getByText(why, { exact: true })).toBeVisible();
+  await emit(page, "meeting-notes", { id: 4, state: "done", progress: 1, error: null });
+  await expect(page.getByText(why)).toBeHidden();
+});
+
+test("a meeting whose pick can't be read says to use Transcribe again, and offers it where Try again was", async ({ page }) => {
+  // AC71 (C36 of trial 3, Q26)
+  const unread = "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up.";
+  const meetings = MEETINGS.replace(`failure: "The model fell over.", note: null }`, `failure: ${JSON.stringify(unread)}, note: null, unread_pick: true }`);
+  await open(page, `meeting_page: ({ id }) => ({ ...${meetings}.find((m) => m.id === id), segments: [], stt: null, cleanup: null }), ai_get: () => ({ providers: [], main: null, fast: null }), models_list: () => [],`, meetings);
+  const row = page.getByRole("listitem").filter({ hasText: unread });
+  await expect(row.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await emit(page, "meeting-open", 4);
+  const article = page.locator("article");
+  await expect(article.getByText(unread, { exact: true })).toBeVisible();
+  await expect(article.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/meeting-stt-unreadable.png" });
+  await article.getByRole("button", { name: "Transcribe again" }).click();
+  await expect(page.getByRole("dialog", { name: "Transcribe again" })).toBeVisible();
+  expect(await calls(page, "meeting_retry")).toEqual([]);
 });
 
 test("meeting notes off: says so and Turn on meeting notes turns them on", async ({ page }) => {

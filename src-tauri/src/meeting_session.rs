@@ -68,6 +68,8 @@ pub struct MeetingSession {
     /// Picks on the pill the database refused, by meeting, until a write-up saves them (Q24). A copy of each is in the
     /// file beside the meeting's recording, for a launch.
     unsaved: Mutex<std::collections::HashMap<i64, stt::Pick>>,
+    /// The page's note for each write-up running with an unsaved pick, for a main window that opens after it was said.
+    notes: Mutex<std::collections::HashMap<i64, String>>,
 }
 
 /// What a write-up transcribes with.
@@ -89,7 +91,7 @@ struct Pending {
 
 impl MeetingSession {
     pub fn new(world: Box<dyn World>, db: Arc<Mutex<Connection>>, meetings: Meetings, tick: Duration, countdown: Duration) -> Arc<Self> {
-        Arc::new(MeetingSession { world, db, meetings, tick, countdown, pending: Mutex::new(None), unsaved: Mutex::default() })
+        Arc::new(MeetingSession { world, db, meetings, tick, countdown, pending: Mutex::new(None), unsaved: Mutex::default(), notes: Mutex::default() })
     }
 
     /// The shortcut, the menu item or the Meetings list: start, or stop if recording.
@@ -270,13 +272,19 @@ impl MeetingSession {
     }
 
     /// Meeting `id`'s pick that the database refused: in memory, else in the file beside its recording, which a launch
-    /// reads. A file that is there but can't be read is an error, never no pick (P5).
-    fn unsaved(&self, id: i64) -> Result<Option<stt::Pick>, String> {
+    /// reads. A file older than the meeting is an older meeting's with the same id, and isn't read (Q27). A file that is
+    /// there but can't be read is an error, never no pick (P5).
+    fn unsaved(&self, db: &Connection, id: i64) -> Result<Option<stt::Pick>, String> {
         if let Some(p) = self.unsaved.lock().unwrap().get(&id) {
             return Ok(Some(p.clone()));
         }
         let unread = |e: String| format!("Couldn't read the meeting's pick: {e}");
-        match std::fs::read(self.meetings.pick_file(id)) {
+        let file = self.meetings.pick_file(id);
+        let started: i64 = db.query_row("SELECT started FROM meeting WHERE id = ?1", [id], |r| r.get(0)).map_err(|e| unread(e.to_string()))?;
+        if meeting::older(&file, started) {
+            return Ok(None);
+        }
+        match std::fs::read(file) {
             Ok(b) => serde_json::from_slice(&b).map(Some).map_err(|e| unread(e.to_string())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(unread(e.to_string())),
@@ -287,7 +295,10 @@ impl MeetingSession {
     /// refuses, the pick is kept in memory and beside the recording, and the meeting's page says so.
     fn save_pick(&self, db: &Connection, id: i64, pick: &stt::Pick) {
         let e = match stt::keep(db, id, Some(pick)) {
-            Ok(()) => return self.drop_unsaved(id),
+            Ok(()) => {
+                // Harmless: the file holds the pick the database now has, and Transcribe again won't run until it goes.
+                return self.drop_unsaved(id).unwrap_or_else(|e| eprintln!("meeting {id}: {e}"));
+            }
             Err(e) => e,
         };
         self.unsaved.lock().unwrap().insert(id, pick.clone());
@@ -299,13 +310,26 @@ impl MeetingSession {
             stt::Pick::Endpoint { provider, .. } => crate::ai::find(db, *provider).map_or_else(|_| "the Endpoint".into(), |r| r.name),
             _ => "Local".into(),
         };
-        self.world.pick_unsaved(id, &format!("Your pick ({name}) couldn’t be saved: {e}. Myna still uses it for this meeting."));
+        let note = format!("Your pick ({name}) couldn’t be saved: {e}. Myna still uses it for this meeting.");
+        self.world.pick_unsaved(id, &note);
+        self.notes.lock().unwrap().insert(id, note);
     }
 
-    /// Forgets meeting `id`'s unsaved pick: the database has it, or Transcribe again cleared it.
-    fn drop_unsaved(&self, id: i64) {
+    /// The notes of the write-ups running with a pick that couldn't be saved, by meeting: the main window reads them
+    /// when it loads, since one a launch said went before it listened (AC75).
+    pub fn unsaved_notes(&self) -> std::collections::HashMap<i64, String> {
+        self.notes.lock().unwrap().clone()
+    }
+
+    /// Forgets meeting `id`'s unsaved pick: the database has it, or Transcribe again clears it. A file that can't be
+    /// removed is an error, since it would bring the pick back (C43).
+    fn drop_unsaved(&self, id: i64) -> Result<(), String> {
+        match std::fs::remove_file(self.meetings.pick_file(id)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("Couldn't clear this meeting's pick: {e}")),
+            _ => {} // most often there is none
+        }
         self.unsaved.lock().unwrap().remove(&id);
-        let _ = std::fs::remove_file(self.meetings.pick_file(id)); // most often there is none
+        Ok(())
     }
 
     /// Try again on a meeting whose notes failed.
@@ -332,8 +356,8 @@ impl MeetingSession {
         self.meetings.settled(id)?;
         let db = self.db.lock().unwrap();
         let t = stt::resolve(&db, self.world.keys(), Some(pick))?;
+        self.drop_unsaved(id)?; // first: a pick file left behind would outrank the cleared column
         stt::keep(&db, id, None)?; // a launch or Try again after this uses the setting, as before the pill asked
-        self.drop_unsaved(id);
         drop(db);
         self.write_up(id, With::Ready(t), false);
         Ok(())
@@ -353,9 +377,9 @@ impl MeetingSession {
 
     /// Delete (one meeting) and Clear all (`id` none) on the Meetings list.
     pub fn delete(&self, id: Option<i64>) -> Result<(), String> {
-        self.meetings.delete(id)?;
-        let left = self.meetings.unfinished(); // what Delete leaves alone; a deleted meeting's id may come back
-        self.unsaved.lock().unwrap().retain(|m, _| id.is_some_and(|id| id != *m) || left.contains(m));
+        let deleted = self.meetings.delete(id)?;
+        // Exactly those: a meeting started meanwhile may already have one of their ids (C44).
+        self.unsaved.lock().unwrap().retain(|m, _| !deleted.contains(m));
         self.world.recent();
         Ok(())
     }
@@ -473,13 +497,20 @@ impl MeetingSession {
                     let db = this.db.lock().unwrap();
                     let pick = match with {
                         With::Pick(p) => Ok(Some(p)),
-                        _ => match this.unsaved(id) {
+                        _ => match this.unsaved(&db, id) {
                             Ok(Some(p)) => {
                                 this.save_pick(&db, id, &p);
                                 Ok(Some(p))
                             }
                             Ok(None) => stt::picked(&db, id),
-                            Err(e) => Err(e),
+                            Err(e) => {
+                                // Try again would fail the same way: the page points to Transcribe again (Q26).
+                                drop(db);
+                                eprintln!("meeting {id}: {e}");
+                                let why = this.meetings.fail(id, meeting::UNREAD_PICK).err();
+                                w.notes(id, "failed", 0.0, Some(why.as_deref().unwrap_or(meeting::UNREAD_PICK)));
+                                return w.recent();
+                            }
                         },
                     };
                     pick.and_then(|p| stt::resolve(&db, w.keys(), p.as_ref())).unwrap_or_else(Transcriber::Unavailable)
@@ -492,6 +523,7 @@ impl MeetingSession {
             }
             w.notes(id, "transcribing", 0.0, None);
             let done = this.meetings.transcribe(id, w, w, &with, keep_done, &mut |p| w.notes(id, "transcribing", p, None));
+            this.notes.lock().unwrap().remove(&id); // before the page hears it ended, so a page that loads later has no note
             w.idle(); // the model idles out like after a dictation
             match done {
                 Ok(()) => {
@@ -712,8 +744,9 @@ mod tests {
     }
 
     thread_local! {
-        /// Set on a thread whose telling the pill "the question is over" should take a while, to widen a race.
-        static SLOW_END: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// Set on a thread whose telling the pill "the question is over" should take a while, to widen a race; it
+        /// signals once that telling has begun.
+        static SLOW_END: std::cell::Cell<Option<std::sync::mpsc::Sender<()>>> = const { std::cell::Cell::new(None) };
     }
 
     struct Scripted {
@@ -804,7 +837,8 @@ mod tests {
             &self.keys
         }
         fn ask(&self, choice: Option<serde_json::Value>) {
-            if choice.is_none() && SLOW_END.get() {
+            if let Some(entered) = choice.is_none().then(|| SLOW_END.take()).flatten() {
+                let _ = entered.send(());
                 std::thread::sleep(Duration::from_millis(200));
             }
             self.log(Saw::Ask(choice))
@@ -1800,35 +1834,149 @@ mod tests {
         until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
         assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, id), picked(&s, id)), (0, None, Some(stt::Pick::Local { model: None })));
         assert!(!pick_file(&tmp, id).exists());
-        // A file that is there but can't be read fails the write-up and sends nothing (P5).
-        std::fs::write(pick_file(&tmp, id), "{").unwrap();
-        s.db.lock().unwrap().execute("UPDATE meeting SET state = 'recorded' WHERE id = ?1", [id]).unwrap();
-        saw_.lock().unwrap().clear();
-        s.resume();
-        let v = done(&saw_, id);
-        assert!(v.iter().any(|x| matches!(x, Saw::Notes(i, st, _, Some(e)) if *i == id && st == "failed" && e.contains("Couldn't read the meeting's pick"))), "{v:?}");
-        assert!(bodies.lock().unwrap().is_empty());
     }
 
     #[test]
-    fn transcribe_again_and_delete_drop_an_unsaved_pick() {
-        // Q12: Transcribe again clears the pick, the unsaved one too; a deleted meeting's id may come back.
-        let ((s, saw_, _, tmp), _, _) = offering(true, LONG, heard);
+    fn a_pick_file_that_cant_be_read_fails_the_write_up_with_words_that_point_to_transcribe_again() {
+        // AC71 (C36, Q26), AC68 (P5): the default is the Endpoint, so nothing sent shows nothing fell back to it.
+        let ((s, saw_, _, tmp), _, bodies) = offering(true, LONG, heard);
         let id = stopped(&s);
         refuse(&s, "stt_pick");
         s.choose(id, false).unwrap();
-        until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
-        s.db.lock().unwrap().execute_batch("DROP TRIGGER no_stt_pick").unwrap();
+        done(&saw_, id);
+        s.db.lock().unwrap().execute_batch(&format!("DROP TRIGGER no_stt_pick; UPDATE meeting SET state = 'recorded' WHERE id = {id};")).unwrap();
+        std::fs::write(pick_file(&tmp, id), "{").unwrap();
+        let (s, saw_) = relaunch(&s, &tmp);
+        let unread = Saw::Notes(id, "failed".into(), 0.0, Some("Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up.".into()));
+        s.resume();
+        assert!(done(&saw_, id).contains(&unread), "{:?}", saw(&saw_));
+        saw_.lock().unwrap().clear();
+        s.retry(id).unwrap();
+        assert!(done(&saw_, id).contains(&unread), "{:?}", saw(&saw_));
+        let row = meeting::list(&s.db.lock().unwrap()).unwrap().into_iter().find(|r| r.id == id).unwrap();
+        assert!(row.unread_pick && !row.incomplete, "the page offers Transcribe again, not Try again");
+        assert!(bodies.lock().unwrap().is_empty());
+    }
+
+    /// What the test Endpoint was sent, one body per upload.
+    type Uploads = Arc<Mutex<Vec<Vec<u8>>>>;
+
+    /// Makes `path` immutable (`on`), so it can't be removed, as a file another app locked would be; or lets it go.
+    fn immutable(path: &std::path::Path, on: bool) {
+        let ok = std::process::Command::new("chflags").arg(if on { "uchg" } else { "nouchg" }).arg(path).status().unwrap().success();
+        assert!(ok, "chflags {}", path.display());
+    }
+
+    /// Meeting `id`'s Endpoint pick, refused by the database, so it sits in memory and beside the recording; with
+    /// the default on Local. How many uploads the Endpoint got for it comes back too.
+    fn refused_endpoint_pick() -> (Rig, i64, Uploads, usize) {
+        let (r, _, bodies) = offering(false, LONG, heard);
+        let id = stopped(&r.0);
+        refuse(&r.0, "stt_pick");
+        r.0.choose(id, true).unwrap();
+        done(&r.1, id);
+        r.0.db.lock().unwrap().execute_batch("DROP TRIGGER no_stt_pick").unwrap();
+        let sent = bodies.lock().unwrap().len();
+        assert_eq!((endpoint_of(&r.0, id), sent), (Some("Cloud".into()), 1));
+        (r, id, bodies, sent)
+    }
+
+    #[test]
+    fn a_pick_file_a_failed_delete_left_is_not_used_by_the_next_meeting_with_its_id() {
+        // AC72 (C42, Q27): the file is an hour old and can't be removed, so Delete leaves it and so does the next start.
+        let ((s, saw_, _, tmp), a, bodies, sent) = refused_endpoint_pick();
+        let file = pick_file(&tmp, a);
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
+        immutable(&file, true);
+        s.delete(Some(a)).unwrap();
+        let b = stopped(&s);
+        s.give_way(); // the pill's question ends with no pick: the default
+        let v = until(&saw_, |v| v.contains(&Saw::FollowUp(b)));
+        let left = file.exists();
+        immutable(&file, false);
+        assert_eq!((b, left), (a, true), "the id came back, and the file is still there");
+        assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, b), picked(&s, b)), (sent, None, None), "{v:?}");
+    }
+
+    #[test]
+    fn transcribe_again_fails_and_sends_nothing_while_the_pick_file_cant_be_removed() {
+        // AC73 (C43, C40): Transcribe again on Local with the old Endpoint pick's file locked, and the Local model failing.
+        let ((s, saw_, fail, tmp), id, bodies, sent) = refused_endpoint_pick();
+        let file = pick_file(&tmp, id);
+        immutable(&file, true);
+        fail.store(true, Ordering::SeqCst);
+        saw_.lock().unwrap().clear();
+        let again = s.again(id, &stt::Pick::Local { model: None });
+        let retry = s.retry(id);
+        let (r, saw_r) = relaunch(&s, &tmp);
+        r.resume();
+        immutable(&file, false);
+        assert!(again.as_ref().is_err_and(|e| e.starts_with("Couldn't clear this meeting's pick: ")), "{again:?}");
+        assert_eq!(retry, Err("That meeting isn't waiting to be tried again.".into()), "the meeting is as it was");
+        assert!(!saw(&saw_).iter().chain(saw(&saw_r).iter()).any(|x| matches!(x, Saw::Notes(..))), "no write-up ran");
+        assert_eq!(bodies.lock().unwrap().len(), sent);
+        // Once the file can go, Transcribe again clears the pick: Try again and a launch use the default, Local.
         s.again(id, &stt::Pick::Local { model: None }).unwrap();
-        assert!(s.unsaved.lock().unwrap().is_empty() && !pick_file(&tmp, id).exists());
-        until(&saw_, |v| count(v, |x| *x == Saw::FollowUp(id)) >= 2);
-        let ((s, saw_, _, _tmp), _, _) = offering(true, LONG, heard);
+        assert!(!pick_file(&tmp, id).exists());
+        done(&saw_, id);
+        saw_.lock().unwrap().clear();
+        s.retry(id).unwrap();
+        done(&saw_, id);
+        s.db.lock().unwrap().execute("UPDATE meeting SET state = 'recorded' WHERE id = ?1", [id]).unwrap();
+        let (r, saw_r) = relaunch(&s, &tmp);
+        r.resume();
+        done(&saw_r, id);
+        assert_eq!((bodies.lock().unwrap().len(), picked(&s, id)), (sent, None));
+    }
+
+    #[test]
+    fn delete_and_clear_all_forget_the_unsaved_pick_of_exactly_the_meetings_they_deleted() {
+        // AC74 (C44, C41): a recording starts while Delete runs and its row takes the deleted meeting's id.
+        for clear_all in [false, true] {
+            let ((s, saw_, _, tmp), x, bodies, sent) = refused_endpoint_pick();
+            let folder = tmp.path().join(format!("meetings/{x}"));
+            let mic = std::fs::read(folder.join("mic.wav")).unwrap();
+            s.db.lock().unwrap().execute_batch(&format!("CREATE TEMP TRIGGER reuse AFTER DELETE ON meeting WHEN OLD.id = {x} BEGIN INSERT INTO meeting(started, ended, state) VALUES (OLD.started, OLD.ended, 'recorded'); END;")).unwrap();
+            s.delete(if clear_all { None } else { Some(x) }).unwrap();
+            s.db.lock().unwrap().execute_batch("DROP TRIGGER reuse").unwrap();
+            assert_eq!(s.meetings.unfinished(), [x], "the new meeting has the deleted one's id");
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("mic.wav"), &mic).unwrap();
+            saw_.lock().unwrap().clear();
+            s.resume();
+            let v = until(&saw_, |v| v.contains(&Saw::FollowUp(x)));
+            assert_eq!((bodies.lock().unwrap().len(), endpoint_of(&s, x)), (sent, None), "clear all: {clear_all}, {v:?}");
+        }
+    }
+
+    #[test]
+    fn a_launch_write_ups_unsaved_note_is_there_for_the_page_until_the_write_up_ends() {
+        // AC75 (C37, C46): the main window reads the note when it loads, after the launch said it.
+        let go = Arc::new(AtomicBool::new(true));
+        let g = go.clone();
+        let ((s, saw_, _, tmp), _, _) = offering(false, LONG, move |a, b, c| {
+            while !g.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            heard(a, b, c)
+        });
         let id = stopped(&s);
         refuse(&s, "stt_pick");
-        s.choose(id, false).unwrap();
+        s.choose(id, true).unwrap();
+        done(&saw_, id);
+        assert_eq!(s.unsaved_notes(), Default::default(), "the write-up ended: nothing to show");
+        // The app quit before the write-up was kept, and the database still refuses at the next launch.
+        go.store(false, Ordering::SeqCst);
+        s.db.lock().unwrap().execute("UPDATE meeting SET state = 'recorded' WHERE id = ?1", [id]).unwrap();
+        std::fs::remove_file(tmp.path().join(format!("meetings/{id}/endpoint.json"))).unwrap();
+        let (s, saw_) = relaunch(&s, &tmp);
+        s.resume();
+        until(&saw_, |v| v.iter().any(|x| matches!(x, Saw::Unsaved(..))));
+        let note = "Your pick (Cloud) couldn’t be saved: disk full. Myna still uses it for this meeting.".to_string();
+        assert_eq!(s.unsaved_notes(), [(id, note)].into());
+        go.store(true, Ordering::SeqCst);
         until(&saw_, |v| v.contains(&Saw::FollowUp(id)));
-        s.delete(Some(id)).unwrap();
-        assert!(s.unsaved.lock().unwrap().is_empty());
+        assert_eq!(s.unsaved_notes(), Default::default());
     }
 
     #[test]
@@ -1838,14 +1986,15 @@ mod tests {
         let one = stopped(&s);
         s.start();
         let two = id_of(&s);
+        let (entered, inside) = std::sync::mpsc::channel();
         let t = {
             let s = s.clone();
             std::thread::spawn(move || {
-                SLOW_END.set(true);
+                SLOW_END.set(Some(entered));
                 s.give_way();
             })
         };
-        std::thread::sleep(Duration::from_millis(50));
+        inside.recv().unwrap(); // give_way is telling the pill, under the lock (C45: a signal, not a sleep)
         s.stop();
         t.join().unwrap();
         let last = asks(&saw(&saw_)).last().cloned().flatten();

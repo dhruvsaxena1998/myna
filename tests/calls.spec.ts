@@ -167,6 +167,8 @@ test(`the badge "${words}" on the pill is at 600 and reads at 4.5:1 over a white
   const badge = page.locator(".host .pill");
   await expect(badge).toHaveText(words);
   await expect(badge).toHaveCSS("font-weight", "600");
+  // C39 of trial 3: the neutral badge has no fill, so it doesn't look like the pill's grey buttons.
+  if (!off) await expect(badge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const worst = await badge.evaluate((el) => {
     const rgba = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number).concat(1).slice(0, 4);
     const over = (f: number[], b: number[]) => f.slice(0, 3).map((v, i) => v * f[3] + b[i] * (1 - f[3]));

@@ -232,7 +232,7 @@
                   {/if}
                 </div>
                 {#if m.incomplete}<button class="btn" onclick={() => onlocal(m.id)}>Transcribe locally</button>{/if}
-                {#if m.state === "failed"}<button class="btn" onclick={() => onretry(m.id)}>Try again</button>{/if}
+                {#if m.state === "failed" && !m.unread_pick}<button class="btn" onclick={() => onretry(m.id)}>Try again</button>{/if}
                 {#if deleting === m.id}
                   <span class="ask">Delete this meeting and its audio?</span>
                   <!-- Takes focus from the Delete icon it replaced; Esc cancels, like Clear all. -->

@@ -273,7 +273,7 @@
   .act.name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
   /* HostPill on the dark HUD: Settings' .pill styles don't reach this window. */
   .host { margin-right: 8px; } /* .acts pulls the countdown after it in by 8px */
-  .host :global(.pill) { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-full); background: var(--hud-fill); color: var(--hud-fg); font-size: var(--fs-caption); font-weight: 600; } /* --hud-2 here is 3.3:1 over a white desktop */
+  .host :global(.pill) { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-full); color: var(--hud-fg); font-size: var(--fs-caption); font-weight: 600; } /* no fill, unlike the buttons beside it; --hud-2 here is 3.3:1 over a white desktop */
   .host :global(.pill.caution) { background: var(--hud-caution-soft); color: var(--hud-caution-text); }
   .act.x { width: 24px; padding: 0; display: grid; place-items: center; background: none; color: var(--hud-2); }
   .act.x svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: var(--ic-stroke); stroke-linecap: round; stroke-linejoin: round; }

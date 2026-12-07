@@ -141,6 +141,11 @@
         if (payload.state !== "reading" && page?.id === payload.id) openMeeting(payload.id, false); // the cleaned lines come from the backend
       }),
     ];
+    // A note said before the listener above was in place (a launch's write-up) is read once it is (AC75). One for a
+    // write-up that ended meanwhile isn't taken.
+    Promise.all(un).then(() => invoke<Record<number, string>>("meeting_stt_unsaved")).then((notes) => {
+      for (const [id, why] of Object.entries(notes)) if ((progress[+id]?.state ?? "transcribing") === "transcribing") unsaved[+id] ??= why;
+    }, () => {}); // no notes: nothing to show
     return () => un.forEach((u) => void u.then((f) => f()));
   });
   // The meeting's source shows once Myna hears the call.

@@ -68,3 +68,5 @@
 2026-12-07 11:45 [trial] foreman: rounds exhausted, 4 blocking charges, Q26-Q28 open
 2026-12-07 11:56 [trial] foreman: Q26 Q27 Q28 answered (a), P7 approved
 2026-12-07 11:56 [build] foreman: build round 4 started (owner allowed a 4th round)
+2026-12-07 12:10 [build] builder: tests red (7 Rust, 3 UI failing)
+2026-12-07 12:10 [build] builder: tests green

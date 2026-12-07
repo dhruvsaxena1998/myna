@@ -45,9 +45,12 @@ for (const [theme, t] of [['light', light], ['dark', dark]]) {
   check(theme, { ...t, 'hud-solid': t['hud-bg-solid'] }, 'hud-fg', 'hud-solid', 4.5);
   check(theme, { ...t, 'hud-solid': t['hud-bg-solid'] }, 'hud-2', 'hud-solid', 4.5);
   // The HUD is see-through, lightest over a white desktop and darkest over black: both badges on the pill must read on either.
-  for (const [fg, soft] of [['hud-caution-text', 'hud-caution-soft'], ['hud-fg', 'hud-fill']])
-    for (const [desk, rgb] of [['white', [255, 255, 255, 1]], ['black', [0, 0, 0, 1]]])
-      if (ratio(parse(t[fg]), over(parse(t[soft]), over(parse(t['hud-bg']), rgb))) < 4.5) { fails++; console.log(`FAIL ${theme}: ${fg} on ${soft} over a ${desk} desktop`); }
+  // The neutral one has no fill of its own (C39 of job 478's trial 3).
+  for (const [fg, soft] of [['hud-caution-text', 'hud-caution-soft'], ['hud-fg', null]])
+    for (const [desk, rgb] of [['white', [255, 255, 255, 1]], ['black', [0, 0, 0, 1]]]) {
+      const hud = over(parse(t['hud-bg']), rgb);
+      if (ratio(parse(t[fg]), soft ? over(parse(t[soft]), hud) : hud) < 4.5) { fails++; console.log(`FAIL ${theme}: ${fg} on ${soft ?? 'no fill'} over a ${desk} desktop`); }
+    }
 }
 for (const [theme, t] of [['light', light], ['dark', dark]])
   if (ratio(parse(t['on-solid']), parse(t.danger)) < 4.5) { fails++; console.log(`FAIL ${theme}: on-solid on danger`); }
