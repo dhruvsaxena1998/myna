@@ -93,3 +93,4 @@
 2026-12-07 12:45 [trial] trial: #495 (C49) and #496 (C55) filed, P5 extension proposed, 3 retro proposals pending
 2026-12-07 12:45 [trial] foreman: rounds exhausted, 6 blocking charges, Q29-Q33 open
 2026-12-07 12:49 [trial] foreman: parked by the owner; open work and Q29-Q33 in #497
+2026-12-07 12:56 [pr] foreman: draft PR #498 opened by the owner's request; #497 fixes to land in it
