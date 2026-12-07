@@ -160,3 +160,27 @@ See *Evidence, phase zero* (T3E1). prosecutor: evidence; class: quality; where: 
 - where: src-tauri/src/meeting_session.rs:366-368, src-tauri/src/lib.rs:1838, src/routes/main/+page.svelte:137
 - evidence: Same mechanism as C37, filed independently: `resume` → `write_up` → `save_pick` → `pick_unsaved` (:302) emits a few ms after setup; the listener attaches after JS loads, and `unsaved` has no getter. Impact limited: the database must keep refusing across the relaunch while the file write succeeded.
 - experiment: As C37, or log the emit time against when `listen("meeting-stt-unsaved")` resolves.
+
+### C47 (T3E2): A failed Delete leaves the old meeting's `endpoint.json` (kept Endpoint answers), and the next meeting that reuses the id takes the old meeting's words without transcribing its own audio
+- prosecutor: evidence
+- class: correctness
+- where: src-tauri/src/meeting.rs:1121-1123 (`let _ = remove_dir_all`), :884 (`create_dir_all` reuses the folder), with the `Kept`/`endpoint.json` reuse (meeting.rs:499-516) under `keep_done = true`
+- evidence: C42 rerun with `heard`. The folder left after Delete is `["stt_pick.json","mic.hq.wav","endpoint.json","them.wav","mic.wav","them.hq.wav","play.part.wav"]`. The new meeting with the same id is written up with `endpoint_of=Some("Cloud")` and `bodies_before=1 bodies_after=1`: no request was sent, because the chunk's `(who, from, to)` matched the old meeting's kept answer. The reuse mechanism predates this diff (`endpoint.json` from #45/#463). C42's proposed fix (remove only `stt_pick.json` in `start`) would not cover it; `start` clearing or refusing a non-empty folder would cover both.
+- experiment: none (already shown)
+
+## Evidence, phase two
+
+All runs in the courtroom at `4f09c5c`, throwaway `ev_*` tests using the existing rigs, removed afterwards. Endpoint attempts use `flaky(false)` so every attempt records bodies (4 per attempt) and none is kept; the proof is the body count rising while the default is Local.
+
+- **C42:** guilty by experiment. `chflags uchg` on the pick file, `delete(Some(A))`, real `start`/`stop` reuses id 1, default Local: `bodies_before=4 bodies_after=8 endpoint_of=Some("Cloud") picked=Some(Endpoint { provider: 1, model: "whisper" }) default=Ok(Local { model: None })`. Folder after delete still holds `stt_pick.json`.
+- **C43, retry:** proven. `again(id, Local)` returns `Ok(())` and clears the column, the file stays (`uchg`), the Local write-up fails, `retry`: `bodies 4→8 endpoint_of=Some("Cloud") picked=Some(Endpoint{1,"whisper"}) default=Local`.
+- **C43, resume:** proven. Same setup, row set to `recorded`, `relaunch`, `resume()`: `bodies 4→8`, Endpoint, default Local.
+- **C40 (`chmod 500` folder):** with `resume` after a completed `again`: the old pick came back, `bodies 4→8`, Endpoint, default Local. With `retry`: refused ("That meeting isn't waiting to be tried again."), nothing sent.
+- **C44:** proven, not forced (no hook between `remove_dir_all` and `unfinished()`). Folder padded so Delete takes ~210 ms; a second thread calls the real `s.start()` once X's row and folder are gone. 8 of 22 runs kept the entry (4 `Some(X)`, 4 `None`), and every one sent the new meeting to the Endpoint: `bodies 4→8 endpoint_of=Some("Cloud") picked=Some(Endpoint{1,"whisper"}) default=Local`. The other 14: map `{}`, nothing sent.
+- **C45:** an 80 ms sleep at the start of the spawned closure, fixed code: red 3/3 alone (also at 300 ms and 1000 ms: `left: None, right: Some(2)`); green inside the full module run (62 passed). The pass depends on scheduling. The 50× CPU-hog loop wasn't run.
+- **C37 / C46:** by reading Tauri 2.12.5 plus a unit timing; no dev app run. `pick_unsaved` emits 2.5 ms after `resume()`. `setup()` runs on `RuntimeRunEvent::Ready` after config windows are built (`app.rs:1442`, `:2691-2698`); `emit_js` sends only to JS listeners already registered, with no buffer (`manager/mod.rs:536-539`, `event/listener.rs:321-329`); `main/+page.svelte:117-137` registers the listener in a `$effect` after load; the main window is `visible:false` (`tauri.conf.json:23`); nothing replays it. The launch note is dropped.
+- **C36:** confirmed by Playwright with `fakeTauri`: the page shows the raw serde text and only Try again, the same after Try again. Exhibits `meeting-stt-unreadable-failed-{light,dark}.png`, `meeting-stt-unreadable-after-try-again-{light,dark}.png`.
+- **C39:** identical computed styles, light and dark: `.act` "Local" and `.host .pill` "Stays on this Mac" both `bg rgba(255, 255, 255, 0.14)`, `fg rgb(245, 245, 247)`.
+- **C47:** new charge, above.
+
+No process left running; no permission needed.
