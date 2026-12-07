@@ -45,3 +45,4 @@
 2026-12-07 10:58 [build] foreman: build round 3 started
 2026-12-07 11:02 [build] builder: tests red (5 failing)
 2026-12-07 11:09 [build] builder: tests green
+2026-12-07 11:11 [build] gate: gate fail: Rust tests (a_stopped_meetings_clock_does_not_refresh_the_next_meeting, a timing test this round doesn't change, load 10)
