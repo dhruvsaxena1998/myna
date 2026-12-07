@@ -131,3 +131,8 @@
 2026-12-07 17:13 [build] foreman: build round 6 done, gate pass (551 Rust, 433 UI)
 2026-12-07 17:13 [trial] foreman: trial round 6 started
 2026-12-07 17:13 [trial] trial: tier high (fifth retrial)
+2026-12-07 17:14 [trial] trial: testimony in, 6 leads
+2026-12-07 17:24 [trial] evidence: round 6 matrix 81/81 proved, none failing
+2026-12-07 17:24 [trial] evidence: C69, C70, C71 red on e90cda0's code, green now; flake check 40/40 green
+2026-12-07 17:24 [trial] evidence: new charge C78 (I/O branch of the unread-pick message untested)
+2026-12-07 17:22 [trial] trial: phase one, 7 prosecutors on opus
