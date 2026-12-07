@@ -1,3 +1,210 @@
+## Round 9
+
+A redesign, not a patch (Q40 (a)): Transcribe again now saves its choice as the meeting's pick through one setter that a click on the pill and a write-up saving a refused pick share. The fault matrix is AC82's regression test: 7 of 36 cells uploaded to the Endpoint on round 8's code, 0 now. Gate pass on the first run. Rust tests 556 -> 559 passed (11 ignored before and after), UI tests 433 -> 434.
+
+### What changed
+
+- `src-tauri/src/meeting_session.rs`, `save_pick`: the one setter of *Setting a pick*. Under the database lock its caller holds: the pick file, then `stt::keep` as one statement, then the file goes and memory forgets it; when the column refuses, memory holds the pick and the AC69 note goes out. `or_stop` makes a file that can't be replaced the error with nothing changed (Transcribe again, AC73); otherwise it is logged and the column and memory still take the pick (AC85).
+- `src-tauri/src/meeting_session.rs`, `again`: `settled`, `stt::resolve`, `meeting::started`, the setter, then the write-up. The transaction, `held`, the put-back and the clear are gone; `drop_unsaved` is deleted. A refused column now goes on (Q41 (a)). `choose` and `write_up` pass through the setter.
+- `src-tauri/src/meeting_session.rs`, `notes_payload`: the `meeting-notes` payload gains `unread_pick`, true when the error starts with `meeting::UNREAD_PICK` (AC84). `Mac::notes` sends it.
+- `src-tauri/src/meeting.rs`: `keep_pick_file` writes `stt_pick.json.tmp`, syncs it and renames it over `stt_pick.json`, removing the temporary file on a failure. `started` is `pub(crate)` for `again`.
+- `src/routes/pill/+page.svelte`: a failure with `unread_pick` shows Open (`openNotes`, `meeting_open`) and no Try again (AC84).
+- Tests, `meeting_session.rs`. New: `transcribe_again_on_local_then_try_again_sends_nothing_to_the_endpoint_whatever_fails` (AC82, the 36-cell matrix, was the uncommitted `fm478_fault_matrix`; watched red with 7 cells first), `a_click_on_local_over_a_pick_file_that_cant_be_replaced_still_keeps_the_pick` (AC85), `the_notes_say_when_a_failure_is_a_pick_that_cant_be_read` (AC84, backend). Changed, the eight that pinned the clear:
+  - `transcribe_locally_keeps_the_pick_and_transcribe_again_clears_it` → `…_and_transcribe_again_keeps_its_choice`: the pick is Local after Transcribe again, and a named Local model is stored as `{"kind":"local","model":"base"}` (AC55).
+  - `transcribe_again_fails_and_sends_nothing_while_the_pick_file_cant_be_removed` → `…_cant_be_replaced`: the error of AC73; the column and memory are as they were; afterwards the pick is Local and Try again and a launch upload nothing more.
+  - `transcribe_again_the_database_refuses_keeps_an_unsaved_local_pick`: `again` returns `Ok` and its write-up shows the AC69 note (Q41 (a)); the pick stays in the file and memory; Try again still sends nothing.
+  - `transcribe_again_the_database_refuses_at_commit_keeps_an_unsaved_local_pick`: as above, with the commit hook on the single statement.
+  - `a_damaged_pick_file_does_not_block_transcribe_again`: the pick is Local after it, and the file is gone.
+  - `transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick` → `…_cant_replace_…`: the error of AC73, and it now also asserts that the click on Local reached the column (AC85).
+  - `transcribe_again_that_cant_remove_the_file_keeps_the_column_pick_when_the_database_refuses_a_second_write` → `transcribe_again_that_cant_replace_the_file_writes_nothing_to_the_database`: the error of AC73, and memory is as it was.
+  - `a_try_again_racing_transcribe_again_never_writes_the_cleared_pick_back` → `a_try_again_racing_transcribe_again_uses_transcribe_agains_choice`: calls the setter under the lock and expects Local and no new upload (AC81).
+  No assertion on uploads to the Endpoint was weakened. Two assertions I first added on the meeting's `stt` record were dropped: that record keeps the earlier Endpoint write-up's provider after a Local write-up, so the upload count is the check.
+- `tests/meeting.spec.ts`: "a failure because the pick can't be read offers Open, not Try again (AC84)".
+- `docs/wiki/product/stories/05-meeting-capture.md`: Transcribe again saves its choice (line 25), what it does when the file or the database fails (line 29), the pill's Open (line 30), two decisions (Q39 added to the unread-pick one; a new one for Q40). `README.md` and `03-models.md` say nothing about the clear, so they are unchanged.
+- `questions.md`: Q41 has its `**Taken for the build:**` line.
+
+### Defaults taken
+
+- Q41: Transcribe again while the database refuses the pick: (a) Transcribe again goes on, as a click on the pill does, and the page shows the note of AC69.
+
+### Oath
+
+1. **Architecture:** Entry points: the commands `meeting_stt_choose` (`MeetingSession::choose`), Transcribe again (`MeetingSession::again`), Try again (`retry`) and the launch (`resume`), both of which reach `write_up(id, With::Own, …)`. The pick lives in three places: `meeting.stt_pick` (column), `meetings/<id>/stt_pick.json` (file) and `MeetingSession::unsaved` (memory). Before: `choose` and `write_up` wrote the column then the file; `again` cleared the column in a transaction, removed the file and memory, and put them back after a refused commit. Now all three callers call `save_pick` under the `db` lock: `keep_pick_file` (tmp, `sync_all`, `rename`), `stt::keep(db, id, Some(pick))`, then `remove_file` and `unsaved.remove`, or on a refusal `unsaved.insert` and the note. `write_up` reads the pick as before: memory, then the file, then the column. `Mac::notes` emits `meeting-notes` with `unread_pick`; the pill page reads it.
+2. **Why this approach:** The owner chose Q40 (a). Q40 (b) (keep the clear, make Try again ask or use Local) adds a state and still needs three stores to agree on "none". For the setter's signature, the design asked for one function that returns step 1's result; a plain return can't stop `again` before step 2, so the function takes `or_stop: bool`. Splitting it into a file step and a column step would give two functions, against AC83.
+3. **Assumptions:** That `rename` over an immutable (`uchg`) file or over a folder fails on macOS without touching the target (enrich checked it; the AC73 and matrix "locked" and "dir" cells confirm it in the tests). That SQLite's commit hook turns an autocommit statement into an error, so a refused commit is the same case as a refused write (the matrix's refuse-commit cells: `again` returns `Ok`, memory and file keep the pick). That the meeting's folder exists when a pick is saved: if not, step 1 fails as `fs::write` did before. If `sync_all` were a no-op on some filesystem, a power cut could still leave a short `stt_pick.json`, which reads as damaged and fails safely (AC71).
+4. **Races & failure:** All three callers hold the `db` lock across the setter, so two setters never share `stt_pick.json.tmp`, and a Try again's `write_up` reads the pick before or after the whole change (AC81's test). Crash after step 1: the file names the new pick and outranks the column. Crash after step 2 before step 3: file and column agree. A leftover `.tmp` is never read and is overwritten next time; Delete and AC72 remove it with the folder. A click whose file and column both fail keeps the pick in memory only, so a relaunch loses it (L3, accepted by trial 8). An older build reads neither the file nor the column; nothing it reads changed. `meeting-notes` only gains a field.
+5. **Proof:** `cargo test --lib transcribe_again_on_local_then_try_again` on round 8's code: failed, "7 of 36 cells uploaded" (6 with no fault, plus file-only/damaged/refuse-commit). Now: passes. `cargo test --lib`: 559 passed, 0 failed, 11 ignored. `pnpm exec playwright test tests/meeting.spec.ts -g AC84`: failed at "Try again toHaveCount(0)" before the pill change, passes after. AC83 by reading: `grep -n "stt::keep\|keep_pick_file\|pick_file(" src-tauri/src` shows, outside the test modules, one call of `stt::keep` (meeting_session.rs:297), one of `keep_pick_file` (:293) and one `remove_file` of the pick file (:299), all in `save_pick`; nothing outside tests calls `stt::keep(.., None)`. `pnpm gate`: every check passes (below).
+6. **Blast radius:** Every click on the pill, Transcribe again (page and list), Try again and launch resume, through `save_pick` and the pick file. The `meeting-notes` listeners: the pill (now reads `unread_pick`) and the main window (`src/routes/main/+page.svelte`, ignores it). `meeting::started` is now visible in the crate; only `again` and a test use it from outside. Intended side effect: after any Transcribe again, a later Try again or launch uses that choice, never the default.
+7. **Not tested:** Not run in the real app, and the pill's Open was not screenshotted. A real power cut between write and rename is not simulated. A real disk-full at `COMMIT` is simulated only with the commit hook. The fault matrix runs Local choices only; a Transcribe again on an Endpoint goes through the same setter and is covered by the existing Endpoint tests, not by the matrix.
+
+### Gate
+
+- app builds: pass (38 s)
+- Rust tests: pass (47 s), 559 passed, 11 ignored (before: 556 passed, 11 ignored)
+- clippy: pass (19 s), 10 lib and 13 test warnings, the same counts as round 8, none in a changed file
+- frontend types: pass (4 s), 0 errors, 0 warnings
+- unit tests: pass (31 s), 66 (before: 66)
+- extension tests: pass (0 s), 30 (before: 30)
+- UI tests: pass (89 s), 434 passed (before: 433)
+
+<details><summary>Last lines of each check</summary>
+
+```
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling myna v0.0.2-beta.27 (src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 33.34s
+       Built application at: src-tauri/target/debug/myna
+app builds: pass (38s)
+
+whisper_vad_segments_from_probs: VAD segment 2: start = 14.85, end = 19.07 (duration: 4.22)
+test vad::tests::speech_placed_at_ten_seconds_is_found_there_in_samples ... ok
+test meeting::tests::an_endpoint_gets_only_the_padded_speech_of_a_noisy_track ... ok
+test meeting_session::tests::transcribe_again_on_local_then_try_again_sends_nothing_to_the_endpoint_whatever_fails ... ok
+
+test result: ok. 559 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 8.28s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-88de7def97d7efcf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Rust tests: pass (47s)
+
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.86s
+clippy: pass (19s)
+
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.86s
+clippy: pass (19s)
+gate: frontend types: pnpm check
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' in vite.config.ts
+   ╭─[ vite.config.ts:3:25 ]
+   │
+ 3 │ import ta
+   │                         ─────────┬─────────  
+   │                                  ╰─────────── Module not found, treating it as an external dependency
+───╯
+
+failed to load config from factory/dashboard/vite.config.ts
+1796653019774 START "."
+1796653019775 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (4s)
+
+✔ without the meeting's length only the minutes sent show (AC45) (0.078833ms)
+✔ a record from before #463 has no minutes text (0.048667ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (1331.996333ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (402.765792ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (791.652084ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1138.945917ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (856.09275ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (551.56375ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1463.073041ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (975.088542ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (466.84625ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30651.254708
+unit tests: pass (31s)
+
+✔ the constants are the fixture's (1.741042ms)
+✔ every message matches the fixture (0.444084ms)
+✔ what the add-on doesn't understand is ignored (0.129291ms)
+✔ frames match the fixture (0.189708ms)
+✔ the bundled file is valid (1.009416ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.150709ms)
+✔ anything off is refused (0.322125ms)
+✔ a selector the page can't compile is refused when the caller can check (0.559958ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.359209ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.208458ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (2.183125ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 215.044958
+extension tests: pass (0s)
+
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+[WebServer] 7:48:42 pm [vite] (client) [Unhandled rejection] TypeError: undefined is not an object (evaluating 'window.__TAURI_EVENT_PLUGIN_INTERNALS__.unregist
+[WebServer]  > _unlisten node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:100:44
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:144:37
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+  ✓  426 tests/voice.spec.ts:537:1 › Understand and Write show their rows while voice typing is on (285ms)
+  ✓  427 tests/voice.spec.ts:543:1 › the recorders' right edges line up across Dictate and Dictate with cleanup (326ms)
+  ✓  428 tests/voice.spec.ts:559:1 › Set up and the other end buttons share the shortcut buttons' right edge (305ms)
+  ✓  418 tests/pill.spec.ts:150:3 › card: tap mode counts down its last 30 s (9.2s)
+  ✓  429 tests/pill.spec.ts:160:1 › hold mode never counts down (9.6s)
+  ✓  430 tests/pill.spec.ts:176:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (297ms)
+  ✓  431 tests/pill.spec.ts:188:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (270ms)
+  ✓  432 tests/pill.spec.ts:201:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (403ms)
+  ✓  433 tests/pill.spec.ts:226:1 › a new dictation clears the question (305ms)
+  ✓  434 tests/pill.spec.ts:235:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (471ms)
+
+  434 passed (1.5m)
+UI tests: pass (89s)
+
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 8
 
 Fixes trial 7's blocking charges C81 and C82, one defect, as the owner confirmed (Q37 (a)). Nothing else is touched. Gate pass on the first run. Rust tests 554 -> 556 passed (11 ignored before and after), UI tests 433 -> 433.

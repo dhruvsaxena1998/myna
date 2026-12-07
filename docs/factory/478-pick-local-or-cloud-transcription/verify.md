@@ -1,9 +1,25 @@
 ---
-proved: 81/81
+proved: 85/85
 failing: []
 ---
 
-81/81 proved. None failing. Trial 7's C81 and C82 (one defect) have a new test that goes red on round 7's `Transcribe again` and green now, and phase two's commit-hook experiment now keeps the pick. The damaged-file test bites. No new charge. A put-back whose file write also fails keeps the pick in memory for the session; only a relaunch loses it (below).
+85/85 proved, as the builder ran them in round 9; the trial's Evidence checks them again. None failing. AC82's fault matrix was red on round 8's code (7 of 36 cells uploaded) and is green now.
+
+## Round 9
+
+Written by the builder at the round's code commit (`1144b13`). Rust tests 559 passed, 11 ignored; UI tests 434 passed; `pnpm gate` passed on the clean tree.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC82 | `meeting_session::tests::transcribe_again_on_local_then_try_again_sends_nothing_to_the_endpoint_whatever_fails` (new) | round 8's code → red, "7 of 36 cells uploaded"; the setter → green | pass |
+| AC83 | reading: `grep -n "stt::keep\|keep_pick_file\|pick_file(" src-tauri/src` | outside the tests: one `stt::keep`, one `keep_pick_file`, one `remove_file` of the pick file, all in `save_pick`; no `stt::keep(.., None)` | pass |
+| AC84 | `meeting_session::tests::the_notes_say_when_a_failure_is_a_pick_that_cant_be_read` (new); `tests/meeting.spec.ts` "a failure because the pick can't be read offers Open, not Try again (AC84)" (new); "a failure says why and stays; Try again asks…" unchanged | UI test red before the pill change (Try again shown), green after | pass |
+| AC85 | `…a_click_on_local_over_a_pick_file_that_cant_be_replaced_still_keeps_the_pick` (new); `…transcribe_again_that_cant_replace_another_meetings_pick_file_keeps_the_column_pick` | green | pass |
+| AC26, AC55 | `…transcribe_locally_keeps_the_pick_and_transcribe_again_keeps_its_choice` (renamed), and the matrix | the pick after Transcribe again is its choice; a named Local model is stored with its name | pass |
+| AC73, AC80 | `…transcribe_again_fails_and_sends_nothing_while_the_pick_file_cant_be_replaced`, `…_cant_replace_another_meetings_pick_file_…`, `…_cant_replace_the_file_writes_nothing_to_the_database`, `…_keeps_a_pick_this_build_cant_read` | error "Couldn't save this meeting's pick: "; file, column and memory as they were | pass |
+| AC79 | `…the_database_refuses_keeps_an_unsaved_local_pick`, `…refuses_at_commit_keeps_…` | `again` goes on with the AC69 note (Q41 (a)); Try again sends nothing | pass |
+| AC81 | `…a_try_again_racing_transcribe_again_uses_transcribe_agains_choice` (renamed) | the racing write-up uses Local; no new upload | pass |
+| AC1–AC25, AC27–AC54, AC56–AC72, AC74–AC78 | Rounds 1 to 8's proofs | full runs green | pass |
 
 ## Round 8
 
