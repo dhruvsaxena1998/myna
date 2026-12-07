@@ -9,9 +9,9 @@ created: 2026-12-07
 
 - When a recording stops and a [saved Endpoint](context.md#glossary) exists, the pill asks `Transcribe: [Local] [<provider name>] · 10 s`. A click starts that transcriber. With no click, the [default](context.md#glossary) starts when the countdown ends.
 - Settings keeps a default for new meetings (Local model or Endpoint) beside the saved Endpoint. Choosing Local no longer forgets the Endpoint.
-- A meeting keeps a pick made on the pill: Try again and a launch use it. Out: a cost estimate, a choice at launch, a disabled cloud option.
+- A meeting keeps a pick made on the pill or by Transcribe again: Try again and a launch use it. Out: a cost estimate, a choice at launch, a disabled cloud option.
 - Risk tier: high (*Stored data*, *Concurrency*).
-- 70 criteria: 64 by test, 4 by reading, 2 by screenshot. Every question is answered; AC62 to AC66 came from trial 1 ([Q20](questions.md) to [Q23](questions.md)), AC67 to AC70 from trial 2 ([Q24](questions.md), [Q25](questions.md)).
+- 85 criteria: 78 by test, 5 by reading, 2 by screenshot. One question is open and not blocking ([Q41](questions.md)). AC62 to AC81 came from trials 1 to 5, AC82 to AC85 from the diagnosis after trial 8 ([Q39](questions.md), [Q40](questions.md), [Q42](questions.md)).
 
 ## Problem
 
@@ -35,12 +35,29 @@ How the builder does it: [`design.md`](design.md).
 
 **A meeting keeps its pick.** A pick on the pill is stored with the meeting, in the new nullable column `meeting.stt_pick` ([Q9](questions.md)). Try again on that meeting, and a launch that finishes it, use the pick and not the default. A meeting with no pick (the countdown ended, or an older build recorded it) uses the default, as today. Transcribe again saves its choice as the meeting's pick, the same way a click on the pill does, so a later Try again or launch uses that choice and never the default; Transcribe locally leaves the pick ([Q12](questions.md), changed by [Q40](questions.md)).
 
-**Setting a pick.** One function sets meeting `id`'s pick, for a click on the pill, for Transcribe again and when a write-up saves a pick the database refused earlier. It works in this order: (1) write the new pick to a temporary file beside the recording and rename it over `stt_pick.json`; (2) write the column; (3) when the column took it, remove the file; (4) update memory. Step 1 is the moment the change takes effect: the file outranks the column. If step 1 fails, nothing has changed and the caller gets the reason. If a later step fails, every place that keeps the pick names either the old pick or the new one, never none, so "no pick, so the default" can't be reached by a failure. Nothing reads the old file first, so a damaged file never blocks it. Transcribe again no longer clears anything, and the put-back after a refused commit goes ([Q40](questions.md), [trial 8](trial-8.md), C83, C84).
+**Setting a pick.** One function sets meeting `id`'s pick, for a click on the pill, for Transcribe again and when a write-up saves a pick the database refused earlier ([Q40](questions.md), [trial 8](trial-8.md), C83, C84). It runs under the database lock from its first step to its last, so two calls never overlap, and a Try again reads the pick before all of it or after all of it ([AC81](#found-by-trial-1)). It works in this order:
+
+1. Write the new pick to a temporary file beside the recording, sync that file to disk, and rename it over `stt_pick.json`. The file keeps its format and names the meeting's start ([AC76](#found-by-trial-1)).
+2. Write the column, as one statement with no transaction around it.
+3. When the column took it, remove `stt_pick.json`.
+4. Update memory: when the column took the pick, forget the meeting's unsaved pick; when it refused, hold the new pick there.
+
+What each step guarantees ([Q42](questions.md)):
+
+- **Before step 1.** Transcribe again first checks that its choice can be used (its provider exists, its model is named) and reads the meeting's start from the database. When either fails, it fails with the reason and nothing has changed. A click on the pill and a write-up that saves a pick again pass the start the session holds, so they need no read.
+- **Step 1 is the moment the change takes effect.** The file outranks the column for Try again and for a launch. If Myna quits after step 1, the file names the new pick and the column the old one, and the file wins. Nothing reads the old file first, so a damaged file never blocks Transcribe again; the rename replaces it.
+- **Step 1 fails** (macOS refuses a rename over a locked file or over a folder, or the disk is full): `stt_pick.json` is as it was, because the pick is written to the temporary file and never into `stt_pick.json` itself. The function removes the temporary file when it can. A temporary file that stays is never read as a pick, and the next call writes over it.
+  - Transcribe again stops there with the reason: the meeting's pick is as it was in the file, the column and memory ([AC73](#found-by-trial-1), [AC80](#found-by-trial-1)).
+  - A click on the pill, and a write-up that saves a pick again, go on with steps 2 and 4. That meeting has no older pick that the file could bring back, and its write-up must run ([AC64](#found-by-trial-1), [AC85](#found-by-trial-1)). Stopping would leave a click on Local with no pick, and Try again would use the default.
+- **Step 2 is refused,** at the write or at the commit: the file and memory name the new pick. The caller goes on, so the write-up runs with the pick and the meeting's page shows the note of [AC69](#found-by-trial-1). For Transcribe again this is the recommended option of [Q41](questions.md), which is open and not blocking.
+- **Step 3 fails:** the failure is logged and is not an error. The file names the same pick as the column.
+
+After a failure at any step, Try again and a launch find the new pick or the old one, so "no pick, so the default" is not reached by a failure. One limit stays, which [trial 8](trial-8.md) accepted (L3): when a click on the pill can write neither the file nor the column, the pick is in memory only, and a relaunch loses it. Transcribe again no longer clears anything, and the put-back after a refused commit goes.
 
 ## Must never happen
 
 1. **An older build sends a meeting to the cloud while the default is Local.** The setting `meeting_stt_endpoint` holds an Endpoint only while the default is Endpoint. Criteria: [AC27](#storage) to [AC33](#storage). Question: [Q8](questions.md).
-2. **A click on Local, and audio still goes to the Endpoint.** With the default on Endpoint, a click on `Local` sends nothing to the Endpoint, and the later end of the countdown starts nothing. Try again on that meeting, and a launch that finishes it, send nothing to the Endpoint either. Criteria: [AC12](#which-transcriber-writes-the-meeting-up), [AC16](#which-transcriber-writes-the-meeting-up), [AC46](#a-meeting-keeps-its-pick), [AC48](#a-meeting-keeps-its-pick), [AC50](#a-meeting-keeps-its-pick). Questions: [Q2](questions.md), [Q5](questions.md), [Q9](questions.md). The same holds when the pick couldn't be saved: [AC64](#found-by-trial-1), [AC67](#found-by-trial-1), [AC68](#found-by-trial-1) ([Q24](questions.md)).
+2. **A click on Local, and audio still goes to the Endpoint.** With the default on Endpoint, a click on `Local` sends nothing to the Endpoint, and the later end of the countdown starts nothing. Try again on that meeting, and a launch that finishes it, send nothing to the Endpoint either. Criteria: [AC12](#which-transcriber-writes-the-meeting-up), [AC16](#which-transcriber-writes-the-meeting-up), [AC46](#a-meeting-keeps-its-pick), [AC48](#a-meeting-keeps-its-pick), [AC50](#a-meeting-keeps-its-pick). Questions: [Q2](questions.md), [Q5](questions.md), [Q9](questions.md). The same holds when the pick couldn't be saved: [AC64](#found-by-trial-1), [AC67](#found-by-trial-1), [AC68](#found-by-trial-1), [AC85](#found-by-trial-1) ([Q24](questions.md)). It holds also after Transcribe again on Local, whatever fails while it runs: [AC55](#a-meeting-keeps-its-pick), [AC79](#found-by-trial-1) to [AC82](#found-by-trial-1) ([Q40](questions.md)).
 3. **One stop starts two write-ups.** A click and the end of the countdown at the same moment start one write-up. Criteria: [AC16](#which-transcriber-writes-the-meeting-up), [AC17](#which-transcriber-writes-the-meeting-up). Question: [Q2](questions.md).
 4. **A meeting waits for a choice for ever.** With nobody at the Mac, a hidden pill, or a pill window that never drew, the write-up starts when the countdown ends. Criteria: [AC14](#which-transcriber-writes-the-meeting-up), [AC15](#which-transcriber-writes-the-meeting-up), [AC8](#the-choice-on-the-pill). Questions: [Q2](questions.md), [Q3](questions.md), [Q6](questions.md).
 5. **The choice delays the save of the recording.** The recording is finished and saved before the choice shows. Criteria: [AC10](#the-choice-on-the-pill). Question: [Q2](questions.md).
@@ -108,7 +125,7 @@ In these criteria, "a saved Endpoint" means one whose provider still exists, and
 | AC52 | [test] | Given a failed meeting with no pick (`stt_pick` is NULL, as on every meeting an older build recorded), Try again uses the default, as today. |
 | AC53 | [test] | A `stt_pick` value that doesn't parse counts as no pick: Try again and a launch use the default, and nothing fails because of the value. |
 | AC54 | [test] | Given a failed meeting whose pick is an Endpoint, Transcribe locally works as before: the Local model transcribes what is left, the chunks the Endpoint did are kept, and `stt_pick` stays as it was. |
-| AC55 | [test] | Given a written-up meeting with a pick, when Transcribe again starts with a choice, `stt_pick` holds that choice. A launch that finishes that Transcribe again, and a Try again after it failed, use that choice, never the default ([Q40](questions.md)). |
+| AC55 | [test] | Given a written-up meeting, with a pick or with none, when Transcribe again starts with a choice, `stt_pick` holds that choice in the JSON form of AC46; a Local model picked by name is stored with its name, as `{"kind":"local","model":"<model>"}`. A launch that finishes that Transcribe again, and a Try again after it failed, use that choice, never the default ([Q40](questions.md)). |
 
 ### Storage
 
@@ -155,7 +172,7 @@ In these criteria, "a saved Endpoint" means one whose provider still exists, and
 | AC66 | [reading] | `CODE_STANDARDS.md` R4 says a command name is the domain first, in snake_case, and that its last part need not be a verb ([Q22](questions.md)). |
 | AC71 | [test] | Given a meeting whose pick file beside the recording can't be read, the meeting's page says "Myna couldn't read your pick for this meeting. Use Transcribe again to choose how to write it up." and offers Transcribe again where Try again was ([Q26](questions.md)). |
 | AC72 | [test] | When a meeting starts in a folder that already exists (a deleted meeting's id reused), Myna empties the folder first. If a leftover track file can't be cleared, the start fails with "Couldn't start the recording: an older meeting's file is in the way". Nothing of the old meeting (its pick, its kept Endpoint answers, its play file) is used for the new one ([Q27](questions.md), [Q31](questions.md), [#494](https://github.com/dhruvsaxena1998/myna/issues/494)). |
-| AC73 | [test] | Given a pick file that can't be replaced (locked, or a folder in its place), Transcribe again fails with the reason, sends nothing, and leaves the meeting's pick as it was in the file, the column and memory ([trial 3](trial-3.md), C43; [Q40](questions.md)). |
+| AC73 | [test] | Given a pick file that can't be replaced (locked, or a folder in its place), Transcribe again fails with "Couldn't save this meeting's pick: <reason>", sends nothing, starts no write-up, and leaves the meeting's pick as it was in the file, the column and memory ([trial 3](trial-3.md), C43; [Q40](questions.md)). |
 | AC74 | [test] | Delete and Clear all drop the unsaved pick of exactly the meetings they deleted, so a meeting that reuses a deleted id while Delete runs is written up with the default ([trial 3](trial-3.md), C44). |
 | AC75 | [test] | The "couldn't be saved" note of a write-up that a launch started shows on the meeting's page once the main window opens ([trial 3](trial-3.md), C37). |
 | AC76 | [test] | The pick file records the start time of the meeting it belongs to, taken from what the session already holds for the meeting, so the file is written even when the database can't be read. The write-up ignores a pick file only when that start time doesn't match the meeting's, so a Local pick saved after the clock stepped back is still used and nothing goes to the Endpoint ([Q29](questions.md), [Q34](questions.md), [trial 4](trial-4.md), C48, [trial 5](trial-5.md), C69). |
@@ -165,8 +182,9 @@ In these criteria, "a saved Endpoint" means one whose provider still exists, and
 | AC80 | [test] | Given a Local pick in the column and another meeting's leftover pick file that can't be replaced, Transcribe again fails and leaves the column pick in place, and Try again sends nothing to the Endpoint ([Q35](questions.md), [trial 5](trial-5.md), C70). |
 | AC81 | [test] | A Try again that runs alongside a Transcribe again uses either the old pick or Transcribe again's choice, never the default: the pick is read under the database lock ([Q35](questions.md), [trial 5](trial-5.md), C71; [Q40](questions.md)). |
 | AC82 | [test] | Fault matrix: with the default on the Endpoint, the Local model failing and every choice Local, for each way the Local pick is kept (column; database refused, in file and memory; database refused, file only, as after a relaunch), each pick file state at Transcribe again (none, locked, damaged, a folder) and each database state (working, refusing the write, refusing the commit), Transcribe again on Local and then Try again after the database works send nothing to the Endpoint: 36 cells, 0 uploads ([Q40](questions.md), [trial 8](trial-8.md), C84). |
-| AC83 | [test] | A click on the pill, Transcribe again and a write-up saving a refused pick all set the pick through the one function of *Setting a pick*; there is no second write path for `stt_pick` or the pick file ([Q40](questions.md), [trial 8](trial-8.md), C83). |
-| AC84 | [test] | When a meeting's notes failed because its pick can't be read, the pill shows Open instead of Try again; a click opens that meeting's page, where Transcribe again is ([Q39](questions.md)). |
+| AC83 | [reading] | A click on the pill, Transcribe again and a write-up saving a refused pick all set the pick through the one function of *Setting a pick*. Outside the tests, nothing else writes `stt_pick` or the pick file, and nothing sets `stt_pick` to NULL ([Q40](questions.md), [trial 8](trial-8.md), C83). |
+| AC84 | [test] | Given the pill is told that a meeting's notes failed because its pick can't be read, it shows the reason and an Open button, and no Try again. A click on Open asks the backend to open that meeting's page, where Transcribe again is, and never asks for a retry. For any other failure the pill still shows Try again ([Q39](questions.md)). |
+| AC85 | [test] | Given the default on Endpoint and a pick file that can't be replaced (another meeting's leftover file, locked), a click on Local still saves the pick in `stt_pick`, the Local model writes the meeting up, and a Try again after that write-up failed sends nothing to the Endpoint ([Q42](questions.md)). |
 
 ### Docs
 
@@ -182,8 +200,8 @@ In these criteria, "a saved Endpoint" means one whose provider still exists, and
 - More than one Endpoint on the choice, or a choice of the model on the pill.
 - A choice of which Local model transcribes; the pill's `Local` is meeting notes' own Local model.
 - Any change to what Transcribe again and Transcribe locally transcribe with, to how an Endpoint is tested, or to what an Endpoint receives.
-- Showing a meeting's pick on its page, or changing it there.
-- A pick for a meeting whose countdown ended, or that an older build recorded: it has none and uses the default.
+- Showing a meeting's pick on its page, or changing it there in any way but Transcribe again.
+- A pick for a meeting whose countdown ended, or that an older build recorded: it has none and uses the default, until a Transcribe again gives it one.
 - A change for a build that is already installed: an older build never shows the choice.
 
 ## Risk
@@ -192,9 +210,9 @@ Tier: **high**.
 
 | Row of `risk.md` | Why it matches |
 |---|---|
-| Stored data (high) | A new key in the `setting` table (`meeting_stt_offer`), new rules for when `meeting_stt_endpoint` is written and deleted, and a migration in `storage.rs` that adds the column `meeting.stt_pick`. |
+| Stored data (high) | A new key in the `setting` table (`meeting_stt_offer`), new rules for when `meeting_stt_endpoint` is written and deleted, and a migration in `storage.rs` that adds the column `meeting.stt_pick`. The pick file beside the recording is written by a rename, in the same format. |
 | Concurrency (high) | The meeting session's stop no longer starts the write-up directly: a pending choice behind a lock, a countdown thread, and a pick that races it. |
-| IPC (medium) | A new command for the pick, new commands or arguments for the default, the saved Endpoint and Remove, and a new event to the pill window. |
+| IPC (medium) | A new command for the pick, new commands or arguments for the default, the saved Endpoint and Remove, and a new event to the pill window. The `meeting-notes` event gains a field that says the pick can't be read (AC84). |
 | Shared frontend state (medium) | `src/lib/meetings.ts`, which more than one route uses, may gain the type of the choice's payload. |
 
 The diff touches `.svelte` files, so **ui** and **ux** join the panel.

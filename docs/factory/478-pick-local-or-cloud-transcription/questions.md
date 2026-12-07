@@ -1,6 +1,15 @@
 ## Open
 
-None.
+### Q41: Transcribe again while the database refuses the pick
+
+**Blocking:** no — a fault state only; both options send nothing against a Local pick, and changing it later is one line.
+
+Q40 (a) says Transcribe again fails when the pick file can't be written. It doesn't say what Transcribe again does when the file was written and the database then refuses the pick. On round 8's code it fails with the database's reason. After Q40 the new pick is already in the file and in memory at that point, so it holds for Try again and a launch either way.
+
+- (a) Transcribe again goes on, as a click on the pill does (Q23): the write-up runs with the choice, and the page says "Your pick (…) couldn't be saved: <reason>. Myna still uses it for this meeting." (AC69).
+- (b) Transcribe again fails with the database's reason and starts no write-up. Its choice is still the meeting's pick, so a later Try again uses it.
+
+Recommendation: (a). The pill and Transcribe again then behave the same way through the one function, and the user gets the transcript they asked for. With (b), Transcribe again says it failed while its choice has taken effect.
 
 ## Answered
 
@@ -127,7 +136,7 @@ A short meeting can stop while an earlier, long one is still being written up. I
 
 The spec was written while Q10 and Q11 were open. Remove asks for no confirmation, because one Test brings the Endpoint back; it changes no meeting's pick.
 
-### Q12: Transcribe again and Transcribe locally on a meeting that has a pick
+### Q12: Transcribe again and Transcribe locally on a meeting that has a pick [superseded by Q40]
 
 **Answer:** (a) Transcribe again clears the pick when it starts; Transcribe locally leaves it as it is. (user)
 
@@ -402,3 +411,34 @@ A fault-matrix test (every choice Local, default the Endpoint, the Local model f
 - (b) Keep the clear, and make a meeting with no pick never use an Endpoint after Transcribe again: Try again asks, or uses Local. That adds a state and a question, and the three ways of keeping a pick still have to agree on "none".
 
 Recommendation: (a). It removes the cause, deletes the put-back code and its special cases (C83), and the 36-cell matrix becomes the regression test.
+
+### Q42: The order of *Setting a pick* in every failure state
+
+**Answer:** The order of Q40 (a) stays: file, column, remove the file, memory. Six rules are added to it, and AC85. (enrich)
+
+Checked against `again`, `save_pick`, `drop_unsaved`, `unsaved`, `write_up` and `choose` in `meeting_session.rs`, `file_pick` and `keep_pick_file` in `meeting.rs`, and trial 8. A rename on macOS was tried: over a locked file it fails with "Operation not permitted", over a folder with "Is a directory", and over a file Myna can't open it succeeds.
+
+1. **A click on the pill goes on past a failed step 1.** If every caller stopped there, a click on Local with another meeting's locked pick file in the folder (the state of AC80) would save nothing. Try again would then use the default, against *Must never happen* 2. So only Transcribe again stops at step 1. A click on the pill and a write-up that saves a pick again go on to the column and memory, as `save_pick` does today. That meeting has no older pick the file could bring back: AC72 empties the folder at the start, and a leftover file names another start (AC76). AC85 pins it.
+2. **The whole function runs under the database lock,** which its three callers already hold. Two calls never share the temporary file, and AC81 holds.
+3. **The temporary file is synced before the rename.** Without it, a power cut can leave an empty `stt_pick.json`, which Myna reads as a pick it can't read. Because the pick is written to the temporary file, a full disk no longer empties `stt_pick.json` (the damage Q26 quotes).
+4. **A leftover temporary file** is never read as a pick, the next call writes over it, and Delete and the next start of that id remove it with the folder.
+5. **Transcribe again checks its choice and reads the meeting's start before step 1.** A choice that can't be used is refused before anything is written, as today. The session holds no start for an old meeting, so AC76's "what the session holds" applies to the pill and to a pick saved again.
+6. **The column is one statement with no transaction.** A refused commit is then the same case as a refused write (AC79), and the code of rounds 7 and 8 for it goes.
+
+The states of the brief, after these rules: a rename over a locked file or a folder leaves everything as it was (AC73); a refused column or commit leaves the new pick in the file and memory (AC79); a file that can't be removed after the column took the pick names the same pick; a launch reads the file first, then the column, and finds the new pick or the old one; a meeting whose start can't be read fails its write-up with the reason, as today (AC65). One limit stays, which trial 8 accepted (L3): a click on the pill that can write neither the file nor the column is in memory only.
+
+### Q43: Wording that still described the clear, and criteria that couldn't be checked as written
+
+**Answer:** Fixed in the pack; no behaviour beyond Q39 and Q40 changes. (enrich)
+
+- AC55's given was "a written-up meeting with a pick". Q40 (a) saves the choice on every Transcribe again, so it now says "with a pick or with none", and gives the stored form for a Local model picked by name.
+- AC73 names the error, "Couldn't save this meeting's pick: <reason>". The old text was "Couldn't clear this meeting's pick", and nothing is cleared now.
+- AC83 is checked by reading. A test can't show that no second write path exists; `design.md` gives the grep.
+- AC84 says what the pill is told, what it shows and which command the click sends, and that another failure keeps Try again. `design.md` has the backend say the pick can't be read, so the pill matches no sentence (trial 4, C58).
+- *Must never happen* 2 links AC55, AC79 to AC82 and AC85.
+- *Out of scope* said a pick is never changed on the meeting's page, and that a meeting with no pick never gets one. Transcribe again does both now.
+- Q12 is tagged superseded by Q40. Its second half stands: Transcribe locally leaves the pick (AC54).
+- `context.md`: the glossary rows *Transcribe again* and *Pick*, and the wiki entry for `05-meeting-capture.md`, whose lines 25 and 29 still describe the clear.
+- `design.md`: its lines about `again` clearing the pick, a new section *The pick setter (round 9)*, and the list of the eight tests that pin the old clear.
+- *Summary*: 85 criteria, 78 by test, 5 by reading, 2 by screenshot.
+- AC26, AC31, AC72, AC74, AC76, Q26 and Q29 were checked against the change and need no edit.

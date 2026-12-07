@@ -6,7 +6,7 @@ In storage, `meeting_stt_endpoint` stays the default, as an older build reads it
 
 A pick on the pill is stored with the meeting, in the new nullable column `meeting.stt_pick` ([Q9](questions.md)). Every write-up that is given no transcriber reads it first, so Try again and a launch use the pick, and a meeting without one uses the default.
 
-[Q12](questions.md) and [Q13](questions.md) are open and non-blocking: take their recommended options, which the criteria already describe, and record them as `format.md` says (*`questions.md`*, *Rounds*).
+[Q41](questions.md) is open and not blocking: take its recommended option, which the spec already describes, and record it as `format.md` says (*`questions.md`*, *Rounds*). Round 9 builds [*The pick setter*](#the-pick-setter-round-9) below; where an older line of this file disagrees with it, that section is right.
 
 ## Outputs
 
@@ -15,7 +15,7 @@ A pick on the pill is stored with the meeting, in the new nullable column `meeti
 | `src-tauri/src/storage.rs` | One migration step: `ALTER TABLE meeting ADD COLUMN stt_pick TEXT;`, with a comment in the style of the steps above it. | AC35, AC56 |
 | `src-tauri/src/ai.rs` | The key `meeting_stt_offer`. `stt_test` saves a passing Endpoint under it. `remove` deletes it when it points at the removed provider. | AC27 to AC34, AC57 |
 | `src-tauri/src/stt.rs` | The saved Endpoint (`offer`), the default set to Local and to Endpoint, Remove, and the transcriber of a meeting's pick. | AC12, AC13, AC19, AC27 to AC34, AC51, AC53, AC58 |
-| `src-tauri/src/meeting_session.rs` | The pending choice, the countdown, `choose`, a new method on the `World` port that sends the choice to the pill, and `stop` that uses them. `choose` writes `stt_pick`, `write_up` reads it, `again` clears it. | AC10, AC12 to AC25, AC44 to AC55 |
+| `src-tauri/src/meeting_session.rs` | The pending choice, the countdown, `choose`, a new method on the `World` port that sends the choice to the pill, and `stop` that uses them. `write_up` reads `stt_pick`; `choose`, `again` and `write_up` set it through the one setter. | AC10, AC12 to AC25, AC44 to AC55, AC73, AC79 to AC83, AC85 |
 | `src-tauri/src/lib.rs` | The command `meeting_stt_choose`, the commands for the default, the saved Endpoint and Remove, and the new argument of `meeting_stt_test`, all in `generate_handler!`. | AC6, AC7, AC29, AC30, AC37 to AC39, AC57, AC58, AC60, AC61 |
 | `src/lib/Pill.svelte` | A new `Shown` state for the choice, capsule only. | AC1 to AC5, AC9 |
 | `src/routes/pill/+page.svelte` | Listens for the choice, draws its two buttons through `actions`, counts down, calls `meeting_stt_choose`. | AC1 to AC9, AC42, AC43 |
@@ -56,7 +56,7 @@ Not changed: `meeting.rs` (`transcribe` already takes a `Transcriber`), `Meeting
 - **`choose(id, endpoint: bool)`** takes the pending choice only if it holds `id`; otherwise it returns an error and starts nothing (AC17). It writes the pick to the meeting's `stt_pick` (`Pick::Local { model: None }`, or `Pick::Endpoint` with the pending choice's provider and model), then calls `write_up(id, None, true)` (AC46). If the write fails, it still starts the write-up, so the meeting never waits.
 - **`write_up` with no transcriber** resolves on its thread, as today, in this order: the meeting's `stt_pick` when it parses, through `stt::resolve(db, keys, Some(&pick))` with a failure turned into `Transcriber::Unavailable(reason)` (AC19, AC51); else the default, as today. This one read is what gives the pick to `choose`, `retry` and `resume` (AC48 to AC50), and it needs no change to `write_up`'s arguments. Read the column under the database lock and release the lock before resolving goes on.
 - **`retry_local`** stays as it is: it passes `Transcriber::Local(None)` and doesn't touch `stt_pick` (AC54).
-- **`again`** sets the meeting's `stt_pick` to NULL before it starts its write-up, so a launch or a Try again after it uses the default, as before (AC55, [Q12](questions.md)). What it transcribes with doesn't change (AC26).
+- **`again`** saves its choice as the meeting's pick through the setter before it starts its write-up, so a launch or a Try again after it uses that choice (AC55, [Q40](questions.md)). What it transcribes with doesn't change (AC26).
 - **`resume`** stays as it is: it never asks (AC25), and its `write_up(id, None, true)` now finds the pick (AC50).
 - **The `World` port** gains one method that sends the choice, or its end, to the pill. `Mac` emits it to the `pill` window as the event `meeting-stt-ask`. The `Scripted` fake records it as a `Saw`.
 
@@ -93,6 +93,35 @@ By Q10 (a) and Q11 (a), in `MeetingStt.svelte`:
 - Write the UI text with `.claude/skills/writing-for-humans/SKILL.md`.
 
 Code follows `CODE_STANDARDS.md`. Keep each file's style: short functions with a doc comment that says what.
+
+## The pick setter (round 9)
+
+This section carries out *Setting a pick* in [`spec.md`](spec.md) ([Q39](questions.md) to [Q43](questions.md)). The code it changes is in `src-tauri/src/meeting_session.rs` (`save_pick`, `drop_unsaved`, `again`, `choose`, `write_up`), `src-tauri/src/meeting.rs` (`keep_pick_file`) and `src/routes/pill/+page.svelte`.
+
+- **One function.** `save_pick` becomes the setter and returns what step 1 said, so each caller decides: `again` stops on a step 1 error, with "Couldn't save this meeting's pick: <reason>" (AC73); `choose` and `write_up` log it and go on (AC85). All three already hold the database lock when they call it; keep that, and take the start as an argument.
+- **Step 1** is `keep_pick_file`: write `stt_pick.json.tmp` in the meeting's folder, `sync_all`, then `fs::rename` over `stt_pick.json`. On an error, remove the temporary file and ignore a failure of that. `PickFile` doesn't change.
+- **Step 2** is `stt::keep(db, id, Some(pick))` with no transaction. A commit the database refuses then comes back as this statement's error, so the write and the commit are one case.
+- **Steps 3 and 4:** when the column took the pick, remove the file (log a failure) and remove the entry in `unsaved`. When it refused, insert the pick and the start into `unsaved`, and send the note of AC69 as today.
+- **`again`:** `settled`, then `stt::resolve` as today, then read the meeting's start, then the setter, then `write_up`. It no longer needs the transaction, `held`, the put-back or the `drop_unsaved` call. `drop_unsaved` goes when nothing calls it.
+- **Nothing sets `stt_pick` to NULL** outside the tests. `stt::keep` may keep its `Option`, or lose it.
+- **AC83, by reading:** `grep -n "stt::keep\|keep_pick_file\|pick_file(" src-tauri/src` shows, outside `mod tests`, one caller of `stt::keep` and one of `keep_pick_file`, both in the setter, and no `remove_file` of the pick file outside it.
+- **AC82:** the uncommitted test `fm478_fault_matrix` in `meeting_session.rs` is the matrix. Keep its 36 cells, take out the `[DEBUG-fm478]` prints, and give it a name that says what it proves. It is red on round 8's code (7 cells) and must be green.
+- **AC84:** the backend says so, the pill doesn't match the sentence (trial 4, C58). `Mac::notes` adds `"unread_pick": true` to the `meeting-notes` payload when the error starts with `meeting::UNREAD_PICK`, as `meeting::list` does for the row. The pill shows Open (`openNotes`) for that state and Try again for any other failure. The field is only added, so a listener that doesn't know it is unchanged.
+
+**Tests that pin the old clear.** Each of these asserts what Q40 removes. Change them with the setter, and name each in `build.md`:
+
+| Test (`meeting_session.rs`) | What it pins | After Q40 |
+|---|---|---|
+| `transcribe_locally_keeps_the_pick_and_transcribe_again_clears_it` | `picked` is `None` after Transcribe again | The pick is Transcribe again's choice. Rename the test. |
+| `transcribe_again_fails_and_sends_nothing_while_the_pick_file_cant_be_removed` | The error starts "Couldn't clear this meeting's pick: "; at its end `picked` is `None`, and a launch uses the default | The error of AC73; at its end the pick is Local, and the launch uses it. |
+| `transcribe_again_the_database_refuses_keeps_an_unsaved_local_pick` | `again` returns `Err("disk full")`: "clearing the pick is the same write the database refused" | By Q41 (a), `again` returns `Ok` and its write-up runs with the note of AC69. The pick stays in the file and memory. |
+| `transcribe_again_the_database_refuses_at_commit_keeps_an_unsaved_local_pick` | `again` is an error after a rolled-back commit | As the row above. The commit hook still works on a single statement. |
+| `a_damaged_pick_file_does_not_block_transcribe_again` | After it, `picked` is `None` | `picked` is Local, and the file is gone. |
+| `transcribe_again_that_cant_remove_another_meetings_pick_file_keeps_the_column_pick` | The error text of the clear | The error of AC73. Its setup, `local_pick_over_a_locked_foreign_file`, is AC85's state: the click on Local must still reach the column. |
+| `transcribe_again_that_cant_remove_the_file_keeps_the_column_pick_when_the_database_refuses_a_second_write` | The put-back write after a failed clear | Step 1 fails before any database write. Keep it with the error of AC73, or fold it into the test above. |
+| `a_try_again_racing_transcribe_again_never_writes_the_cleared_pick_back` | Calls `stt::keep(.., None)` and `drop_unsaved` by hand, and expects no pick | Call the setter under the lock, and expect Transcribe again's choice (AC81). |
+
+`transcribe_again_that_cant_remove_the_file_keeps_a_pick_this_build_cant_read` still holds as written. In `stt.rs`, `a_meetings_pick_is_kept_as_the_page_sends_it_and_a_bad_one_is_no_pick` and the AC31 test call `keep(.., None)`: they change only if `keep` loses its `Option`. In `tests/meeting.spec.ts`, "a failure says why and stays; Try again asks the backend…" stays, and AC84 adds the case with `unread_pick`.
 
 ## Order of steps
 

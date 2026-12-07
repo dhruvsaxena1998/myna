@@ -204,3 +204,5 @@
 2026-12-07 19:27 [enrich] foreman: back to spec and enrich for the pick store (trials 4-8 patched one failure ordering each)
 2026-12-07 19:30 [enrich] foreman: diagnosis: fault matrix red, 7 of 36 cells upload, 6 with no fault (AC55's clear); Q40 asked
 2026-12-07 19:32 [enrich] foreman: Q39, Q40 answered (a); spec: Setting a pick, AC26/55/73/79/80/81 changed, AC82-AC84 added
+2026-12-07 19:38 [enrich] enrich: Setting a pick checked in every failure state: a pill click goes on past a failed file write (AC85), sync before the rename, one lock; AC83 by reading; 8 tests that pin the old clear listed in design.md; Q41 asked (not blocking)
+2026-12-07 19:38 [enrich] enrich: pass (1 non-blocking open)
