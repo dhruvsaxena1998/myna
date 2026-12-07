@@ -1,26 +1,6 @@
 ## Open
 
-### Q40: Transcribe again keeps its choice as the meeting's pick, rather than clearing it (diagnosis)
-
-**Blocking:** yes
-
-A fault-matrix test (every choice Local, default the Endpoint, the Local model failing) runs Transcribe again on Local under each way the database and the pick file can fail, then clicks Try again. On round 8's code, 7 of 36 cells upload audio to the Endpoint. 6 of them need no fault at all: Transcribe again on Local, Local fails, Try again sends the audio to the cloud. That is AC55 working as written ("a Try again after it failed uses the default"), and it breaks *Must never happen* 2. Rounds 4 to 8 patched the faults around the clear. The clear itself makes "no pick, so the default" reachable after a click on Local.
-
-- (a) Transcribe again saves its choice as the meeting's pick, the way a click on the pill does. Try again and a launch then use that choice. AC55 and AC26 change. One function sets a pick for both: it writes the new pick to the file beside the recording in one step (written aside, then renamed over the old one), then the column, then removes the file. If the file can't be written, nothing changes and Transcribe again fails with why. Whichever later step fails, every place the pick is kept names either the old pick or the new one, never none.
-- (b) Keep the clear, and make a meeting with no pick never use an Endpoint after Transcribe again: Try again asks, or uses Local. That adds a state and a question, and the three ways of keeping a pick still have to agree on "none".
-
-Recommendation: (a). It removes the cause, deletes the put-back code and its special cases (C83), and the 36-cell matrix becomes the regression test.
-
-### Q39: The pill offers Try again for a meeting whose pick can't be read (trial 8)
-
-**Blocking:** yes
-
-The meeting's page shows only Transcribe again when the pick can't be read (Q26), because Try again can never work there. The pill still shows Try again for that failure. After C84's fix it fails safely every time, but it is a dead button, and it was the click that made C84 reachable.
-
-- (a) In this job: on an unread-pick failure, the pill shows Open (opening the meeting's page, where Transcribe again is) instead of Try again. A new criterion pins it.
-- (b) A follow-up ticket; the pill stays as it is in this job.
-
-Recommendation: (a). It keeps the pill in line with the page and removes the click behind C84, and it is a small change.
+None.
 
 ## Answered
 
@@ -396,3 +376,29 @@ Round 8 put the pick back when the commit fails, but only a pick Myna can read. 
 - (b) Stop the job here.
 
 Recommendation: (a). It is about a dozen lines, already shown to work.
+
+### Q39: The pill offers Try again for a meeting whose pick can't be read (trial 8)
+
+**Answer:** (a): on an unread-pick failure the pill shows Open, opening the meeting's page, instead of Try again. ("do it", accepting the recommendations) (user)
+
+**Blocking:** yes
+
+The meeting's page shows only Transcribe again when the pick can't be read (Q26), because Try again can never work there. The pill still shows Try again for that failure. After C84's fix it fails safely every time, but it is a dead button, and it was the click that made C84 reachable.
+
+- (a) In this job: on an unread-pick failure, the pill shows Open (opening the meeting's page, where Transcribe again is) instead of Try again. A new criterion pins it.
+- (b) A follow-up ticket; the pill stays as it is in this job.
+
+Recommendation: (a). It keeps the pill in line with the page and removes the click behind C84, and it is a small change.
+
+### Q40: Transcribe again keeps its choice as the meeting's pick, rather than clearing it (diagnosis)
+
+**Answer:** (a): Transcribe again saves its choice as the meeting's pick, through one function that sets a pick for both it and the pill. ("do it", accepting the recommendations) (user)
+
+**Blocking:** yes
+
+A fault-matrix test (every choice Local, default the Endpoint, the Local model failing) runs Transcribe again on Local under each way the database and the pick file can fail, then clicks Try again. On round 8's code, 7 of 36 cells upload audio to the Endpoint. 6 of them need no fault at all: Transcribe again on Local, Local fails, Try again sends the audio to the cloud. That is AC55 working as written ("a Try again after it failed uses the default"), and it breaks *Must never happen* 2. Rounds 4 to 8 patched the faults around the clear. The clear itself makes "no pick, so the default" reachable after a click on Local.
+
+- (a) Transcribe again saves its choice as the meeting's pick, the way a click on the pill does. Try again and a launch then use that choice. AC55 and AC26 change. One function sets a pick for both: it writes the new pick to the file beside the recording in one step (written aside, then renamed over the old one), then the column, then removes the file. If the file can't be written, nothing changes and Transcribe again fails with why. Whichever later step fails, every place the pick is kept names either the old pick or the new one, never none.
+- (b) Keep the clear, and make a meeting with no pick never use an Endpoint after Transcribe again: Try again asks, or uses Local. That adds a state and a question, and the three ways of keeping a pick still have to agree on "none".
+
+Recommendation: (a). It removes the cause, deletes the put-back code and its special cases (C83), and the 36-cell matrix becomes the regression test.

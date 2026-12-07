@@ -203,3 +203,4 @@
 2026-12-07 19:27 [trial] foreman: Q38 answered: diagnose the root cause, detailed spec, enrich, then build
 2026-12-07 19:27 [enrich] foreman: back to spec and enrich for the pick store (trials 4-8 patched one failure ordering each)
 2026-12-07 19:30 [enrich] foreman: diagnosis: fault matrix red, 7 of 36 cells upload, 6 with no fault (AC55's clear); Q40 asked
+2026-12-07 19:32 [enrich] foreman: Q39, Q40 answered (a); spec: Setting a pick, AC26/55/73/79/80/81 changed, AC82-AC84 added
