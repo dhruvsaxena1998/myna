@@ -1,57 +1,5 @@
 ## Open
 
-### Q29: A Local pick ignored when the Mac's clock steps back (trial 4, C48)
-
-Q27 (a) made the write-up ignore a pick file older than the meeting, judged by the file's date. If the clock steps back between the meeting's start and the pick being saved, the meeting's own Local pick looks older and is ignored, and the cloud default writes the meeting up. Evidence showed it: one upload to the cloud, none before round 4.
-
-- (a) The pick file records which meeting it belongs to (its start time, read from the database when the file is written), and the write-up ignores a file only when that doesn't match. The kept cloud answers keep the date check: at worst they are sent again.
-- (b) Keep the date check, accept the clock case.
-
-Recommendation: (a). It is Q27 (c) for the pick file only, and it makes the rule independent of the clock.
-
-### Q30: The unread-pick row on the Meetings list (trial 4, C53, C54)
-
-On the list, a meeting whose pick can't be read shows "… Use Transcribe again to choose how to write it up." and no button. Clicking its title opens the page, which has Transcribe again.
-
-- (a) The row gets a Transcribe again button that opens the meeting's page with the dialog open.
-- (b) The row gets an Open button.
-- (c) Leave it: the title opens the page.
-
-Recommendation: (a). The row then offers what its sentence says.
-
-### Q31: Leftover files a new meeting can't clear (trial 4, C68)
-
-When a deleted meeting's files can't be removed, a leftover playback file plays as the new meeting's audio, and a leftover track file stops the new recording from starting, though AC72 says recording still starts.
-
-- (a) Playback ignores a play file older than the meeting. A leftover track that can't be cleared fails the start with "Couldn't start the recording: an older meeting's file is in the way", and AC72 says so instead of "recording still starts".
-- (b) Record under new track names so recording always starts.
-
-Recommendation: (a). (b) changes the recording layout every older build reads.
-
-### Q32: Delete removes folders after the rows (trial 4, C64)
-
-Keeping a reused id's folder clean now rests on three best-effort steps. The root fix is for Delete to remove each folder before its row, under the lock, so no id is reused while its folder exists. That also closes #495 (Delete can remove a new meeting's recording).
-
-- (a) Do it in this job.
-- (b) Leave it to #495.
-
-Recommendation: (b). This job is already in its fifth round, and #495 is the place for it.
-
-### Q33: One more build round (trial 4)
-
-After the extra fourth round, these block:
-- C66/C67: Transcribe again loses an unsaved Local pick when the database still refuses, a regression from round 3.
-- C51: a database error is shown as an unreadable pick.
-- C58: the unread-pick state is matched on the whole sentence.
-- C48 and C68 (Q29, Q31).
-
-Each fix is small and needs no other spec change.
-
-- (a) Build round 5 for the blocking charges and Q29 to Q31, plus the quality fixes C50, C52/C56, C59, C60, C61, C63, C65, then trial 5.
-- (b) Stop the job here.
-
-Recommendation: (a). C66 is a regression that sends audio to the cloud against your pick, and it must not ship.
-
 ## Answered
 
 ### Q1: What happens to the Transcribe with setting?
@@ -303,3 +251,65 @@ C37 (launch note lost), C42 (Q27), C43 (a cleared pick comes back when its file 
 - (b) Stop the job here.
 
 Recommendation: (a). The fixes are small, and C42 to C44 can send audio to the cloud against your default.
+
+### Q29: A Local pick ignored when the Mac's clock steps back (trial 4, C48)
+
+**Answer:** (a) The pick file records the start time of the meeting it belongs to, read from the database when the file is written; the write-up ignores the file only when that does not match. The kept Endpoint answers keep the date check. (user)
+
+Q27 (a) made the write-up ignore a pick file older than the meeting, judged by the file's date. If the clock steps back between the meeting's start and the pick being saved, the meeting's own Local pick looks older and is ignored, and the cloud default writes the meeting up. Evidence showed it: one upload to the cloud, none before round 4.
+
+- (a) The pick file records which meeting it belongs to (its start time, read from the database when the file is written), and the write-up ignores a file only when that doesn't match. The kept cloud answers keep the date check: at worst they are sent again.
+- (b) Keep the date check, accept the clock case.
+
+Recommendation: (a). It is Q27 (c) for the pick file only, and it makes the rule independent of the clock.
+
+### Q30: The unread-pick row on the Meetings list (trial 4, C53, C54)
+
+**Answer:** (a) The row gets a Transcribe again button that opens the meeting's page with the dialog open. (user)
+
+On the list, a meeting whose pick can't be read shows "… Use Transcribe again to choose how to write it up." and no button. Clicking its title opens the page, which has Transcribe again.
+
+- (a) The row gets a Transcribe again button that opens the meeting's page with the dialog open.
+- (b) The row gets an Open button.
+- (c) Leave it: the title opens the page.
+
+Recommendation: (a). The row then offers what its sentence says.
+
+### Q31: Leftover files a new meeting can't clear (trial 4, C68)
+
+**Answer:** (a) Playback ignores a play file older than the meeting. A leftover track that can't be cleared fails the start with "Couldn't start the recording: an older meeting's file is in the way", and AC72 says so. (user)
+
+When a deleted meeting's files can't be removed, a leftover playback file plays as the new meeting's audio, and a leftover track file stops the new recording from starting, though AC72 says recording still starts.
+
+- (a) Playback ignores a play file older than the meeting. A leftover track that can't be cleared fails the start with "Couldn't start the recording: an older meeting's file is in the way", and AC72 says so instead of "recording still starts".
+- (b) Record under new track names so recording always starts.
+
+Recommendation: (a). (b) changes the recording layout every older build reads.
+
+### Q32: Delete removes folders after the rows (trial 4, C64)
+
+**Answer:** (b) Leave it to #495. (user)
+
+Keeping a reused id's folder clean now rests on three best-effort steps. The root fix is for Delete to remove each folder before its row, under the lock, so no id is reused while its folder exists. That also closes #495 (Delete can remove a new meeting's recording).
+
+- (a) Do it in this job.
+- (b) Leave it to #495.
+
+Recommendation: (b). This job is already in its fifth round, and #495 is the place for it.
+
+### Q33: One more build round (trial 4)
+
+**Answer:** (a) Build round 5 for every charge still open from trial 4: the blocking C66/C67 (required, a major finding), C51, C58, C48 and C68 with the Q29 and Q31 rulings, the Q30 row button, and the quality fixes C50, C52/C56, C59, C60, C61, C63, C65. Then trial 5. The fixes land on the job branch, in draft PR #498. (user)
+
+After the extra fourth round, these block:
+- C66/C67: Transcribe again loses an unsaved Local pick when the database still refuses, a regression from round 3.
+- C51: a database error is shown as an unreadable pick.
+- C58: the unread-pick state is matched on the whole sentence.
+- C48 and C68 (Q29, Q31).
+
+Each fix is small and needs no other spec change.
+
+- (a) Build round 5 for the blocking charges and Q29 to Q31, plus the quality fixes C50, C52/C56, C59, C60, C61, C63, C65, then trial 5.
+- (b) Stop the job here.
+
+Recommendation: (a). C66 is a regression that sends audio to the cloud against your pick, and it must not ship.
