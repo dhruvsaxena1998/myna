@@ -170,3 +170,5 @@
 2026-12-07 18:11 [trial] security: 1 charges (security)
 2026-12-07 18:11 [trial] correctness: 1 charges (correctness)
 2026-12-07 18:12 [trial] trial: 2 charges in all, C81 (security) C82 (correctness), the same defect; phase two started
+2026-12-07 18:13 [trial] evidence: phase two, C81 and C82 proven by a commit-hook rollback (pick file and memory lost, Try again uploads to Cloud; b3c5402 keeps both, 0 uploads); fix candidate (put back on a failed commit) green, meeting_session 67 passed
+2026-12-07 18:14 [trial] evidence: phase two, C81 C82 proven (regression from round 6); fix candidate green

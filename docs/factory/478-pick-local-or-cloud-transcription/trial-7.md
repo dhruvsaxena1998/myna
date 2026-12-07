@@ -85,3 +85,16 @@ Phase one: standards, compatibility and architecture filed no charges; their not
 (compatibility: no charges. L2: a kept value this build can't read counts as no pick on Try again and launch, as AC53 pins and as before the round; the newer build's value is no longer destroyed. Nothing stored changes shape.)
 
 (standards: no charges; R2, R4, R5, R7, R8, R10 apply to meeting_session.rs and hold on every added or changed line.)
+
+## Evidence, phase two
+
+Courtroom at a8b24ed (code 1c26763). Throwaway test `exp_c81_c82_refusal_at_commit` beside the AC79 test: same setup (Endpoint default, `refuse` blocks `choose(id, false)`, write-up fails), then `no_stt_pick` dropped and `rusqlite::ffi::sqlite3_commit_hook` returning 1 installed under `unsafe`, so every commit, autocommit included, becomes a rollback. `again(id, Local)`, hook removed, `fail` cleared, `retry(id)`, wait FollowUp. All reverted, courtroom clean. No new charges.
+
+| Code | `again` | File / memory after | Retry (uploads, endpoint, picked) |
+|---|---|---|---|
+| Now (1c26763) | `Err("constraint failed")` | false / false | `(1, Some("Cloud"), None)` |
+| b3c5402's `again` | `Err("constraint failed")` | true / true | `(0, None, Some(Local))` |
+
+- **C81: proven.** Audio uploaded to the Cloud Endpoint against an explicit Local pick; the old code didn't.
+- **C82: proven.** Same run, same defect, a regression from this round.
+- **Fix candidate, green.** Before the transaction `let held = self.unsaved(&db, id).ok().flatten();`; on `Err` from `tx.commit()`, put `held` back in `unsaved` and the file (`keep_pick_file`, logging a failure), then return the error. The experiment passes (`(0, None, Some(Local))`), `cargo test --lib meeting_session` 67/67, clippy clean. Use `.ok().flatten()`, not `?`: with `?`, a damaged pick file would make Transcribe again fail, though it is the way out that error names; no existing test catches the `?` version.
