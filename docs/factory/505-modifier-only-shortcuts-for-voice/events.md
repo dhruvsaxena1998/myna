@@ -41,3 +41,5 @@
 2026-12-08 19:16 [enrich] router: builder opus, prosecutor opus, judge opus
 2026-12-08 19:16 [enrich] foreman: enrich passed (87 criteria, tier high); waiting on high-risk start
 2026-12-08 21:50 [enrich] user: Q31 answered (a), two taps
+2026-12-08 21:54 [build] user: high-risk start confirmed for round 2
+2026-12-08 21:54 [build] foreman: build round 2 started (rework to the Hex spec)
