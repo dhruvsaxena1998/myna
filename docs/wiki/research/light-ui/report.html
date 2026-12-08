@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Why Myna feels heavy, and how Granola and Wispr Flow stay light</title>
+<style>
+  :root { --bg:#faf9f6; --card:#fff; --ink:#1d1d1f; --mute:#6e6e73; --line:#e8e6e1; --accent:#2f6fde; --warn:#c2410c; --good:#15803d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 64px 32px 120px; }
+  h1 { font: 600 40px/1.15 "New York", Georgia, serif; margin: 0 0 12px; letter-spacing: -.01em; }
+  h2 { font: 600 28px/1.2 "New York", Georgia, serif; margin: 72px 0 8px; }
+  h3 { font-size: 17px; margin: 28px 0 6px; }
+  .lead { font-size: 19px; color: var(--mute); max-width: 720px; }
+  .sub { color: var(--mute); margin: 0 0 24px; }
+  nav { display:flex; gap:8px; flex-wrap:wrap; margin: 28px 0 0; }
+  nav a { font-size:14px; color:var(--ink); text-decoration:none; padding:6px 12px; border-radius:999px; background:#efede8; }
+  nav a:hover { background:#e4e1da; }
+  .card { background:var(--card); border-radius:16px; padding:24px 28px; margin: 16px 0; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 0 0 1px var(--line); }
+  .big { font: 500 22px/1.45 "New York", Georgia, serif; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  .vs { display:grid; grid-template-columns: 1fr 1fr; gap:0; border-radius:16px; overflow:hidden; box-shadow: 0 0 0 1px var(--line); margin: 12px 0; background:var(--card); }
+  .vs > div { padding:16px 20px; }
+  .vs > div + div { border-left:1px dashed var(--line); }
+  .vs .tag { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px; }
+  .them .tag { color: var(--good); }
+  .us .tag { color: var(--warn); }
+  .vs h4 { margin: 0 0 4px; font-size:16px; }
+  .vs p { margin:0; color:#3a3a3c; font-size:15px; }
+  figure { margin: 20px 0; }
+  figure img { width:100%; border-radius:12px; box-shadow: 0 8px 30px rgba(0,0,0,.12); display:block; }
+  figcaption { font-size:14px; color:var(--mute); margin-top:8px; }
+  ul.issues { list-style:none; padding:0; margin:0; }
+  ul.issues li { padding:14px 0; border-top:1px dashed var(--line); }
+  ul.issues li:first-child { border-top:0; }
+  ul.issues b { display:block; }
+  ul.issues span { color:#3a3a3c; font-size:15px; }
+  code { font: 13px ui-monospace, Menlo, monospace; background:#f1efea; padding:1px 5px; border-radius:4px; }
+  ol.fixes { counter-reset:f; list-style:none; padding:0; }
+  ol.fixes li { counter-increment:f; position:relative; padding:18px 20px 18px 64px; background:var(--card); border-radius:14px; margin:10px 0; box-shadow: 0 0 0 1px var(--line); }
+  ol.fixes li::before { content:counter(f); position:absolute; left:20px; top:18px; width:28px; height:28px; border-radius:50%; background:var(--ink); color:#fff; font-weight:600; font-size:14px; display:grid; place-items:center; }
+  .pill { display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; margin-left:6px; vertical-align:2px; }
+  .easy { background:#dcfce7; color:#166534; }
+  .mid { background:#fef3c7; color:#92400e; }
+  blockquote { margin: 12px 0; padding: 4px 0 4px 18px; border-left: 3px solid var(--line); font: italic 18px/1.5 "New York", Georgia, serif; color:#3a3a3c; }
+  blockquote cite { display:block; font: normal 13px -apple-system, sans-serif; color:var(--mute); margin-top:4px; }
+  .note { font-size:14px; color:var(--mute); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Why Myna feels heavy</h1>
+<p class="lead">Granola and Wispr Flow ship as many features as Myna. They feel light because they hide most of them until you need them. Myna shows everything at once: every action, every diagnostic and every explanation.</p>
+<p class="note">7 Dec 2026 · Based on screenshots (not kept here: they show real meeting content) of the installed Myna, Myna's Svelte code, and the help centers, changelogs and design posts of Granola and Wispr Flow.</p>
+<nav>
+  <a href="#short">In short</a><a href="#them">What they do</a><a href="#meeting">Meeting page</a><a href="#settings">Settings</a><a href="#list">Meeting list</a><a href="#fixes">Fixes</a><a href="#quotes">In their words</a>
+</nav>
+
+<h2 id="short">In short</h2>
+<div class="card big">
+  Myna's problem isn't how many features it has. It's that <b>everything is visible all the time</b>: 11 buttons on a meeting, a sentence of help on every setting, cost and model names next to your notes, and a blue timestamp on every line.
+</div>
+<div class="grid2">
+  <div class="card"><h3 style="margin-top:0">Worst: one meeting</h3>11 controls before you read a word, diagnostics in the main view, blue timestamps everywhere, and two panes side by side.</div>
+  <div class="card"><h3 style="margin-top:0">Next: Settings</h3>Page names you have to learn (<i>Listen / Understand / Write</i>), a 25-row page, and help text so long it gets cut off.</div>
+</div>
+
+<h2 id="them">What Granola and Wispr Flow do, and what Myna does</h2>
+<p class="sub">Both apps now do both jobs: Granola has voice typing, and Wispr Flow has meeting notes. So they're direct references for both halves of Myna.</p>
+
+<div class="vs"><div class="them"><div class="tag">Them</div><h4>Good defaults, so most people never open Settings</h4><p>The shortcut is <code>fn</code>. Languages come from macOS. If you pick no style, the app decides. Granola's default summary "adapts to most meetings".</p></div>
+<div class="us"><div class="tag">Myna</div><h4>Settings explain every option</h4><p>All 29 rows with help text show it all the time, up to 280 characters, as if every user needs to read every option.</p></div></div>
+
+<div class="vs"><div class="them"><div class="tag">Them</div><h4>A setting for one task sits on that task</h4><p>Granola: type <code>/</code> in a note to pick a template. Wispr: the auto-record switch is on the meeting card's menu.</p></div>
+<div class="us"><div class="tag">Myna</div><h4>Settings live in a separate window</h4><p>The template, summary model, cleanup, title and folder options all sit on the <i>Meeting notes</i> settings page.</p></div></div>
+
+<div class="vs"><div class="them"><div class="tag">Them</div><h4>Tools you use often get their own page</h4><p>Wispr's Dictionary, Snippets and Style are sidebar pages. Its Settings panes hold only rare options, 2 to 4 each.</p></div>
+<div class="us"><div class="tag">Myna</div><h4>Personal tools are hidden in Settings</h4><p>Your words, fixes and cleanup styles are under <i>Understand</i> and <i>Write</i>.</p></div></div>
+
+<div class="vs"><div class="them"><div class="tag">Them</div><h4>Controls appear only when useful</h4><p>Row actions show on hover. Join/record buttons show only within 10 minutes of a meeting. Lists show 3 items, then "Show more". Features you can't use are removed, not greyed out.</p></div>
+<div class="us"><div class="tag">Myna</div><h4>Every control is always on screen</h4><p>Copy, Edit, Regenerate, Show original, Transcribe again, Include, Delete… all visible at once.</p></div></div>
+
+<div class="vs"><div class="them"><div class="tag">Them</div><h4>Features are offered after use</h4><p>Wispr suggests auto-start after you've kept 3 meetings. Onboarding asks "Dictation, Notetaker, or both?" and skips the rest.</p></div>
+<div class="us"><div class="tag">Myna</div><h4>Everything is offered up front</h4><p>Every option is shown from day one.</p></div></div>
+
+<div class="vs"><div class="them"><div class="tag">Them</div><h4>A calm look</h4><p>Granola: off-white background, white rounded cards, dashed dividers instead of borders, plain icons, one dark main button, serif page titles, one line of help per page.</p></div>
+<div class="us"><div class="tag">Myna</div><h4>Dense, with lots of small grey text</h4><p>73 of the 126 font-size rules in the code use the smallest "footnote" size: lots of small secondary text.</p></div></div>
+
+<h2 id="meeting">One meeting: the heaviest screen</h2>
+<div class="card"><ul class="issues">
+  <li><b>11 controls before you read anything</b><span>The toolbar has a folder picker, Ask, Transcript and Delete. The notes have Copy, Edit and Regenerate. The transcript has Copy, Show original, Transcribe again and Include. Granola shows the note and puts the rest in a menu or on hover.</span></li>
+  <li><b>The app explains itself on the page</b><span>"Your speakers played the call into the mic: 65 lines that repeated it are left out" sits under the title, and again in the transcript. "Cleaned up by sonnet · Cost unknown. Point at an underlined word…" and "Cost unknown · Recap · opus · Summarized in 2 parts" are diagnostics. They belong behind an ⓘ.</span></li>
+  <li><b>A blue timestamp on every line</b><span>Every bullet ends in <code>00:03:45</code>, sometimes two. For a 7-minute meeting, the hour digits carry nothing, and the blue competes with the text.</span></li>
+  <li><b>Dotted underlines through the transcript</b><span>Every word that cleanup changed is underlined, 2 to 5 per line. Show them only with <i>Show original</i> on.</span></li>
+  <li><b>Two reading panes at once</b><span>Notes and transcript each have their own heading, buttons and scroll. Granola keeps one pane.</span></li>
+  <li><b>"Not specified" again and again</b><span>Empty Owner and Due cells say "Not specified" or "Not assigned". A blank cell reads lighter.</span></li>
+  <li><b>Headings barely bigger than body text</b><span>"Meeting Recap", "Summary" and "Decisions" are small and bold, so the page reads as one block.</span></li>
+  <li><b>The audio player is always shown</b><span>Most people never replay a call.</span></li>
+</ul></div>
+
+<h2 id="settings">Settings: long pages, names you have to learn, a sentence on every row</h2>
+<div class="card"><ul class="issues">
+  <li><b>Page names you have to learn</b><span>Voice typing is split into <i>Listen</i>, <i>Understand</i> and <i>Write</i>. Someone looking for "the shortcut", "the model" or "my words" can't guess where it lives. Wispr and Granola name pages after the thing you change.</span></li>
+  <li><b>One very long page</b><span><i>Meeting notes</i> stacks about 25 rows in 8 sections: notes, summary, transcript cleanup, models, names, chat, folders, browser add-on and markdown folder. The guidance is to use subpages beyond about 15 settings.</span></li>
+  <li><b>Help text cut off with "…"</b><span>"Slack clips and Teams voice mess…", "10 minu…". A label that needs two sentences is a sign the option is too fiddly or the label is unclear.</span></li>
+  <li><b>Descriptions that describe the Off state</b><span>"Show the recording pill: Off, nothing floats on screen…". The switch already shows on or off.</span></li>
+  <li><b>A warning badge on the default choice</b><span>The orange "Sends text off this Mac" sits on the default summary model. Say it once, where you pick the provider.</span></li>
+</ul></div>
+
+<h2 id="list">The meeting list: mostly fine</h2>
+<div class="card"><ul class="issues">
+  <li><b>Clear all sits next to Start notes</b><span>A rare, destructive action gets the same weight as the main one. Move it into a menu.</span></li>
+  <li><b>The sidebar mixes two products</b><span>Three of the four top items are about dictation (history, your dictation, stats), but the window opens on meetings.</span></li>
+</ul></div>
+
+<h2 id="fixes">Fixes, biggest gain for the least work first</h2>
+<ol class="fixes">
+  <li><b>Meeting page: hide what isn't content</b><span class="pill easy">easy, contained</span><br>Move cost, model and "lines left out" into one ⓘ popover. Make timestamps grey, or show them on hover. Show underlines only with <i>Show original</i> on. Leave empty table cells blank.</li>
+  <li><b>Settings: one short line per row</b><span class="pill easy">easy, contained</span><br>Cut each description to one short line, or drop it. Put the detail in a hover or ⓘ.</li>
+  <li><b>Meeting page: one "…" menu</b><span class="pill mid">changes navigation</span><br>Copy, Edit, Regenerate, Transcribe again and Delete go into one menu. Ask and Transcript stay as the only visible buttons.</li>
+  <li><b>Settings: plain page names, shorter pages</b><span class="pill mid">changes navigation</span><br>Name pages after what you change (Shortcut, Words, Style…). Split <i>Meeting notes</i> into 3 or 4 subpages, or move the template choice onto the meeting.</li>
+  <li><b>Move Clear all into a menu</b><span class="pill easy">easy, contained</span></li>
+</ol>
+<p class="note">1, 2 and 5 can be built directly. 3 and 4 change how people move around the app, so they're better as factory jobs where you review the design first.</p>
+
+<h2 id="quotes">In their own words</h2>
+<blockquote>We had to build many features and cut them out to determine what was truly core to the product.<cite>Chris Pedregal, Granola co-founder · <a href="https://creatoreconomy.so/p/the-hidden-rules-behind-successful-ai-products-chris-pedregal">creatoreconomy.so</a></cite></blockquote>
+<blockquote>It's way too hidden, but it's hidden because most users shouldn't have to think about it… we're paying a price in making them small and tucked away, but I think it's worth it in the bigger picture.<cite>Sam Stephenson, Granola design co-founder · <a href="https://www.cognitiverevolution.ai/calm-ai-for-crazy-days-inside-granola-s-design-philosophy-with-co-founder-sam-stephenson/">Cognitive Revolution</a></cite></blockquote>
+<blockquote>Calm, but with energy underneath.<cite>Granola · <a href="https://www.granola.ai/blog/a-new-look-for-granola">A new look for Granola</a></cite></blockquote>
+<blockquote>Voice is invisible, and that's its superpower… Designing invisible interfaces is not about being minimal.<cite>Aditya Mankare, Wispr Flow product designer · <a href="https://wisprflow.ai/research/designing-a-natural-and-useful-voice-interface">wisprflow.ai</a>. The same post names "Sidebars full of toggles" as the thing to avoid.</cite></blockquote>
+<blockquote>Minimize the number of settings you offer… too many settings can make the experience feel less approachable, while also making it hard to find a particular setting.<cite>Apple Human Interface Guidelines · <a href="https://developer.apple.com/design/human-interface-guidelines/settings">Settings</a></cite></blockquote>
+
+<p class="note" style="margin-top:48px">Not verified: what Wispr Flow looks like (no app screenshot from a reliable source, and it wouldn't launch on this Mac), and Granola's current full settings list. Full notes with every source: <a href="research.md">research.md</a> and <a href="myna-audit.md">myna-audit.md</a>.</p>
+</main>
+</body>
+</html>
