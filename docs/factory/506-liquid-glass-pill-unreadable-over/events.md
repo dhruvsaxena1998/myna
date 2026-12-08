@@ -4,3 +4,4 @@
 2026-12-08 17:48 [spec] research: diagnosis, the pill's Liquid Glass fill is clear at frost 50 and Clear glass stays light over white (1.31:1); loops in tests/pill-glass-contrast.spec.ts and research/glass-probe.swift
 2026-12-08 17:48 [spec] foreman: diagnosis back (cause confirmed: clear fill + light Clear glass); asked Q4
 2026-12-08 17:50 [spec] user: Q1-Q4 answered, recommendations taken
+2026-12-08 17:54 [spec] spec: pack written (13 criteria)

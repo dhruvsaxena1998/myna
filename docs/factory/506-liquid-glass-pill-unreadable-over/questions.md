@@ -1,5 +1,27 @@
 ## Open
 
+### Q5: Which words does the 4.5:1 bar cover?
+
+**Blocking:** no — it decides which words the test holds to 4.5:1, not how dark the fill is, and a later change is one line of the test.
+
+Q4 sets the bar at 4.5:1 for the main words (`--hud-fg`) and 3:1 for the grey words (`--hud-2`), at a fill of about 0.63. That holds for words straight on the pill's fill: 4.54:1 over white. Words inside a button with its own light fill (`--hud-fill`: Open, Try again, Fix it, the provider's name in the transcribe question) reach only 3.43:1 at 0.63. The pill without Liquid Glass gets 4.64:1 for them; reaching 4.5:1 with Liquid Glass needs a fill of about 0.73.
+
+- (a) The 4.5:1 bar covers main words straight on the pill's fill. Words on a button's own fill, and every other word and icon, are held to 3:1, the floor the test uses today. The fill stays at 0.63 at the clear end.
+- (b) Main words in buttons get 4.5:1 too, which raises the clear end to about 0.73.
+
+Recommendation: (a). It keeps the 0.63 of Q4, and the buttons' words still clear the 3:1 the test holds today.
+
+### Q6: The dictation pill's key at the clear end
+
+**Blocking:** no — one colour on one element of the dictation pill, and a later change is one CSS rule.
+
+At a fill of 0.63 the key in "Release ⌥Space to paste" is grey words (`--hud-2`) on the key's own light fill: 2.56:1 over white, under the 3:1 the test holds. The pill without Liquid Glass gets 3.26:1. Reaching 3:1 by the fill alone needs about 0.71 at the clear end.
+
+- (a) With Liquid Glass on, the key's letters are white (`--hud-fg`), as the button words are: 3.43:1. The fill stays at 0.63.
+- (b) Raise the clear end to about 0.71, with no change to the key.
+
+Recommendation: (a). It keeps the 0.63 of Q4, and changes only the pill page, so the pill previews in Settings stay as they are.
+
 ## Answered
 
 ### Q1: How should the pill stay readable over a light window?
