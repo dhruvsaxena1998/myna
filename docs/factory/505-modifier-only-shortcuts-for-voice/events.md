@@ -19,3 +19,14 @@
 2026-12-08 17:55 [trial] trial: tier high (stored data, concurrency)
 2026-12-08 17:57 [trial] trial: testimony and 7 leads recorded
 2026-12-08 18:15 [trial] evidence: 35/36 proved, AC34 manual; C1 filed
+2026-12-08 18:16 [trial] foreman: AC34 manual checklist sent to the owner
+2026-12-08 18:16 [trial] trial: standards filed no charges (R1-R10)
+2026-12-08 18:16 [trial] trial: security filed no charges
+2026-12-08 18:17 [trial] trial: ui filed no charges
+2026-12-08 18:17 [trial] trial: architecture filed C30 (quality), C31 (architecture-debt)
+2026-12-08 18:18 [trial] trial: ux filed C60 (correctness, spec-change), C61 (quality)
+2026-12-08 18:18 [trial] trial: correctness filed C10 (spec-change), C11, C12
+2026-12-08 18:18 [trial] trial: compatibility filed C20 (spec-change); phase two started
+2026-12-08 18:22 [trial] evidence: C1 C10 C11 C12 C20 C60 C61 proved; C31 needs a keyboard
+2026-12-08 18:24 [trial] trial: verdict high, blocking C1 C11 C12; C10 C60 C20 escalated; C31 filed as #507
+2026-12-08 18:24 [trial] foreman: Q20 (C10, C60) and Q21 (C20) asked as spec changes

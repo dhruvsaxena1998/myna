@@ -1,5 +1,28 @@
 ## Open
 
+### Q20: A keyed shortcut on the same modifiers as a modifier-only one
+
+**Blocking:** yes — a spec change from trial 1 (C10, C60): it decides what Settings refuses.
+
+With Dictate ⌃⌥ and Dictate with cleanup ⌃⌥C, Settings saves both with no error, and then cleanup never works. Holding ⌃⌥ already starts plain Dictate, so pressing C can't switch it to cleanup. In Tap mode, cleanup starts and stops at once. The meeting key does the same (⌃⌥M beside Dictate ⌃⌥). Trial 1 proved this with a test.
+
+- (a) **Refuse it.** Settings refuses a shortcut whose modifiers are exactly another key's modifier-only set, in either order of setting them: "Control Option is already the Dictate shortcut, so Control Option C can't work. Pick another key."
+- (b) Allow it, and add this to *Out of scope* as a known cost.
+
+Recommendation: (a). Two of Myna's own keys breaking each other with no message looks like a bug.
+
+### Q21: Older builds and a modifier-only first cleanup key
+
+**Blocking:** yes — a spec change from trial 1 (C20): it is what an older build does with this data.
+
+If the first Dictate with cleanup key is modifier-only (⌃⌥) and the second is a normal key (⌥C), an older Myna can't read the first and keeps the second. It then refuses every voice typing change with "Set the first Dictate with cleanup key before a second one." No data is lost, and clearing the second key fixes it. Trial 1 proved this against beta.28.
+
+- (a) **Swap them when saving.** Both are cleanup keys and do the same thing, so Myna stores the keyed one first and the modifier-only one second. An older build then reads the keyed one as the first and works. Settings shows them in that order.
+- (b) Refuse a modifier-only first cleanup key while a second one is set.
+- (c) Accept it, and add it to *Out of scope* beside Q6's cost.
+
+Recommendation: (a). No refusal, nothing for the user to do, and the older build keeps working. The only visible change is the order of the two cleanup keys.
+
 ## Answered
 
 ### Q15: The two new error texts in the recorder
