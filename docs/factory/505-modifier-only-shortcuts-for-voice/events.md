@@ -45,3 +45,4 @@
 2026-12-08 21:54 [build] foreman: build round 2 started (rework to the Hex spec)
 2026-12-08 22:03 [build] builder: round 2 started, hotkey port green (25 tests)
 2026-12-08 22:25 [build] builder: tests green
+2026-12-08 22:36 [build] builder: gate pass
