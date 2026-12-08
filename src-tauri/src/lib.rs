@@ -21,6 +21,7 @@ mod markdown;
 mod meeting;
 mod meeting_session;
 pub mod mcp;
+mod model_move;
 mod models;
 mod notify;
 mod permissions;
@@ -216,10 +217,14 @@ fn model_download(app: AppHandle, d: tauri::State<Data>, id: String) -> Result<(
             return; // model_cancel already answered, and a retry may own the entry now
         }
         app.state::<Data>().downloads.lock().unwrap().remove(&m.id); // before the event, so Try again works at once
-        match result {
+        match &result {
             Ok(true) => model_event(&app, &m.id, "done", serde_json::json!({})),
             Ok(false) => model_event(&app, &m.id, "canceled", serde_json::json!({})),
             Err(error) => model_event(&app, &m.id, "failed", serde_json::json!({ "error": error })),
+        }
+        // After the event: the row says done while the move's check loads the model, and its result shows nowhere (Q6).
+        if let Ok(true) = result {
+            model_move::downloaded(&app.state::<Data>().db, model_move::PAIRS, &m.id, &|x| runtime::check(x, &dir));
         }
     });
     Ok(())
@@ -241,11 +246,24 @@ async fn model_delete(d: tauri::State<'_, Data>, id: String, task: Option<String
     let all = models::everything(&d.db.lock().unwrap())?;
     let m = deletable(&all, &id, &d.downloads.lock().unwrap())?;
     let downloading: Vec<String> = d.downloads.lock().unwrap().keys().cloned().collect();
-    download::remove(m, &d.models_dir, &all, &downloading)?;
+    delete_model(&d.db, &d.models_dir, m, &all, &downloading)?;
     let db = d.db.lock().unwrap();
-    forget_model(&db, m)?;
     let tasks = models::list(&db, &d.models_dir, d.macos, &apple::status())?;
     Ok(active_after(tasks, &id, task.as_deref()))
+}
+
+/// The offers to delete a moved model's older files (`model_move::offers`), for the speech-to-text lists of Settings.
+#[tauri::command]
+fn model_moves(d: tauri::State<Data>) -> Result<Vec<model_move::Offer>, String> {
+    let downloading: Vec<String> = d.downloads.lock().unwrap().keys().cloned().collect();
+    let db = d.db.lock().unwrap();
+    model_move::offers(&db, &d.models_dir, model_move::PAIRS, &models::everything(&db)?, &downloading)
+}
+
+/// Keep on the line: it closes for good, and the older files stay.
+#[tauri::command]
+fn model_move_keep(d: tauri::State<Data>, from: String) -> Result<(), String> {
+    model_move::close(&d.db.lock().unwrap(), model_move::PAIRS, &from)
 }
 
 fn deletable<'a>(all: &'a [models::Model], id: &str, downloads: &HashMap<String, Arc<AtomicBool>>) -> Result<&'a models::Model, String> {
@@ -256,12 +274,18 @@ fn deletable<'a>(all: &'a [models::Model], id: &str, downloads: &HashMap<String,
     Ok(m)
 }
 
+/// Deletes `m`'s files, then forgets it. A delete that fails returns before anything is forgotten.
+fn delete_model(db: &Mutex<Connection>, models_dir: &std::path::Path, m: &models::Model, all: &[models::Model], downloading: &[String]) -> Result<(), String> {
+    download::remove(m, models_dir, all, downloading)?;
+    forget_model(&db.lock().unwrap(), m)
+}
+
 fn forget_model(db: &Connection, m: &models::Model) -> Result<(), String> {
     models::forget(db, &m.id)?;
     if !m.engine.is_empty() {
         models::remove_custom(db, &m.id)?; // off the list too; a file on this Mac stays where it is
     }
-    Ok(())
+    model_move::close(db, model_move::PAIRS, &m.id) // a Delete of the older model closes the move's line
 }
 
 /// `task`'s active model, or with no `task` the first task's that has model `id`.
@@ -1672,7 +1696,7 @@ fn open_update(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![pill::pill_hit, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_offered, meeting_stt_unsaved, meeting_stt_local, meeting_stt_endpoint, meeting_stt_remove, meeting_stt_choose, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
+        .invoke_handler(tauri::generate_handler![pill::pill_hit, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, model_moves, model_move_keep, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_offered, meeting_stt_unsaved, meeting_stt_local, meeting_stt_endpoint, meeting_stt_remove, meeting_stt_choose, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
         .register_asynchronous_uri_scheme_protocol("meeting", meeting_audio_scheme)
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Updates::default())
@@ -1704,6 +1728,7 @@ pub fn run() {
                     if let Err(e) = trace::sweep(&db.lock().unwrap(), now_ms()) {
                         eprintln!("{e}");
                     }
+                    model_move::at_launch(&db.lock().unwrap(), &models, model_move::PAIRS); // the only switch, before any model loads
                     app.manage(Session::new(world, db.clone(), keys.clone(), models.clone(), models::macos_major(), tap_limit, second));
                     let meetings = meeting::Meetings::new(db.clone(), dir.clone(), Box::new(meeting::Cpal), Box::new(meeting::Tap));
                     app.manage(follow_up::FollowUp::new(db.clone(), keys.clone(), Box::new(Tauri(app.handle().clone()))));
@@ -1722,6 +1747,13 @@ pub fn run() {
                         macos: models::macos_major(),
                         downloads: Default::default(),
                         keys,
+                    });
+                    let handle = app.handle().clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(model_move::MOVE_DELAY);
+                        let d = handle.state::<Data>();
+                        let download = |id: &str| model_download(handle.clone(), handle.state::<Data>(), id.into());
+                        model_move::in_background(&d.db, &d.models_dir, d.macos, &apple::status(), model_move::PAIRS, &download);
                     });
                     // Markdown files a write failed for last time (a drive that was unplugged) get another try.
                     let failed = markdown::failed(&app.state::<Data>().db.lock().unwrap()).unwrap_or_default();

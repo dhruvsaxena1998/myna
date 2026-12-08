@@ -177,6 +177,8 @@ fn legacy(m: &Model) -> bool {
 pub fn list(conn: &Connection, models_dir: &Path, macos: u32, sys: &System) -> Result<Vec<Task>, String> {
     let rt = runtime();
     let rt_there = is_installed(&rt, models_dir);
+    // While the move to GGUF is under way, a task with no pick stays on ONNX Parakeet v3 until the next launch (#491).
+    let hold = crate::model_move::held(conn, "parakeet-tdt-v3")?;
     let mut tasks: Vec<Task> = Vec::new();
     // In this order: the Settings window reads them by position, and meeting_stt falls back to the stt pick.
     for id in ["stt", "diar", MEETING_STT] {
@@ -209,12 +211,14 @@ pub fn list(conn: &Connection, models_dir: &Path, macos: u32, sys: &System) -> R
             };
             // The recommended model once it's downloaded; until then Apple Speech, so nobody waits on a download.
             let fallback = (id == MEETING_STT).then(|| tasks[0].active.clone()).flatten();
+            let onnx_v3 = |m: &Model| m.id == "parakeet-tdt-v3" && m.installed;
             let active = usable(&|m| Some(&m.id) == saved.as_ref())
                 .or(fallback)
+                .or_else(|| usable(&|m| hold && onnx_v3(m)))
                 .or_else(|| usable(&|m| m.default && m.installed))
                 // A user who dictates with ONNX Parakeet v3, the default before #490, keeps it until the GGUF one is
                 // downloaded; Unified on disk was never anyone's default (Q8, Q21). Nothing is saved for it.
-                .or_else(|| usable(&|m| m.id == "parakeet-tdt-v3" && m.installed))
+                .or_else(|| usable(&onnx_v3))
                 .or_else(|| usable(&|m| m.system))
                 .or_else(|| usable(&|m| m.default))
                 .or_else(|| usable(&|_| true));

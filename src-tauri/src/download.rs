@@ -49,11 +49,15 @@ pub fn remove(m: &Model, models_dir: &Path, all: &[Model], downloading: &[String
     if m.path.is_empty() {
         rm(m)?;
     }
-    let needed = all.iter().any(|o| o.id != m.id && o.runtime && (downloading.contains(&o.id) || models::is_installed(o, models_dir)));
-    if m.runtime && !needed {
+    if m.runtime && !runtime_needed(m, models_dir, all, downloading) {
         rm(&models::runtime())?;
     }
     Ok(())
+}
+
+/// Another of `all` the models than `m` needs ONNX Runtime: it's installed or downloading.
+pub fn runtime_needed(m: &Model, models_dir: &Path, all: &[Model], downloading: &[String]) -> bool {
+    all.iter().any(|o| o.id != m.id && o.runtime && (downloading.contains(&o.id) || models::is_installed(o, models_dir)))
 }
 
 /// Ok(true) = installed, Ok(false) = canceled. Either way nothing is left behind unless it's installed.
