@@ -5,3 +5,5 @@
 2026-12-08 18:22 [spec] spec: pack written (31 criteria)
 2026-12-08 18:22 [spec] spec: Q8, Q9 asked, not blocking
 2026-12-08 18:25 [enrich] enrich: pass (7 non-blocking open)
+2026-12-08 18:40 [enrich] router: builder opus, prosecutor opus, judge opus
+2026-12-08 18:26 [enrich] foreman: high risk, waiting for the owner to confirm the build
