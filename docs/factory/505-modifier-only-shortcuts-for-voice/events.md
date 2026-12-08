@@ -15,3 +15,4 @@
 2026-12-08 17:45 [build] builder: tests red (15 new Rust tests don't compile: mods, held, dispatch_mods missing)
 2026-12-08 17:47 [build] builder: tests green
 2026-12-08 17:55 [build] builder: gate pass
+2026-12-08 17:55 [trial] foreman: trial round 1 started
