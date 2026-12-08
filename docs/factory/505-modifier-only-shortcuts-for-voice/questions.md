@@ -11,9 +11,11 @@ Hex has no Tap mode, so its source does not say whether its minimum times apply 
 
 Recommendation: (a). It changes nothing for the users of Tap mode today. The spec is written for (a) (AC47, AC48).
 
+## Answered
+
 ### Q30: A time limit for a locked dictation
 
-**Blocking:** no — a default exists in Tap mode, and the other option removes one check.
+**Answer:** (b) No limit, as Hex does. A locked dictation records until the shortcut is pressed again, and the pill keeps its Hold form. (user, Q22)
 
 Hex's double-tap lock records until the shortcut is pressed again, with no limit. Myna's other hands-free recording, Tap mode, stops after 5 minutes and shows a countdown on the pill.
 
@@ -21,8 +23,6 @@ Hex's double-tap lock records until the shortcut is pressed again, with no limit
 - (b) No limit, as Hex does. The pill keeps its Hold form.
 
 Recommendation: (a). A lock that the user forgot would record with no end. The spec is written for (a) (AC37).
-
-## Answered
 
 ### Q28: Hex's activation modes and minimum key time
 
