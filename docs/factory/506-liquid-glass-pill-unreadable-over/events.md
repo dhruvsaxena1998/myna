@@ -17,3 +17,6 @@
 2026-12-08 18:22 [trial] foreman: trial round 1 started
 2026-12-08 18:22 [trial] trial: tier low (ui, ux, standards added)
 2026-12-08 18:25 [trial] trial: verify 13/13 proved
+2026-12-08 18:27 [trial] trial: 1 charge filed (C1, quality)
+2026-12-08 18:27 [trial] trial: C1 guilty (quality, not blocking); verdict: no blocking charges
+2026-12-08 18:27 [trial] foreman: waiting on the owner's manual check of AC10 (real glass)

@@ -1,3 +1,16 @@
+---
+tier: low
+blocking: []
+charges:
+  C1: guilty
+---
+
+## Verdict
+
+Tier low. No blocking charges.
+
+C1 (quality) is guilty and does not block: the tint formula is written in two CSS rules. Verify: 13/13 proved; AC10's real-glass look waits on the owner's manual check.
+
 ## Tier
 
 Low. No row of `risk.md` in *High* or *Medium* matched: the diff changes CSS in one route (`src/routes/pill/+page.svelte`), two tests, a wiki page and the pack. Nothing stored, no command, event or shared `src/lib` module.
@@ -39,3 +52,61 @@ From `build.md` Round 1, *Oath*.
 5. Proof: agree.
 6. Blast radius: agree.
 7. Not tested (both witnesses): L6: the real native glass over a white window (AC10, manual). L7: orb, wave, card and sub-states not their own cases. L8: dots not held to a bar. L9: the pill looks heavy over dark windows now (ux).
+
+## Charges
+
+Phase one: architecture filed C1; security, standards, ui and ux filed none. Phase two (Evidence) did not run again: no charge asked for an experiment, and phase zero already ran every test and mutation (`verify.md`). README checked by the coordinator: line 18 names Liquid Glass without the slider's numbers, so it needs no change.
+
+### C1: The tint formula `rgba(28,28,30, calc(.63 + var(--frost, .5) * .27))` is copied into two rules, with the floor and slope as bare numbers
+- prosecutor: architecture
+- class: quality
+- where: src/routes/pill/+page.svelte:305 and :320 (the `.ask` rule and the `.spot .hud` rule)
+- evidence: Both rules carry the same literal expression in the diff. The old `max(0, frost-.5)*.9` was also written twice, so the diff keeps an existing duplication and adds contrast-tuned constants to each copy. A later change to the floor has to edit both, and the test pins 0.63, 0.765 and 0.9 separately from the CSS.
+- experiment: none. Reading the diff is enough. The fix is one custom property, for example `--glass-tint` set on `html[data-liquid]` and used by both rules, or one shared selector list.
+
+Lead notes, per prosecutor:
+
+#### security
+
+No charges. The diff changes only CSS constants in the pill route; `--frost` comes from Myna's own settings and reaches only a CSS alpha. The test's `console.log` prints fixed labels, ratios and a fill colour.
+
+#### standards
+
+No charges. The added lines in `src/routes/pill/+page.svelte` are CSS only; R1, R3, R4, R6 and R9 have nothing to apply to.
+
+#### ux
+
+No charges. L1 is not UX (Q1 records the options). L2–L8 are correctness, test or evidence leads. L9 (heavy over dark windows): the spec says darker at every slider position and Q4 chose 0.63 knowing it (P4). The "Clear" label and the narrower slider range are pinned by Q3, Q4, AC8 and AC11 (P4).
+
+#### ui
+
+No charges. L2: white is the worst backdrop for white words. L3: `--hud-fg` is fixed at #F5F5F7 (`design/tokens.css:101`), HUDs dark in both themes. L4: `--frost` is `(frost ?? 50)/100` from a 0–100 slider (`src/lib/look.ts:20`). L5: test brittleness, not ui. L6: both exhibits legible; the native glass stays the manual row. L7, L8, L9: out of scope, logged by design, or chosen in Q4 (P4). Grey words at 3.2:1 are under DESIGN.md's 4.5:1, but Q4 (a) and Q5 (a) set 3:1 on purpose (P4). The `kbd` rule is scoped to `.spot` under `data-liquid`.
+
+#### architecture
+
+L1–L9 no charge: options recorded in questions.md (P4); white is the worst backdrop; `--hud-fg` is a fixed token; `--frost` comes from a 0–100 slider; the count of 13 `listen` calls already appears in `pill.spec.ts`, `meeting.spec.ts` and `calls.spec.ts`; AC10 is a manual row; the dictation styles share the one fill rule; dots are logged by design; L9 is ux's and the owner chose the tint.
+
+## Rebuttal
+
+C1, by the fresh witness: no rebuttal on the duplication itself. The base file already wrote the old formula in the same two rules (`git show 1add64cf:src/routes/pill/+page.svelte`, lines 305 and 318), so the diff keeps the existing shape and changes only the numbers.
+
+
+## Ruling
+
+C1: guilty
+- why: The evidence holds. src/routes/pill/+page.svelte:305 (`.ask`) and :319 (`.spot :global(.hud)`) carry the same literal `rgba(28,28,30, calc(.63 + var(--frost, .5) * .27))`, and the diff changes both lines. The rebuttal agrees the duplication is there. That the base file already had it explains where it came from, but the diff still adds the new tuned constants to both copies.
+- next: Set the tint once as a custom property (for example `--glass-tint` on `html[data-liquid]`) and use it in both rules, or join the two rules into one selector list. Optional.
+- blocks: no. This is a quality charge, and quality charges never block. There's no `spec-change` flag, so the ruling stands and doesn't go to the user.
+
+Remarks: the line numbers are :305 and :319 in the worktree file. The charge cites :320.
+
+Architecture debt: none filed. Precedents: none applied by a guilty charge, none proposed.
+
+## Retro
+
+### R12: A CSS value written in more than one rule of a file is set once as a custom property and read with `var()`
+- severity: should
+- paths: `src/**/*.svelte`, `design/**/*.css`
+- why: a tuned value copied into two rules drifts when one copy is changed
+- from: C1
+- decision: pending
