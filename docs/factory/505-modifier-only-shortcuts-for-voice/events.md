@@ -5,3 +5,4 @@
 2026-12-08 17:03 [spec] foreman: Q7 filled from research; Q12, Q13 asked; Q2 threshold 300 ms
 2026-12-08 17:27 [spec] user: scope cut to modifier combos only (Q14); Q1-Q13 answered from it
 2026-12-08 17:32 [spec] spec: pack written (35 criteria)
+2026-12-08 17:32 [enrich] foreman: spec written (35 criteria, tier high); enrich cycle 1 of 3
