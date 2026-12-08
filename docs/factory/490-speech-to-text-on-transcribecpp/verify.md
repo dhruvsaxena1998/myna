@@ -1,9 +1,41 @@
 ---
-proved: 52/52
+proved: 53/53
 failing: []
 ---
 
-52/52 proved. None failing. Two proofs are weaker than their Check tag asks: AC26's `failed` event to the Settings window is proved by reading, not by a test, and AC24's "removing the GGUF entry never removes ONNX Runtime" leg can't go red in its test. AC5 passes no language to transcribe.cpp where the spec says `auto`, because transcribe.cpp refuses `auto`; the reading below shows why.
+53/53 proved. None failing. The two weak proofs of round 2 are now tests that bite: AC26's `failed` event, and AC24's GGUF and Whisper leg. AC53 is new. Its dictation test and its meeting-chunk test each go red when the drop of a failed model is taken out. AC5's new wording matches the code.
+
+## Round 3
+
+Ran in the courtroom worktree at `87a1ad3`. The new code is `07f02a1..87a1ad3`: `session.rs`, `download.rs` and `meeting_session.rs`.
+
+Done-checks:
+
+- `cargo test --lib`: 627 passed, 0 failed, 12 ignored, 7 s. Nothing hung (10 min limit).
+- clippy `--all-targets`: no warning in a line this round adds. The only warning in these three files is `download.rs:26`, from before the job.
+- No frontend file changed, so `pnpm check` and the UI tests weren't rerun.
+
+Every mutation was reverted with `git checkout`, and the tree was clean afterwards.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC53 | `session::tests::a_model_whose_run_fails_is_loaded_again_by_the_next_dictation` (new) | the drop in the dictation path (`session.rs:331`) turned off → red: "dropped from its slot", `left: []`. Restored → green | pass |
+| AC53 | `session::tests::a_model_whose_run_fails_is_loaded_again_by_the_next_meeting_chunk` (new) | the drop in `meeting::Stt::transcribe` (`session.rs:411`) turned off → red at `session.rs:1348`, "own slot: false", `left: ["apple-speech"]`. Restored → green | pass |
+| AC26 | `session::tests::a_model_that_fails_to_load_sends_its_failed_state_with_the_error` (new), with the round 2 test | the `failed` emit in `Session::load` (`session.rs:219`) removed → red, no events (`[]`). Restored → green | pass |
+| AC24 | `download::tests::onnx_runtime_stays_while_any_model_on_disk_or_downloading_needs_it` (new leg) | R4 (GGUF `"runtime": true`) → red at `download.rs:353`, "nothing needs it: removing parakeet-tdt-v3-gguf never removes it". Restored → green | pass |
+| AC5 | reading: `runtime.rs` `transcriber` and `Ggml::transcribe` | the prompt is set for Whisper only, when the words aren't empty. The language is the model's, or `None` when the field is empty, and transcribe.cpp then detects it. This matches the new wording | pass |
+| AC34, AC50 | `session::tests::long_audio_reaches_apple_speech_in_pieces_and_whisper_whole` | `Session::load` changed, so I reran it in the full run: green. `with_cut` is still called only in `Session::load` (`session.rs:222`) | pass |
+| AC1–AC4, AC6–AC23, AC25, AC27–AC33, AC35–AC49, AC51, AC52 | round 2's proofs | this round's diff doesn't touch their code. Their tests are green in the full run | pass |
+
+Besides the matrix, three checks of the new code:
+
+- **The `loaded` and `failed` events.** They are now sent from `Session::load` (`session.rs:216-219`). Every caller holds the slot's `MutexGuard` (`session.rs:270`, `320-321`, `406`), so each event goes out while the lock is held, before anything else can change the slot.
+- **Failed runs racing on one slot.** A scratch test (since deleted) ran 4 threads of 50 meeting chunks each, alongside 20 dictations, while turning failures on and off. In 3 runs: no panic and no deadlock (0.3 s each), and at the end one model was in the slot (`loaded 50 freed 49`, `50/49`, `64/63`).
+- **Short or silent audio (C80).** This Mac runs macOS 27.0. Every call returned `Ok`:
+  - `parakeet-tdt-v3-gguf`: 0.3 s of zeros gave `[]`, 0.3 s of low noise gave "Okay.", and 2 s of zeros gave `[]`.
+  - `whisper-small`: "you" for all three.
+  - Apple Speech: `[]` for 0.3 s and for 2 s of zeros.
+  - `dictation::text` fails only when the model fails. So silence or a short clip doesn't drop a model on these three engines.
 
 ## Round 2
 

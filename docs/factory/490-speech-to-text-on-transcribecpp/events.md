@@ -44,3 +44,5 @@
 2026-12-08 16:31 [build] builder: tests red (3 failing)
 2026-12-08 16:37 [build] builder: tests green
 2026-12-08 16:37 [build] builder: gate pass
+2026-12-08 16:37 [trial] foreman: round 3 gate pass; trial 3 (retrial of C1 C2 C4 and the new diff) started
+2026-12-08 16:43 [trial] evidence: trial 3 verify 53/53; C1 C2 C4 closed; C80 experiment clean; C70 filed (quality)
