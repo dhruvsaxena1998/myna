@@ -227,3 +227,31 @@ By the author witness (the builder), with evidence only.
 - **C90:** severity only, as C42.
 - **E2:** no rebuttal.
 
+## Ruling
+
+By the judge agent (opus), from the charge blocks, experiments and rebuttals only. Verbatim in substance:
+
+- **E1: acquitted.** No wrong output in the build that ships: the charge itself says "harmless for the one pair that ships now", and design.md:34 limits the hold to the v3 pair. The maintainability concern is ruled under C40.
+- **C1: guilty (correctness).** The experiment proves it: after `delete_model(GGUF)`, in_use is [V3, V3] and `offers` still returns `open: true`. `offers` (model_move.rs:163-176) checks only `p.from`, and `close` is keyed by `from`, so the line claims a move that no longer holds, and its Delete, with no confirm, removes the only Parakeet left, a legacy entry that can't be downloaded again. Next: also require `p.to` installed in `offers`; test no open offer after the GGUF is deleted in state `moved`. AC17 gains a no-offer case; not a spec change.
+- **C2: guilty (correctness).** The experiment proves it: `state=ready in_use=[V3, V3]` after the user's own no-state download lands. `in_background` (model_move.rs:95-116) writes `started` over a download the user started, so the hold overrides #490's switch-on-landing for the rest of the launch; it also breaks the spirit of AC5. Next: skip a pair whose `to` is already in the downloads map, or installed, before `start`; test no state written and the user on GGUF on landing.
+- **C3: acquitted.** The rebuttal has evidence: a stale `ready` with no GGUF files goes back to `started` at the next launch (model_move.rs:82-83), test passes; within the launch `held` treats `ready` as `started` and `offers` ignores both. Next (optional): `WHERE value='started'`.
+- **C20: escalated (compatibility, guilty on the evidence).** beta.28 models.rs:194-209 falls back to voice typing's pick before the catalog default, so AC29's wording is false for meeting notes when voice typing has another saved pick. Nothing locks out or errors. spec-change: yes. Recommended: accept; reword AC29, verify.md and the wiki.
+- **C21: escalated (compatibility, guilty on the evidence).** `A state=None A held=false A in_use=[gguf, gguf]`: a Dev build sharing `Myna/models` can make the installed app switch a no-pick user mid-launch to a model its database never checked (*Must never happen* 2), developers only; #490 has the same exposure through a manual download in Dev. Recommended: accept and document; no code change.
+- **C40: guilty (quality, not blocking).** `held(second pair, started)=Ok(false)`; `held` reads the global `PAIRS`, models.rs:181 hard-codes the id; scoped on purpose by design.md:34. Next: `model_move::held_ids(conn, pairs)`, `list` names no id; with #503 at the latest.
+- **C41: guilty (quality, not blocking).** With the hook call removed, all 23 tests pass; the "already downloading" branch is never exercised. Next: a test that fails when lib.rs's call to `model_move::downloaded` is removed, or a fake returning Err("already downloading").
+- **C42: guilty (standards R7, `should`, not `must` as cited).** Same finding as C90. Next: move the two tests to lib.rs's `mod tests`.
+- **C90: guilty (standards R7, should, not blocking).** R7's "the file it tests" points to lib.rs. Next: as C42.
+- **C70: guilty (quality, not blocking).** The list jumps ~14px; the status span is created with its text. Next: keep it in the DOM, reserve its height, set only its text.
+- **C71: guilty (quality, not blocking).** "710" / "MB?" split. Next: non-breaking space or a nowrap span.
+- **C72: guilty (quality, not blocking).** Bare "Delete". Next: an aria-label naming the model.
+- **C80: escalated (quality; the copy change alters what the user sees).** The footer "A model downloads only when you ask" sits under a 739 MB download the user didn't ask for. spec-change: yes. Recommended: change the footer, one line of copy.
+- **C81: escalated (spec-change: yes).** Matches the spec (spec.md:48, AC3, the Q6 default; P4), but Q6 was a default, not an owner answer. Recommended: treat a Cancel as a no: stop asking automatically, the row's Download stays the way back; failed and cut downloads keep retrying. Change AC3 and Q6.
+- **C82: escalated (spec-change: yes).** Order pinned at spec.md:35, no confirm from the Q8 default (P4); the rebuttal doesn't answer that the copy never says the files can't be downloaded again. Recommended: [Keep][Delete], and say so in the copy; still no second step. Update AC18 and spec.md:35.
+- **C83: escalated (spec-change: yes).** Wording pinned by AC18 and spec.md:35, 710 MB from Q7 (P4). Recommended: say "Parakeet TDT v3"; keep 710 MB (what Delete frees). Update AC18.
+- **C84: guilty (quality, not blocking).** `activeElement: BODY` after Keep. Next: aria-labels; move focus to the list's heading or first radio after Keep or Delete.
+- **E2: guilty (quality, not blocking).** Same finding as C72 and C84. Next: plus `role="status"` or a label on the line container.
+
+Blocking under the verdict rule: C1, C2 (guilty correctness); C20, C21 (guilty compatibility, escalated, block until the owner rules). No unproven charge, no guilty `must` standards charge.
+
+Precedents: P4 applied to C81, C82, C83 (3 hits). Proposed **P9** (from C1): a notice or offer shown from a stored "done" state never checks that the thing the state is about is still there, so it claims something false and its action works on the wrong premise. detect: a UI offer or line derived from a persisted state alone; check it re-checks the target's presence as well as the source's. paths: `src-tauri/src/**`, `src/lib/**`.
+
