@@ -32,3 +32,9 @@
 2026-12-08 15:54 [trial] trial: tier high (names a build looks up, concurrency)
 2026-12-08 15:57 [trial] trial: testimony in; 11 leads
 2026-12-08 16:12 [trial] evidence: verify 52/52 proved; C1-C3 filed (weak proofs)
+2026-12-08 16:13 [trial] trial: standards: no charges (R2 R4 R5 R7 R8 R10 checked)
+2026-12-08 16:13 [trial] trial: security: no charges (L3 endpoint audio, download pins, paths, logs checked)
+2026-12-08 16:15 [trial] trial: compatibility: C20 (custom Whisper marked broken, older build), C21 (legacy() rule) filed
+2026-12-08 16:15 [trial] trial: architecture: C30 (two speech-check seams), C31 (ADR status), C32 (wiki line repeats reasoning) filed
+2026-12-08 16:17 [trial] trial: correctness: C4 (Metal failure at run time poisons the loaded model) filed; phase two started
+2026-12-08 16:24 [trial] evidence: phase two: C4, C20, C21 confirmed; AC7 load fallback proved on the real library
