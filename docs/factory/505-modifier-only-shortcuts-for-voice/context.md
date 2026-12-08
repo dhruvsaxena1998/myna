@@ -1,11 +1,11 @@
 # Context
 
 - [Issue #505](https://github.com/dhruvsaxena1998/myna/issues/505): the request. The job is now wider than it: the owner ruled to copy Hex's shortcut model.
-- [`questions.md`](questions.md): the authority. Q22 is the ruling. Q21 and Q23 to Q28 follow from it. Q14 and the entries marked superseded no longer apply. Q5, Q6, Q7, Q11, Q13, Q17 and Q18 still stand. Q4, Q10, Q16 and Q19 give way to Q22 to Q25 where they differ: the exact set, the recorder's two-modifier rule, and Esc through `esc_keys`. Q29 and Q30 are open and not blocking.
+- [`questions.md`](questions.md): the authority. Q22 is the ruling. Q21 and Q23 to Q28 follow from it. Q14 and the entries marked superseded no longer apply. Q5, Q6, Q7, Q11, Q13, Q17 and Q18 still stand. Q4, Q10, Q16 and Q19 give way to Q22 to Q25 where they differ: the exact set, the recorder's two-modifier rule, and Esc through `esc_keys`. Q29 and Q30 are answered as Hex does: Hex's minimum times in Tap mode, and no time limit on a locked dictation. Q31 (what double-tap only does) is open and not blocking. Q32 to Q37 are enrich's fixes.
 - [`trial-1.md`](trial-1.md), *Charges*: the bugs round 1 had. The spec has a criterion for each of C1, C10, C11, C12, C20, C60 and C61.
 - Hex's source, cloned at `/tmp/hex-505/src` (github.com/kitlangton/Hex): the reference. [`design.md`](design.md) lists the files to read and the four places where Hex's code and Hex's rule differ.
 - [`research/macos-modifier-shortcuts.md`](research/macos-modifier-shortcuts.md): section 4 has the two sources that disagree on whether key presses need Input Monitoring, and what Secure Input hides. Section 2 is why fn on an external keyboard is out of scope.
-- [Issue #507](https://github.com/dhruvsaxena1998/myna/issues/507): `<set>+Escape` taken from other apps during a dictation. Reading Esc from the tap settles it.
+- [Issue #507](https://github.com/dhruvsaxena1998/myna/issues/507): `<set>+Escape` taken from other apps during a dictation. Reading Esc from the tap does not settle it: as in Hex, Esc with any modifiers is consumed while a dictation records ([Q33](questions.md)).
 - [`AGENTS.md`](../../../AGENTS.md), *Compatibility*: settings keys are only added, a new field gets `#[serde(default)]`, and an older build must keep working on what this build stores. *Tests*: Rust tests run with a time limit, and no test holds a lock while it calls code that takes it. *Shipping*: `README.md` and the wiki pages change in the same commit.
 - [`GLOSSARY.md`](../../../GLOSSARY.md), *Shortcuts*: "One key runs one action", which is the clash rule. Its line "The Shortcuts module registers them with macOS" becomes wrong, and the job rewrites it.
 - [`docs/adr/`](../../adr/): no ADR is about shortcuts. The decision the job changes is on the Dictation wiki page (the event tap that sees modifier changes only).
@@ -48,7 +48,7 @@ Words that [`GLOSSARY.md`](../../../GLOSSARY.md) defines keep its meaning and li
 | Hyper | The four modifiers ⌃ ⌥ ⌘ ⇧ together. Some keyboards and remapping tools send it from one key. |
 | Exact match | The modifiers held are the shortcut's, none missing and none more, and the key is the shortcut's key or, for a modifier-only key, no key. |
 | Press | From the moment a shortcut matches exactly until it is let go, discarded or cancelled. |
-| Dirty | The state of a shortcut after a press that had more keys or modifiers, a discard caused by another key, modifier or click, or a cancel. It does nothing until every key and modifier is let go. |
+| Dirty | The state of a shortcut after a press that had more keys or modifiers, a discard caused by another key, modifier or click, or a cancel. It does nothing until every key and modifier is let go. A press that is still recording can be dirty too: it then stops when every key and modifier is let go. |
 | Action | What the Shortcuts module answers to an event: Start, Stop, Discard, Cancel, Lock, Toggle, ToggleMeeting, NeedsInput, or telling the Settings page about fn. |
 | Start | Begin a dictation, with or without cleanup. |
 | Stop | End the dictation and paste what was said. |
@@ -58,11 +58,12 @@ Words that [`GLOSSARY.md`](../../../GLOSSARY.md) defines keep its meaning and li
 | Consumed | The tap stops the event, so the app in front never gets it. |
 | Minimum key time | A setting, 0.2 s at first. A keyed press shorter than it is discarded. A modifier-only press uses it when it is more than 0.3 s. |
 | Double-tap lock | Hex's hands-free gesture in Hold mode: two taps, with the second release less than 0.3 s after the first, keep the dictation recording until the shortcut is pressed again. |
-| Locked dictation | A dictation the double-tap lock keeps recording with nothing held. |
+| Locked dictation | A dictation the double-tap lock keeps recording with nothing held. It has no time limit. |
 | Double-tap only | A setting for keyed shortcuts in Hold mode: one press does nothing, and two taps start a locked dictation. |
 | Tap (event tap) | The macOS event tap in `fnkey.rs` that shows Myna key presses, modifier changes and clicks, and can stop an event. Not Tap mode. |
 | Recorder | The control in Settings and onboarding that listens for the next key press and saves it as a shortcut. |
 | Pause | While a recorder listens, no shortcut fires (`voice_pause`). |
+| Catch-up event | The event Myna makes after the tap was off: the modifiers held now, read from macOS. |
 | Hold mode, Tap mode | Voice typing's two modes: hold the shortcut while speaking, or use it once to start and once to stop. |
 | Dictate, Dictate with cleanup | Voice typing's two actions. Each has a key and an optional second key. |
 | Input Monitoring | The macOS permission that lets an app see key presses in other apps. Accessibility alone shows modifier changes. |

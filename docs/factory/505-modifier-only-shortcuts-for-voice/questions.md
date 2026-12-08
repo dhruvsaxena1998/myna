@@ -1,8 +1,71 @@
 ## Open
 
+### Q31: What "double-tap only" does
+
+**Blocking:** no — the option is off at first, and the answer changes one branch of the port and AC35.
+
+Hex's source gives two answers. Its comments and the setting's name say two taps: the first press only records its time, and a quick second press starts the locked dictation. Its code does something else: one press and release starts the locked dictation, however long the press was held, and the next press, or any moment when no key and no modifier is down (typing a letter is enough), stops it. The code has no test for either.
+
+- (a) **Two taps, as Hex's comments say.** One press does nothing. A second press less than 0.3 s after the first starts a locked dictation, and the next press stops it.
+- (b) Hex's code as it runs: one press and release starts, and the next press or any full release stops. This is close to Tap mode, which Myna already has.
+- (c) Leave "double-tap only" out. The double-tap lock and Tap mode stay.
+
+Recommendation: (a). It is what Hex says the option does, and (b) copies what looks like a bug. The spec is written for (a) (AC35, `design.md` *Where Hex's code and Hex's rule differ*).
+
+## Answered
+
+### Q32: Q29 and Q30 carried into the pack
+
+**Answer:** The spec and the design now follow both answers. (enrich)
+
+- Q30 (b): AC37 says a Lock changes nothing in the Dictation session: the Hold pill, no time limit. The design's `lock` step is gone. *Out of scope* names the cost: a lock the user forgot records until the shortcut or Esc is pressed.
+- Q29 (b): in Tap mode a press toggles only when it lasted Hold mode's minimum (AC47, AC48). AC26, AC40 and AC85 use presses that are long enough.
+
+### Q33: Esc from the tap does not settle #507
+
+**Answer:** The spec follows Hex and says so: Esc with any modifiers is consumed while a dictation records, so ⌥⌘⎋ still cancels the dictation and is not passed on. #507 stays open, and *Out of scope* names the cost. (enrich)
+
+The spec said that reading Esc from the tap settles #507 (Force Quit taken during a dictation). It doesn't. Hex's `startHotKeyMonitoringEffect` returns `true` for a cancel, which drops the event, and `HotKeyProcessor` cancels on Esc with any modifiers. Under that rule ⌥⌘⎋ is taken with any Dictate key, where round 1 took it only when the key's modifiers were ⌥⌘. A second ⌥⌘⎋ reaches macOS, because no dictation records by then.
+
+The tap is not a listen-only tap. As in Hex, it drops the key press of a keyed shortcut, the Esc that cancels, and the meeting key's press. It changes no event and drops nothing else (AC71).
+
+AC85 has the owner check both presses on a real keyboard.
+
+### Q34: After another key or modifier, a Hold dictation stops at the full release
+
+**Answer:** As Hex's `HotKeyProcessor` does. AC15, AC21, AC39 and AC42 said the dictation stops when the shortcut's own key is let go. They now say it stops when every key and modifier is let go. (enrich)
+
+A press that sees another key or modifier goes dirty, also after the 0.3 s or the 1 s when it keeps recording. A dirty processor ignores every event until no key and no modifier is down, so that is where the stop comes (Hex's `pressAndHold_staysDirtyAfterTwoSeconds`). The four criteria broke that rule and would have forced a change to the port.
+
+The design also asked macOS for the shortcut's key on every event, because "typing during a keyed hold stops it" in Hex. It doesn't: the press is dirty by then. An event's key is now Hex's (key presses only). Myna asks macOS about a key in one place, the catch-up event, which Hex doesn't have (AC74).
+
+### Q35: Esc before the session's start has landed
+
+**Answer:** In Hold mode a press in progress is enough for Esc to cancel and be consumed, as Hex's processor does. (enrich)
+
+The design cancelled only when the session said a dictation was recording. The session's start runs on another thread and opens the mic, so an Esc pressed just after the shortcut would only reset the processors, and the dictation would then record with nothing held (*Must never happen*, items 2 and 6). AC23, AC27 and AC71 say the new rule. The design's *One source* note now covers the recording flag the callback reads.
+
+### Q36: fn in meeting notes' key
+
+**Answer:** Refused, Myna's own. `meeting::set` accepts only a key that parses as a `Shortcut`, as today. (enrich)
+
+The spec let fn be a modifier of any keyed shortcut. An older build reads `meeting_key` with no check and sends it back with every meeting notes save, where its own `meeting::set` refuses it. So `Fn+KeyM` stored by this build would make an older build refuse every meeting notes save (`AGENTS.md`, *Compatibility*; *Must never happen*, item 9). Voice typing's keys are different: an older build drops one it can't read (Q6). AC49 and AC57 say the refusal.
+
+### Q37: Smaller fixes to the pack
+
+**Answer:** Seven fixes, none of which changes what the owner decided. (enrich)
+
+- AC32 says the key press that stops a locked dictation is consumed. The design said a stop is never consumed. The design now follows AC32 and says why Myna differs from Hex there: ⌘A would select everything in the app in front just before the paste.
+- AC22 and the design say, as Hex does, that a key press of the exact shortcut is consumed also while the shortcut is dirty.
+- AC35 says the release of the second press answers nothing.
+- AC71 (the property test for the security item) now covers catch-up events and runs with no key events, as with Input Monitoring missing or Secure Input on.
+- AC74 covers a keyed shortcut still held when the tap comes back: the dictation keeps recording.
+- *Out of scope* names again the cost Q19 named and the rewrite dropped: an older build's fallback to `Alt+Space` beside another key on `Alt+Space`. It also says Esc does not cancel a dictation that is being written, which Hex's does.
+- *Risk*: the IPC row names `voice_get` and `voice_set`, and the Concurrency row names the recording flag.
+
 ### Q29: Tap mode and Hex's minimum times
 
-**Blocking:** no — Tap mode works as today with either option, and the answer moves one time check.
+**Answer:** (b) Hex's minimum times apply in Tap mode too: a modifier-only press under 0.3 s and a keyed press under the minimum key time toggle nothing. Otherwise a quick tap would leave the bug for Tap mode users. (user)
 
 Hex has no Tap mode, so its source does not say whether its minimum times apply there. [Q28](questions.md) keeps Tap mode. [Q24](questions.md) says the 0.3 s rule keeps quick taps of one modifier from starting a dictation, which is true of Hold mode. Both options keep Hex's other rules in Tap mode: a press with another key, a click or another modifier in its first 0.3 s toggles nothing.
 
@@ -10,8 +73,6 @@ Hex has no Tap mode, so its source does not say whether its minimum times apply 
 - (b) Hex's minimum times apply. A modifier-only press under 0.3 s and a keyed press under the minimum key time (0.2 s) toggle nothing. Cost: users of Tap mode today, who tap in about 0.1 s, must press for longer.
 
 Recommendation: (a). It changes nothing for the users of Tap mode today. The spec is written for (a) (AC47, AC48).
-
-## Answered
 
 ### Q30: A time limit for a locked dictation
 

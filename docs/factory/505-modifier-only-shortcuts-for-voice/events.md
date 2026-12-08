@@ -36,3 +36,5 @@
 2026-12-08 19:03 [spec] spec: pack written (87 criteria)
 2026-12-08 19:03 [spec] foreman: Q30 answered (b) as Hex does; spec AC37 to follow
 2026-12-08 19:03 [enrich] foreman: enrich cycle 1 of 3 on the Hex spec
+2026-12-08 19:13 [enrich] user: Q29 answered (b), Hex's minimum times in Tap mode
+2026-12-08 19:15 [enrich] enrich: pass (1 non-blocking open)

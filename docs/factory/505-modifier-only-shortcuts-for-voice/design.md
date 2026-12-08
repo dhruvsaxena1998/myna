@@ -22,10 +22,10 @@ When this file and Hex disagree, this file wins, because it records what the own
 | `src-tauri/src/voice.rs` | One parser for a key's text. `valid`, the three new settings, the cleanup order of [Q21](questions.md). Round 1's `mods` bitset goes |
 | `src-tauri/src/shortcuts.rs` | Reworked: one processor for each voice typing key, the meeting key, the rules for several keys, the modes, pause. `event` in place of `dispatch`, `dispatch_fn` and `dispatch_mods`. `swap`, `BUSY`, `register` and `unregister` go |
 | `src-tauri/src/fnkey.rs` | The one tap: key presses, modifier changes and clicks. The event adapter, the callback as a function, catching up after a re-enable, the once-a-second check, wake |
-| `src-tauri/src/session.rs` | `start`, `stop`, `discard`, `cancel`, `toggle`, `lock` as the module's actions. `key`, `esc_keys` and `catch_esc` go |
+| `src-tauri/src/session.rs` | `start`, `stop`, `discard`, `cancel`, `toggle` as the module's actions, and the "a dictation is recording" flag. `key`, `esc_keys` and `catch_esc` go |
 | `src-tauri/src/lib.rs` | The plugin's handler and `on_mods` go. `act` runs the new actions. `menu_key`. `permission_ask` takes `input` |
 | `src-tauri/src/permissions.rs` | Input Monitoring: state and request |
-| `src-tauri/src/meeting.rs` | `set` uses the one parser and refuses a modifier-only key |
+| `src-tauri/src/meeting.rs` | `set` uses the one parser and refuses a modifier-only key and a key with fn |
 | `src-tauri/Cargo.toml` | `tauri-plugin-global-shortcut` stays for its `Shortcut` parser only |
 | `src/lib/recorder.svelte.ts`, `src/lib/shortcut.ts` | Every modifier held, fn from the backend, sides in keycaps and spoken names, the error cleared on a pick |
 | `src/lib/VoiceShortcut.svelte`, `src/lib/ShortcutButton.svelte` | The side choices, the three Hold settings |
@@ -45,12 +45,14 @@ No migration, and no line of `storage.rs`.
 
 ### Where Hex's code and Hex's rule differ
 
-Build the rule in these four places. Each has a criterion.
+Myna differs from Hex's code in these four places. Each has a criterion. Everywhere else, port the code as it is.
 
 1. **A keyed press under the minimum key time.** Hex's `RecordingDecisionEngine` lets it through (`printableKeyShortPressStillProceeds`). Hex's `hotkey-semantics.md` and [Q22](questions.md) discard it. Discard it (AC17).
-2. **An event's key.** Hex gives an event a key only on key-down, so the release of any other key reads as the release of the hotkey, and typing during a keyed hold stops it. Hex's rule and its test `pressAndHold_releasingModifierBeforeKeyStillStops` say the key stays in the event while it is down. For a keyed shortcut, an event that is not a key press carries the shortcut's own key when that key is still down. Ask macOS for that (`CGEventSource::key_state` with the HID state). Do not keep a flag: a flag sticks when a key release is lost (AC18, AC21).
-3. **Double-tap only.** Hex's code starts the locked dictation at the first full release after one press, and stops it at any later full release. Its comments, its setting's name and [Q28](questions.md) say two taps. Build two taps: the first press only records its time, a second press less than 0.3 s after it answers Start and Lock, and the next press answers Stop (AC35, AC36).
-4. **Lost events.** Hex switches a disabled tap back on and reads nothing. Myna also reads the modifiers held now and gives them to the module as an event with no key (AC74, AC75).
+2. **Double-tap only.** Hex's code starts the locked dictation at the first full release after one press, and stops it at any later full release. Its comments and its setting's name say two taps. Build two taps: the first press only records its time, a second press less than 0.3 s after it answers Start and Lock, the release of that second press answers nothing, and the next press answers Stop (AC35, AC36). [Q31](questions.md) is open on this and not blocking. This is its recommended option.
+3. **Lost events.** Hex switches a disabled tap back on and reads nothing. Myna also reads the modifiers held now and gives them to the module as a catch-up event (AC74, AC75). Trial 1 proved the need (C12).
+4. **The press that stops a locked dictation.** Hex passes this key press on to the app in front, so ⌘A would select everything there just before the paste. Myna consumes it (AC32).
+
+An event's key is Hex's: an event has a key only when it is a key press (`KeyEvent(cgEvent:)`). A key release and a modifier change have none. Hex's processor needs nothing more, because a press that saw another key is dirty and stops at the full release (AC21, AC39). `pressAndHold_releasingModifierBeforeKeyStillStops` stays a test of the processor (AC18). The one event that asks macOS about a key is the catch-up event, which Hex doesn't have (*The tap*).
 
 ### The stored form
 
@@ -72,7 +74,11 @@ Actions: `Start { clean }`, `Stop`, `Discard`, `Cancel`, `Lock`, `Toggle { clean
 One event runs in this order:
 
 1. **Paused.** Answer `TellSettings` for an fn change and nothing else. Consume nothing.
-2. **Esc.** A key press of Esc while a dictation is recording answers `Cancel` and is consumed. Every processor goes to idle and dirty. An Esc press while a press is in progress but nothing records resets the same way and is not consumed. Any other Esc press goes on as a normal key.
+2. **Esc.** A key press of Esc, with any modifiers, answers `Cancel` and is consumed in two cases, and every processor goes to idle and dirty:
+   - In Hold mode, a processor is not idle: a press that answered `Start` is in progress, or a dictation is locked. This is Hex's rule (`state != .idle`). Do not wait for `env` to say a dictation is recording: the session's start runs on the consumer thread and may not have landed, and an Esc that only reset the processors would leave that dictation recording with nothing held. The consumer thread runs `Start` and then `Cancel`, in that order.
+   - `env` says a dictation is recording. Myna's own, for Tap mode, where every processor is idle while the dictation records.
+
+   In Tap mode, an Esc press while a press is in progress and nothing records resets the processors the same way, answers nothing and is not consumed. Any other Esc press goes on as a normal key (AC23 to AC27).
 3. **The meeting key.** A key press with the meeting key's code and exactly its modifiers answers `ToggleMeeting` when it is not an auto-repeat, and is consumed either way. This is Hex's paste-last-transcript hotkey (`AppFeature.swift`). The event still goes to step 4.
 4. **Voice typing keys.**
    - When one key's press is in progress or locked, only that key's processor sees the event.
@@ -80,12 +86,12 @@ One event runs in this order:
    - When it ends by a stop or a cancel, the other keys' processors go dirty.
    - Otherwise every processor sees the event, in the order Dictate, its second key, cleanup, its second key. The first that answers a start wins.
    - Put the actions of one event in this order: `Discard`, `Stop` and `Cancel` before `Start` and `Toggle`.
-5. **Consumed.** As Hex's `startHotKeyMonitoringEffect`: a keyed shortcut's start, its auto-repeats while it is matched, a press that double-tap only swallows, and a cancel. Never a modifier change, a click, a stop or a discard.
+5. **Consumed.** As Hex's `startHotKeyMonitoringEffect`: a keyed shortcut's start, a key press of the exact shortcut that its own processor saw and answered nothing for (its auto-repeats, a press while it is dirty, a press that double-tap only swallows), and a cancel. Myna's own: the key press that stops a locked dictation, and the meeting key. Never a modifier change, a click, a key release, a discard, or the other key whose press stops a dictation.
 6. **The Input Monitoring hint.** See *Permissions*.
 
 **Hold mode.** A processor's start is `Start`. Its stop is `Stop` when the time since that start is at least the minimum (the minimum key time for a keyed shortcut, the larger of it and 0.3 s for a modifier-only key), and `Discard` otherwise. Entering the lock is `Lock`.
 
-**Tap mode.** Run the same processor with the lock and double-tap only off. A press that ends by a release is `Toggle`. A start, a discard, and a press that another key or modifier ended are nothing. The minimum times don't apply ([Q29](questions.md), the recommended option).
+**Tap mode.** Run the same processor with the lock and double-tap only off. A press that ends by a release is `Toggle` when it lasted at least Hold mode's minimum (the minimum key time for a keyed shortcut, the larger of it and 0.3 s for a modifier-only key), and nothing when it was shorter ([Q29](questions.md)). A start, a discard, and a press that another key or modifier ended are nothing.
 
 **Pause and changes.** When the recorder opens, voice typing goes off, or the keys, the mode or the three settings change, a press in progress or a locked dictation ends at once: answer `Stop` (or `Discard` under the minimum) and reset the processors. When the pause ends, every processor is dirty, so keys still held do nothing. A save that changes none of those (sounds, paste) resets nothing.
 
@@ -102,14 +108,14 @@ One event runs in this order:
   - Key codes: map `Code` to the macOS key code with the table of `global-hotkey` 0.8.0 (`platform_impl/macos/mod.rs`, `key_to_scancode`), so each key that worked before still works.
   - An event whose source process is Myna's own gives no module event and is returned unchanged. The paste (`dictation.rs`) posts ⌘V and typed characters at the HID location, and without this rule each paste makes the shortcuts dirty.
   - The first key-down or key-up that is not Myna's own sets "a key press has reached the tap" (AC79).
-- **Catching up.** On "tap disabled by timeout" and "tap disabled by user input": switch the tap on, read the modifiers held now (`CGEventSource::flags_state`, HID state), and give the module an event with no key and those modifiers. Do the same in a check that runs once a second when it finds the tap off, and after the tap is made again on wake and on session-active (Hex's `registerSystemEventObservers`).
+- **Catching up.** On "tap disabled by timeout" and "tap disabled by user input": switch the tap on, read the modifiers held now (`CGEventSource::flags_state`, HID state), and give the module a catch-up event with those modifiers. It has no key, except that a keyed shortcut whose press is in progress keeps its key when macOS says that key is still down (`CGEventSource::key_state`, HID state). Without that, a tap that came back in the middle of a hold would read as a release. Ask macOS each time and keep no flag: a flag sticks when a key release is lost. A catch-up event is never consumed. Do the same in a check that runs once a second when it finds the tap off, and after the tap is made again on wake and on session-active (Hex's `registerSystemEventObservers`).
 - Log nothing about an event. Round 1's `eprintln` lines about keys go.
 
 ### The Dictation session
 
 - `start(hold, clean)` as today. `stop`, `cancel` and `toggle` as today, without the Esc registration. The mode no longer decides inside the session: `Session::key` goes, and the module answers the action for the mode.
 - `discard`: as `cancel`, with no sound.
-- `lock`: the recording dictation becomes hands-free. Show the pill's Tap form and apply the Tap limit from the start time ([Q30](questions.md), the recommended option). Its trace mode stays `hold`.
+- `Lock` changes nothing in the session ([Q30](questions.md)): the dictation keeps recording as the Hold dictation it started as, with the Hold pill, no time limit and the trace mode `hold`. Only the module knows it is locked. Write no `lock` function that does nothing.
 - `Start` while a dictation is recording does nothing, as today.
 - `NeedsInput` shows `Pill::Error` with the title "Needs Input Monitoring" and the hint `pill::ALLOW`.
 - The session's existing rule stays: audio shorter than a quarter second pastes nothing.
@@ -127,7 +133,7 @@ One event runs in this order:
 
 - The recorder keeps every modifier pressed since it opened (Hex's `handleCapture`), in place of round 1's largest set. The `voice-fn` event now carries `true` for fn down and `false` for fn up, and the recorder counts fn as held between them.
 - It saves a modifier-only key when no modifier and no fn is down any more and no key was pressed. It saves a keyed shortcut at the key press, through `fromKey` as today, with `Fn+` in front when fn is down. `fromKey`'s refusal of a typing key stays, and fn does not lift it.
-- With `mods: false` (meeting notes): two or more modifiers, or fn with a modifier, end with the error of AC57. One of ⌃ ⌥ ⌘ ⇧ alone does nothing ([Q18](questions.md)). fn alone ends with today's text.
+- With `mods: false` (meeting notes): a key pressed with fn down is saved with `Fn+` in front like any other, `meeting::set` refuses it, and the page shows that refusal as it shows any refused key ([Q36](questions.md)). Two or more modifiers, or fn with a modifier, end with the error of AC57. One of ⌃ ⌥ ⌘ ⇧ alone does nothing ([Q18](questions.md)). fn alone ends with today's text.
 - `#pick` clears `error` before it saves, so every user of the recorder gets it (C61).
 - **Sides.** Under a row whose key is modifier-only, one segmented choice for each of its ⌃ ⌥ ⌘ ⇧: Either, Left, Right, as Hex's `ModifierSideControls`. A choice rewrites the token and saves through the row's own save. A newly recorded key has every side either. Keycaps show the symbol alone. `spoken` says "Left Option" and "Right Option", in `shortcut.ts` and in `shortcuts.rs`.
 - **The three Hold settings** sit under Activation, only while the mode is Hold: "Double-tap to lock" ("Tap twice to keep recording, tap again to stop."), "Double-tap only" ("For shortcuts with a key: hold does nothing, two taps start." and disabled while the lock is off), and "Ignore presses shorter than" from 0.0 to 2.0 s in steps of 0.1 s. Use the controls the page has.
@@ -140,6 +146,12 @@ A voice typing key lives in the `setting` table, in the Shortcuts module and on 
 - A change takes effect at one point: `Shortcuts::sync_voice`, which `voice_set` reaches after `voice::set` wrote the table. Nothing can fail after the write any more, because nothing is registered. Remove the write-back of the old settings.
 - The page shows a key after `voice_set` returns, from `voice_get`.
 - The state of each press has one writer, the tap's thread, under the Shortcuts lock. `sync_voice`, `sync_meeting` and `pause` take the same lock, only to swap the keys and reset.
+
+Whether a dictation is recording lives in the session's recording slot and in the flag the tap's callback reads.
+
+- The slot is the source. The flag has one writer, the session, and it changes at one point: under the recording lock, in the same place the slot is filled and emptied. Fill the slot and then set the flag. Clear the flag and then empty the slot.
+- A start that fails (no microphone, no model) never sets the flag.
+- In each state between the two writes the flag says "not recording" while the slot is full, never the reverse. So the callback can miss an Esc for a moment in Tap mode, and the user presses it again. It can never consume an Esc with no dictation (*Must never happen*, item 1).
 
 ## Order of steps
 
