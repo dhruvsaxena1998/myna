@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q15: The two new error texts in the recorder
 
-**Blocking:** no — wording only, and a later change is two strings.
+**Answer:** (a). One modifier: "Hold two or more of ⌃ ⌥ ⇧ ⌘, or add a key." Meeting notes: "Modifiers alone can’t start meeting notes. Add another key with them." (user)
 
 The recorder needs a line for one modifier alone, and the meeting notes recorder needs one for a modifier-only key.
 
@@ -10,8 +12,6 @@ The recorder needs a line for one modifier alone, and the meeting notes recorder
 - (b) Other words from the owner.
 
 Recommendation: (a). The second line follows today's "fn alone can’t start meeting notes. Add another key with it."
-
-## Answered
 
 ### Q14: Scope of the job
 

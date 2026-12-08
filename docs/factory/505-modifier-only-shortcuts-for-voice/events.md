@@ -9,3 +9,4 @@
 2026-12-08 17:36 [enrich] enrich: pass (1 non-blocking open)
 2026-12-08 17:36 [enrich] router: builder opus, prosecutor opus, judge opus
 2026-12-08 17:37 [enrich] foreman: enrich passed; waiting on high-risk start
+2026-12-08 17:37 [enrich] user: Q15 answered (a)
