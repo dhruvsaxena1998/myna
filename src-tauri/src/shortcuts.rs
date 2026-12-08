@@ -260,11 +260,11 @@ impl Shortcuts {
         }
         let mut consumed = false;
         let mut meeting = false;
-        if let (Input::Press { code, mods, repeat }, Some(m)) = (e, s.meeting) {
-            if m.key == Some(code) && mods.exactly(m.mods) {
-                consumed = true;
-                meeting = !repeat;
-            }
+        if let (Input::Press { code, mods, repeat }, Some(m)) = (e, s.meeting)
+            && m.key == Some(code) && mods.exactly(m.mods)
+        {
+            consumed = true;
+            meeting = !repeat;
         }
         let n = s.slots.len();
         let mut saw = vec![false; n];
@@ -641,7 +641,8 @@ mod tests {
         let ca = m(&[CTRL, ALT]);
         let v = voice(true, "Ctrl+Alt", None, None, None);
         let n = notes(false, "");
-        let changes: [&dyn Fn(&Shortcuts) -> Vec<Do>; 5] = [
+        type Change<'a> = &'a dyn Fn(&Shortcuts) -> Vec<Do>;
+        let changes: [Change; 5] = [
             &|s| s.pause(true, &v, &n, 1.0),
             &|s| s.sync_voice(&Voice { on: false, ..v.clone() }, 1.0),
             &|s| s.sync_voice(&Voice { key: "Ctrl+Shift".into(), ..v.clone() }, 1.0),
@@ -812,7 +813,7 @@ mod tests {
             let mut v = voice(state != 3, &key, key2.as_deref(), clean.as_deref(), None);
             v.mode = if state == 1 { "tap".into() } else { "hold".into() };
             v.double_tap_only = r.next(3) == 0;
-            let n = notes(state != 4, &["Ctrl+Alt+KeyM", "Alt+KeyM", "F5"][r.next(3) as usize]);
+            let n = notes(state != 4, ["Ctrl+Alt+KeyM", "Alt+KeyM", "F5"][r.next(3) as usize]);
             let s = with(&v, &n);
             if state == 2 {
                 s.pause(true, &v, &n, 0.0);

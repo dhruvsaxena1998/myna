@@ -871,7 +871,7 @@ mod tests {
             s.toggle(clean);
             s.toggle(clean);
         } else {
-            s.run(Do::Start { clean: clean });
+            s.run(Do::Start { clean });
             s.run(Do::Stop);
         }
         // Ends on Added, a fallback, Idle or an error.
