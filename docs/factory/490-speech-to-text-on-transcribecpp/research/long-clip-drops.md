@@ -71,3 +71,94 @@ GGUF median per 240 s chunk 4.3 s (55x real time). ONNX 11.2 s (21x). Cut pieces
 - Why the drop happens (the local attention window of 256, the length, the sound at that spot) was not investigated.
 - Parakeet Unified GGUF was not part of this question.
 - Cutting changes text at the joins (a word at a cut can be split or lost). Not counted separately.
+
+## Desert Ant Voz (Q13)
+
+Question Q13 of job 490. Measured 2026-12-08 on the same inputs, cut points and counting rule as Q6. Counts only, no text.
+
+### Answer
+
+- **Voz whole did not drop text.** On the 5 long inputs (clip04, clip08, clip12, chunk A, chunk B) it lacked 0 stretches that GGUF v3 whole had, and 0 pure omissions against ONNX v3 whole (1 stretch of 6 words in chunk A, a wording difference). It has the 29-word stretch that GGUF whole lost in clip08, and the 10-word stretch ONNX whole lost in clip04.
+- **Cutting did not fix anything for Voz, and cost a little text once.** In clip04, Voz cut lacks 8 words that Voz whole has, in the first piece. Chunk A cut lacks 1 stretch of 6 words that Voz whole has. Voz cut also lacks 1 pure stretch that GGUF cut has in each of clip08 (8 words) and chunk A (6 words). So Voz does not need the cut. Its Core ML model reads 15 s windows (`window_seconds` in its `meta.json`), so a long input is already handled in pieces inside Voz.
+- **Voz is the fastest of the three.** A 240 s chunk takes 2.2 s and 2.3 s (103x to 109x real time). GGUF v3 takes 4.3 s (55x) and ONNX v3 11.2 s (21x). Voz is 0.52x the GGUF time and 0.2x the ONNX time. Cut into pieces Voz runs at 79x to 83x on the chunks, a little slower than whole, and still faster than GGUF cut (62x to 69x).
+- **It is deterministic.** Every input and every cut piece (41 files) gave byte-identical text in 3 runs in one process.
+- Voz is the only setup here that dropped nothing whole. That is 5 long inputs, too few to give a rate.
+
+### Table
+
+Same rule as above. Cells: stretches (of which pure), longest in words. "Voz lacks" is what the other setup has and Voz does not. "Other lacks" is what Voz has and the other does not. A dash is 0.
+
+Words:
+
+| Input | Length | Voz whole | Voz cut |
+|---|---|---|---|
+| clip04 | 32.1 s | 52 | 31 |
+| clip08 | 48.0 s | 129 | 129 |
+| clip12 | 52.8 s | 115 | 112 |
+| chunk A | 240 s | 637 | 626 |
+| chunk B | 240 s | 677 | 683 |
+
+Whole:
+
+| Input | Voz lacks vs ONNX | Voz lacks vs GGUF | ONNX lacks vs Voz | GGUF lacks vs Voz |
+|---|---|---|---|---|
+| clip04 | - | - | 2 (0), 31 | 3 (1), 8 |
+| clip08 | - | - | - | 1 (1), 33 |
+| clip12 | - | - | - | - |
+| chunk A | 1 (0), 6 | - | - | - |
+| chunk B | - | - | 1 (1), 6 | - |
+
+Cut:
+
+| Input | Voz lacks vs ONNX | Voz lacks vs GGUF | ONNX lacks vs Voz | GGUF lacks vs Voz |
+|---|---|---|---|---|
+| clip04 | 2 (0), 9 | - | 1 (0), 14 | - |
+| clip08 | - | 1 (1), 8 | 1 (1), 12 | - |
+| clip12 | - | - | - | - |
+| chunk A | 1 (0), 8 | 1 (1), 6 | 2 (2), 6 | 1 (1), 7 |
+| chunk B | - | - | 1 (1), 28 | - |
+
+Totals, pure drops by Voz: whole 0 against both. Cut 0 against ONNX and 2 against GGUF (clip08, chunk A). For comparison from Q6, pure drops whole: GGUF 1 (clip08), ONNX 2 (clip04, chunk B) against each other.
+
+Cut against its own whole text, Voz (pure in brackets):
+
+| Input | Whole has, cut lacks | Cut has, whole lacks |
+|---|---|---|
+| clip04 | 4 (1), longest 8 | - |
+| clip08 | - | - |
+| clip12 | - | - |
+| chunk A | 1 (1), 6 | - |
+| chunk B | - | - |
+
+Speed, median of 3 warm runs in one process, whole:
+
+| Input | Voz ms | Voz x real time |
+|---|---|---|
+| clip04 (32.1 s) | 586 | 55x |
+| clip08 (48.0 s) | 618 | 78x |
+| clip12 (52.8 s) | 491 | 108x |
+| chunk A (240 s) | 2195 | 109x |
+| chunk B (240 s) | 2325 | 103x |
+
+Cut pieces, sum of the piece medians: chunk A 2898 ms (83x), chunk B 3049 ms (79x). The 12 short clips (2.9 s to 20 s) took 68 ms to 242 ms each. Voz load took 8.6 s, measured once (it includes the online licence check and the Core ML load).
+
+### Method
+
+1. Harness: a throwaway `#[ignore]` test in a scratch worktree of `main`, never committed. It loads `crate::voz::Voz` from the installed app's `models/voz` folder (already downloaded, so no download) and calls `transcribe` on each WAV. Segment texts are joined with a space.
+2. Inputs: the 12 clips from `/tmp/ggml-bench/clips`, the two 4 min chunks and the already cut pieces of Q6 (`q6/cut`, `q6/chunkcut`). So the cut points are exactly the Q6 ones, not recomputed.
+3. Each file ran 3 times in one process. Time is the median. Text equality was checked across the 3 runs.
+4. Count: the Q6 rule and script (`difflib.SequenceMatcher` on lowercase words, 5 or more words, pure means the other side has no word there), applied to Voz against the Q6 ONNX and GGUF texts.
+
+### Versions
+
+- Voz through `desert-ant-core` 4.3.0 (Swift package pinned in `src-tauri/swift/Package.swift`), Core ML on Apple M4, macOS 27.0. Myna's own bridge (`src-tauri/src/voz.rs`), debug build of the test.
+- The Voz model files were the ones already in the installed app's models folder. Their version was not checked.
+
+### Not measured
+
+- Same limits as Q6: 3 long clips and 2 chunks, no reference transcript, one speaker's microphone, no overlapping speech, one cut rule.
+- "Voz lacks" counts only what ONNX or GGUF had. The clip04 words that Voz cut lost are caught here only because Voz whole had them. Both other setups also lack them in their cut text.
+- Voz cut was not scored against Voz whole beyond the table above, and the cut joins were not counted separately.
+- Voz has no timing for load on a second launch, and no memory figure.
+- Why Voz cut lost words in clip04 (a piece boundary, or the 15 s window) was not investigated.
+- Whether a Voz drop can happen on a longer or noisier input is unknown. The inputs were 52.8 s at most whole, plus 240 s chunks.

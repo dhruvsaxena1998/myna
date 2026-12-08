@@ -9,3 +9,6 @@
 2026-12-08 09:25 [spec] spec: pack written (43 criteria)
 2026-12-08 09:25 [spec] spec: Q8-Q11 asked (Q8, Q9 blocking)
 2026-12-08 09:56 [spec] foreman: Q8-Q11 answered (user, recommendations); Q12 retry a failed piece once; Q13 measure Voz
+2026-12-08 09:56 [enrich] foreman: enrich cycle 1 of 3 started
+2026-12-08 10:02 [enrich] enrich: pass (2 non-blocking open)
+2026-12-08 10:03 [enrich] research: Voz (Q13) dropped 0 stretches whole in 5 long inputs, cut lost text once (clip04, 8 words); 2.2 s per 240 s chunk, 0.52x GGUF and 0.2x ONNX time
