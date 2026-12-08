@@ -1,5 +1,230 @@
 # Build
 
+## Round 3
+
+The owner ruled on Q28: (a). A loaded local model whose run fails is dropped from its slot, so the next dictation or meeting chunk loads it again (AC53). This round fixes C1, C2 and C4, and the cheap non-blocking C30, C31 and C32.
+
+### What changed
+
+- `src-tauri/src/session.rs`: a failed run in a dictation (`dictation::text`) or a meeting chunk (`meeting::Stt::transcribe`) empties the slot, so the next one loads the model again through `runtime::transcriber` and its Metal-then-CPU load (AC53, C4). The `loaded`/`failed` event to the Settings window moves from `Mac::transcriber` into `Session::load`, behind a new `World::model_event`, so a fake can check it (C1). New tests: `a_model_that_fails_to_load_sends_its_failed_state_with_the_error` (AC26), `a_model_whose_run_fails_is_loaded_again_by_the_next_dictation` and `a_model_whose_run_fails_is_loaded_again_by_the_next_meeting_chunk` (AC53).
+- `src-tauri/src/download.rs`: the AC24 test gets a state with ONNX Runtime on disk and no model needing it, then removes the GGUF entry and Whisper small (C2).
+- `src-tauri/src/meeting_session.rs`: the meeting `Stt::speech` calls the session's `speech_check`, so one place finds the bundled VAD model (C30).
+- `docs/adr/0005-speech-to-text-on-transcribe-cpp.md`: `status: accepted` (C31).
+- `docs/wiki/product/stories/05-meeting-capture.md`: the -26 dB line keeps the fact and the Q27 link, without the reasons (C32).
+- `docs/wiki/product/stories/03-models.md`: *How it works today* says a model whose run fails is loaded again by the next dictation or meeting chunk, and a new decision line records Q28.
+- `docs/factory/490-speech-to-text-on-transcribecpp/spec.md`: AC5 says no language is passed when the field is empty, and transcribe.cpp detects it (the judge's remark, no behaviour change).
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** `Session::load` (`session.rs`) still loads a model into a slot only when the id changes. It now sends `World::model_event(id, "loaded" | "failed", …)` itself; `Mac::model_event` calls `crate::model_event`, as `Mac::transcriber` did before, and `Mac::transcriber` only calls `runtime::transcriber`. In `Session::stop`'s worker thread, while it holds the `transcriber` slot lock, an `Err` from `dictation::text` sets `*slot = None` before the error goes to the pill and the trace. In `meeting::Stt for Session::transcribe`, an `Err` from `model.transcribe` sets `*slot = None` on whichever slot it holds (shared `transcriber` or `meeting_transcriber`). A cut model (`runtime::Cut`) returns `Err` only after the one retry of a piece, so the drop follows that retry. The meeting `Mac::speech` (`meeting_session.rs`) calls `session::Mac(app).speech_check()` instead of resolving the VAD path itself.
+2. **Why this approach:** I chose dropping the model in the two places that run it, as Q28 rules. I turned down reloading inside `Cut` or `Ggml`, because the slot owns the model and a reload there would hide the error from the pill. I turned down a CPU retry inside the same run, because Q28 asks for the next dictation to reload, not for a second backend mid-run. For C1, I moved the event behind `World`, because the judge asked for a test through that seam, and `Mac::transcriber` can't be faked. For C30, I took the judge's first option, reusing `speech_check`, because it is one line.
+3. **Assumptions:** (a) Dropping the `transcribe_cpp` model frees the Metal backend that is in an error state, and a new load makes a new one. This comes from reading the C4 evidence (the backend is made at load); I did not see it on a real Metal failure. If it is wrong, the reload fails, AC7 to AC9 fall back to the CPU, and the user still gets an error or text. (b) Every `Err` from a run is worth a reload. A model that fails on one bad clip is reloaded once for nothing, which costs a load (seconds) on the next dictation.
+4. **Races & failure:** The slot lock is held across the run and the drop, so no other dictation or chunk sees a half-dropped slot. Dropping the model takes no lock of the slot (`Drop` of the fake takes only the fake's log, and the real model frees its native session). No code under the lock calls `Session::load` or anything else that takes the same slot. The load on key press and the load on release can both send `failed`, as before. No stored data changed, so an older Myna is not affected.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- a_model_that_fails_to_load a_model_whose_run_fails onnx_runtime_stays`: 4 passed. Before the fixes, the AC26 test failed with `left: []` and the AC53 dictation test failed with `dropped from its slot, left: []`. The AC53 meeting test panicked with `own slot: false, left: ["apple-speech"]`. Removing the `failed` emit from `Session::load` turned the AC26 test red again, and putting it back turned it green. Mutation R4 (`"runtime": true` on the GGUF entry in `models/local.json`) turned the AC24 test red at the new assert, `download.rs:353`, and the file was restored (`git diff` empty). The AC53 dictation test uses 45 s of audio, so the failure goes through the cut and its retry. The full gate is below.
+6. **Blast radius:** Every dictation and meeting chunk that fails at run time now reloads the model on the next use, the fakes and Apple Speech included. The Settings window gets the same `loaded`/`failed` events as before, from `Session::load`, the one caller of `World::transcriber`. The meeting speech check behaves as before; it now resolves the VAD path through `session::Mac::speech_check`. Docs: wiki 03 and 05, ADR 0005, spec AC5.
+7. **Not tested:** A real Metal failure at run time and the reload on a real GPU: I don't know how to make Metal fail on demand. Slow tests not run again this round: no model code changed (see Round 1). The real app not run by hand.
+
+### Gate
+
+- app builds: pass, 22 s
+- Rust tests: pass, 47 s
+- clippy: pass, 16 s. 10 lib and 13 test warnings (9 duplicates), none in a line this job touched.
+- frontend types: pass, 5 s
+- unit tests: pass, 31 s
+- extension tests: pass, 0 s
+- UI tests: pass, 89 s (434 passed). This round's diff doesn't touch `src/` or `tests/`; `pnpm gate` runs every row.
+- Tests before and after: Rust 636 to 639 (627 run and 12 ignored), unit 66 to 66, extension 30 to 30.
+- The gate recorded its pass for tree `d1b39cb`.
+
+<details><summary>app builds</summary>
+
+```
+  Wrote site to "build"
+  ✔ done
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.28 (src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.65s
+       Built application at: src-tauri/target/debug/myna
+app builds: pass (22s)
+```
+
+</details>
+
+<details><summary>Rust tests</summary>
+
+```
+test voz::tests::errors_and_segments_come_through ... ok
+test who::tests::an_empty_folder_is_not_installed_and_wont_load ... ok
+test who::tests::errors_and_turns_come_through ... ok
+test voice::tests::missing_unknown_and_invalid_saved_values_fall_back ... ok
+test voice::tests::defaults_to_on_holding_option_space_and_saves_only_valid_choices ... ok
+test update::tests::settings_default_to_the_builds_channel_and_save_only_valid_choices ... ok
+test voice::tests::saving_writes_every_key_as_text_and_an_unset_key_as_empty ... ok
+test voice::tests::settings_from_a_build_without_second_keys_still_load ... ok
+test vad::tests::the_ranges_are_the_ones_the_whisper_rs_build_gave ... ok
+test voice::tests::the_cleanup_shortcut_starts_unassigned_and_never_equals_the_other ... ok
+test voice::tests::sounds_are_on_unless_switched_off ... ok
+test meeting_session::tests::transcribe_again_on_local_then_try_again_sends_nothing_to_the_endpoint_whatever_fails ... ok
+test result: ok. 627 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 8.30s
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-c449a72c0afb524f)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests myna_lib
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Rust tests: pass (47s)
+```
+
+</details>
+
+<details><summary>clippy</summary>
+
+```
+    |
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 15.54s
+clippy: pass (16s)
+```
+
+</details>
+
+<details><summary>frontend types</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' in vite.config.ts
+   ╭─[ vite.config.ts:3:25 ]
+   │
+ 3 │ import tailwindcss from "@tailwindcss/vite";
+   │                         ─────────┬─────────  
+   │                                  ╰─────────── Module not found, treating it as an external dependency
+───╯
+failed to load config from factory/dashboard/vite.config.ts
+1796727877771 START "~/Dev/dhruvsaxena1998/myna.factory-490-speech-to-text-on-transcribecpp"
+1796727877772 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (5s)
+```
+
+</details>
+
+<details><summary>unit tests</summary>
+
+```
+✔ without the meeting's length only the minutes sent show (AC45) (0.308584ms)
+✔ a record from before #463 has no minutes text (0.129083ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (1430.358875ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (440.139416ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (820.756208ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1135.757667ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (899.165875ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (639.378167ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1428.418583ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (1038.388125ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (504.544ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30459.964833
+unit tests: pass (31s)
+```
+
+</details>
+
+<details><summary>extension tests</summary>
+
+```
+✔ the constants are the fixture's (0.900833ms)
+✔ every message matches the fixture (0.20875ms)
+✔ what the add-on doesn't understand is ignored (0.060333ms)
+✔ frames match the fixture (0.093625ms)
+✔ the bundled file is valid (2.042083ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.201709ms)
+✔ anything off is refused (0.346042ms)
+✔ a selector the page can't compile is refused when the caller can check (0.057541ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.258375ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.114833ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (2.607125ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 223.147917
+extension tests: pass (0s)
+```
+
+</details>
+
+<details><summary>UI tests</summary>
+
+```
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:144:37
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+[WebServer] 4:36:19 pm [vite] (client) [Unhandled rejection] TypeError: undefined is not an object (evaluating 'window.__TAURI_EVENT_PLUGIN_INTERNALS__.unregisterListener')
+[WebServer]  > _unlisten node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:100:44
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/event.js:144:37
+[WebServer]  > node_modules/.pnpm/@tauri-apps+api@2.12.4/node_modules/@tauri-apps/api/window.js:2138:45
+[WebServer] 
+  ✓  426 tests/voice.spec.ts:537:1 › Understand and Write show their rows while voice typing is on (318ms)
+  ✓  427 tests/voice.spec.ts:543:1 › the recorders' right edges line up across Dictate and Dictate with cleanup (326ms)
+  ✓  428 tests/voice.spec.ts:559:1 › Set up and the other end buttons share the shortcut buttons' right edge (307ms)
+  ✓  420 tests/pill.spec.ts:150:3 › card: tap mode counts down its last 30 s (9.2s)
+  ✓  429 tests/pill.spec.ts:160:1 › hold mode never counts down (9.6s)
+  ✓  430 tests/pill.spec.ts:176:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (288ms)
+  ✓  431 tests/pill.spec.ts:188:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (258ms)
+  ✓  432 tests/pill.spec.ts:201:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (375ms)
+  ✓  433 tests/pill.spec.ts:226:1 › a new dictation clears the question (265ms)
+  ✓  434 tests/pill.spec.ts:235:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (504ms)
+  434 passed (1.5m)
+UI tests: pass (89s)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 2
 
 The owner ruled on Q27: (a). The AC10 limit is 672 samples, and the quiet-word test and the wiki expect what transcribe.cpp finds.
