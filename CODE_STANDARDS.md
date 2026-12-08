@@ -62,6 +62,11 @@ These are the coding rules of this repo: how code is written here, where no form
 - paths: `src-tauri/src/**/*.rs`
 - why: a test that derives its expectation from the code under test passes by construction and pins nothing.
 
+### R11: A test fake whose `Drop` takes a lock uses `lock().unwrap_or_else(|e| e.into_inner())`, never `lock().unwrap()`
+- severity: should
+- paths: `src-tauri/src/**/*.rs`
+- why: a failed assert that held the lock poisons it, and an `unwrap()` in `Drop` then panics during the unwind, which aborts the whole test binary and hides every result.
+
 ## Retired
 
 None.

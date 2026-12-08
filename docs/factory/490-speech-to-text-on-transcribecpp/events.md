@@ -52,3 +52,4 @@
 2026-12-08 17:33 [pr] foreman: gate fail: Rust tests (transcribe_again_the_database_refuses_at_commit_keeps_an_unsaved_local_pick, a flake already on main: 1 of 6 runs there)
 2026-12-08 17:33 [pr] foreman: test fixed: its second wait matched the first run's failed event, so retry raced the second run; 15 of 15 runs pass; gate again
 2026-12-08 17:42 [pr] foreman: merged (PR #504, squash); main passed the gate; worktree removed; done
+2026-12-08 17:50 [pr] foreman: rule R11 kept

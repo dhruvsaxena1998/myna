@@ -97,4 +97,4 @@ P4 applied by the acquittal of C80 (hit counted). No new precedent.
 - paths: `src-tauri/src/**/*.rs`
 - why: an `unwrap()` on a poisoned lock during unwinding is a panic in a panic, which aborts every test and hides their results
 - from: C70
-- decision: pending
+- decision: kept
