@@ -1,17 +1,5 @@
 ## Open
 
-### Q1: What happens to a user on ONNX Parakeet Unified (English)?
-
-**Blocking:** yes — it decides whether this job moves Unified users at all, and to which model.
-
-There is no GGUF Parakeet Unified (English) yet: #490 cut it to #503. Parakeet Unified (English) on ONNX is 2.5 GB.
-
-- (a) Leave them on ONNX. #503 moves them once a GGUF Unified exists, and this job covers Parakeet v3 only.
-- (b) Move them to GGUF Parakeet v3 (multilingual, 739 MB) now.
-- (c) Do #503 first, then move both in this job.
-
-Recommendation: (a). (b) swaps a model the user chose for another one that may be worse in English, with no prompt.
-
 ### Q2: Who counts as a user on ONNX Parakeet v3?
 
 **Blocking:** no — the issue says "a user whose dictation or meeting model is" ONNX v3, and the model in use includes the fallback.
@@ -64,6 +52,18 @@ The line: "Parakeet v3 now runs on the faster engine. Delete the older version t
 Recommendation: (a). The number matches the space the user gets back.
 
 ## Answered
+
+### Q1: What happens to a user on ONNX Parakeet Unified (English)?
+
+**Answer:** Unified users move to GGUF Parakeet Unified (English) in the same release as v3 users, with the same rules: they keep ONNX until the GGUF one is downloaded and checked, and switch on the next launch. No feature of the move to ggml ships in a release unfinished, so the GGUF Unified model (#503) is in that release too. This job builds the move for a pair of models, ONNX to GGUF, and ships the Parakeet v3 pair; #503 adds the Unified pair to the same move. (user)
+
+There is no GGUF Parakeet Unified (English) yet: #490 cut it to #503. Parakeet Unified (English) on ONNX is 2.5 GB.
+
+- (a) Leave them on ONNX. #503 moves them once a GGUF Unified exists, and this job covers Parakeet v3 only.
+- (b) Move them to GGUF Parakeet v3 (multilingual, 739 MB) now.
+- (c) Do #503 first, then move both in this job.
+
+Recommendation: (a). (b) swaps a model the user chose for another one that may be worse in English, with no prompt.
 
 ### Q4: When does the GGUF model take over?
 
