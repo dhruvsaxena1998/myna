@@ -21,3 +21,6 @@
 2026-12-08 15:19 [build] foreman: owner confirmed the high-risk build; round 1 started
 2026-12-08 15:23 [build] builder: AC10 ranges recorded on the whisper-rs build (16 ranges, 84 s clip)
 2026-12-08 15:24 [build] builder: tests red (1 failing: AC2)
+2026-12-08 15:48 [build] builder: tests green except AC10 and the -25 dB speech check test (speech check differs on transcribe.cpp)
+2026-12-08 15:48 [build] builder: gate fail: Rust tests
+2026-12-08 15:48 [build] builder: blocked: AC10 range end 576 samples off (Q11 allows 512), owner decides (build.md Round 1)
