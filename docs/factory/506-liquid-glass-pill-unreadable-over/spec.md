@@ -63,7 +63,7 @@ None of these is of class security or data loss, so no fault matrix is needed.
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC8 | [test] | With Liquid Glass on, the computed background of the shown `.spot .hud` and of `.ask` is `rgba(28, 28, 30, 0.63)` at Glass opacity 0, `rgba(28, 28, 30, 0.765)` at 50 and `rgba(28, 28, 30, 0.9)` at 100. |
+| AC8 | [test] | With Liquid Glass on, the computed background of the shown `.spot .hud` and of `.ask` is `rgb(28, 28, 30)` at alpha 0.63 at Glass opacity 0, 0.765 at 50 and 0.9 at 100, each alpha within 0.005 ([Q7](questions.md)). |
 | AC9 | [test] | With Liquid Glass on, the key in the dictation pill ("Release ⌥Space to paste") has white letters (`--hud-fg`). With Liquid Glass off it keeps its grey letters (`--hud-2`) ([Q6](questions.md)). |
 | AC10 | [screenshot] | The meeting-detected pill with Liquid Glass on over a white page, at Glass opacity 0 and at 100: its title, its label, its dot and "Start notes" all show. |
 
@@ -71,8 +71,8 @@ None of these is of class security or data loss, so no fault matrix is needed.
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC11 | [reading] | The diff changes nothing Myna stores or reads at launch: `src/lib/look.ts` (the `frost` field, its default of 50, how `--frost` is set) and `src-tauri/` are not in the diff. |
-| AC12 | [test] | The existing tests of the Glass opacity slider in `tests/look.spec.ts` pass unchanged: the slider still reads "Clear" at 0 and "Tinted" at 100 and keeps its description ([Q3](questions.md)). |
+| AC11 | [reading] | The diff changes nothing Myna stores or reads at launch: `src/lib/look.ts` (the `frost` field, its default of 50, how `--frost` is set) and `src-tauri/` are not in the diff. `src/lib/Experimental.svelte` is not in the diff either, so the slider keeps its "Clear" and "Tinted" ends and its description ([Q3](questions.md), [Q8](questions.md)). |
+| AC12 | [test] | The existing test of the Glass opacity slider in `tests/look.spec.ts` passes unchanged: the slider previews live by setting `--frost`, saves the new `frost`, and is disabled while Liquid Glass is off ([Q8](questions.md)). |
 | AC13 | [reading] | `docs/wiki/product/stories/01-app-shell.md` says the clear end of Glass opacity keeps a dark tint behind the pill's words, and records that decision with its reason, as [`context.md`, *Wiki pages*](context.md#wiki-pages) says. |
 
 ## Out of scope

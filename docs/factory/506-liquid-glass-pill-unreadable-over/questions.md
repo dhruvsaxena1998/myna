@@ -84,3 +84,27 @@ So the clear end needs a dark fill of about 0.6 or more, close to the 0.74 of th
 - (c) About 0.55, counting on the native glass to darken the rest. Lighter, but it relies on a measurement made outside the real pill (H5).
 
 Recommendation: (a). It matches the bar the pill without Liquid Glass already meets, and the fix's test checks it over a white backdrop in every state.
+
+### Q7: How exact is the fill check of AC8?
+
+**Answer:** The alpha is compared within 0.005, not as an exact string. AC8 now says so, as `design.md` (*The loop test*, step 3) already did. (enrich)
+
+AC8 named exact strings such as `rgba(28, 28, 30, 0.765)`, while the design compares with a tolerance because the browser may store or print the alpha with more digits. The criterion and the design now agree.
+
+### Q8: What does the existing Glass opacity test check?
+
+**Answer:** AC12 now names what the test in `tests/look.spec.ts` checks: the live preview of `--frost`, the saved `frost`, and the slider disabled while Liquid Glass is off. The "Clear" and "Tinted" ends and the description (Q3) moved to AC11, checked by reading: `src/lib/Experimental.svelte` is not in the diff. (enrich)
+
+No test reads the slider's "Clear" or "Tinted" labels or its description, so AC12 as written could not be proved by that test.
+
+### Q9: Which words count as "straight on the pill's fill"?
+
+**Answer:** A word gets the 4.5:1 bar when its colour is `--hud-fg` and no element from its own element up to the pill, the pill itself not counted, has a background. The design's rule now says so. (enrich)
+
+The design said "between the pill and the word", which left out the word's own element: a button's words sit in the button itself, which has the fill. Read literally, button words would have been held to 4.5:1, against Q5 (a).
+
+### Q10: Why not `--hud-bg` for the Liquid Glass fill?
+
+**Answer:** It is a fixed 0.74 the slider can't change, and where the browser lacks `backdrop-filter` it turns solid (`@supports not` in `design/tokens.css`). The design's reason now says so. (enrich)
+
+The design said `--hud-bg` turns solid under any `:root[data-theme]`, which is true only inside the `@supports not` block.
