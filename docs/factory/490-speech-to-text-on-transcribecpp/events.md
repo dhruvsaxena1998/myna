@@ -29,3 +29,6 @@
 2026-12-08 15:51 [build] builder: tests green
 2026-12-08 15:54 [build] builder: gate pass
 2026-12-08 15:54 [trial] foreman: round 2 gate pass; trial 2 started
+2026-12-08 15:54 [trial] trial: tier high (names a build looks up, concurrency)
+2026-12-08 15:57 [trial] trial: testimony in; 11 leads
+2026-12-08 16:12 [trial] evidence: verify 52/52 proved; C1-C3 filed (weak proofs)
