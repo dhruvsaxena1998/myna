@@ -3,3 +3,4 @@
 2026-12-08 17:00 [spec] foreman: interview asked Q1-Q11 (7 blocking, Q7 waits on research)
 2026-12-08 17:03 [spec] research: macos-modifier-shortcuts.md written
 2026-12-08 17:03 [spec] foreman: Q7 filled from research; Q12, Q13 asked; Q2 threshold 300 ms
+2026-12-08 17:27 [spec] user: scope cut to modifier combos only (Q14); Q1-Q13 answered from it
