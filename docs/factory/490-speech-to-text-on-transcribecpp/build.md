@@ -1,5 +1,183 @@
 # Build
 
+## Round 2
+
+The owner ruled on Q27: (a). The AC10 limit is 672 samples, and the quiet-word test and the wiki expect what transcribe.cpp finds.
+
+### What changed
+
+- `src-tauri/src/vad.rs`: the AC10 test allows 672 samples (one Silero frame plus whisper.cpp's rounding to hundredths of a second). The recorded `whisper-rs` ranges are unchanged.
+- `src-tauri/src/meeting.rs`: the AC49 quiet-word test now expects the word to be found at -25 dB, with a piece of at least `MIN_PIECE` that covers it, and missed at -26 dB. A sweep on transcribe.cpp found the word from -18 dB to -25 dB and missed it at -26 dB to -40 dB. At -25 dB the range is `(160800, 165856)` and the piece is `(156000, 170656)`, 0.92 s.
+- `docs/wiki/product/stories/05-meeting-capture.md`: the -25 dB line and the *Why* line now say -26 dB, and why the limit moved (transcribe.cpp scores frames at the edge of a word higher, Q27).
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** Round 2 changes no production code. Only two tests and a wiki page changed. `vad::speech` and `meeting::piece` are as they were in round 1. The AC10 test calls `vad::speech` on `long_clip` and compares the result with the recorded ranges. The AC49 test calls `vad::speech` on a word at a given loudness, then `piece`.
+2. **Why this approach:** This is the owner's ruling on Q27. For the quiet-word test I kept the -20 dB checks and ran the same checks at -25 dB. The test asserts a miss at -26 dB, so it still fails when the check gets more sensitive, as it did at -25 dB before. I turned down asserting only that -25 dB is found, because that drops the bound that sends a check change back to the wiki.
+3. **Assumptions:** The -26 dB miss holds on any Mac, because the check runs on the CPU backend. I saw it on this machine only. If another CPU gives different floats, the test fails at the edge and the wiki number moves by 1 dB.
+4. **Races & failure:** No new code paths. No stored data changed, so an older Myna is not affected.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- a_lone_quiet_word the_ranges_are_the_ones` gives 2 passed. The full gate below gives 624 passed, 0 failed, 12 ignored. The sweep was a throwaway loop in the test, printing `at_db` and `piece` for -40 to -18 dB, and it was removed before the commit.
+6. **Blast radius:** These are tests and docs only. The wiki line changes what users are told about quiet words in meetings: a lone word at -25 dB is now sent.
+7. **Not tested:** I did not run the slow tests again this round. No code they cover changed since round 1 (see Round 1's results). I did not run the real app by hand.
+
+### Gate
+
+- app builds: pass, 32 s
+- Rust tests: pass, 36 s
+- clippy: pass, 15 s. 16 warnings, as in round 1, none in lines this job touched.
+- frontend types: pass, 5 s
+- unit tests: pass, 32 s
+- extension tests: pass, 0 s
+- UI tests: not run, since the diff touches neither `src/` nor `tests/`.
+- Tests before and after: Rust 636 to 636 (624 run and 12 ignored; round 1 had 622 passing and 2 failing), unit 66 to 66, extension 30 to 30.
+
+<details><summary>app builds</summary>
+
+```
+   Compiling tray-icon v0.25.1
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling myna v0.0.2-beta.28 (src-tauri)
+warning: method `is_clean` is never used
+  --> src/voice.rs:72:12
+   |
+62 | impl Voice {
+   | ---------- method in this implementation
+...
+72 |     pub fn is_clean(&self, key: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `myna` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 27.15s
+       Built application at: src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>Rust tests</summary>
+
+```
+test vad::tests::the_ranges_are_the_ones_the_whisper_rs_build_gave ... ok
+test meeting::tests::an_endpoint_gets_only_the_padded_speech_of_a_noisy_track ... ok
+test meeting_session::tests::transcribe_again_on_local_then_try_again_sends_nothing_to_the_endpoint_whatever_fails ... ok
+
+test result: ok. 624 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 6.97s
+```
+
+</details>
+
+<details><summary>clippy</summary>
+
+```
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.57s
+```
+
+</details>
+
+<details><summary>frontend types</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' in vite.config.ts
+   ╭─[ vite.config.ts:3:25 ]
+   │
+ 3 │ import tailwindcss from "@tailwindcss/vite";
+   │                         ─────────┬─────────  
+   │                                  ╰─────────── Module not found, treating it as an external dependency
+───╯
+
+failed to load config from factory/dashboard/vite.config.ts
+1796725378310 START "."
+1796725378311 COMPLETED 300 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>unit tests</summary>
+
+```
+✔ each number is rounded to whole minutes and the second is never in hours (AC44) (0.056958ms)
+✔ without the meeting's length only the minutes sent show (AC45) (0.076084ms)
+✔ a record from before #463 has no minutes text (0.043875ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (1280.74025ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (380.28625ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (786.530166ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1251.656125ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (906.638083ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (686.754625ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1522.532791ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (1077.938833ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (548.752042ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31711.969959
+```
+
+</details>
+
+<details><summary>extension tests</summary>
+
+```
+✔ only Teams' and Meet's own https pages are call pages (0.134667ms)
+✔ the constants are the fixture's (0.755792ms)
+✔ every message matches the fixture (0.195917ms)
+✔ what the add-on doesn't understand is ignored (0.058542ms)
+✔ frames match the fixture (0.084583ms)
+✔ the bundled file is valid (1.318083ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.182167ms)
+✔ anything off is refused (0.3385ms)
+✔ a selector the page can't compile is refused when the caller can check (0.610375ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.173334ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.099667ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (2.809167ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 211.480208
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 1
 
 **Stopped on AC10 (design.md, *AC10 that does not hold*).** On transcribe.cpp the speech check gives the same 16 ranges on the AC10 clip, but one end is 576 samples from the recorded one, and Q11 allows 512. I did not widen the limit or record the ranges again. The owner decides.

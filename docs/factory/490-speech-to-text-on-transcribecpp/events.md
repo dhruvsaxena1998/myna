@@ -26,3 +26,5 @@
 2026-12-08 15:48 [build] builder: blocked: AC10 range end 576 samples off (Q11 allows 512), owner decides (build.md Round 1)
 2026-12-08 15:48 [build] foreman: round 1 blocked on AC10 (speech check one frame off); Q27 asked
 2026-12-08 15:50 [build] foreman: Q27 answered (user): 672 samples; round 2 started
+2026-12-08 15:51 [build] builder: tests green
+2026-12-08 15:54 [build] builder: gate pass
