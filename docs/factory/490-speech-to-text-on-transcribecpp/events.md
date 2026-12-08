@@ -24,3 +24,4 @@
 2026-12-08 15:48 [build] builder: tests green except AC10 and the -25 dB speech check test (speech check differs on transcribe.cpp)
 2026-12-08 15:48 [build] builder: gate fail: Rust tests
 2026-12-08 15:48 [build] builder: blocked: AC10 range end 576 samples off (Q11 allows 512), owner decides (build.md Round 1)
+2026-12-08 15:48 [build] foreman: round 1 blocked on AC10 (speech check one frame off); Q27 asked

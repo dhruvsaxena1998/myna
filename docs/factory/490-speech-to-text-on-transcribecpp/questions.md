@@ -1,5 +1,17 @@
 ## Open
 
+### Q27: The speech check on transcribe.cpp differs by one Silero frame. Change the limit?
+
+**Blocking:** yes — AC10 and a meeting test fail, and the answer changes a criterion and a wiki line (build.md Round 1).
+
+On the AC10 clip, transcribe.cpp gives the same 16 ranges as whisper.cpp. One range end is 576 samples away, and Q11 allows 512. The other 31 starts and ends are within 64 samples. The cause is one Silero frame: whisper.cpp scored it 0.2456, just under the 0.25 that ends speech, and transcribe.cpp scored it 0.4391. The same difference makes the meeting test `a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough` find a word at -25 dB that whisper.cpp missed.
+
+- (a) Allow 672 samples (one frame plus whisper.cpp's rounding to hundredths of a second), and update the meeting test and the -25 dB line on `docs/wiki/product/stories/05-meeting-capture.md` to what transcribe.cpp finds.
+- (b) Keep the speech check on whisper.cpp. Not possible: one binary can't hold two copies of ggml (#486).
+- (c) Patch transcribe.cpp. Out of scope.
+
+Recommendation: (a). The difference is one frame at the edge of a range, and the new engine hears a quiet word the old one missed.
+
 ## Answered
 
 ### Q24: Bring the spec and the design in line with the answers to Q21 to Q23
