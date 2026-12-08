@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q31: What "double-tap only" does
 
-**Blocking:** no — the option is off at first, and the answer changes one branch of the port and AC35.
+**Answer:** (a) Two taps, as Hex's comments say. (user)
 
 Hex's source gives two answers. Its comments and the setting's name say two taps: the first press only records its time, and a quick second press starts the locked dictation. Its code does something else: one press and release starts the locked dictation, however long the press was held, and the next press, or any moment when no key and no modifier is down (typing a letter is enough), stops it. The code has no test for either.
 
@@ -11,8 +13,6 @@ Hex's source gives two answers. Its comments and the setting's name say two taps
 - (c) Leave "double-tap only" out. The double-tap lock and Tap mode stay.
 
 Recommendation: (a). It is what Hex says the option does, and (b) copies what looks like a bug. The spec is written for (a) (AC35, `design.md` *Where Hex's code and Hex's rule differ*).
-
-## Answered
 
 ### Q32: Q29 and Q30 carried into the pack
 
