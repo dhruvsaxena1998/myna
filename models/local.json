@@ -4,7 +4,7 @@
     "id": "onnxruntime",
     "name": "ONNX Runtime",
     "vendor": "Microsoft",
-    "desc": "Runs Parakeet and Sortformer. Downloaded with the first of them.",
+    "desc": "Runs Sortformer and the ONNX Parakeet models. Downloaded with the first of them.",
     "size": 139145017,
     "files": [
       {
@@ -22,13 +22,27 @@
   },
   "stt": [
     {
-      "id": "parakeet-tdt-v3",
+      "id": "parakeet-tdt-v3-gguf",
       "name": "Parakeet TDT v3",
+      "vendor": "NVIDIA",
+      "desc": "Fast and accurate in English and 24 other European languages. Runs on the GPU.",
+      "acc": 5,
+      "spd": 5,
+      "default": true,
+      "size": 739508576,
+      "repo": "handy-computer/parakeet-tdt-0.6b-v3-gguf",
+      "revision": "d8d8c32cb2017c57e5307767343e97870f8a7f53",
+      "files": [
+        { "path": "parakeet-tdt-0.6b-v3-Q8_0.gguf", "size": 739508576, "sha256": "5859f77944efcd8eafa23a6350731960b2b55b2203df51f319665c807d802cc7" }
+      ]
+    },
+    {
+      "id": "parakeet-tdt-v3",
+      "name": "Parakeet TDT v3 (ONNX)",
       "vendor": "NVIDIA",
       "desc": "Fast and accurate in English and 24 other European languages.",
       "acc": 5,
       "spd": 5,
-      "default": true,
       "runtime": true,
       "size": 670479942,
       "repo": "istupakov/parakeet-tdt-0.6b-v3-onnx",
@@ -41,7 +55,7 @@
     },
     {
       "id": "parakeet-unified-en",
-      "name": "Parakeet Unified (English)",
+      "name": "Parakeet Unified (English) (ONNX)",
       "vendor": "NVIDIA",
       "desc": "The most accurate Parakeet, English only. A large download.",
       "acc": 5,

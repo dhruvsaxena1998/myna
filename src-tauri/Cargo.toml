@@ -27,7 +27,7 @@ ureq = "3"
 security-framework = "3.7"
 sha2 = "0.10"
 parakeet-rs = { version = "0.4.4", default-features = false, features = ["cpu", "sortformer", "load-dynamic", "api-28"] }
-whisper-rs = { version = "0.16", features = ["metal"] }
+transcribe-cpp = { version = "=0.5.2", features = ["metal"] }
 tauri-plugin-global-shortcut = "2.4.1"
 cpal = "0.18.2"
 core-graphics = "0.25"

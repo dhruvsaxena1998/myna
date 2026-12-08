@@ -271,4 +271,103 @@ mod tests {
         drop("sortformer", &[]);
         assert!(!runtime.exists() && tmp.path().join("whisper-large-v3-turbo").exists());
     }
+
+    // Job 490: what downloads and keeps ONNX Runtime now that Parakeet v3 is a GGUF file.
+
+    /// A fake download into `dir` that lays each file down at its size and notes what it fetched.
+    fn lay_down<'a>(dir: &'a Path, log: &'a std::cell::RefCell<Vec<String>>) -> impl Fn(&Model, &mut dyn FnMut(u64)) -> Result<bool, String> + 'a {
+        move |m: &Model, _: &mut dyn FnMut(u64)| {
+            log.borrow_mut().push(m.id.clone());
+            for f in &m.files {
+                let path = dir.join(&m.id).join(&f.path);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::File::create(path).unwrap().set_len(f.size).unwrap();
+            }
+            Ok(true)
+        }
+    }
+
+    /// A custom ONNX model on this Mac, as Advanced adds it.
+    fn custom_onnx(path: &Path) -> Model {
+        Model { id: "custom-mine".into(), name: "mine".into(), engine: "parakeet-tdt".into(), runtime: true, path: path.to_string_lossy().into(), ..Default::default() }
+    }
+
+    // AC22, AC23
+    #[test]
+    fn only_sortformer_or_a_custom_onnx_model_fetches_onnx_runtime() {
+        for (id, want) in [("parakeet-tdt-v3-gguf", vec!["parakeet-tdt-v3-gguf"]), ("whisper-small", vec!["whisper-small"]), ("sortformer", vec!["onnxruntime", "sortformer"])] {
+            let (tmp, log) = (tempfile::tempdir().unwrap(), Default::default());
+            assert_eq!(install(&crate::models::find(id).unwrap(), tmp.path(), &lay_down(tmp.path(), &log), |_| {}), Ok(true));
+            assert_eq!(*log.borrow(), want, "{id}");
+        }
+        let (tmp, log) = (tempfile::tempdir().unwrap(), Default::default());
+        let hf = Model { id: "custom-hf".into(), engine: "parakeet-unified".into(), runtime: true, files: vec![crate::models::File { path: "encoder.onnx".into(), size: 4, ..Default::default() }], ..Default::default() };
+        install(&hf, tmp.path(), &lay_down(tmp.path(), &log), |_| {}).unwrap();
+        assert_eq!(*log.borrow(), ["onnxruntime", "custom-hf"]);
+    }
+
+    // AC24: the fault matrix on what Remove does to ONNX Runtime.
+    #[test]
+    fn onnx_runtime_stays_while_any_model_on_disk_or_downloading_needs_it() {
+        let find = |id: &str| crate::models::find(id).unwrap();
+        // Each state: what else is on disk, and what is downloading.
+        let states: [(&str, &[&str], &[&str], bool); 6] = [
+            ("parakeet-tdt-v3 on disk", &["parakeet-tdt-v3"], &[], true),
+            ("parakeet-unified-en on disk", &["parakeet-unified-en"], &[], true),
+            ("a custom ONNX model on disk", &["custom"], &[], true),
+            ("an ONNX model downloading", &[], &["parakeet-tdt-v3"], true),
+            ("only the GGUF entry and Whisper on disk", &["parakeet-tdt-v3-gguf", "whisper-small"], &[], false),
+            ("nothing else", &[], &[], false),
+        ];
+        for (why, on_disk, busy, kept) in states {
+            let (tmp, log) = (tempfile::tempdir().unwrap(), Default::default());
+            let get = lay_down(tmp.path(), &log);
+            install(&find("sortformer"), tmp.path(), &get, |_| {}).unwrap();
+            let mine = tmp.path().join("mine");
+            std::fs::create_dir_all(&mine).unwrap();
+            let mut all = crate::models::all();
+            for id in on_disk {
+                if *id == "custom" {
+                    all.push(custom_onnx(&mine));
+                } else {
+                    get(&find(id), &mut |_| {}).unwrap();
+                }
+            }
+            let runtime = tmp.path().join("onnxruntime/libonnxruntime.dylib");
+            for other in ["parakeet-tdt-v3-gguf", "whisper-small"] {
+                remove(&find(other), tmp.path(), &all, &[]).unwrap();
+                assert!(runtime.exists(), "{why}: removing {other} never removes it");
+            }
+            let busy: Vec<String> = busy.iter().map(|b| b.to_string()).collect();
+            remove(&find("sortformer"), tmp.path(), &all, &busy).unwrap();
+            assert_eq!(runtime.exists(), kept, "{why}");
+        }
+        // The last model that needs it, removed with none downloading, takes it along.
+        let (tmp, log) = (tempfile::tempdir().unwrap(), Default::default());
+        let get = lay_down(tmp.path(), &log);
+        install(&find("parakeet-tdt-v3"), tmp.path(), &get, |_| {}).unwrap();
+        remove(&find("parakeet-tdt-v3"), tmp.path(), &crate::models::all(), &[]).unwrap();
+        assert!(!tmp.path().join("onnxruntime").exists());
+    }
+
+    // AC39
+    #[test]
+    fn downloading_the_gguf_entry_leaves_onnx_parakeet_v3_and_onnx_runtime_as_they_were() {
+        let (tmp, log) = (tempfile::tempdir().unwrap(), Default::default());
+        let get = lay_down(tmp.path(), &log);
+        install(&crate::models::find("parakeet-tdt-v3").unwrap(), tmp.path(), &get, |_| {}).unwrap();
+        let sizes = || {
+            let mut out = Vec::new();
+            for m in [crate::models::find("parakeet-tdt-v3").unwrap(), crate::models::runtime()] {
+                for f in &m.files {
+                    out.push((f.path.clone(), std::fs::metadata(tmp.path().join(&m.id).join(&f.path)).map(|md| md.len()).ok()));
+                }
+            }
+            out
+        };
+        let before = sizes();
+        assert!(before.iter().all(|(_, size)| size.is_some()));
+        install(&crate::models::find("parakeet-tdt-v3-gguf").unwrap(), tmp.path(), &get, |_| {}).unwrap();
+        assert_eq!(sizes(), before);
+    }
 }

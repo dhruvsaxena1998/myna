@@ -79,6 +79,8 @@ pub trait World: Send + Sync + 'static {
     /// The app in front: its name and bundle id.
     fn front(&self) -> (Option<String>, Option<String>);
     fn transcriber(&self, m: &models::Model, models_dir: &Path) -> Result<Box<dyn Transcriber>, String>;
+    /// The speech check the cut places its cuts with (#490).
+    fn speech_check(&self) -> runtime::SpeechCheck;
 }
 
 type Loaded = Option<(String, Box<dyn Transcriber>)>;
@@ -208,7 +210,9 @@ impl Session {
         if slot.as_ref().is_none_or(|(loaded, _)| loaded != id) {
             *slot = None; // free the old model before loading the new one
             let m = models::get(&self.db.lock().unwrap(), id)?;
-            *slot = Some((id.into(), self.world.transcriber(&m, &self.models_dir)?));
+            // Dictation and meeting notes both load here, so the cut is in front of every model that needs it (#490).
+            let t = runtime::with_cut(&m, self.world.transcriber(&m, &self.models_dir)?, self.world.speech_check());
+            *slot = Some((id.into(), t));
         }
         Ok(())
     }
@@ -528,6 +532,10 @@ impl World for Mac {
         }
         t
     }
+    fn speech_check(&self) -> runtime::SpeechCheck {
+        let model = crate::vad::model_path(tauri::Manager::path(&self.0).resource_dir().ok());
+        Box::new(move |audio| crate::vad::speech(model.as_deref().map_err(|e| e.clone())?, audio))
+    }
 }
 
 #[cfg(test)]
@@ -553,6 +561,8 @@ mod tests {
         asked_mic: usize,
         recorded: usize,
         loaded: Vec<String>,
+        /// The length of the audio of each call to the model.
+        heard: Vec<usize>,
         freed: Vec<String>,
         levels: usize,
         shown: Vec<Pill>,
@@ -572,8 +582,9 @@ mod tests {
     struct FakeModel(String, FakeMac);
 
     impl Transcriber for FakeModel {
-        fn transcribe(&mut self, _: &[f32]) -> Result<Vec<Segment>, String> {
-            let l = self.1.0.lock().unwrap();
+        fn transcribe(&mut self, audio: &[f32]) -> Result<Vec<Segment>, String> {
+            let mut l = self.1.0.lock().unwrap();
+            l.heard.push(audio.len());
             if let Some(e) = l.transcribe_fails {
                 return Err(e.into());
             }
@@ -648,6 +659,9 @@ mod tests {
             }
             l.loaded.push(m.id.clone());
             Ok(Box::new(FakeModel(m.id.clone(), self.clone())))
+        }
+        fn speech_check(&self) -> runtime::SpeechCheck {
+            Box::new(|_| Ok(vec![])) // no pauses: the cut is every 30 s
         }
     }
 
@@ -1206,6 +1220,23 @@ mod tests {
         let dir = tmp.path().join("models/whisper-large-v3-turbo");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::File::create(dir.join("ggml-large-v3-turbo.bin")).unwrap().set_len(1624555275).unwrap();
+    }
+
+    // Job 490, AC34, AC50: dictation and meeting notes both get the cut in front of a model that reads the whole clip.
+    #[test]
+    fn long_audio_reaches_apple_speech_in_pieces_and_whisper_whole() {
+        let (s, mac, tmp) = session("hold");
+        let len = 75 * runtime::RATE as usize;
+        let pieces = [30, 30, 15].map(|secs| secs * runtime::RATE as usize);
+        mac.0.lock().unwrap().audio = Some(vec![0.1; len]);
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
+        assert_eq!(std::mem::take(&mut mac.0.lock().unwrap().heard), pieces, "dictation");
+        crate::meeting::Stt::transcribe(&*s, &vec![0.1; len], None).unwrap();
+        assert_eq!(std::mem::take(&mut mac.0.lock().unwrap().heard), pieces, "a meeting chunk");
+        whisper(&tmp);
+        models::select(&s.db.lock().unwrap(), "stt", "whisper-large-v3-turbo", 26, &System { language: None, installed: false }).unwrap();
+        crate::meeting::Stt::transcribe(&*s, &vec![0.1; len], None).unwrap();
+        assert_eq!(mac.0.lock().unwrap().heard, [len], "Whisper reads short windows itself");
     }
 
     #[test]

@@ -168,6 +168,12 @@ pub fn is_installed(m: &Model, models_dir: &Path) -> bool {
         })
 }
 
+/// A catalog speech-to-text model on ONNX Runtime: Parakeet TDT v3 (ONNX) and Parakeet Unified (English) (ONNX). The
+/// GGUF Parakeet v3 replaced them, so they're listed only while their files are on disk (#490).
+fn legacy(m: &Model) -> bool {
+    m.runtime && m.engine.is_empty()
+}
+
 pub fn list(conn: &Connection, models_dir: &Path, macos: u32, sys: &System) -> Result<Vec<Task>, String> {
     let rt = runtime();
     let rt_there = is_installed(&rt, models_dir);
@@ -176,6 +182,9 @@ pub fn list(conn: &Connection, models_dir: &Path, macos: u32, sys: &System) -> R
     for id in ["stt", "diar", MEETING_STT] {
         tasks.push({
             let mut models = task_models(conn, id)?.unwrap();
+            if id != "diar" {
+                models.retain(|m| !legacy(m) || is_installed(m, models_dir));
+            }
             for m in &mut models {
                 m.installed = if m.system {
                     sys.installed
@@ -203,6 +212,9 @@ pub fn list(conn: &Connection, models_dir: &Path, macos: u32, sys: &System) -> R
             let active = usable(&|m| Some(&m.id) == saved.as_ref())
                 .or(fallback)
                 .or_else(|| usable(&|m| m.default && m.installed))
+                // A user who dictates with ONNX Parakeet v3, the default before #490, keeps it until the GGUF one is
+                // downloaded; Unified on disk was never anyone's default (Q8, Q21). Nothing is saved for it.
+                .or_else(|| usable(&|m| m.id == "parakeet-tdt-v3" && m.installed))
                 .or_else(|| usable(&|m| m.system))
                 .or_else(|| usable(&|m| m.default))
                 .or_else(|| usable(&|_| true));
@@ -489,9 +501,9 @@ mod tests {
         assert_eq!(both(&conn, tmp.path()), (Some("apple-speech".into()), Some("apple-speech".into())), "an install from before: the same model");
         select(&conn, "stt", "whisper-large-v3-turbo", 26, &english(true)).unwrap();
         assert_eq!(both(&conn, tmp.path()), (w(), w()), "follows voice typing while it has no row");
-        select(&conn, MEETING_STT, "parakeet-tdt-v3", 26, &english(true)).unwrap();
+        select(&conn, MEETING_STT, "voz", 26, &english(true)).unwrap();
         select(&conn, "stt", "apple-speech", 26, &english(true)).unwrap();
-        assert_eq!(both(&conn, tmp.path()), (Some("apple-speech".into()), Some("parakeet-tdt-v3".into())), "separate picks");
+        assert_eq!(both(&conn, tmp.path()), (Some("apple-speech".into()), Some("voz".into())), "separate picks");
         assert!(select(&conn, MEETING_STT, "sortformer", 26, &english(true)).is_err(), "speech-to-text models only");
     }
 
@@ -503,10 +515,10 @@ mod tests {
         forget(&conn, "whisper-large-v3-turbo").unwrap();
         assert_eq!(both(&conn, tmp.path()), (Some("apple-speech".into()), Some("apple-speech".into())));
         // A meeting pick of a deleted model falls back to voice typing's, not to the catalog default.
-        select(&conn, "stt", "parakeet-tdt-v3", 26, &english(true)).unwrap();
+        select(&conn, "stt", "parakeet-tdt-v3-gguf", 26, &english(true)).unwrap();
         select(&conn, MEETING_STT, "whisper-large-v3-turbo", 26, &english(true)).unwrap();
         forget(&conn, "whisper-large-v3-turbo").unwrap();
-        assert_eq!(both(&conn, tmp.path()).1.as_deref(), Some("parakeet-tdt-v3"));
+        assert_eq!(both(&conn, tmp.path()).1.as_deref(), Some("parakeet-tdt-v3-gguf"));
     }
 
     #[test]
@@ -543,24 +555,30 @@ mod tests {
         let (tmp, conn) = db();
         let tasks = list(&conn, &tmp.path().join("models"), 15, &english(true)).unwrap();
         assert!(tasks.iter().flat_map(|t| &t.models).all(|m| m.system || !m.installed), "macOS owns Apple Speech");
-        assert_eq!(active(&conn, tmp.path(), 15), [Some("parakeet-tdt-v3".into()), Some("who".into())]);
+        assert_eq!(active(&conn, tmp.path(), 15), [Some("parakeet-tdt-v3-gguf".into()), Some("who".into())]);
     }
 
     #[test]
     fn macos_14_falls_back_from_desert_ant_and_cant_pick_it() {
         let (tmp, conn) = db();
-        assert_eq!(active(&conn, tmp.path(), 14), [Some("parakeet-tdt-v3".into()), Some("sortformer".into())]);
+        assert_eq!(active(&conn, tmp.path(), 14), [Some("parakeet-tdt-v3-gguf".into()), Some("sortformer".into())]);
         assert!(select(&conn, "diar", "who", 14, &english(true)).unwrap_err().contains("macOS 15"));
     }
 
     /// Parakeet and the ONNX Runtime it needs.
     fn installed_parakeet(models: &Path) {
-        for m in [find("parakeet-tdt-v3").unwrap(), runtime()] {
-            let dir = models.join(&m.id);
-            std::fs::create_dir_all(&dir).unwrap();
-            for f in m.files {
-                std::fs::File::create(dir.join(&f.path)).unwrap().set_len(f.size).unwrap(); // sparse
-            }
+        put(models, "parakeet-tdt-v3");
+        put(models, "onnxruntime");
+    }
+
+    /// The files of catalog model `id` (or ONNX Runtime) in `models/<id>/`, at their catalog sizes.
+    fn put(models: &Path, id: &str) {
+        let m = find(id).unwrap_or_else(runtime);
+        assert_eq!(m.id, id);
+        for f in m.files {
+            let at = models.join(&m.id).join(&f.path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::File::create(at).unwrap().set_len(f.size).unwrap(); // sparse
         }
     }
 
@@ -570,10 +588,10 @@ mod tests {
         let models = tmp.path().join("models");
         let stt = |sys: &System, macos| list(&conn, &models, macos, sys).unwrap().remove(0);
         assert_eq!(stt(&english(false), 26).active.as_deref(), Some("apple-speech"), "not installed still wins over a download");
-        assert_eq!(stt(&System::default(), 26).active.as_deref(), Some("parakeet-tdt-v3"), "unsupported language");
-        assert_eq!(stt(&english(true), 15).active.as_deref(), Some("parakeet-tdt-v3"), "macOS 15");
-        installed_parakeet(&models);
-        assert_eq!(stt(&english(true), 26).active.as_deref(), Some("parakeet-tdt-v3"));
+        assert_eq!(stt(&System::default(), 26).active.as_deref(), Some("parakeet-tdt-v3-gguf"), "unsupported language");
+        assert_eq!(stt(&english(true), 15).active.as_deref(), Some("parakeet-tdt-v3-gguf"), "macOS 15");
+        put(&models, "parakeet-tdt-v3-gguf");
+        assert_eq!(stt(&english(true), 26).active.as_deref(), Some("parakeet-tdt-v3-gguf"));
         select(&conn, "stt", "apple-speech", 26, &english(true)).unwrap();
         assert_eq!(stt(&english(true), 26).active.as_deref(), Some("apple-speech"), "a pick sticks");
     }
@@ -663,6 +681,7 @@ mod tests {
         let err = add(&db, &models, "whisper", bad.to_str().unwrap(), &no_hf, &real).unwrap_err();
         assert!(err.starts_with("Couldn't load bad.bin"), "{err}");
         assert!(customs(&db.lock().unwrap()).unwrap().is_empty(), "a model that won't load isn't added");
+        assert!(bad.exists(), "job 490, AC25: and its file stays");
         assert_eq!(add(&db, &models, "whisper", "/nothing/here.bin", &no_hf, &real).unwrap_err(), "There's nothing at /nothing/here.bin.");
 
         // Loading works as with the runtime tests' fakes: the real load needs a downloaded model (slow test below).
@@ -848,6 +867,202 @@ mod tests {
         mark_checked(&conn, &m.id).unwrap();
         assert!(row(&conn).installed);
         select(&conn, "diar", &m.id, 26, &english(true)).unwrap();
+    }
+
+    // Job 490: GGUF Parakeet v3, and the ONNX Parakeet entries it replaced.
+
+    const GGUF: &str = "parakeet-tdt-v3-gguf";
+
+    /// Voice typing's and meeting notes' lists and models in use, with `sys` on macOS 26.
+    fn stt_lists(conn: &Connection, models: &Path, sys: &System) -> [(Vec<String>, Option<String>); 2] {
+        let t = list(conn, models, 26, sys).unwrap();
+        let one = |t: &Task| (t.models.iter().map(|m| m.id.clone()).collect::<Vec<_>>(), t.active.clone());
+        [one(&t[0]), one(&t[2])]
+    }
+
+    fn in_use(conn: &Connection, models: &Path, sys: &System) -> [Option<String>; 2] {
+        stt_lists(conn, models, sys).map(|(_, active)| active)
+    }
+
+    // AC12, AC13, AC44
+    #[test]
+    fn the_catalog_offers_parakeet_v3_as_gguf_and_recommends_it() {
+        let m = find(GGUF).unwrap();
+        assert_eq!((m.name.as_str(), m.repo.as_str(), m.revision.as_str()), ("Parakeet TDT v3", "handy-computer/parakeet-tdt-0.6b-v3-gguf", "d8d8c32cb2017c57e5307767343e97870f8a7f53"));
+        assert_eq!(m.files.len(), 1);
+        let f = &m.files[0];
+        assert_eq!((f.path.as_str(), f.size, f.sha256.as_str()), ("parakeet-tdt-0.6b-v3-Q8_0.gguf", 739_508_576, "5859f77944efcd8eafa23a6350731960b2b55b2203df51f319665c807d802cc7"));
+        assert!(m.default && !m.runtime);
+        assert_eq!(catalog().stt.iter().filter(|m| m.default).map(|m| m.id.as_str()).collect::<Vec<_>>(), [GGUF]);
+        assert_eq!(find("parakeet-tdt-v3").unwrap().name, "Parakeet TDT v3 (ONNX)");
+        assert_eq!(find("parakeet-unified-en").unwrap().name, "Parakeet Unified (English) (ONNX)");
+    }
+
+    // AC14: what an older Myna downloaded is still found where it put it.
+    #[test]
+    fn the_onnx_parakeet_entries_keep_their_files() {
+        let files = |id: &str| {
+            let m = find(id).unwrap();
+            (m.repo, m.revision, m.files.into_iter().map(|f| format!("{} {} {}", f.path, f.size, f.sha256)).collect::<Vec<_>>())
+        };
+        assert_eq!(files("parakeet-tdt-v3"), ("istupakov/parakeet-tdt-0.6b-v3-onnx".into(), "8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce".into(), vec![
+            "encoder-model.int8.onnx 652183999 6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09".to_string(),
+            "decoder_joint-model.int8.onnx 18202004 eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70".into(),
+            "vocab.txt 93939 d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d".into(),
+        ]));
+        assert_eq!(files("parakeet-unified-en"), ("altunenes/parakeet-rs".into(), "664cc742197053fa11afd12f5100749fb8000181".into(), vec![
+            "parakeet-unified-en-0.6b/encoder.onnx 4137221 5d5187c67bbcdbdfe9be9b50c66eb823eb0ec18a1d6feafca6841256e5f27140".to_string(),
+            "parakeet-unified-en-0.6b/encoder.onnx.data 2478047232 a518f14bd20d7d9aa11fc47f41173a628c7e3ce0b0183e77da9eb322054d0b40".into(),
+            "parakeet-unified-en-0.6b/decoder_joint.onnx 35842420 dd545f80c461f72b6097f62d3da6ba7c4713f6fabd4f87d48f97349ff62e6d62".into(),
+            "parakeet-unified-en-0.6b/tokenizer.model 251056 07d4e5a63840a53ab2d4d106d2874768143fb3fbdd47938b3910d2da05bfb0a9".into(),
+        ]));
+    }
+
+    // AC15
+    #[test]
+    fn with_nothing_on_disk_the_lists_hold_the_gguf_entry_and_no_onnx_parakeet() {
+        let (tmp, conn) = db();
+        for (ids, _) in stt_lists(&conn, &tmp.path().join("models"), &english(true)) {
+            assert!(ids.iter().any(|i| i == GGUF), "{ids:?}");
+            assert!(!ids.iter().any(|i| i == "parakeet-tdt-v3" || i == "parakeet-unified-en"), "{ids:?}");
+        }
+    }
+
+    // AC16
+    #[test]
+    fn an_onnx_parakeet_entry_on_disk_is_listed_installed_can_be_picked_and_loads_on_onnx_runtime() {
+        for (id, name) in [("parakeet-tdt-v3", "Parakeet TDT v3 (ONNX)"), ("parakeet-unified-en", "Parakeet Unified (English) (ONNX)")] {
+            let (tmp, conn) = db();
+            let models = tmp.path().join("models");
+            put(&models, id);
+            put(&models, "onnxruntime");
+            for task in list(&conn, &models, 26, &english(true)).unwrap().into_iter().filter(|t| t.id != "diar") {
+                assert!(task.models.iter().any(|m| m.id == id && m.installed), "{id} in {}", task.id);
+            }
+            select(&conn, "stt", id, 26, &english(true)).unwrap();
+            let err = crate::runtime::transcriber(&get(&conn, id).unwrap(), &models).err().unwrap();
+            assert!(err.starts_with(&format!("Couldn't load {name}: ONNX Runtime didn't start")), "the ONNX Parakeet path: {err}");
+        }
+    }
+
+    // AC17
+    #[test]
+    fn a_saved_pick_of_onnx_parakeet_v3_on_disk_stays_the_model_in_use() {
+        let (tmp, conn) = db();
+        let models = tmp.path().join("models");
+        installed_parakeet(&models);
+        put(&models, GGUF);
+        select(&conn, "stt", "parakeet-tdt-v3", 26, &english(true)).unwrap();
+        assert_eq!(in_use(&conn, &models, &english(true)), [Some("parakeet-tdt-v3".into()), Some("parakeet-tdt-v3".into())]);
+    }
+
+    // AC18
+    #[test]
+    fn removing_an_onnx_parakeet_entry_deletes_it_forgets_it_and_takes_it_off_the_lists() {
+        let (tmp, conn) = db();
+        let models = tmp.path().join("models");
+        installed_parakeet(&models);
+        select(&conn, "stt", "parakeet-tdt-v3", 26, &english(true)).unwrap();
+        select(&conn, MEETING_STT, "parakeet-tdt-v3", 26, &english(true)).unwrap();
+        let m = find("parakeet-tdt-v3").unwrap();
+        crate::download::remove(&m, &models, &everything(&conn).unwrap(), &[]).unwrap();
+        forget(&conn, &m.id).unwrap();
+        assert!(!models.join(&m.id).exists());
+        let picks: i64 = conn.query_row("SELECT COUNT(*) FROM active_model WHERE model_id = 'parakeet-tdt-v3'", [], |r| r.get(0)).unwrap();
+        assert_eq!(picks, 0);
+        for (ids, _) in stt_lists(&conn, &models, &english(true)) {
+            assert!(!ids.iter().any(|i| i == "parakeet-tdt-v3"), "{ids:?}");
+        }
+    }
+
+    // AC19, AC20
+    #[test]
+    fn with_no_pick_the_gguf_entry_once_downloaded_else_apple_speech_and_meetings_follow_voice_typing() {
+        let (tmp, conn) = db();
+        let models = tmp.path().join("models");
+        let apple = Some("apple-speech".to_string());
+        assert_eq!(in_use(&conn, &models, &english(true)), [apple.clone(), apple]);
+        put(&models, GGUF);
+        assert_eq!(in_use(&conn, &models, &english(true)), [Some(GGUF.into()), Some(GGUF.into())]);
+        select(&conn, "stt", "voz", 26, &english(true)).unwrap();
+        assert_eq!(in_use(&conn, &models, &english(true)), [Some("voz".into()), Some("voz".into())], "meeting notes follow voice typing's pick");
+    }
+
+    // AC45, AC46
+    #[test]
+    fn with_no_pick_onnx_parakeet_v3_on_disk_stays_in_use_until_the_gguf_entry_is_downloaded() {
+        for sys in [english(true), System::default()] {
+            let (tmp, conn) = db();
+            let models = tmp.path().join("models");
+            installed_parakeet(&models);
+            let v3 = Some("parakeet-tdt-v3".to_string());
+            assert_eq!(in_use(&conn, &models, &sys), [v3.clone(), v3], "Apple Speech usable: {}", sys.language.is_some());
+            let rows: i64 = conn.query_row("SELECT COUNT(*) FROM active_model", [], |r| r.get(0)).unwrap();
+            assert_eq!(rows, 0, "nothing is saved for it");
+            put(&models, GGUF);
+            assert_eq!(in_use(&conn, &models, &sys), [Some(GGUF.into()), Some(GGUF.into())]);
+        }
+    }
+
+    // AC51
+    #[test]
+    fn with_no_pick_onnx_parakeet_unified_on_disk_never_becomes_the_model_in_use() {
+        let (tmp, conn) = db();
+        let models = tmp.path().join("models");
+        put(&models, "parakeet-unified-en");
+        put(&models, "onnxruntime");
+        assert_eq!(in_use(&conn, &models, &english(true)), [Some("apple-speech".into()), Some("apple-speech".into())]);
+        assert_eq!(in_use(&conn, &models, &System::default()), [Some(GGUF.into()), Some(GGUF.into())]);
+    }
+
+    // AC37: a saved pick that isn't in the lists, as one an older or newer Myna saved.
+    #[test]
+    fn a_saved_pick_not_in_the_lists_falls_back_to_a_listed_model_never_an_error() {
+        for (onnx_v3, sys) in [(true, english(true)), (true, System::default()), (false, english(true)), (false, System::default())] {
+            for saved in ["parakeet-unified-en", "a-model-from-later"] {
+                let (tmp, conn) = db();
+                let models = tmp.path().join("models");
+                if onnx_v3 {
+                    installed_parakeet(&models);
+                }
+                conn.execute("INSERT INTO active_model(task, model_id) VALUES ('stt', ?1), ('meeting_stt', ?1)", [saved]).unwrap();
+                for (ids, active) in stt_lists(&conn, &models, &sys) {
+                    assert!(active.as_ref().is_none_or(|a| ids.contains(a) && a != saved), "{saved}, ONNX v3 {onnx_v3}: {active:?}");
+                }
+            }
+        }
+    }
+
+    // AC40: an older Myna reads a custom model this build saves, so `Model` has the fields of v0.0.2-beta.28 only.
+    #[test]
+    fn a_custom_model_is_saved_with_the_fields_an_older_myna_knows() {
+        let (tmp, conn) = db();
+        let m = add(&locked(conn), &tmp.path().join("models"), "whisper", "o/r", &|_| Ok(REPO.to_string()), &|_| Ok(())).unwrap();
+        let saved = serde_json::to_value(&m).unwrap();
+        let mut keys: Vec<&str> = saved.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort();
+        let mut beta_28 = ["id", "name", "vendor", "desc", "acc", "spd", "default", "size", "min_macos", "repo", "revision", "files", "system", "sdk", "runtime", "installed", "needs", "engine", "path", "checked", "language"];
+        beta_28.sort();
+        assert_eq!(keys, beta_28);
+    }
+
+    // Job 490, AC26: a custom Whisper model an earlier build loaded, which transcribe.cpp can't.
+    #[test]
+    fn a_custom_whisper_model_that_no_longer_loads_keeps_its_file_and_entry_and_another_can_be_picked() {
+        let (tmp, conn) = db();
+        let db = locked(conn);
+        let models = tmp.path().join("models");
+        let old = tmp.path().join("ggml-old.bin");
+        std::fs::write(&old, b"weights whisper.cpp read").unwrap();
+        let m = add(&db, &models, "whisper", old.to_str().unwrap(), &no_hf, &|_| Ok(())).unwrap();
+        let conn = db.lock().unwrap();
+        select(&conn, "stt", &m.id, 26, &english(true)).unwrap();
+        let err = crate::runtime::transcriber(&get(&conn, &m.id).unwrap(), &models).err().unwrap();
+        assert!(err.starts_with("Couldn't load ggml-old.bin: "), "{err}");
+        assert!(old.exists() && customs(&conn).unwrap().iter().any(|c| c.id == m.id));
+        assert_eq!(active(&conn, &models, 26)[0].as_deref(), Some(m.id.as_str()), "the pick stays");
+        select(&conn, "stt", "voz", 26, &english(true)).unwrap();
+        assert_eq!(active(&conn, &models, 26)[0].as_deref(), Some("voz"));
     }
 
     #[test]
