@@ -74,3 +74,31 @@ macOS treats fn as a key only on Apple keyboards; most other keyboards never sen
 ### Q13: A hint on combos other apps use a lot
 
 **Answer:** No hint. (user, Q14)
+
+### Q16: Does Esc drop a dictation while a modifier-only key is held?
+
+**Answer:** Yes, as it does while a keyed shortcut is held (Q14: shortcuts work as today). `esc_keys` in `session.rs` gives Esc with the whole set for a modifier-only key (AC36). (enrich)
+
+Today `esc_keys` cuts each key at its last `+` to find its modifiers. For `Ctrl+Alt` that gives `Ctrl+Escape`, so Esc pressed with ⌃ ⌥ held would not be caught, and ⌃ Esc would be taken from other apps for no reason. The spec said the job touches nothing in `session.rs`; it now touches this one function.
+
+### Q17: How is the onboarding recorder checked?
+
+**Answer:** By reading. AC8 is now `[reading]`: onboarding builds the shared recorder with `mods: true` and passes key-up to it. (enrich)
+
+The spec asked for a UI test, and the design named "the onboarding UI test". No UI test opens onboarding today (`tests/` has none), and a first one would need fakes for every command the page calls. The recorder is the one AC1 to AC7 test on the voice typing page.
+
+### Q18: One modifier alone in the meeting notes recorder
+
+**Answer:** Nothing happens, as today: no error, and the recorder still listens. (enrich)
+
+The design showed the "Hold two or more…" error for one modifier in every recorder. In meeting notes that text would be wrong, because two or more are refused there too. Q5 says the meeting notes key stays as it is. AC12 says so now.
+
+### Q19: Smaller fixes to the pack
+
+**Answer:** Five fixes, none of which changes what the owner decided. (enrich)
+
+- AC10 named something a UI test can't see ("the shortcuts are back"). It now says `voice_pause` is not called again after the pick.
+- AC24 said the last answer is pressed "only when" the exact set is held. It now also says it is pressed whenever the exact set is held.
+- `design.md` says the tap's message tells which of fn and the held set changed. Without that, a modifier pressed while fn is held would answer fn's press a second time.
+- `design.md` has a *One source* note: where a key change takes effect, and the order of the writes.
+- *Out of scope* names the cost of Q6: an older build reads a modifier-only Dictate key as `Alt+Space`, which another action may hold by then.
