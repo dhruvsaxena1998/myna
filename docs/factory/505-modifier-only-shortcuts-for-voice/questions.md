@@ -1,5 +1,27 @@
 ## Open
 
+### Q29: Tap mode and Hex's minimum times
+
+**Blocking:** no — Tap mode works as today with either option, and the answer moves one time check.
+
+Hex has no Tap mode, so its source does not say whether its minimum times apply there. [Q28](questions.md) keeps Tap mode. [Q24](questions.md) says the 0.3 s rule keeps quick taps of one modifier from starting a dictation, which is true of Hold mode. Both options keep Hex's other rules in Tap mode: a press with another key, a click or another modifier in its first 0.3 s toggles nothing.
+
+- (a) **A press of any length toggles, as today.** A quick tap of fn or of ⌥Space still starts and stops a dictation. Cost: with one modifier alone as the key, every bare tap of that modifier toggles a dictation.
+- (b) Hex's minimum times apply. A modifier-only press under 0.3 s and a keyed press under the minimum key time (0.2 s) toggle nothing. Cost: users of Tap mode today, who tap in about 0.1 s, must press for longer.
+
+Recommendation: (a). It changes nothing for the users of Tap mode today. The spec is written for (a) (AC47, AC48).
+
+### Q30: A time limit for a locked dictation
+
+**Blocking:** no — a default exists in Tap mode, and the other option removes one check.
+
+Hex's double-tap lock records until the shortcut is pressed again, with no limit. Myna's other hands-free recording, Tap mode, stops after 5 minutes and shows a countdown on the pill.
+
+- (a) **A locked dictation gets Tap mode's pill and its 5-minute limit.**
+- (b) No limit, as Hex does. The pill keeps its Hold form.
+
+Recommendation: (a). A lock that the user forgot would record with no end. The spec is written for (a) (AC37).
+
 ## Answered
 
 ### Q28: Hex's activation modes and minimum key time

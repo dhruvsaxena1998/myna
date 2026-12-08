@@ -7,134 +7,247 @@ created: 2026-12-08
 
 ## Summary
 
-A voice typing [shortcut](context.md#glossary) can be two or more [modifiers](context.md#glossary) held alone, [Hyper](context.md#glossary) (⌃⌥⌘⇧) included.
-Everything else stays as it is: no hold threshold, no cancel on other keys, no new permission, no hints, no change to fn, and the meeting notes key still refuses such a key ([Q14](questions.md)).
+Myna handles every [shortcut](context.md#glossary) the way Hex does ([Q22](questions.md)): one [event tap](context.md#glossary) hears Dictate, Dictate with cleanup, the second keys and meeting notes' key, with Hex's timing rules, its double-tap lock, single modifiers, left and right sides, and fn as a modifier.
+Myna keeps what Hex lacks: Tap mode, four voice typing keys, meeting notes' key, the clash refusal, and settings an older build can read.
+Out: a time limit for Hold mode, shortcuts in password fields, fn on an external keyboard, a hint about other apps' shortcuts.
 Risk tier: **high**.
-36 criteria: 29 by test, 5 by reading, 1 by screenshot, 1 by hand on a real keyboard.
+87 criteria: 75 by test, 7 by reading, 2 by screenshot, 3 by hand on a real keyboard.
 
 ## Problem
 
-A new user tried to set Control+Option+Command as the Dictate shortcut, and Settings did nothing.
-There are two causes:
+A new user tried to set Control+Option+Command as the Dictate shortcut, and Settings did nothing. macOS's global shortcuts can't hold a shortcut with no key, and the [recorder](context.md#glossary) waited for a key that isn't a modifier.
 
-- The [recorder](context.md#glossary) waits for a key that isn't a modifier (`fromKey` in `src/lib/shortcut.ts` returns nothing while only modifiers are down), so it never saves a [modifier-only key](context.md#glossary).
-- macOS's global shortcuts can't hold a shortcut with no key, and `voice.rs` accepts only fn or a key those shortcuts can parse.
+Round 1 added [modifier-only keys](context.md#glossary) on a second system: the fn tap for modifier sets, beside macOS's global shortcuts for [keyed shortcuts](context.md#glossary). Trial 1 ([trial-1.md](trial-1.md)) proved that the two systems break where they meet:
+
+- C10 and C60: Dictate on ⌃⌥ and Dictate with cleanup on ⌃⌥C both save, and then cleanup never works.
+- C11: in Tap mode, Esc with the set held cancels the dictation, and letting go of the set starts a new one.
+- C12: a modifier release that the tap misses is never caught up, so a Hold dictation keeps recording.
+- C20: an older build that reads a modifier-only first cleanup key beside a keyed second one refuses every voice typing save.
+- C1: the check for a modifier named twice has no test that fails without it.
+- C61: in onboarding, a recorder error stays on screen after a valid key is recorded.
+
+The owner then ruled: copy Hex's model, with one system and no patches ([Q22](questions.md)). The builder reworks round 1 on that model.
 
 ## What changes
 
-How the builder does it: [design.md](design.md).
+How the builder does it: [design.md](design.md). Where a rule is Hex's, the text says "as Hex does". Where Myna keeps its own behaviour, the text says "Myna's own".
 
-1. **The recorder takes a modifier-only key.** In Settings (Dictate, Dictate with cleanup and the second key of each) and in onboarding, the user holds two or more of ⌃ ⌥ ⇧ ⌘ and lets go. When the last modifier is let go, the recorder saves the [largest set](context.md#glossary) that was held. The row shows it as keycaps, for example ⌃ ⌥ ⌘ ⇧ ([Q10](questions.md)).
-2. **One modifier alone is refused.** The recorder shows an error and keeps listening ([Q1](questions.md), [Q10](questions.md)).
-3. **A [keyed shortcut](context.md#glossary) is recorded as today.** Modifiers and then a key (⌃⌥D) save at the key press.
-4. **Hold mode.** A dictation starts when the [exact set](context.md#glossary) is held. It stops when the set is no longer the exact set: one of its modifiers is let go, or one more modifier is pressed ([Q2](questions.md), [Q4](questions.md)). Esc pressed while the set is held drops the dictation, as it does while a keyed shortcut is held ([Q16](questions.md)).
-5. **Tap mode.** Holding the exact set and letting go starts a dictation, and doing it again stops it, as a keyed shortcut does today ([Q3](questions.md)).
-6. **Left and right are the same.** Left ⌥ and right ⌥ are both ⌥ ([Q8](questions.md)).
-7. **The key is stored where shortcuts are stored today,** in the same form: `Ctrl+Alt+Super+Shift` ([Q6](questions.md)).
-8. **While the recorder listens, no modifier-only key starts a dictation,** as fn doesn't today.
-9. **The menu bar shows no shortcut beside an action whose key is modifier-only,** as it shows none for fn.
-10. **The meeting notes recorder refuses a modifier-only key,** with an error, as it refuses fn ([Q5](questions.md)). One modifier alone does nothing there, as today ([Q18](questions.md)).
+1. **One event tap hears every shortcut.** Myna registers nothing with macOS's global shortcuts any more ([Q22](questions.md), [Q26](questions.md)). Three things follow:
+   - Settings no longer says "Another app is using that shortcut." Myna can't tell.
+   - Every shortcut needs Accessibility, meeting notes' key included. Until it is allowed, no shortcut is heard. The menu bar items still work.
+   - A keyed shortcut needs Input Monitoring when macOS asks for it ([Q23](questions.md), item 12).
+2. **What can be a shortcut.**
+   - A keyed shortcut, as today: `Alt+Space`, `Ctrl+Shift+KeyD`, `F5`. fn can be one of its [modifiers](context.md#glossary) ([Q25](questions.md)).
+   - A modifier-only key, for voice typing only: one or more of fn, ⌃, ⌥, ⌘ and ⇧ held with no other key ([Q24](questions.md), [Q5](questions.md)). [Hyper](context.md#glossary) is one of them.
+   - Each ⌃, ⌥, ⌘ and ⇧ of a modifier-only key is set to left, right or either [side](context.md#glossary). fn has no side ([Q25](questions.md)).
+3. **A shortcut fires only on an [exact match](context.md#glossary),** as Hex does: its modifiers and no others, and for a modifier-only key no other key. After a press with more keys or modifiers, the shortcut stays [dirty](context.md#glossary): it does nothing until every key and modifier is let go.
+4. **Hold mode, modifier-only key,** as Hex does. The dictation starts on the press: the pill shows and the start sound plays. In the first 0.3 s, letting go, a click, another key or another modifier [discards](context.md#glossary) it: the pill hides, nothing is pasted, no sound plays, and the keys reach the app in front. After 0.3 s, letting go of any modifier of the key stops the dictation and pastes. Other keys, clicks and modifiers are ignored, and only Esc cancels. The 0.3 s becomes the [minimum key time](context.md#glossary) when the user sets that higher.
+5. **Hold mode, keyed shortcut,** as Hex does. The dictation starts on the press, and the key press does not reach the app in front. Letting go before the minimum key time (0.2 s unless changed) discards it. Letting go later stops and pastes. Another key or another modifier in the first second ends it: a discard before the minimum key time, a stop after it. After one second, other keys and modifiers are ignored until the shortcut's own key is let go.
+6. **Esc is read from the tap.** While a dictation records, Esc with any modifiers cancels it, and the Esc press does not reach the app in front. After the cancel, the shortcut is dirty. With no dictation recording, Myna leaves Esc alone. Myna registers no Esc combination with macOS, which settles [#507](https://github.com/dhruvsaxena1998/myna/issues/507).
+7. **Hold mode gains Hex's [double-tap lock](context.md#glossary)** ([Q28](questions.md)). Two taps of a shortcut, the second let go less than 0.3 s after the first, keep the dictation recording with nothing held. Pressing the same shortcut again stops and pastes. Esc cancels. Voice typing in Settings has three new settings for Hold mode: the lock (on at first), [double-tap only](context.md#glossary) (off at first, for keyed shortcuts), and the minimum key time (0.2 s at first).
+8. **Tap mode stays, Myna's own** ([Q28](questions.md)). A press and a release of a shortcut starts a dictation, and the next one stops it. Hex's exact match and dirty rules decide what counts as a press. Tap mode has no lock. [Q29](questions.md) is open on Hex's minimum times in Tap mode. The spec takes its recommended option: a press of any length counts, as today.
+9. **Several keys, Myna's own.** One press runs at a time. While one voice typing key's press is in progress or its dictation is locked, the other voice typing keys do nothing. When Dictate is ⌃⌥ and Dictate with cleanup is ⌃⌥C, pressing C in the first 0.3 s discards the ⌃⌥ press and starts cleanup ([Q20](questions.md)). After 0.3 s, C is ignored like any other key.
+10. **Meeting notes' key goes through the same tap** ([Q26](questions.md)). An exact press starts or stops meeting notes, once for each press, and the key press does not reach the app in front. It stays a keyed shortcut: the recorder and the save refuse a modifier-only key ([Q5](questions.md)).
+11. **The recorder.** Holding modifiers and letting go of all of them saves every modifier held since the recorder opened, one modifier included, as Hex does. Modifiers and then a key save a keyed shortcut at the key press, as today. A row with a modifier-only key shows a left, right or either choice for each ⌃, ⌥, ⌘ and ⇧. A pick that saves clears an error shown before.
+12. **Input Monitoring is asked for like the Microphone and Accessibility** ([Q23](questions.md)): a Permissions row, the onboarding step, and the pill. fn and modifier-only keys work without it. The pill says "Needs Input Monitoring" the first time in a run of the app that a keyed voice typing shortcut can't be heard.
+13. **In a password field** fn and modifier-only keys work, and keyed shortcuts and Esc don't ([Q27](questions.md)).
+14. **What is stored.** The setting keys of today and the same text for every key an [older build](context.md#glossary) can read. The new forms (one modifier, a set, a side, fn in a set or with a key) are text an older build can't read, and it falls back as today. When one cleanup key is readable by an older build and the other isn't, Myna stores the readable one first ([Q21](questions.md)). The three new settings are new keys.
+15. **The menu bar shows no shortcut beside an action whose key it can't show:** a modifier-only key, or a key with fn in it.
+16. **A missed event is caught up.** When macOS switches the tap off and Myna switches it back on, Myna reads which modifiers are held now, so a release it missed still stops the dictation.
 
 ## Must never happen
 
-None of these is of class security or data loss, so the spec has no fault matrix. Item 3 has a test over every sequence of modifier changes.
+Item 1 is of class security. Its failure model comes from [Q23](questions.md) and [Q27](questions.md): the tap must stay correct with Input Monitoring missing, during Secure Input, while paused, with voice typing or meeting notes off, and after lost events. In each of those states it may hear less. It may never keep or swallow more. Without Accessibility there is no tap, and Myna hears nothing. No item is of class data loss.
 
-1. **The meeting notes key becomes a modifier-only key.** The recorder refuses it and so does the save. Criteria: [AC12](#meeting-notes), [AC13](#meeting-notes). Question: [Q5](questions.md).
-2. **A modifier-only key starts a dictation while the recorder listens.** Criteria: [AC26](#when-a-modifier-only-key-fires), [AC27](#when-a-modifier-only-key-fires).
-3. **A dictation in Hold mode keeps recording after the set is let go.** Each start that is sent gets its stop at the next modifier change that leaves the set, even when a modifier change was missed, the recorder opened, or the key was removed in between. Criteria: [AC20](#when-a-modifier-only-key-fires), [AC24](#when-a-modifier-only-key-fires), [AC25](#when-a-modifier-only-key-fires). Questions: [Q2](questions.md), [Q4](questions.md).
-4. **Myna watches key presses, or asks for a new permission.** The [tap](context.md#glossary) sees modifier changes only, and Accessibility stays the only permission. Criterion: [AC31](#the-tap-and-the-menu-bar). Question: [Q12](questions.md).
-5. **An older build is locked out or loses a setting it can read.** The job adds no setting key and changes no stored name. An older build that can't read a modifier-only key falls back as it does today for any key it can't read. Criteria: [AC17](#what-is-stored), [AC18](#what-is-stored). Question: [Q6](questions.md).
-6. **fn or a keyed shortcut works differently.** Criteria: [AC5](#the-recorder), [AC28](#when-a-modifier-only-key-fires), [AC32](#the-tap-and-the-menu-bar). Question: [Q14](questions.md).
+1. **Myna keeps, logs or sends a key press, or swallows a key that is not a shortcut.** The tap sees every key press. Myna reads a key code only to compare it with the shortcuts, and stops only the key press of a keyed shortcut and Esc during a dictation. Criteria: [AC71](#the-tap), [AC72](#the-tap), [AC73](#the-tap). Questions: [Q22](questions.md), [Q23](questions.md).
+2. **A Hold dictation keeps recording after its shortcut is let go.** This holds when the tap misses the release, when the recorder opens, when voice typing is turned off, and when the key or the mode changes. A locked dictation is not held, and stops as item 7 of *What changes* says. Criteria: [AC74](#the-tap), [AC75](#the-tap), [AC46](#several-keys-pause-and-changes). Question: [Q22](questions.md). Trial 1: C12.
+3. **A discarded press pastes text, or stops the user's keys.** Criteria: [AC2](#hold-mode-a-modifier-only-key), [AC4](#hold-mode-a-modifier-only-key), [AC6](#hold-mode-a-modifier-only-key). Questions: [Q22](questions.md), [Q24](questions.md).
+4. **Myna's own paste keystrokes count as key presses for its shortcuts.** After a paste, the next press of a shortcut must work. Criteria: [AC73](#the-tap), [AC84](#on-a-real-keyboard).
+5. **A shortcut fires while the recorder listens.** Criteria: [AC44](#several-keys-pause-and-changes), [AC45](#several-keys-pause-and-changes).
+6. **After Esc cancels, the same press starts a dictation again.** Criteria: [AC23](#esc), [AC24](#esc), [AC26](#esc). Trial 1: C11.
+7. **Two of Myna's own keys break each other.** Criteria: [AC38](#several-keys-pause-and-changes), [AC39](#several-keys-pause-and-changes), [AC40](#several-keys-pause-and-changes), [AC41](#several-keys-pause-and-changes). Trial 1: C10, C60. Question: [Q20](questions.md).
+8. **Meeting notes' key becomes a modifier-only key.** Criteria: [AC49](#meeting-notes-key), [AC57](#the-recorder). Question: [Q5](questions.md).
+9. **An older build is locked out, or refuses a save because of what this build stored.** Criteria: [AC64](#what-is-stored), [AC65](#what-is-stored), [AC67](#what-is-stored), [AC69](#what-is-stored). Trial 1: C20. Questions: [Q6](questions.md), [Q21](questions.md).
+10. **fn or a modifier-only key stops working because Input Monitoring is missing.** Criterion: [AC78](#permissions). Question: [Q23](questions.md).
 
 ## Acceptance criteria
 
-The error texts in AC4 and AC12 are the recommended option of [Q15](questions.md), which is open and not blocking.
+AC1 to AC49 are tests of the Shortcuts module with a clock the test sets. The module takes one event at a time and answers with [actions](context.md#glossary) and whether the event is [consumed](context.md#glossary). A step is written `time: key, modifiers`, as in Hex's `HotKeyProcessorTests`. `-` means no key, and `none` means no modifiers. A click is written `time: click`. Unless a row says otherwise: the mode is Hold, the lock is on, double-tap only is off, the minimum key time is 0.2 s, and no event is consumed. The Hex test a row mirrors is named in brackets.
+
+### Hold mode, a modifier-only key
+
+Dictate is `Alt` unless the row says otherwise.
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC1 | [test] | `0.0: -, ⌥` answers Start without cleanup. With `Alt` as the Dictate with cleanup key, it answers Start with cleanup. [pressAndHold_startsRecordingOnHotkey_modifierOnly] |
+| AC2 | [test] | After `0.0: -, ⌥`, the release `-, none` answers Discard at 0.1 and at 0.25, and Stop at 0.3 and at 0.5. [pressAndHold_stopsRecordingOnHotkeyRelease_modifierOnly, modifierOnlyShortPressIsDiscarded, longPressModifierOnlyProceeds] |
+| AC3 | [test] | With the minimum key time 0.1 s, the release answers Discard at 0.25 and Stop at 0.35. With the minimum key time 0.5 s, the release at 0.4 answers Discard. [modifierOnly_enforcesMinimumDuration_0_3s, modifierOnly_proceedsWhenAboveMinimumDuration, modifierOnly_respectsUserPreferenceWhenHigher] |
+| AC4 | [test] | `0.0: -, ⌥` then `0.1: C, ⌥` answers Discard, and the C press is not consumed. `0.2: -, ⌥` then answers nothing. [pressAndHold_stopsRecordingOnKeyPressAndStaysDirty] |
+| AC5 | [test] | `0.0: -, ⌥` Start. `0.1: -, ⌥⌘` Discard. `0.2: -, ⌥` nothing. `0.3: C, ⌥` nothing. `0.4: -, none` nothing. `0.5: -, ⌥` Start. [dirtyState_blocksInputUntilFullRelease] |
+| AC6 | [test] | After `0.0: -, ⌥`, `0.25: click` answers Discard and `0.35: click` answers nothing. With the minimum key time 0.5 s, `0.4: click` answers Discard. [mouseClick_discardsQuickModifierOnlyRecording, mouseClick_ignoredAfterThreshold, mouseClick_respectsHigherUserPreference] |
+| AC7 | [test] | `0.0: -, ⌥` Start. `2.0: -, ⌥⌘` nothing. `2.1: -, ⌥` nothing. `2.2: -, none` Stop. A key press `0.5: C, ⌥` in place of the ⌘ steps also answers nothing and is not consumed. [pressAndHold_staysDirtyAfterTwoSeconds, pressAndHold_ignoresExtraModifierAfterThreshold_modifierOnly, pressAndHold_doesNotCancelAfterThreshold_modifierOnly] |
+| AC8 | [test] | Dictate `Alt+Super`. `0.0: -, ⌥` nothing. `0.05: -, ⌥⌘` Start. `0.55: -, ⌥` Stop: letting go of one modifier of the key is letting go of the key. [pressAndHold_stopsRecordingOnHotkeyRelease_multipleModifiers, multipleModifiers_partialRelease] |
+| AC9 | [test] | Dictate `Alt+Super`. After `0.0: -, ⌥⌘`, `0.25: -, ⌥⌘⇧` answers Discard. In another run, `0.5: -, ⌥⌘⇧` answers nothing and the dictation still records. [multipleModifiers_addingExtra_ignoredAfterThreshold] |
+| AC10 | [test] | Dictate `Alt+Super`. `0.0: -, ⌥⌘⇧` nothing. `0.1: -, ⌥⌘` nothing. `0.2: -, none` nothing. `0.3: -, ⌥⌘` Start. [multipleModifiers_noBackslideActivation] |
+| AC11 | [test] | Dictate `Alt+Super`. `0.0: T, ⌥⌘` nothing. `0.1: -, ⌥⌘` nothing. `0.2: -, none` nothing. `0.3: -, ⌥⌘` Start. `0.7: -, none` Stop. [modifierOnly_doesNotTriggerWithOtherKeys] |
+| AC12 | [test] | Dictate `Fn`. `0.00: C, fn` nothing. `0.05: -, none` nothing. `0.20: -, fn` Start. `0.55: -, none` Stop. [modifierOnly_fn_triggersAfterFnPlusKeyThenFullRelease] |
+| AC13 | [test] | Dictate `Fn`. `0.00: C, fn` nothing. `0.05: -, fn` nothing. `0.10: -, none` nothing. `0.25: -, fn` Start. `0.60: -, none` Stop. [modifierOnly_fn_doesNotTriggerWhenFnRemainsHeldAfterKeyRelease] |
+| AC14 | [test] | Dictate `LAlt`. Left ⌥ alone answers Start. Right ⌥ alone answers nothing. With Dictate `Alt`, each of left ⌥ and right ⌥ alone answers Start. With Dictate `Ctrl+RAlt`, ⌃ with left ⌥ answers nothing and ⌃ with right ⌥ answers Start. |
+| AC15 | [test] | Dictate `LAlt`, and left ⌥ held for 0.5 s. Pressing right ⌥ too answers nothing. Letting go of left ⌥ with right ⌥ still held answers Stop. |
+
+### Hold mode, a keyed shortcut
+
+Dictate is `Super+KeyA` unless the row says otherwise.
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC16 | [test] | `0.0: A, ⌘` answers Start, and the A press is consumed. An auto-repeat of that key press while it is held answers nothing and is consumed. [pressAndHold_startsRecordingOnHotkey_standard] |
+| AC17 | [test] | After `0.0: A, ⌘`, the release `-, ⌘` answers Discard at 0.1 and Stop at 0.2 and at 0.5. With the minimum key time 0.1 s, the release at 0.15 answers Stop. [pressAndHold_stopsRecordingOnHotkeyRelease_standard, printableKey_doesNotEnforceModifierOnlyMinimum]. Hex's `printableKeyShortPressStillProceeds` is not mirrored: [Q22](questions.md) discards a keyed press under the minimum key time. |
+| AC18 | [test] | Dictate `Alt+KeyU`. `0.0: -, ⌥` nothing. `0.05: U, ⌥` Start. `1.5: U, none` nothing, and the dictation still records. `1.55: -, none` Stop. In another run, letting go of ⌥ at 0.5 with U still down (`0.5: U, none`) answers Stop. [pressAndHold_releasingModifierBeforeKeyStillStops] |
+| AC19 | [test] | `0.0: A, ⌘` Start. `0.5: B, ⌘` Stop, and the B press is not consumed. `0.6: A, ⌘` nothing. `0.7: -, none` nothing. `0.8: A, ⌘` Start. In another run, `0.1: B, ⌘` answers Discard. [pressAndHold_cancelsOnOtherKeyPress_standard] |
+| AC20 | [test] | `0.0: A, ⌘` Start. `0.5: A, ⌘⇧` Stop. [keyModifier_changingModifiers_cancelsWithin1s] |
+| AC21 | [test] | `0.0: A, ⌘` Start. `1.5: B, ⌘` nothing, and the dictation still records. Letting go of B with A still down answers nothing. Letting go of A answers Stop. [pressAndHold_doesNotCancelAfterThreshold_standard] |
+| AC22 | [test] | `0.0: A, ⌘⇧` nothing. `0.1: A, ⌘` nothing. `0.2: -, none` nothing. `0.3: A, ⌘` Start. A click while the key is held answers nothing. With fn held too, `A, ⌘ fn` answers nothing. [pressAndHold_doesNotTriggerOnBackslide_standard, mouseClick_ignoresKeyPlusModifierHotkey] |
+
+### Esc
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC23 | [test] | Dictate `Super+KeyA`. `0.0: A, ⌘` Start. `0.5: Escape, ⌘` Cancel, and the Esc press is consumed. `0.6: A, ⌘` nothing. `0.7: -, none` nothing. `0.8: A, ⌘` Start. [escape_cancelsFromHold, escape_whileHoldingHotkey_doesNotRestart] |
+| AC24 | [test] | Dictate `Ctrl+Alt`. `0.0: -, ⌃⌥` Start. `0.5: Escape, ⌃⌥` Cancel, consumed. `0.6: -, ⌥` nothing. `0.7: -, none` nothing. The same holds with Esc at 0.1. |
+| AC25 | [test] | A locked dictation (AC29), then `1.0: Escape, none` answers Cancel, consumed. [escape_cancelsFromLock] |
+| AC26 | [test] | Tap mode, Dictate `Ctrl+Alt`, driven through the module and the Dictation session with its fake. A tap starts a dictation. The user then holds ⌃⌥, presses Esc and lets go of ⌃⌥. One dictation was recorded, none is recording, and nothing was pasted. Trial 1: C11. |
+| AC27 | [test] | With no dictation recording, an Esc press answers nothing and is not consumed, in Hold mode and in Tap mode. |
+| AC28 | [reading] | `esc_keys` and `World::catch_esc` are gone from `session.rs`, and no code registers an Esc combination with macOS. |
+
+### Double-tap lock
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC29 | [test] | Dictate `Alt`. `0.0: -, ⌥` Start. `0.1: -, none` Discard. `0.2: -, ⌥` Start. `0.3: -, none` Lock, and the dictation still records. The lock comes at the second release, and the second press alone does not lock. [doubleTapLock_startsRecordingOnDoubleTap_modifierOnly, doubleTap_onlyLocksAfterSecondRelease] |
+| AC30 | [test] | Dictate `Super+KeyA`. `0.0: A, ⌘` Start. `0.1: -, ⌘` Discard. `0.1: -, none` nothing. `0.15: -, ⌘` nothing. `0.2: A, ⌘` Start. `0.3: -, ⌘` Lock. With Dictate `Alt+Super`, the same two taps of ⌥⌘, each let go by ⌘ alone, answer Lock. [doubleTapLock_startsRecordingOnDoubleTap_standard, doubleTapLock_startsRecordingOnDoubleTap_multipleModifiers] |
+| AC31 | [test] | Dictate `Alt`. `0.0` press, `0.1` release, `0.4` press answers Start, and the release at 0.5 answers Discard and no Lock. With the second press held from 0.2 to 2.3, the release answers Stop. [doubleTapLock_ignoresSlowDoubleTap_modifierOnly, doubleTapLock_ignoresSlowDoubleTap_standard, doubleTap_secondTapHeldTooLongBecomesHold] |
+| AC32 | [test] | A locked dictation, for `Alt` and for `Super+KeyA`. Pressing the same key again at 1.0 answers Stop. For the keyed shortcut, that key press is consumed. [doubleTapLock_stopsRecordingOnNextTap_modifierOnly, doubleTapLock_stopsRecordingOnNextTap_standard] |
+| AC33 | [test] | A locked dictation. A click, another key, another modifier and a press of another voice typing key each answer nothing, and the dictation still records. [mouseClick_ignoredInDoubleTapLock] |
+| AC34 | [test] | With the lock off, the two taps of AC30 answer Start, Discard, Start, Discard, and never Lock. [doubleTapLock_disabled_staysPressAndHold_standard] |
+| AC35 | [test] | Double-tap only on, Dictate `Super+KeyA`. One press of ⌘A answers nothing and is consumed, however long it is held. A second press of ⌘A less than 0.3 s after the first press answers Start and then Lock. A third press answers Stop. A second press 0.4 s after the first answers nothing. |
+| AC36 | [test] | Double-tap only on and the lock off: ⌘A held for 0.2 s answers Start and then Stop, as with double-tap only off. Double-tap only on, Dictate `Alt`: ⌥ held for 0.5 s answers Start and then Stop. [doubleTapOnly_ignoredWhenDoubleTapLockDisabled] |
+| AC37 | [test] | In the Dictation session, a Lock on a recording dictation shows the pill in its Tap form and stops the dictation 5 minutes after it started, as Tap mode does. This is the recommended option of [Q30](questions.md), which is open. |
+
+### Several keys, pause and changes
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC38 | [test] | Dictate `Ctrl+Alt`, Dictate with cleanup `Ctrl+Alt+KeyC`. `0.0: -, ⌃⌥` Start without cleanup. `0.1: C, ⌃⌥` Discard and then Start with cleanup, in that order, and the C press is consumed. Letting go of C at 1.0 answers Stop. Letting go of ⌃⌥ after it answers nothing. Through the Dictation session with its fake: one dictation was transcribed, and it ran with cleanup. Trial 1: C10, C60. |
+| AC39 | [test] | The keys of AC38. `0.0: -, ⌃⌥` Start. `0.5: C, ⌃⌥` nothing, and the C press is not consumed. Letting go of C answers nothing. `2.0: -, ⌥` Stop. The dictation ran without cleanup. |
+| AC40 | [test] | Tap mode, the keys of AC38, through the Dictation session with its fake. The user holds ⌃⌥, presses C at 0.1, lets go of C and lets go of ⌃⌥. One dictation is recording, with cleanup. Trial 1: C10. |
+| AC41 | [test] | Dictate `Ctrl+Alt`, meeting notes' key `Ctrl+Alt+KeyM`. `0.0: -, ⌃⌥` Start. `0.1: M, ⌃⌥` Discard and ToggleMeeting. In another run, `0.5: M, ⌃⌥` answers ToggleMeeting, and the dictation still records. |
+| AC42 | [test] | Dictate `Alt+Space`, Dictate with cleanup `Ctrl+KeyD`. With ⌥Space held for 1.5 s and its dictation recording, a press and release of ⌃D answers nothing and is not consumed. After ⌥Space is let go, ⌃D still answers nothing until every key and modifier is let go. |
+| AC43 | [test] | Voice typing off: no event answers a voice typing action, and no key press is consumed for a voice typing key. Meeting notes off, or meeting notes' key empty: no event answers ToggleMeeting. |
+| AC44 | [test] | While the recorder listens (paused), no event answers Start, Toggle or ToggleMeeting, and no event is consumed. Each fn press and each fn release tells the Settings page. |
+| AC45 | [test] | The recorder closes while ⌃⌥ is still held, and Dictate is `Ctrl+Alt`. Nothing is answered until every modifier is let go and ⌃⌥ is pressed again. |
+| AC46 | [test] | A Hold dictation has recorded for 1 s with its key held. When the recorder opens, when voice typing is turned off, when a key is changed, and when the mode is changed, the module answers Stop once, at that moment. A later release of the key answers nothing. The same holds for a locked dictation. |
+
+### Tap mode
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC47 | [test] | Tap mode, Dictate `Alt+Space`. A press and a release 0.05 s apart answer one Toggle without cleanup, at the release, and never Start. The key press is consumed. A second tap 0.2 s later answers a second Toggle and no Lock. A press that another key ends (`0.0: Space, ⌥` then `0.1: B, ⌥`) answers no Toggle, at that key or at the releases. |
+| AC48 | [test] | Tap mode, Dictate `Alt`. A press and a release of ⌥ 0.05 s apart answer one Toggle. `0.0: -, ⌥` then `0.1: C, ⌥` and the releases answer nothing. This is the recommended option of [Q29](questions.md), which is open. |
+
+### Meeting notes' key
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC49 | [test] | Meeting notes on, with the key `Ctrl+Alt+KeyM`. The key press `M, ⌃⌥` answers ToggleMeeting and is consumed. Its auto-repeats answer nothing and are consumed. Its release answers nothing. `M, ⌃⌥⇧` answers nothing and is not consumed. `meeting::set` refuses each of `Ctrl+Alt`, `Alt`, `LAlt` and `Fn` with "<key> can't be a shortcut." and writes nothing. |
 
 ### The recorder
 
-| AC | Check | Criterion |
-|---|---|---|
-| AC1 | [test] | Given the Dictate recorder is listening, when the user presses ⌃, presses ⌥, lets go of ⌥ and lets go of ⌃, then `voice_set` is called once with `key` `Ctrl+Alt`, and the row shows the keycaps ⌃ ⌥. |
-| AC2 | [test] | Given the Dictate recorder is listening, when the user holds ⌃ ⌥ ⌘ ⇧ and lets go of all four, then the key saved is `Ctrl+Alt+Super+Shift`. Pressing the four modifiers in the opposite order saves the same string. |
-| AC3 | [test] | Given the recorder is listening and ⌃ ⌥ ⌘ are held, when the user lets go of ⌘ and then of ⌥, nothing is saved yet. When the user lets go of ⌃, the key saved is `Ctrl+Alt+Super`: the largest set that was held, and not the set held last. |
-| AC4 | [test] | Given the recorder is listening, when the user presses one modifier and lets go, then the error line shows "Hold two or more of ⌃ ⌥ ⇧ ⌘, or add a key.", nothing is saved, and the recorder still listens: a pick made next is saved. This holds for each of ⌃, ⌥, ⇧ and ⌘. |
-| AC5 | [test] | Given the recorder is listening, when the user holds ⌃ ⌥ and presses D, then the key saved is `Ctrl+Alt+KeyD`, at the key press, as today. Letting go of the modifiers after it saves nothing more. |
-| AC6 | [test] | Given the recorder is listening and ⌃ ⌥ are held, when the user presses Esc and then lets go of the modifiers, then nothing is saved and the old key stays. |
-| AC7 | [test] | The second key of Dictate, the Dictate with cleanup key and its second key each take a modifier-only key in the same way: the save carries it in `key2`, `clean` and `clean2`. |
-| AC8 | [reading] | The onboarding page builds its recorder with `mods: true` and passes key-up to it, as the voice typing page of AC1 does. Onboarding has no UI test today, and the job adds none ([Q17](questions.md)). |
-| AC9 | [test] | A screen reader hears a modifier-only key by its names: the label of a row whose key is `Ctrl+Alt+Super+Shift` says "Control Option Command Shift". |
-| AC10 | [test] | While the recorder listens for a modifier-only key, `voice_pause` is called once, with `paused: true`, when it opens. After the pick it is not called again: `voice_set` brings the shortcuts back, as after any pick today. |
-| AC11 | [screenshot] | Voice typing in Settings with `Ctrl+Alt+Super+Shift` as the Dictate key: the row shows ⌃ ⌥ ⌘ ⇧. Light and dark. |
-
-### Meeting notes
+UI tests on the voice typing page, unless the row says otherwise. The fakes for the commands are the ones the UI tests use today.
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC12 | [test] | Given the meeting notes recorder is listening, when the user holds ⌃ ⌥ and lets go, then the error line shows "Modifiers alone can’t start meeting notes. Add another key with them.", `meeting_set` is not called, the old key stays, and `voice_pause` is called with `paused: false`. When the user presses one modifier and lets go instead, no error shows and the recorder still listens, as today ([Q18](questions.md)). |
-| AC13 | [test] | `meeting::set` with the key `Ctrl+Alt` returns the error "Ctrl+Alt can't be a shortcut." and writes nothing. |
+| AC50 | [test] | Given the Dictate recorder is listening, when the user presses ⌥ and lets go, then `voice_set` is called once with `key` `Alt`, and the row shows the keycap ⌥. This holds for each of ⌃, ⌥, ⇧ and ⌘. |
+| AC51 | [test] | Given the recorder is listening, when the user holds ⌃ ⌥ ⌘ ⇧ and lets go of all four, then the key saved is `Ctrl+Alt+Super+Shift`. Pressing the four in the opposite order saves the same string. |
+| AC52 | [test] | Given the recorder is listening, when the user presses ⌃, presses ⌥, lets go of ⌃, presses ⇧ and lets go of both, then nothing is saved before the last release, and the key saved is `Ctrl+Alt+Shift`: every modifier held since the recorder opened. |
+| AC53 | [test] | Given the recorder is listening and ⌃ ⌥ are held, when the user presses D, then the key saved is `Ctrl+Alt+KeyD`, at the key press. Letting go of the modifiers saves nothing more. A typing key alone still shows "Add ⌘, ⌥ or ⌃, so the key still types normally." |
+| AC54 | [test] | Given the recorder is listening and ⌃ ⌥ are held, when the user presses Esc and lets go of the modifiers, then nothing is saved and the old key stays. |
+| AC55 | [test] | Given the recorder is listening, when the backend says fn went down, the user presses and lets go of ⌃, and the backend says fn went up, then the key saved is `Fn+Ctrl`. fn down and up alone save `Fn`, as today. fn down, then ⌥D, saves `Fn+Alt+KeyD`. |
+| AC56 | [test] | The second key of Dictate, the Dictate with cleanup key and its second key each take a modifier-only key in the same way: the save carries it in `key2`, `clean` and `clean2`. |
+| AC57 | [test] | Given the meeting notes recorder is listening, when the user holds ⌃ ⌥ and lets go, then the error line shows "Modifiers alone can’t start meeting notes. Add another key with them.", `meeting_set` is not called, the old key stays, and `voice_pause` is called with `paused: false`. One modifier alone pressed and let go shows no error, and the recorder still listens ([Q18](questions.md)). fn alone shows today's text. |
+| AC58 | [test] | A row whose key is `Ctrl+Alt` shows, for ⌃ and for ⌥, a choice of Either, Left and Right, with Either chosen. Choosing Left for ⌥ calls `voice_set` with `Ctrl+LAlt`. A row whose key is `Fn` shows no such choice, and neither does a row whose key is `Alt+Space`. |
+| AC59 | [test] | A screen reader hears the key by its names: `Ctrl+Alt+Super+Shift` is "Control Option Command Shift", `Ctrl+LAlt` is "Control Left Option", and `Fn+Ctrl` is "fn Control". |
+| AC60 | [test] | On `/onboarding`, at the shortcut step: given the recorder shows an error after a refused pick (the A key alone), when the user holds ⌃ ⌥ and lets go, then `voice_set` is called with `Ctrl+Alt` and the error line is empty. Trial 1: C61. |
+| AC61 | [reading] | The onboarding page builds its recorder as the voice typing page does: it takes a modifier-only key and passes key-up to the recorder ([Q17](questions.md)). |
+| AC62 | [test] | With the mode Hold, Voice typing in Settings shows the switch "Double-tap to lock", the switch "Double-tap only" and the minimum key time. Turning the lock off calls `voice_set` with the lock off and double-tap only off, and the "Double-tap only" switch can't be turned on. With the mode Tap, none of the three shows. |
 
 ### What is stored
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC14 | [test] | `voice::set` accepts each of the 11 sets of two or more of `Ctrl`, `Alt`, `Shift` and `Super`, in each of the four keys (`key`, `key2`, `clean`, `clean2`), and `voice::get` then returns the same string. |
-| AC15 | [test] | `voice::set` refuses each of these with "<key> can't be a shortcut." and writes nothing: one modifier alone (`Ctrl`, `Alt`, `Shift`, `Super`), a modifier named twice (`Ctrl+Ctrl`), and fn with a modifier (`Fn+Ctrl`). |
-| AC16 | [test] | Given a stored `voice_key` that is one modifier alone, `voice::get` returns the default `Alt+Space`, as it does today for any key it can't read. |
-| AC17 | [reading] | The diff adds no key to the `setting` table, adds no migration and changes no field of `Voice`. A modifier-only key is a value of `voice_key`, `voice_key_2`, `voice_key_clean` or `voice_key_clean_2`. |
-| AC18 | [reading] | `valid` in `voice.rs` still accepts every string it accepts today: `Fn` and every string that `Shortcut` parses. |
-| AC19 | [test] | A save that gives two voice typing actions the same set is refused with today's text, for example "Control Option is already the Dictate shortcut. Pick another key." The same set written in another order (`Alt+Ctrl`) is refused too. Two different sets (`Ctrl+Alt` and `Ctrl+Alt+Super`) are not refused ([Q11](questions.md)). |
+| AC63 | [test] | `voice::set` accepts each of the 31 sets of one or more of `Fn`, `Ctrl`, `Alt`, `Super` and `Shift`, in each of `key`, `key2`, `clean` and `clean2`, and `voice::get` then returns the same string in the same field. It also accepts `LAlt`, `RAlt`, `Ctrl+RShift`, `Fn+LSuper`, `Fn+KeyD` and `Fn+Alt+KeyD`. A modifier-only key written in another order (`Alt+Ctrl`) is accepted too. |
+| AC64 | [test] | Every key an older build could store is still accepted: `Fn`, `Alt+Space`, `Ctrl+Shift+KeyD`, `Cmd+Shift+D`, `Alt+D`, `F5`, `PageDown` and `End` each save and load unchanged. The voice typing and meeting notes tests of today that save and read keyed shortcuts pass with no change to their keys. |
+| AC65 | [test] | Each new form fails the older build's check: `Alt`, `Ctrl+Alt`, `Ctrl+Alt+Super+Shift`, `LAlt`, `Ctrl+RShift`, `Fn+Ctrl`, `Fn+KeyD` and `Fn+Alt+KeyD` each fail to parse as a `Shortcut`, and none is the string `Fn`. |
+| AC66 | [test] | `voice::set` refuses each of these with "<key> can't be a shortcut." and writes nothing: `Ctrl+Ctrl`, `Ctrl+Ctrl+Alt`, `Fn+Fn`, `Alt+LAlt`, `LAlt+RAlt`, `Ctrl+`, `Hyper`, and `KeyD+Fn`. The test of the function that reads a modifier-only key holds the same list. With the check for a modifier named twice deleted, at least one of the two tests fails. Trial 1: C1. |
+| AC67 | [test] | A save with `clean` `Ctrl+Alt` and `clean2` `Alt+KeyC` stores `voice_key_clean` = `Alt+KeyC` and `voice_key_clean_2` = `Ctrl+Alt`, and `voice::get` returns them in that order. The stored rows, read with the older build's check (a key is kept when it is `Fn` or parses as a `Shortcut`), give a first cleanup key and no second one. A save with two readable cleanup keys, or with two unreadable ones, keeps their order. Trial 1: C20. Question: [Q21](questions.md). |
+| AC68 | [test] | The three new settings are stored under `voice_min_key_ms`, `voice_double_tap_lock` and `voice_double_tap_only`. With the rows missing or unreadable, `voice::get` returns 200, on and off. A `Voice` in JSON without the three fields loads with those values. `voice::set` refuses a minimum key time above 2000 and stores double-tap only as off when the lock is off. |
+| AC69 | [reading] | The diff adds no migration and touches no line of `storage.rs`. It renames and removes no setting key. `voice_mode` still holds `hold` or `tap`. No type that is saved gains `deny_unknown_fields`. |
+| AC70 | [test] | A save that gives two actions one key is refused with today's text. `Alt+Ctrl` beside `Ctrl+Alt` is refused. `Alt` beside `LAlt` is refused, because one press matches both. `LAlt` beside `RAlt` is not refused. `Ctrl+Alt` beside `Ctrl+Alt+Super` is not refused ([Q11](questions.md)). `Ctrl+Alt` beside `Ctrl+Alt+KeyC` is not refused ([Q20](questions.md)). A clash that the stored settings had before the save is still not refused. |
 
-### When a modifier-only key fires
-
-These are tests of the Shortcuts module with its fake registrar. "The held set" is what the tap reports.
-
-| AC | Check | Criterion |
-|---|---|---|
-| AC20 | [test] | Given voice typing is on with Dictate on `Ctrl+Alt`, when the held set becomes exactly ⌃ ⌥, the module answers Dictate, pressed, without cleanup. When one of the two is let go, it answers Dictate, released. This holds for each of the two modifiers. |
-| AC21 | [test] | With `Ctrl+Alt` as the Dictate with cleanup key, the same two answers carry cleanup. |
-| AC22 | [test] | Given Dictate on `Ctrl+Alt`: a held set that is a part of the key's set (⌃ alone) answers nothing. A larger set reached without passing the exact set (⌃ ⌘, then ⌃ ⌥ ⌘) answers nothing. |
-| AC23 | [test] | Given Dictate on `Ctrl+Alt` and the exact set held, when ⌘ is pressed too, the module answers Dictate, released. When ⌘ is let go and the set is ⌃ ⌥ again, it answers Dictate, pressed. |
-| AC24 | [test] | For Dictate on `Ctrl+Alt`, over every sequence of up to four held sets (each any of the 16 sets of ⌃ ⌥ ⇧ ⌘, a set repeated included): the answers alternate pressed and released, the first is pressed, and after each step the last answer is pressed when the held set is exactly ⌃ ⌥, and otherwise there is no answer yet or the last one is released. |
-| AC25 | [test] | Given the exact set is held and pressed was answered, when the recorder opens (pause), voice typing is turned off, or the key is changed, the next held set that is not the exact set still answers Dictate, released, once. |
-| AC26 | [test] | Given the recorder is listening (paused), a held set that becomes exactly a voice typing key's set answers nothing, and nothing is sent to the Settings page. fn let go while paused still tells the Settings page, as today. |
-| AC27 | [test] | Given the recorder closes (unpause) while the exact set is still held, the module answers nothing until the set is left and held again. |
-| AC28 | [test] | Given Dictate on `Fn` and its second key on `Ctrl+Alt`, fn down and up answer Dictate pressed and released as today, and the set ⌃ ⌥ answers them too. Given voice typing is off, a held set answers nothing. |
-| AC29 | [test] | The answers are the same in Hold mode and in Tap mode: the module does not read the mode, as for a keyed shortcut. The Dictation session's `key` is unchanged, so in Tap mode the released answer starts or stops the dictation, as today. |
-| AC36 | [test] | `esc_keys` in `session.rs`, for a `Voice` whose Dictate key is `Ctrl+Alt`, gives `Ctrl+Alt+Escape` and `Escape`, and not `Ctrl+Escape`: Esc is caught with the whole set held. Its rows of today (`Alt+Space` gives `Alt+Escape`, `Fn` gives `Escape` alone) still pass unchanged ([Q16](questions.md)). |
-
-### The tap and the menu bar
+### The tap
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC30 | [test] | Given voice typing is on with Dictate on `Ctrl+Alt+Super+Shift` and its second key on `Alt+KeyD`, the module registers `Alt+KeyD` with macOS, never registers the modifier-only key, and starts the tap. |
-| AC31 | [reading] | There is one event tap, it lists `FlagsChanged` only, and it returns every event unchanged. The diff touches none of `Info.plist`, `Entitlements.plist`, `capabilities/` and `permissions.rs`. |
-| AC32 | [test] | The function that reads the tap's flags gives the set {⌃, ⌥} for flags with Control, Alternate, Caps Lock and fn: Caps Lock and fn are not part of a set ([Q9](questions.md)). The fn test of today (`only_fn_changing_counts`) still passes unchanged. |
-| AC33 | [test] | `menu_key` gives none for `Ctrl+Alt`, none for `Fn`, and `Alt+Space` for `Alt+Space`. |
+| AC71 | [test] | A property test of the Shortcuts module. Over random sequences of key presses, key releases, modifier changes, clicks and times, with random keys set, in each state (Hold, Tap, paused, voice typing off, meeting notes off): an event is consumed only when it is the key press, or an auto-repeat, of a keyed shortcut that is on with exactly its modifiers held, or an Esc press while a dictation records. |
+| AC72 | [reading] | The tap's callback and the Shortcuts module write no key code and no event to a log, a file, the database or a webview. The actions the module answers carry no key code. The one thing kept about a key press between events is the state of each shortcut. |
+| AC73 | [test] | The function that turns a tap event into the module's event gives nothing for an event that Myna posted itself, and the tap passes that event on unchanged. For an arrow key or a function key pressed without fn, the modifiers it gives have no fn. Caps Lock is never one of the modifiers. |
+| AC74 | [test] | The tap's callback body is a function a test can call. Given `Ctrl+Alt` as Dictate, a modifier change to ⌃⌥ that answered Start, and a release that never arrives: when the callback gets "tap disabled by timeout" and the modifiers held now are none, it switches the tap on again and the module answers Stop or Discard. The same holds for "tap disabled by user input", and for a keyed shortcut whose key release never arrived. Trial 1: C12. |
+| AC75 | [reading] | A check that runs at least once a second switches the tap on again when macOS switched it off with no message. Myna makes the tap again after the Mac wakes and after its login session becomes active. After each, Myna reads the modifiers held now, as in AC74. This is Hex's `KeyEventMonitorClient`. |
+| AC76 | [reading] | The app makes one event tap. It lists key down, key up, modifier changes and the three mouse-button presses. No call to `global_shortcut()` is left in `src-tauri/src`, and the plugin is not started. |
+| AC77 | [test] | `menu_key` gives none for `Ctrl+Alt`, `Alt`, `LAlt`, `Fn` and `Fn+KeyD`, and `Alt+Space` for `Alt+Space`. |
+
+### Permissions
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC78 | [test] | With Input Monitoring not allowed, Dictate `Fn` and its second key `Ctrl+Alt` answer Start and Stop as in AC2 and AC12. The module never reads the permission to decide what a modifier-only key does. |
+| AC79 | [test] | Input Monitoring counts as allowed when macOS says it is, or when a key press has reached the tap in this run of the app. Otherwise it counts as not allowed. `permissions_state` returns this as `input`. |
+| AC80 | [test] | Given Input Monitoring is not allowed and Dictate is `Alt+Space`: when ⌥ is pressed and let go with no key press seen, the module answers NeedsInput once. A second such press in the same run answers nothing. With Input Monitoring allowed, it never answers NeedsInput. In the Dictation session, NeedsInput shows the pill's error "Needs Input Monitoring" with the hint "Allow it in Settings › Voice typing". |
+| AC81 | [test] | Given `permissions_state` returns `input: false`: Voice typing in Settings shows a row "Input Monitoring" with a button that calls `permission_ask` with `input`. Meeting notes in Settings shows the rows "Accessibility" and "Input Monitoring" while meeting notes is on with a key set. Onboarding's Allow access step shows both rows when voice typing or meeting notes is chosen. With `input: true`, the row says Allowed. |
+| AC82 | [screenshot] | Voice typing in Settings with Dictate `Ctrl+Alt`, Hold mode and Input Monitoring not allowed: the keycaps ⌃ ⌥, the side choices, the three Hold settings and the Input Monitoring row. Light and dark. |
+| AC83 | [screenshot] | The pill's error "Needs Input Monitoring". Light and dark. |
 
 ### On a real keyboard
 
+By hand, in the real app, because no test run has a keyboard, Accessibility or Input Monitoring. Evidence writes each row as a checklist for the owner.
+
 | AC | Check | Criterion |
 |---|---|---|
-| AC34 | [screenshot] | By hand, in the real app, because no test run has a keyboard or Accessibility. Evidence writes it as a manual checklist for the owner. With ⌃ ⌥ ⌘ ⇧ as the Dictate key: in Hold mode, holding the four keys shows the pill, and letting go of any one pastes the words. In Tap mode, holding and letting go starts it, and doing it again stops it. With the recorder open in Settings, holding the set starts nothing. A key from Hyper remapping software (Karabiner or the like), if the owner has one, behaves the same. |
+| AC84 | [screenshot] | With Dictate on ⌥ alone, Hold mode: a quick tap of ⌥ pastes nothing, ⌥ with a click and ⌥ with a letter work in the app in front, and holding ⌥ for a second and letting go pastes the words. Three dictations in a row each start on the first press, with the paste by clipboard and by typing. Two quick taps lock, and a third stops. Esc cancels while ⌥ is held, and letting go starts nothing. |
+| AC85 | [screenshot] | With Dictate on ⌥Space and meeting notes on ⌃⌥M: each works from another app, the Space and the M don't reach that app, and other typing does. With Dictate on ⌥⌘, pressing ⌥⌘⎋ during a dictation cancels it, and the owner notes whether Force Quit opens ([#507](https://github.com/dhruvsaxena1998/myna/issues/507)). In Tap mode, a tap starts and a tap stops. With right ⌥ chosen, left ⌥ starts nothing. |
+| AC86 | [screenshot] | With Accessibility allowed and Input Monitoring not allowed: the owner notes whether ⌥Space still works on this macOS ([Q23](questions.md)). When it doesn't, fn and ⌃⌥ still dictate, holding ⌥ and letting go shows "Needs Input Monitoring" on the pill once, and allowing it in System Settings makes ⌥Space work with no restart. In a password field, ⌃⌥ dictates and ⌥Space doesn't ([Q27](questions.md)). |
 
 ### Docs
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC35 | [reading] | `README.md` and `docs/wiki/product/stories/04-dictation.md` say that two or more modifiers held alone can be a voice typing shortcut, in the same commit as the code. |
+| AC87 | [reading] | `README.md`, `GLOSSARY.md` (*Shortcut*) and the three wiki pages of [context.md](context.md#wiki-pages) say what this job changes, in the same commit as the code. The Dictation page's decision about the event tap is rewritten for one tap that hears every shortcut. |
 
 ## Out of scope
 
-- A hold threshold, and a cancel when another key is pressed ([Q2](questions.md)). Known cost, accepted: holding the set for another app's shortcut (⌃⌥⌘← in a window manager) starts a dictation too.
-- One modifier alone as a shortcut ([Q1](questions.md)).
+- A time limit for a Hold dictation that is held. Trial 1 showed it has none (C12). The job catches up missed releases instead (AC74, AC75).
+- Shortcuts in a password field beyond what the tap hears there ([Q27](questions.md)). Known cost: keyed shortcuts and Esc do nothing during Secure Input.
+- Telling the user that another app uses the same shortcut. Known cost of [Q22](questions.md): the refusal "Another app is using that shortcut" goes.
 - A modifier-only key for meeting notes ([Q5](questions.md)).
-- fn on an external keyboard, and fn as one modifier of a set ([Q7](questions.md), [Q9](questions.md)).
-- Telling left from right modifiers ([Q8](questions.md)).
-- Any rule for one modifier-only key inside another, or inside a keyed shortcut (⌃⌥ and ⌃⌥D). Keys clash only when they are the same ([Q11](questions.md)).
-- Input Monitoring, and watching key presses ([Q12](questions.md)).
-- A hint about sets other apps use ([Q13](questions.md)).
-- The issue's wider rule for what can't be a shortcut. Today's rule stays, with the one addition ([Q1](questions.md), [Q14](questions.md)).
-- Making an older build read a modifier-only key ([Q6](questions.md)). Known cost: an older build reads such a Dictate key as `Alt+Space`, which another action may hold by then, and the user picks a key again in that build.
+- Sides for the modifiers of a keyed shortcut. Hex has none.
+- fn on an external keyboard ([Q7](questions.md)).
+- A hint about combinations other apps use ([Q13](questions.md)).
+- Any rule for one modifier-only key inside another ([Q11](questions.md)).
+- The issue's wider rule for which keyed shortcuts are refused. Today's rule stays.
+- Making an older build read the new forms ([Q6](questions.md)). Known cost: an older build reads an unreadable Dictate key as `Alt+Space` and an unreadable second or cleanup key as none, and its next voice typing save writes that back.
+- A sound for cancel that differs from the stop sound. Myna's cancel plays what it plays today.
+- A message when a shortcut is pressed with Accessibility missing. Known cost of [Q22](questions.md): the tap can't hear the press. The Permissions row and onboarding ask as today, and the menu bar item still shows "Needs Accessibility".
 
 ## Risk
 
@@ -142,8 +255,10 @@ Tier: **high**.
 
 | Row of `risk.md` | Why it matches |
 |---|---|
-| Stored data (high) | The values that `voice_key`, `voice_key_2`, `voice_key_clean` and `voice_key_clean_2` may hold gain a new form. No key is added or renamed. |
-| Concurrency (high) | The fn tap, its thread and its channel now carry the held set, and the Shortcuts module keeps the held set behind its lock. Both start and stop a dictation. `esc_keys` in `session.rs` changes too. |
-| Shared frontend state (medium) | `src/lib/recorder.svelte.ts` and `src/lib/shortcut.ts` serve Settings (voice typing and meeting notes) and onboarding. |
+| Stored data (high) | The four voice typing keys gain new forms, three setting keys are added, `Voice` gains three fields, and the save reorders the two cleanup keys. |
+| Concurrency (high) | The tap's callback now decides inside the callback whether to stop an event, under the Shortcuts module's lock. The Dictation session's start, stop, cancel and Esc handling change. |
+| Permissions & signing (high) | `permissions.rs` gains Input Monitoring: its state and its request. |
+| IPC (medium) | `permissions_state` returns one more field, `permission_ask` takes one more kind, and the `voice-fn` event carries fn down or up. |
+| Shared frontend state (medium) | `src/lib/recorder.svelte.ts` and `src/lib/shortcut.ts` serve Settings and onboarding. |
 
-The Permissions & signing row must not match ([AC31](#the-tap-and-the-menu-bar)). The diff touches `.svelte` files, so **ui** and **ux** join the panel.
+The diff touches `.svelte` files, so **ui** and **ux** join the panel. The *Permissions & signing* row matched, so security hunts that row too.
