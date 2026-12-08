@@ -79,6 +79,10 @@ pub trait World: Send + Sync + 'static {
     /// The app in front: its name and bundle id.
     fn front(&self) -> (Option<String>, Option<String>);
     fn transcriber(&self, m: &models::Model, models_dir: &Path) -> Result<Box<dyn Transcriber>, String>;
+    /// The speech check the cut places its cuts with (#490).
+    fn speech_check(&self) -> runtime::SpeechCheck;
+    /// Tells the Settings window a model's state ("loaded", "failed" with its error).
+    fn model_event(&self, id: &str, state: &str, extra: serde_json::Value);
 }
 
 type Loaded = Option<(String, Box<dyn Transcriber>)>;
@@ -208,7 +212,15 @@ impl Session {
         if slot.as_ref().is_none_or(|(loaded, _)| loaded != id) {
             *slot = None; // free the old model before loading the new one
             let m = models::get(&self.db.lock().unwrap(), id)?;
-            *slot = Some((id.into(), self.world.transcriber(&m, &self.models_dir)?));
+            let t = self.world.transcriber(&m, &self.models_dir);
+            // The pill says it too, but only for this dictation; the model's row in Settings keeps it.
+            match &t {
+                Ok(_) => self.world.model_event(id, "loaded", serde_json::json!({})),
+                Err(e) => self.world.model_event(id, "failed", serde_json::json!({ "error": e })),
+            }
+            // Dictation and meeting notes both load here, so the cut is in front of every model that needs it (#490).
+            let t = runtime::with_cut(&m, t?, self.world.speech_check());
+            *slot = Some((id.into(), t));
         }
         Ok(())
     }
@@ -314,7 +326,11 @@ impl Session {
                 let model = slot.as_mut().unwrap().1.as_mut();
                 model.bias(&rules::prompt(&words));
                 let at = Instant::now();
-                let heard = dictation::text(model, &audio)?;
+                let heard = dictation::text(model, &audio);
+                if heard.is_err() {
+                    *slot = None; // a failed run may leave the model broken (a Metal error persists): the next one loads it again (#490, Q28)
+                }
+                let heard = heard?;
                 drop(slot);
                 t.steps.push(Step { kind: "speech-to-text", text: heard.clone(), ms: ms(at.elapsed()), settings: None, edits: None });
                 let at = Instant::now();
@@ -390,7 +406,11 @@ impl crate::meeting::Stt for Session {
         self.load(&mut slot, &id)?;
         let model = slot.as_mut().unwrap().1.as_mut();
         model.bias(""); // the last dictation's words are not this meeting's
-        model.transcribe(audio)
+        let segments = model.transcribe(audio);
+        if segments.is_err() {
+            *slot = None; // as in a dictation: the next chunk loads it again (#490, Q28)
+        }
+        segments
     }
     /// The bundled model's path comes from the app (`Mac` in `meeting_session.rs`): without it everything is
     /// transcribed, with the silence note (Q3).
@@ -520,13 +540,14 @@ impl World for Mac {
         (app.localizedName().map(|n| n.to_string()), app.bundleIdentifier().map(|b| b.to_string()))
     }
     fn transcriber(&self, m: &models::Model, models_dir: &Path) -> Result<Box<dyn Transcriber>, String> {
-        let (id, t) = (&m.id, runtime::transcriber(m, models_dir));
-        // The pill says it too, but only for this dictation; the model's row in Settings keeps it.
-        match &t {
-            Ok(_) => crate::model_event(&self.0, id, "loaded", serde_json::json!({})),
-            Err(e) => crate::model_event(&self.0, id, "failed", serde_json::json!({ "error": e })),
-        }
-        t
+        runtime::transcriber(m, models_dir)
+    }
+    fn speech_check(&self) -> runtime::SpeechCheck {
+        let model = crate::vad::model_path(tauri::Manager::path(&self.0).resource_dir().ok());
+        Box::new(move |audio| crate::vad::speech(model.as_deref().map_err(|e| e.clone())?, audio))
+    }
+    fn model_event(&self, id: &str, state: &str, extra: serde_json::Value) {
+        crate::model_event(&self.0, id, state, extra)
     }
 }
 
@@ -553,7 +574,11 @@ mod tests {
         asked_mic: usize,
         recorded: usize,
         loaded: Vec<String>,
+        /// The length of the audio of each call to the model.
+        heard: Vec<usize>,
         freed: Vec<String>,
+        /// What the Settings window was told: the model, its state and the extra fields.
+        events: Vec<(String, String, serde_json::Value)>,
         levels: usize,
         shown: Vec<Pill>,
         pasted: Vec<String>,
@@ -572,8 +597,9 @@ mod tests {
     struct FakeModel(String, FakeMac);
 
     impl Transcriber for FakeModel {
-        fn transcribe(&mut self, _: &[f32]) -> Result<Vec<Segment>, String> {
-            let l = self.1.0.lock().unwrap();
+        fn transcribe(&mut self, audio: &[f32]) -> Result<Vec<Segment>, String> {
+            let mut l = self.1.0.lock().unwrap();
+            l.heard.push(audio.len());
             if let Some(e) = l.transcribe_fails {
                 return Err(e.into());
             }
@@ -583,7 +609,8 @@ mod tests {
 
     impl Drop for FakeModel {
         fn drop(&mut self) {
-            self.1.0.lock().unwrap().freed.push(self.0.clone());
+            // A failed assert that held this lock poisons it; take it anyway, or the unwind aborts the test binary.
+            self.1.0.lock().unwrap_or_else(|e| e.into_inner()).freed.push(self.0.clone());
         }
     }
 
@@ -648,6 +675,12 @@ mod tests {
             }
             l.loaded.push(m.id.clone());
             Ok(Box::new(FakeModel(m.id.clone(), self.clone())))
+        }
+        fn speech_check(&self) -> runtime::SpeechCheck {
+            Box::new(|_| Ok(vec![])) // no pauses: the cut is every 30 s
+        }
+        fn model_event(&self, id: &str, state: &str, extra: serde_json::Value) {
+            self.0.lock().unwrap().events.push((id.into(), state.into(), extra));
         }
     }
 
@@ -1208,6 +1241,23 @@ mod tests {
         std::fs::File::create(dir.join("ggml-large-v3-turbo.bin")).unwrap().set_len(1624555275).unwrap();
     }
 
+    // Job 490, AC34, AC50: dictation and meeting notes both get the cut in front of a model that reads the whole clip.
+    #[test]
+    fn long_audio_reaches_apple_speech_in_pieces_and_whisper_whole() {
+        let (s, mac, tmp) = session("hold");
+        let len = 75 * runtime::RATE as usize;
+        let pieces = [30, 30, 15].map(|secs| secs * runtime::RATE as usize);
+        mac.0.lock().unwrap().audio = Some(vec![0.1; len]);
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
+        assert_eq!(std::mem::take(&mut mac.0.lock().unwrap().heard), pieces, "dictation");
+        crate::meeting::Stt::transcribe(&*s, &vec![0.1; len], None).unwrap();
+        assert_eq!(std::mem::take(&mut mac.0.lock().unwrap().heard), pieces, "a meeting chunk");
+        whisper(&tmp);
+        models::select(&s.db.lock().unwrap(), "stt", "whisper-large-v3-turbo", 26, &System { language: None, installed: false }).unwrap();
+        crate::meeting::Stt::transcribe(&*s, &vec![0.1; len], None).unwrap();
+        assert_eq!(mac.0.lock().unwrap().heard, [len], "Whisper reads short windows itself");
+    }
+
     #[test]
     fn meetings_and_dictation_share_one_loaded_model_while_they_pick_the_same() {
         let (s, mac, _tmp) = session("hold");
@@ -1255,5 +1305,49 @@ mod tests {
         let (s, mac, _tmp) = session("hold");
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
         assert!(sounds(&mac).is_empty());
+    }
+
+    // Job 490, AC26: a model that won't load tells the Settings window, with the error.
+    #[test]
+    fn a_model_that_fails_to_load_sends_its_failed_state_with_the_error() {
+        let (s, mac, _tmp) = session("hold");
+        mac.0.lock().unwrap().load_fails = Some("Couldn't load Apple Speech: broken");
+        dictate(&s, &mac, false);
+        let failed = ("apple-speech".to_string(), "failed".to_string(), serde_json::json!({ "error": "Couldn't load Apple Speech: broken" }));
+        let events = mac.0.lock().unwrap().events.clone(); // the load on press and the one on let go each tell it
+        assert!(!events.is_empty() && events.iter().all(|e| *e == failed), "{events:?}");
+    }
+
+    // Job 490, AC53: a loaded model whose run fails leaves its slot, so the next dictation loads it again.
+    #[test]
+    fn a_model_whose_run_fails_is_loaded_again_by_the_next_dictation() {
+        let (s, mac, _tmp) = session("hold");
+        mac.0.lock().unwrap().audio = Some(vec![0.1; 45 * runtime::RATE as usize]); // cut: a piece fails after its retry
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
+        mac.0.lock().unwrap().transcribe_fails = Some("Metal failed.");
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, error("Couldn’t add your words", "Metal failed.")]);
+        assert_eq!(mac.0.lock().unwrap().freed, ["apple-speech"], "dropped from its slot");
+        mac.0.lock().unwrap().transcribe_fails = None;
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
+        assert_eq!(mac.0.lock().unwrap().loaded, ["apple-speech", "apple-speech"], "loaded again");
+    }
+
+    // Job 490, AC53: the same for meeting chunks, on the shared slot and on the meeting's own.
+    #[test]
+    fn a_model_whose_run_fails_is_loaded_again_by_the_next_meeting_chunk() {
+        for own in [false, true] {
+            let (s, mac, tmp) = session("hold");
+            let id = if own { "whisper-large-v3-turbo" } else { "apple-speech" };
+            if own {
+                whisper(&tmp);
+                models::select(&s.db.lock().unwrap(), models::MEETING_STT, id, 26, &mac.speech()).unwrap();
+            }
+            mac.0.lock().unwrap().transcribe_fails = Some("Metal failed.");
+            let err = crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap_err();
+            assert_eq!(err, "Metal failed.");
+            assert_eq!(crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap_err(), "Metal failed.");
+            assert_eq!(mac.0.lock().unwrap().loaded, [id, id], "own slot: {own}");
+            assert_eq!(mac.0.lock().unwrap().freed, [id, id], "own slot: {own}");
+        }
     }
 }

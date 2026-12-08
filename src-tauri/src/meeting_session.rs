@@ -582,7 +582,7 @@ impl Stt for Mac {
         self.0.state::<Arc<crate::session::Session>>().transcribe(audio, model)
     }
     fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
-        crate::vad::speech(&crate::vad::model_path(self.0.path().resource_dir().ok())?, audio)
+        crate::session::World::speech_check(&crate::session::Mac(self.0.clone()))(audio)
     }
 }
 
@@ -2000,6 +2000,7 @@ mod tests {
             // SAFETY: the handle is the live connection, held under its lock; the hook reads no state.
             unsafe { rusqlite::ffi::sqlite3_commit_hook(db.handle(), Some(roll_back), std::ptr::null_mut()) };
         }
+        saw_.lock().unwrap().clear(); // or the next `done` matches the first run's `failed`, and `retry` races the second run
         let again = s.again(id, &stt::Pick::Local { model: None });
         {
             let db = s.db.lock().unwrap();

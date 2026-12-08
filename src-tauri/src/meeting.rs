@@ -3206,8 +3206,9 @@ pub(crate) mod tests {
         assert!(bodies.lock().unwrap().is_empty());
     }
 
-    // AC49: "Thanks." of the fixture (4.82 s to 5.40 s), turned down 20 dB, alone at 10 s in 30 s of zeros. At -25 dB
-    // the check at threshold 0.4 misses it (-24 dB passes): a known limit, Transcribe again on the Local model gets it back (Q24-Q26).
+    // AC49: "Thanks." of the fixture (4.82 s to 5.40 s), turned down 20 dB, alone at 10 s in 30 s of zeros. At -26 dB
+    // the check at threshold 0.4 misses it (-25 dB passes on transcribe.cpp, job 490 Q27): a known limit, Transcribe again
+    // on the Local model gets it back (Q24-Q26).
     #[test]
     fn a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough() {
         let r = hound::WavReader::open(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/two-speakers.wav")).unwrap();
@@ -3222,13 +3223,15 @@ pub(crate) mod tests {
             let found = crate::vad::speech(&crate::vad::model_path(None).unwrap(), &audio).unwrap();
             (found.into_iter().find(|r| r.0 < to && r.1 > from), audio.len())
         };
-        let (hit, len) = at_db(-20.0);
-        let hit = hit.expect("the word was missed at -20 dB");
-        let (a, b) = piece((hit.0, hit.1, false), len).unwrap_or_else(|| panic!("{hit:?} makes a piece under MIN_PIECE"));
-        assert!(a <= from && b >= to, "the piece {:?} doesn't cover the word {:?}", (a, b), (from, to));
-        assert!(b - a >= MIN_PIECE);
+        for db in [-20.0, -25.0] {
+            let (hit, len) = at_db(db);
+            let hit = hit.unwrap_or_else(|| panic!("the word was missed at {db} dB"));
+            let (a, b) = piece((hit.0, hit.1, false), len).unwrap_or_else(|| panic!("{hit:?} makes a piece under MIN_PIECE"));
+            assert!(a <= from && b >= to, "the piece {:?} doesn't cover the word {:?}", (a, b), (from, to));
+            assert!(b - a >= MIN_PIECE);
+        }
         // Q26: a check that finds it now gets the wiki's limit (05-meeting-capture.md) updated with this line.
-        assert_eq!(at_db(-25.0).0, None, "the word at -25 dB is found");
+        assert_eq!(at_db(-26.0).0, None, "the word at -26 dB is found");
     }
 
     // AC48
