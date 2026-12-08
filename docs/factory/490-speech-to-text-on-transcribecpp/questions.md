@@ -4,6 +4,8 @@
 
 **Blocking:** yes — if GGUF v3 drops words that ONNX keeps, the swap loses dictated text, and the job changes.
 
+The owner chose (b) on 2026-12-08: measure first. The measurement writes `research/long-clip-drops.md`; the answer follows from it.
+
 In the 48.0 s clip of #486 (clip08), GGUF v3 dropped one stretch of about 25 words that ONNX kept. In the 32.1 s clip (clip04, Hindi and English mixed), GGUF v3 kept more words than ONNX. In two short clips (clip06, clip09), ONNX dropped words that GGUF v3 kept.
 
 - (a) Go ahead. A criterion checks that a long clip loses no stretch of text against ONNX on the same audio.
