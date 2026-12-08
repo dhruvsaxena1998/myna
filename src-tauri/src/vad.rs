@@ -126,6 +126,7 @@ mod tests {
     }
 
     // Job 490, AC10: the ranges the whisper-rs build gave on `long_clip`, recorded before the swap to transcribe.cpp.
+    // 672 samples: one Silero frame (512) plus whisper.cpp's rounding to hundredths of a second (160), Q27.
     #[test]
     fn the_ranges_are_the_ones_the_whisper_rs_build_gave() {
         let found = speech(&model(), &long_clip()).unwrap();
@@ -136,7 +137,7 @@ mod tests {
         ];
         assert_eq!(found.len(), recorded.len(), "{found:?}");
         for (f, r) in found.iter().zip(recorded) {
-            assert!(f.0.abs_diff(r.0) <= 512 && f.1.abs_diff(r.1) <= 512, "{f:?} vs {r:?}: {found:?}");
+            assert!(f.0.abs_diff(r.0) <= 672 && f.1.abs_diff(r.1) <= 672, "{f:?} vs {r:?}: {found:?}");
         }
     }
 
