@@ -55,6 +55,17 @@ for (const [title, hint] of [["No speech model", "Download Parakeet v3 in Settin
   });
 }
 
+test("AC83: the pill says Needs Input Monitoring, light and dark", async ({ page }) => {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page);
+    await fail(page, "Needs Input Monitoring", "Allow it in Settings › Voice typing");
+    await expect(page.getByRole("status")).toHaveText("Needs Input MonitoringAllow it in Settings › Voice typing");
+    await page.clock.runFor(400);
+    await page.screenshot({ path: `docs/factory/505-modifier-only-shortcuts-for-voice/exhibits/pill-needs-input-${scheme}.png` });
+  }
+});
+
 test("Cleaning up…, then Added; a fallback says why and stays up longer than Added", async ({ page }) => {
   await open(page);
   const pill = page.getByRole("status");

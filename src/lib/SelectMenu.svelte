@@ -49,7 +49,7 @@
     (s.closest("dialog[open]") ?? home)!.appendChild(menu!);
     menu!.showPopover();
     if (up) pos.top = r.top - 4 - menu!.offsetHeight;
-    menu!.focus();
+    menu!.focus({ preventScroll: true }); // focusing scrolls the page to the menu, and a scroll closes it
     if (searchable) queueMicrotask(() => search?.focus()); // the box renders on the next tick
     menu!.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }

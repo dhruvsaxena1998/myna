@@ -7,7 +7,7 @@ const style = (id: string, name: string, apps: string[], text = SHIPPED[id] ?? B
 const STYLES = [style("default", "Default", []), style("code", "Code", ["Xcode", "Cursor"]), style("message", "Message", ["Slack"], "Keep it casual and short.", { newer: true }), style("email", "Email", ["Mail"])];
 
 // `voice_set` answers like the backend: a key another action has is refused naming it (the fake's Recording shortcut
-// is Ctrl+Alt+KeyM), and Ctrl+Alt+KeyK fails like a shortcut another app holds.
+// is Ctrl+Alt+KeyM), and Ctrl+Alt+KeyK fails like a save that couldn't be written.
 // `__globe` stands for the 🌐 key's setting being Do Nothing.
 async function open(page: Page, key = "Alt+Space", globe = false, extra: { clean?: string | null; ai?: object; at?: string; on?: boolean } = {}) {
   await page.addInitScript((g) => ((window as any).__globe = g), globe);
@@ -28,7 +28,7 @@ async function open(page: Page, key = "Alt+Space", globe = false, extra: { clean
       const twice = keys.find(([, k], i) => keys.slice(0, i).some(([, o]) => o === k));
       if (twice) throw say[twice[1]] + " is already the " + keys.find(([, k]) => k === twice[1])[0] + " shortcut. Pick another key.";
       if (keys.some(([, k]) => k === "Ctrl+Alt+KeyM")) throw say["Ctrl+Alt+KeyM"] + " is already the Recording shortcut. Pick another key.";
-      if (voice.key === "Ctrl+Alt+KeyK") throw "Another app is using that shortcut. Pick a different one.";
+      if (voice.key === "Ctrl+Alt+KeyK") throw "Couldn't save voice typing's settings: disk full";
     },
     voice_pause: () => {},
   }`);
@@ -78,11 +78,11 @@ test("a key that types on its own is refused, and recording goes on", async ({ p
   await expect(page.getByText("Add ⌘")).toBeHidden();
 });
 
-test("a shortcut another app holds says so and keeps the old one", async ({ page }) => {
+test("a save that fails says so and keeps the old one", async ({ page }) => {
   await open(page);
   await dictateKey(page).click();
   await page.keyboard.press("Control+Alt+KeyK");
-  await expect(page.getByText("Another app is using that shortcut. Pick a different one.")).toBeVisible();
+  await expect(page.getByText("Couldn't save voice typing's settings: disk full")).toBeVisible();
   await expect(page.getByRole("button", { name: "Dictate shortcut: Option Space" })).toBeVisible();
 });
 
@@ -114,17 +114,17 @@ test("a failed switch-on keeps the error line under the one row", async ({ page 
   await open(page, "Ctrl+Alt+KeyK", false, { on: false }); // voice_set refuses this key
   const sw = page.getByRole("switch", { name: "Use voice typing" });
   await sw.click();
-  await expect(page.getByText("Another app is using that shortcut. Pick a different one.")).toBeVisible();
+  await expect(page.getByText("Couldn't save voice typing's settings: disk full")).toBeVisible();
   await expect(sw).not.toBeChecked();
   await expect(page.locator(".page .row")).toHaveCount(1);
 });
 
 test("fn can be picked while recording; the browser never sees it, so the backend says so", async ({ page }) => {
   await open(page);
-  await page.evaluate(() => (window as any).__emit("voice-fn", null)); // not recording: ignored
+  await page.evaluate(() => (window as any).__emit("voice-fn", false)); // not recording: ignored
   await expect(page.getByRole("button", { name: "Dictate shortcut: Option Space" })).toBeVisible();
   await dictateKey(page).click();
-  await page.evaluate(() => (window as any).__emit("voice-fn", null));
+  await page.evaluate(() => { (window as any).__emit("voice-fn", true); (window as any).__emit("voice-fn", false); });
   await expect(page.getByRole("button", { name: "Dictate shortcut: fn" })).toHaveText("fn");
   await expect(dictateKey(page)).toBeFocused();
   expect(await calls(page, "voice_set")).toEqual([{ voice: { on: true, key: "Fn", clean: null, mode: "hold", paste: "clipboard" } }]);
@@ -571,52 +571,41 @@ async function hold(page: Page, down: string[], up = [...down].reverse()) {
 }
 const picked = async (page: Page) => (await calls(page, "voice_set")).map((c: any) => c.voice);
 
-test("AC1, AC10: two modifiers held alone are saved when let go, shown as keycaps, with one pause", async ({ page }) => {
-  await open(page);
-  await dictateKey(page).click();
-  await hold(page, ["Control", "Alt"], ["Alt", "Control"]);
-  await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option" })).toHaveText("⌃⌥");
-  expect(await picked(page)).toEqual([{ on: true, key: "Ctrl+Alt", clean: null, mode: "hold", paste: "clipboard" }]);
-  expect(await calls(page, "voice_pause")).toEqual([{ paused: true }]);
-});
+for (const [k, key, cap] of [["Control", "Ctrl", "⌃"], ["Alt", "Alt", "⌥"], ["Shift", "Shift", "⇧"], ["Meta", "Super", "⌘"]]) {
+  test(`AC50: ${k} pressed and let go is saved alone`, async ({ page }) => {
+    await open(page);
+    await dictateKey(page).click();
+    await page.keyboard.press(k);
+    await expect(dictateKey(page)).toHaveText(cap);
+    expect((await picked(page)).map((v: any) => v.key)).toEqual([key]);
+  });
+}
 
-test("AC2: Hyper is saved as Ctrl+Alt+Super+Shift, in whatever order the keys go down", async ({ page }) => {
+test("AC51: Hyper is saved as Ctrl+Alt+Super+Shift, in whatever order the keys go down", async ({ page }) => {
   await open(page);
   for (const order of [["Control", "Alt", "Meta", "Shift"], ["Shift", "Meta", "Alt", "Control"]]) {
-    await page.getByRole("button", { name: /^Dictate shortcut: / }).click();
+    await dictateKey(page).click();
     await hold(page, order);
     await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option Command Shift" })).toHaveText("⌃⌥⌘⇧");
   }
   expect((await picked(page)).map((v: any) => v.key)).toEqual(["Ctrl+Alt+Super+Shift", "Ctrl+Alt+Super+Shift"]);
 });
 
-test("AC3: the largest set held is saved, once the last modifier is let go", async ({ page }) => {
+test("AC52: every modifier held since the recorder opened is saved, once all are let go", async ({ page }) => {
   await open(page);
   await dictateKey(page).click();
-  for (const k of ["Control", "Alt", "Meta"]) await page.keyboard.down(k);
-  await page.keyboard.up("Meta");
-  await page.keyboard.up("Alt");
-  expect(await picked(page)).toEqual([]);
+  await page.keyboard.down("Control");
+  await page.keyboard.down("Alt");
   await page.keyboard.up("Control");
-  await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option Command" })).toBeVisible();
-  expect((await picked(page)).map((v: any) => v.key)).toEqual(["Ctrl+Alt+Super"]);
+  await page.keyboard.down("Shift");
+  await page.keyboard.up("Shift");
+  expect(await picked(page)).toEqual([]);
+  await page.keyboard.up("Alt");
+  await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option Shift" })).toBeVisible();
+  expect((await picked(page)).map((v: any) => v.key)).toEqual(["Ctrl+Alt+Shift"]);
 });
 
-for (const k of ["Control", "Alt", "Shift", "Meta"]) {
-  test(`AC4: ${k} alone is refused and the recorder keeps listening`, async ({ page }) => {
-    await open(page);
-    await dictateKey(page).click();
-    await page.keyboard.press(k);
-    await expect(page.getByText("Hold two or more of ⌃ ⌥ ⇧ ⌘, or add a key.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Press keys…" })).toBeVisible();
-    expect(await picked(page)).toEqual([]);
-    await hold(page, ["Control", "Alt"]);
-    await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option" })).toBeVisible();
-    await expect(page.getByText("Hold two or more")).toBeHidden();
-  });
-}
-
-test("AC5: modifiers and a key are saved at the key press, and letting go saves nothing more", async ({ page }) => {
+test("AC53: modifiers and a key are saved at the key press, letting go saves nothing more, and a typing key alone is refused", async ({ page }) => {
   await open(page);
   await dictateKey(page).click();
   await page.keyboard.down("Control");
@@ -626,9 +615,12 @@ test("AC5: modifiers and a key are saved at the key press, and letting go saves 
   await page.keyboard.up("Alt");
   await page.keyboard.up("Control");
   expect((await picked(page)).map((v: any) => v.key)).toEqual(["Ctrl+Alt+KeyD"]);
+  await dictateKey(page).click();
+  await page.keyboard.press("KeyD");
+  await expect(page.getByText("Add ⌘, ⌥ or ⌃, so the key still types normally.")).toBeVisible();
 });
 
-test("AC6: Esc while modifiers are held cancels, and letting go after saves nothing", async ({ page }) => {
+test("AC54: Esc while modifiers are held cancels, and letting go after saves nothing", async ({ page }) => {
   await open(page);
   await dictateKey(page).click();
   await page.keyboard.down("Control");
@@ -640,21 +632,96 @@ test("AC6: Esc while modifiers are held cancels, and letting go after saves noth
   expect(await picked(page)).toEqual([]);
 });
 
-test("AC7: the second Dictate key and both cleanup keys take modifiers alone too", async ({ page }) => {
+test("AC55: fn from the backend joins the modifiers held, alone or with a key", async ({ page }) => {
+  await open(page);
+  const fn = (down: boolean) => page.evaluate((d) => (window as any).__emit("voice-fn", d), down);
+  await dictateKey(page).click();
+  await fn(true);
+  await page.keyboard.press("Control");
+  expect(await picked(page)).toEqual([]);
+  await fn(false);
+  await expect(page.getByRole("button", { name: "Dictate shortcut: fn Control" })).toHaveText("fn⌃");
+  await dictateKey(page).click();
+  await fn(true);
+  await fn(false);
+  await expect(page.getByRole("button", { name: "Dictate shortcut: fn" })).toHaveText("fn");
+  await dictateKey(page).click();
+  await fn(true);
+  await page.keyboard.press("Alt+KeyD");
+  await expect(page.getByRole("button", { name: "Dictate shortcut: fn Option D" })).toBeVisible();
+  expect((await picked(page)).map((v: any) => v.key)).toEqual(["Fn+Ctrl", "Fn", "Fn+Alt+KeyD"]);
+});
+
+test("AC56: the second Dictate key and both cleanup keys take a modifier-only key too", async ({ page }) => {
   await open(page, "Alt+Space", false, { ai: fastOn(OLLAMA, "qwen2.5:7b"), clean: "Ctrl+Shift+KeyC" });
   await page.getByRole("button", { name: "Add another key" }).first().click();
   await hold(page, ["Control", "Alt"]);
   await expect(page.getByRole("button", { name: "second Dictate shortcut: Control Option" })).toBeVisible();
   await cleanRow(page).getByRole("button", { name: "Dictate with cleanup shortcut: Control Shift C" }).click();
-  await hold(page, ["Control", "Meta"]);
-  await expect(page.getByRole("button", { name: "Dictate with cleanup shortcut: Control Command" })).toBeVisible();
+  await hold(page, ["Meta"]);
+  await expect(page.getByRole("button", { name: "Dictate with cleanup shortcut: Command" })).toBeVisible();
   await cleanRow(page).getByRole("button", { name: "Add another key" }).click();
   await hold(page, ["Alt", "Shift"]);
   await expect(page.getByRole("button", { name: "second Dictate with cleanup shortcut: Option Shift" })).toBeVisible();
-  expect((await picked(page)).at(-1)).toMatchObject({ key2: "Ctrl+Alt", clean: "Ctrl+Super", clean2: "Alt+Shift" });
+  expect((await picked(page)).at(-1)).toMatchObject({ key2: "Ctrl+Alt", clean: "Super", clean2: "Alt+Shift" });
 });
 
-test("AC9: a screen reader hears a modifier-only key by its names", async ({ page }) => {
-  await open(page, "Ctrl+Alt+Super+Shift");
-  await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option Command Shift" })).toHaveText("⌃⌥⌘⇧");
+test("AC58: a modifier-only key shows Either, Left and Right for each modifier, and a pick saves its side", async ({ page }) => {
+  await open(page, "Ctrl+Alt");
+  const opt = page.getByRole("group", { name: "Option side for the Dictate shortcut" });
+  await expect(page.getByRole("group", { name: "Control side for the Dictate shortcut" }).getByRole("radio", { name: "Either" })).toBeChecked();
+  await expect(opt.getByRole("radio", { name: "Either" })).toBeChecked();
+  await opt.getByText("Left").click();
+  expect((await picked(page)).map((v: any) => v.key)).toEqual(["Ctrl+LAlt"]);
+  await expect(page.getByRole("button", { name: "Dictate shortcut: Control Left Option" })).toHaveText("⌃⌥");
+  for (const key of ["Fn", "Alt+Space"]) {
+    await open(page, key);
+    await expect(page.getByRole("group", { name: /side for/ })).toHaveCount(0);
+  }
+});
+
+test("AC59: a screen reader hears a key by its names, sides and fn included", async ({ page }) => {
+  for (const [key, says] of [["Ctrl+Alt+Super+Shift", "Control Option Command Shift"], ["Ctrl+LAlt", "Control Left Option"], ["Fn+Ctrl", "fn Control"]]) {
+    await open(page, key);
+    await expect(page.getByRole("button", { name: `Dictate shortcut: ${says}` })).toBeVisible();
+  }
+});
+
+test("AC62: Hold shows the lock, double-tap only and the minimum key time; turning the lock off turns double-tap only off", async ({ page }) => {
+  await open(page);
+  const lock = page.getByRole("switch", { name: "Double-tap to lock" });
+  const only = page.getByRole("switch", { name: "Double-tap only" });
+  await expect(lock).toBeChecked();
+  await expect(only).not.toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Ignore presses shorter than" })).toHaveValue("200");
+  await lock.click();
+  expect((await picked(page)).at(-1)).toMatchObject({ double_tap_lock: false, double_tap_only: false });
+  await expect(only).toBeDisabled();
+  await page.getByRole("radio", { name: "Tap" }).check();
+  for (const name of ["Double-tap to lock", "Double-tap only"]) await expect(page.getByRole("switch", { name })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Ignore presses shorter than" })).toHaveCount(0);
+});
+
+test("AC81: Input Monitoring has a row under voice typing that asks macOS", async ({ page }) => {
+  await page.addInitScript(() => ((window as any).__perms = { mic: "allowed", ax: true, audio: "allowed", input: false }));
+  await open(page);
+  const row = page.getByRole("listitem").filter({ hasText: "Input Monitoring" });
+  await expect(row).toContainText("So Myna can hear a shortcut that has a key in it.");
+  await row.getByRole("button", { name: "Open System Settings for Input Monitoring" }).click();
+  expect(await calls(page, "permission_ask")).toEqual([{ kind: "input" }]);
+});
+
+test("AC81: with Input Monitoring allowed, its row says Allowed", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("listitem").filter({ hasText: "Input Monitoring" })).toContainText("Allowed");
+});
+
+test("AC82: the Settings page with a modifier-only key and Input Monitoring missing", async ({ page }) => {
+  await page.addInitScript(() => ((window as any).__perms = { mic: "allowed", ax: true, audio: "allowed", input: false }));
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page, "Ctrl+Alt");
+    await expect(page.getByRole("group", { name: "Option side for the Dictate shortcut" })).toBeVisible();
+    await page.screenshot({ path: `docs/factory/505-modifier-only-shortcuts-for-voice/exhibits/settings-voice-modifier-key-${scheme}.png`, fullPage: true });
+  }
 });

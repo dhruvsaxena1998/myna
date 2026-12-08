@@ -106,6 +106,6 @@
   {@render models()}
   <section aria-labelledby="perm-h">
     <h2 id="perm-h">Permissions</h2>
-    <ul class="list"><Permissions initial={perms} kinds={["mic", "audio"]} rows /></ul>
+    <ul class="list"><Permissions initial={perms} kinds={["mic", "audio", ...(notes.key ? (["ax", "input"] as const) : [])]} rows /></ul>
   </section>
 {/if}

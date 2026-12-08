@@ -10,6 +10,7 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 ## How it works today
 
 - With meeting notes on in Settings › Meeting notes, a [shortcut](../../../../GLOSSARY.md#shortcuts) (⌃⌥M until the user picks another) or Start meeting notes in the menu bar starts and stops a recording. ([PR #151](https://github.com/dhruvsaxena1998/myna/pull/151), [commit](https://github.com/dhruvsaxena1998/myna/commit/3826d72cfae5e328f7730a3386a7cd083b47fcc2))
+- The meeting notes shortcut is heard by the same event tap as voice typing's, and needs Accessibility and Input Monitoring. Settings shows both rows while meeting notes is on with a key set. It stays a key with modifiers: a modifier alone or fn is refused. ([issue](https://github.com/dhruvsaxena1998/myna/issues/505))
 - Myna records the mic and the other side of the call as two tracks, and takes the other side from the apps that use the mic. ([PR #152](https://github.com/dhruvsaxena1998/myna/pull/152))
 - When Myna can't hear the other people on the call, the pill says so, and the mic keeps recording. ([PR #152](https://github.com/dhruvsaxena1998/myna/pull/152))
 - When Slack, Teams, Gather or a browser holds the mic for a call, the pill offers to start notes, and when the call's app lets go of the mic, Myna stops after a 30 second countdown. Two switches in Settings turn these off. ([PR #215](https://github.com/dhruvsaxena1998/myna/pull/215), [commit](https://github.com/dhruvsaxena1998/myna/commit/5b9f8eebd4f4d59dbb6ceb92464f1e4a83ba9f08))
