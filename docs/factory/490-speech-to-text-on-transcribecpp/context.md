@@ -5,7 +5,7 @@ What the job relies on, each with one line on why.
 ## Decisions and rules
 
 - [`AGENTS.md`, *Compatibility*](../../../AGENTS.md#compatibility-a-users-data-outlives-the-build): an older Myna must work on the models folder and database after this build. It is why ids and folders only add.
-- [`questions.md`](questions.md): Q1 scope, Q3 Metal fallback, Q4 custom Whisper error, Q5 meeting default, Q7 the cut for every local model. Q8 and Q9 are open and blocking.
+- [`questions.md`](questions.md): Q1 scope, Q3 Metal fallback, Q4 custom Whisper error, Q5 meeting default, Q7 the cut for every local model, Q8 the user with no saved pick, Q9 a speech check that fails, Q10 the id and the names, Q11 how close the ranges must be, Q12 one retry of a failed piece. Q21 and Q22 are open and not blocking.
 - [`research/long-clip-drops.md`](research/long-clip-drops.md): the measured drop and the cut rule that stopped it.
 - Issue #486: the measurements, and the proof that `whisper-rs` and transcribe.cpp can't share a binary.
 - [transcribe-cpp research](https://github.com/dhruvsaxena1998/myna/blob/research/transcribe-cpp/docs/wiki/research/transcribe-cpp.md): build needs, the `.bin` adapter for Whisper and the VAD file, the Metal shader compile.
@@ -29,7 +29,9 @@ What the job relies on, each with one line on why.
 
 ## Wiki pages
 
-- `docs/wiki/product/stories/03-models.md`: the engine and the new Parakeet v3 entry under *How it works today*, what downloads ONNX Runtime, and the decision that the ONNX Parakeet path stays hidden and is removed in a later release
+- `docs/wiki/product/stories/03-models.md`: the engine and the new Parakeet v3 entry under *How it works today*, what downloads ONNX Runtime, and the decision that the ONNX Parakeet path stays hidden and is removed in a later release; the decision on the model in use with no saved pick (Q8)
+- `docs/wiki/product/stories/04-dictation.md`: the cut of audio longer than 30 s under *How it works today*, and its decisions (Q7, Q9, Q12)
+- `docs/wiki/product/stories/05-meeting-capture.md`: the cut of a meeting chunk longer than 30 s under *How it works today*
 
 ## Glossary
 

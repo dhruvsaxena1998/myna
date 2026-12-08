@@ -1,6 +1,70 @@
 ## Open
 
+### Q21: With no saved pick, does ONNX Parakeet Unified (English) on disk come before Apple Speech too?
+
+**Blocking:** no — it is the default for a rare state, nothing is stored, and a later change is one condition in `models::list`.
+
+Q8 keeps a user on the model they dictate with: ONNX Parakeet v3, which was the catalog default. Its answer says "an ONNX Parakeet model on disk", which also covers `parakeet-unified-en`. A user with only Parakeet Unified (English) on disk and no saved pick does not dictate with it today. They get Apple Speech, or below macOS 26 the error that asks them to download Parakeet v3. The state is rare: a user reaches it by removing the model they had picked.
+
+- (a) Only `parakeet-tdt-v3`. Nobody's model changes with this build. AC45 is written for this.
+- (b) Both legacy entries, `parakeet-tdt-v3` first. A user with only Parakeet Unified (English) on disk moves to it from Apple Speech. It hears English only.
+
+Recommendation: (a). It is the user Q8 asked about, and (b) would change the model of a user who never chose Parakeet Unified.
+
+### Q22: How short may the last piece of the cut be?
+
+**Blocking:** no — it moves one cut by under 1 s in a rare case, nothing is stored, and a later change is one line in the cut rule.
+
+A recording of 30.01 s with no pause is cut at 30 s, and the last piece is 0.01 s long. Nobody measured what each local model does with a piece that short. When the model fails on it twice, the whole dictation fails with no text (Q12). The meeting path can already send a short last chunk today (`cuts` in `meeting.rs`), and dictation drops only audio under 0.25 s.
+
+- (a) Any length. The rule stays as Q7 and Q9 give it: a cut at exactly 30 s.
+- (b) At least 1 s. When less than 1 s is left after a cut, the cut moves back to 1 s before the end. Every piece is still at most 30 s, and every sample is still sent once. The piece before the last one is then up to 1 s shorter than 30 s, and the cut may fall outside a pause.
+
+Recommendation: (b). A dictation of just over 30 s is common, and a failed last piece would lose all of it. AC29 then also holds "the last piece is at least 1 s", and AC30 and AC31 name the moved cut as their one exception.
+
 ## Answered
+
+### Q14: Bring the spec and the design in line with the answers to Q8 to Q12
+
+**Answer:** Done. Q8: AC45 and AC46 are new, and the rule sits in `models::list` between the installed catalog default and Apple Speech. Q9 and Q12: AC35 is a fault matrix with the cut every 30 s, the one retry and the second failure, and AC32 holds when no call fails. Q10: AC12 names the id and the name, and AC44 is new for the two legacy names. Q11: AC10 gives the limit of 512 samples. The lines that called Q8 and Q9 open are gone from `spec.md`, `design.md` and `context.md`. (enrich)
+
+The spec was written before these answers. A retried piece must not be in the result twice, because that would break *Must never happen* item 2, so AC35 checks that each piece's segments are there once.
+
+### Q15: Does the retry of Q12 cover audio of 30 s or less?
+
+**Answer:** No. Q12 names a piece of the cut, and audio of 30 s or less is not cut. It gets one call, as before this job. (enrich)
+
+`design.md`, *The cut*, says so. AC28 is unchanged.
+
+### Q16: A pause that reaches past 30 s
+
+**Answer:** Only the part of a pause inside the window counts, for its length and for its middle. (enrich)
+
+The rule in `design.md` cut in the middle of the longest pause 15 s to 30 s ahead. A pause from 25 s to 40 s has its middle at 32.5 s, which gives a piece longer than 30 s and breaks AC29.
+
+### Q17: Can a custom Whisper model that failed to load still be picked?
+
+**Answer:** Yes. `spec.md`, *What changes*, said the row "can't be picked". It now says what AC26 and the code do: the row shows the error, the saved pick stays, and each dictation with that model ends with the error until the user picks another. (enrich)
+
+A load that fails during a dictation sends the `failed` state to Settings and stores nothing (`World::transcriber` in `session.rs`). Only a failed check while adding or downloading marks a model as one that can't be picked (`mark_broken`). AC26 was already written this way. Marking the model on a failed load would drop the user's pick without a word and use the default model.
+
+### Q18: Which wiki pages record the cut and the answer to Q8?
+
+**Answer:** `04-dictation.md` and `05-meeting-capture.md` for the cut, and `03-models.md` for Q8. `context.md` names them under *Wiki pages*, and AC47 and AC48 check them. (enrich)
+
+`AGENTS.md`, *Shipping*, asks for the page of each feature whose behaviour changes. `03-models.md` has the decision "With no saved pick, Apple Speech is the model in use until Parakeet TDT v3 is downloaded", which Q8 changes. `04-dictation.md` says a dictation is one model call with no chunking.
+
+### Q19: The test behind "Myna deletes a file that a model on disk still needs"
+
+**Answer:** AC24 is now a fault matrix: Remove keeps ONNX Runtime while a legacy entry is on disk, while a custom ONNX model is on disk, and while a model that needs it is downloading. (enrich)
+
+The item is of class data loss, so it needs a test across its failure states. The states are the ones `download::remove` reads.
+
+### Q20: Two notes the design lacked
+
+**Answer:** `design.md` now says where the model in use is decided (`models::list`, with no second copy stored), and that the cut's speech check only places the cuts and never leaves audio out. (enrich)
+
+A meeting already runs the speech check to send only speech (job 463). The cut runs it again on a chunk longer than 30 s, for the cut points only. *Transcribe again* with the local model still transcribes all audio.
 
 ### Q12: Retry a piece that fails?
 
