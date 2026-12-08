@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q23: Does the cut skip a model that already reads short windows?
 
-**Blocking:** yes — the Q13 measurement shows the cut costs Voz text, so Q7's rule changes what a Voz user gets.
+**Answer:** (b) The wrapper skips a model that reads short windows itself: Desert Ant Voz and Whisper. Every other local model gets the cut: Parakeet GGUF, ONNX Parakeet, custom Parakeet models and Apple Speech. A model added later is cut unless it is marked as reading short windows. (user)
 
 Q13 (`research/long-clip-drops.md`, *Desert Ant Voz*): Voz whole dropped nothing on the 5 long inputs. Cut at 30 s, it lost a stretch it had whole in clip04 (8 words) and in chunk A (6 words). Voz reads 15 s windows inside its Core ML model (`window_seconds` in its `meta.json`). Whisper reads 30 s windows inside whisper.cpp. Parakeet GGUF and ONNX read the whole clip in one call, and that is where the drops were.
 
@@ -14,7 +16,7 @@ Recommendation: (b). The cut fixes the models that read the whole clip, and the 
 
 ### Q21: With no saved pick, does ONNX Parakeet Unified (English) on disk come before Apple Speech too?
 
-**Blocking:** no — it is the default for a rare state, nothing is stored, and a later change is one condition in `models::list`.
+**Answer:** (a) Only ONNX `parakeet-tdt-v3` on disk comes before Apple Speech, so nobody's model changes. (user)
 
 Q8 keeps a user on the model they dictate with: ONNX Parakeet v3, which was the catalog default. Its answer says "an ONNX Parakeet model on disk", which also covers `parakeet-unified-en`. A user with only Parakeet Unified (English) on disk and no saved pick does not dictate with it today. They get Apple Speech, or below macOS 26 the error that asks them to download Parakeet v3. The state is rare: a user reaches it by removing the model they had picked.
 
@@ -25,7 +27,7 @@ Recommendation: (a). It is the user Q8 asked about, and (b) would change the mod
 
 ### Q22: How short may the last piece of the cut be?
 
-**Blocking:** no — it moves one cut by under 1 s in a rare case, nothing is stored, and a later change is one line in the cut rule.
+**Answer:** (b) At least 1 s. When less than 1 s is left after a cut, the cut moves back to 1 s before the end. (user)
 
 A recording of 30.01 s with no pause is cut at 30 s, and the last piece is 0.01 s long. Nobody measured what each local model does with a piece that short. When the model fails on it twice, the whole dictation fails with no text (Q12). The meeting path can already send a short last chunk today (`cuts` in `meeting.rs`), and dictation drops only audio under 0.25 s.
 
@@ -33,8 +35,6 @@ A recording of 30.01 s with no pause is cut at 30 s, and the last piece is 0.01 
 - (b) At least 1 s. When less than 1 s is left after a cut, the cut moves back to 1 s before the end. Every piece is still at most 30 s, and every sample is still sent once. The piece before the last one is then up to 1 s shorter than 30 s, and the cut may fall outside a pause.
 
 Recommendation: (b). A dictation of just over 30 s is common, and a failed last piece would lose all of it. AC29 then also holds "the last piece is at least 1 s", and AC30 and AC31 name the moved cut as their one exception.
-
-## Answered
 
 ### Q14: Bring the spec and the design in line with the answers to Q8 to Q12
 
@@ -140,7 +140,7 @@ The issue asks for the same ranges as before on a fixed clip. `whisper-rs` gives
 
 Recommendation: (a). When the ranges differ by more, the builder stops and reports the difference in `build.md`.
 
-### Q7: Which models does the 30 s pause cut apply to?
+### Q7: Which models does the 30 s pause cut apply to? [superseded by Q23]
 
 **Answer:** Every local speech-to-text model, not only GGUF Parakeet. The cut is one wrapper in front of the `Transcriber`: audio longer than 30 s is cut at a pause into pieces of at most 30 s, each piece is transcribed, and the texts are joined, with segment times moved by each piece's start. It applies to dictation and to meeting chunks. It covers Whisper, Desert Ant Voz, Apple Speech, custom models under Advanced and the hidden ONNX Parakeet path. Cloud transcription is not covered. (user)
 

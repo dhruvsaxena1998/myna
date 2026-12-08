@@ -15,3 +15,4 @@
 2026-12-08 10:03 [enrich] foreman: enrich cycle 1 passed (48 criteria, Q21 Q22 open, not blocking)
 2026-12-08 10:10 [enrich] router: builder opus, prosecutor opus, judge opus
 2026-12-08 10:03 [enrich] foreman: Q23 asked (Voz loses text when cut, Q13)
+2026-12-08 15:16 [enrich] foreman: Q21 Q22 Q23 answered (user, recommendations); enrich again
