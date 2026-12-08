@@ -49,3 +49,5 @@
 2026-12-08 16:45 [trial] trial: trial 3 verdict high, no blocking charges; C70 fixed by the foreman
 2026-12-08 16:49 [pr] foreman: gate pass (tree 0e7f40e); PR #504 opened; waiting for approve (high)
 2026-12-08 17:28 [pr] foreman: approved (user); rebased on main; gate before merge
+2026-12-08 17:33 [pr] foreman: gate fail: Rust tests (transcribe_again_the_database_refuses_at_commit_keeps_an_unsaved_local_pick, a flake already on main: 1 of 6 runs there)
+2026-12-08 17:33 [pr] foreman: test fixed: its second wait matched the first run's failed event, so retry raced the second run; 15 of 15 runs pass; gate again

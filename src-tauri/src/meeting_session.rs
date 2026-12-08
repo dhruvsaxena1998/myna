@@ -2000,6 +2000,7 @@ mod tests {
             // SAFETY: the handle is the live connection, held under its lock; the hook reads no state.
             unsafe { rusqlite::ffi::sqlite3_commit_hook(db.handle(), Some(roll_back), std::ptr::null_mut()) };
         }
+        saw_.lock().unwrap().clear(); // or the next `done` matches the first run's `failed`, and `retry` races the second run
         let again = s.again(id, &stt::Pick::Local { model: None });
         {
             let db = s.db.lock().unwrap();
