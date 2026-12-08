@@ -16,3 +16,6 @@
 2026-12-08 17:47 [build] builder: tests green
 2026-12-08 17:55 [build] builder: gate pass
 2026-12-08 17:55 [trial] foreman: trial round 1 started
+2026-12-08 17:55 [trial] trial: tier high (stored data, concurrency)
+2026-12-08 17:57 [trial] trial: testimony and 7 leads recorded
+2026-12-08 18:15 [trial] evidence: 35/36 proved, AC34 manual; C1 filed
