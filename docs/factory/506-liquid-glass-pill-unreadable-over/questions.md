@@ -11,7 +11,9 @@ With Liquid Glass on, the pill's own fill is fully clear at the default Glass op
 - (c) Switch the words to dark when the window behind is light. Myna would have to read the screen behind the pill, which needs Screen Recording permission.
 - (d) Only raise the default Glass opacity. Anyone who already set 50 or below stays unreadable.
 
-Recommendation: (a). It is a CSS change, keeps the clear look, and holds for every slider position and every existing setting.
+Recommendation: (a). It is a CSS change and holds for every slider position and every existing setting.
+
+The diagnosis (`research/diagnosis.md`) rules out (b) on its own: Regular glass over white measures 2.06:1 against the white words. How dark (a) has to be is Q4.
 
 ### Q2: Which pill states does the fix cover?
 
@@ -23,6 +25,26 @@ The meeting-detected pill is the one reported, but dictation, recording, the end
 - (b) Only the meeting-detected pill.
 
 Recommendation: (a). They share one fill, so fixing one fixes all, and each has the same problem over a white page.
+
+### Q4: Diagnosis: how dark is the tint at the clear end of the slider?
+
+**Blocking:** yes — it sets how the pill looks over every window, and the criteria's contrast floor.
+
+The diagnosis (`research/diagnosis.md`) confirmed the cause with a failing test in every pill state. Ranked hypotheses:
+
+1. H1, confirmed: the pill's own fill is clear (alpha 0) at Glass opacity 50 and below.
+2. H2, confirmed: macOS's Clear glass over white comes out light grey (216), 1.31:1 against the white words; Regular reaches only 2.06:1.
+3. H3, confirmed: even at Tinted (100) the fill is alpha 0.45, about 2.6:1.
+4. H4, untested: the dark appearance doesn't reach the Clear glass. It changes nothing in the fix.
+5. H5, untested: the real pill renders its glass a little differently from the probe. It could shift the alpha needed slightly.
+
+So the clear end needs a dark fill of about 0.6 or more, close to the 0.74 of the pill without Liquid Glass. The glass then shows mostly at the pill's edge and in how it bends what's behind, not as a see-through middle.
+
+- (a) Main words at 4.5:1 and grey words at 3:1 over white, as the pill without Liquid Glass manages today: about 0.63 at the clear end, rising to about 0.9 at Tinted.
+- (b) Grey words at 4.5:1 too: about 0.76 at the clear end. Easiest to read, but darker than the pill without Liquid Glass.
+- (c) About 0.55, counting on the native glass to darken the rest. Lighter, but it relies on a measurement made outside the real pill (H5).
+
+Recommendation: (a). It matches the bar the pill without Liquid Glass already meets, and the fix's test checks it over a white backdrop in every state.
 
 ### Q3: What does the clear end of the Glass opacity slider say?
 
