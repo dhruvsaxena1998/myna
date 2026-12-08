@@ -14,6 +14,7 @@ mod echo;
 mod feedback;
 mod folder;
 mod fnkey;
+mod hotkey;
 mod folders;
 mod follow_up;
 mod look;
