@@ -51,6 +51,28 @@ The line: "Parakeet v3 now runs on the faster engine. Delete the older version t
 
 Recommendation: (a). The number matches the space the user gets back.
 
+### Q8: Does Delete on the "Older version" row ask first?
+
+**Blocking:** no — a small UI detail, and a later change is one line of the row.
+
+Today a row's Remove opens a step with Keep and Delete. After the switch the row's button reads Delete, as the issue has it. The ONNX files can't be downloaded again.
+
+- (a) The row's Delete opens the same Keep or Delete step as Remove does today.
+- (b) The row's Delete removes the files at once.
+
+Recommendation: (a). The files can't come back, and the step is already there. The line at the top needs no second step: its two buttons are the question.
+
+### Q9: Which lists show the line?
+
+**Blocking:** no — a small UI detail, and a later change is cheap.
+
+The issue says "the top of Settings › Speech models". Settings has two speech-to-text lists, one for voice typing and one for meeting notes, and both list the same models.
+
+- (a) Both lists. A choice in one closes the line in both.
+- (b) The voice typing list only.
+
+Recommendation: (a). A user who has ONNX v3 only for meeting notes opens the meeting notes list.
+
 ## Answered
 
 ### Q1: What happens to a user on ONNX Parakeet Unified (English)?
