@@ -17,3 +17,4 @@
 2026-12-08 19:20 [trial] trial: verify round 1, 31/31 proved, 10 exhibits
 2026-12-08 19:25 [trial] trial: phase one, 20 charges and E1; phase two experiments sent to Evidence
 2026-12-08 19:37 [trial] trial: C1, C2 guilty (correctness); C20, C21 escalated (compatibility); C80-C83 escalated (spec-change); 10 guilty not blocking; E1, C3 acquitted
+2026-12-08 21:54 [trial] foreman: abandoned (user): two testers, who reinstall fresh builds; a manual GGUF download in Speech models is enough
