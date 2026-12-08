@@ -71,6 +71,7 @@
 
   const rec = new Recorder<"key">({
     fn: true,
+    mods: true,
     save: async (_, key) => {
       try {
         await invoke("voice_set", { voice: { ...voice, key } });
@@ -107,7 +108,7 @@
 
 {#snippet mark(ok: boolean)}{#if ok}<span class="ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Works</span>{/if}{/snippet}
 
-<svelte:window onkeydown={rec.onkeydown} onblur={() => rec.record(null)} />
+<svelte:window onkeydown={rec.onkeydown} onkeyup={rec.onkeyup} onblur={() => rec.record(null)} />
 
 <div class="window" role="dialog" aria-labelledby="ob-h">
   <div class="titlebar" data-tauri-drag-region>Set up Myna</div>

@@ -13,6 +13,8 @@ type Options<W extends string> = {
   save: (which: W, key: string) => Promise<unknown>;
   /** fn alone is a voice typing key, but can't be a global shortcut. */
   fn: boolean;
+  /** Two or more modifiers held alone are a voice typing key; meeting notes refuses them. */
+  mods: boolean;
 };
 
 export class Recorder<W extends string> {
@@ -20,6 +22,8 @@ export class Recorder<W extends string> {
   /** The recorder's own errors; the page writes its save errors here too, so one line shows either. */
   error = $state("");
   #o: Options<W>;
+  /** The largest set of modifiers held since the first went down, in the stored order. */
+  #most: string[] = [];
 
   constructor(o: Options<W>) {
     this.#o = o;
@@ -37,6 +41,7 @@ export class Recorder<W extends string> {
     const was = this.recording;
     this.recording = which;
     this.error = "";
+    this.#most = [];
     await tick();
     document.getElementById(`rec-${which ?? was}`)?.focus();
     // While recording, the old shortcuts must reach this page instead of firing.
@@ -48,16 +53,32 @@ export class Recorder<W extends string> {
     e.preventDefault();
     if (e.key === "Escape") return void this.record(null);
     const key = fromKey(e);
-    if (key === null) return;
+    if (key === null) {
+      const held = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.metaKey && "Super", e.shiftKey && "Shift"].filter((m): m is string => !!m);
+      if (held.length > this.#most.length) this.#most = held;
+      return;
+    }
+    this.#most = [];
     if (typeof key === "object") return void (this.error = key.error);
     this.#pick(key);
+  };
+
+  /** The last modifier let go: two or more held alone are the pick; one alone isn't a key. */
+  onkeyup = (e: KeyboardEvent) => {
+    if (!this.recording || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const most = this.#most;
+    this.#most = [];
+    if (most.length > 1) this.#pick(most.join("+"));
+    else if (most.length === 1 && this.#o.mods) this.error = "Hold two or more of ⌃ ⌥ ⇧ ⌘, or add a key.";
   };
 
   #pick(key: string) {
     const which = this.recording!;
     this.recording = null;
-    if (key === "Fn" && !this.#o.fn) {
-      this.error = "fn alone can’t start meeting notes. Add another key with it.";
+    const no = key === "Fn" ? !this.#o.fn && "fn alone can’t start meeting notes. Add another key with it."
+      : key.split("+").every((k) => ["Ctrl", "Alt", "Super", "Shift"].includes(k)) && !this.#o.mods && "Modifiers alone can’t start meeting notes. Add another key with them.";
+    if (no) {
+      this.error = no;
       invoke("voice_pause", { paused: false }).catch(() => {});
       return this.#focus(which);
     }

@@ -12,3 +12,5 @@
 2026-12-08 17:37 [enrich] user: Q15 answered (a)
 2026-12-08 17:38 [build] user: high-risk start confirmed
 2026-12-08 17:38 [build] foreman: build round 1 started
+2026-12-08 17:45 [build] builder: tests red (15 new Rust tests don't compile: mods, held, dispatch_mods missing)
+2026-12-08 17:47 [build] builder: tests green

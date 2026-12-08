@@ -73,7 +73,7 @@ pub fn clash(v: &Voice, n: &Notes, side: Side) -> Option<String> {
     let keys = v.keys();
     if side == Side::Voice {
         for (i, (k, _)) in keys.iter().enumerate() {
-            if let Some((_, was)) = keys[..i].iter().find(|(o, _)| o == k) {
+            if let Some((_, was)) = keys[..i].iter().find(|(o, _)| same(o, k)) {
                 return msg(k, name(*was));
             }
         }
@@ -81,7 +81,7 @@ pub fn clash(v: &Voice, n: &Notes, side: Side) -> Option<String> {
     if n.key.is_empty() {
         return None;
     }
-    let (k, clean) = keys.iter().find(|(k, _)| *k == n.key)?;
+    let (k, clean) = keys.iter().find(|(k, _)| same(k, &n.key))?;
     match side {
         Side::Voice => msg(k, "Recording"),
         Side::Meeting => msg(k, name(*clean)),
@@ -101,6 +101,18 @@ struct State {
     voice: Group,
     meeting: Group,
     paused: bool,
+    /// The modifiers the tap last said are held.
+    held: u8,
+    /// The set of the modifier-only key whose press was answered, and its cleanup flag, until its release is.
+    down: Option<(u8, bool)>,
+}
+
+/// Two voice keys are one key when they're the same string, or the same set of modifiers held alone.
+fn same(a: &str, b: &str) -> bool {
+    match (voice::mods(a), voice::mods(b)) {
+        (Some(x), Some(y)) => x == y,
+        _ => a == b,
+    }
 }
 
 pub struct Shortcuts {
@@ -117,8 +129,10 @@ impl Shortcuts {
     /// `who` prefixes the log line.
     fn swap(&self, g: &mut Group, want: Vec<(String, bool)>, who: &str) -> Result<(), String> {
         let have = |k: &str| g.keys.iter().any(|(h, _)| h == k);
+        // fn and modifiers alone are watched by the tap, never registered.
+        let tapped = |k: &str| k == voice::FN || voice::mods(k).is_some();
         let mut taken: Vec<&str> = vec![];
-        for (k, _) in want.iter().filter(|(k, _)| k != voice::FN && !have(k)) {
+        for (k, _) in want.iter().filter(|(k, _)| !tapped(k) && !have(k)) {
             if let Err(e) = self.reg.register(k) {
                 eprintln!("{who}: couldn't use {k}: {e}");
                 taken.iter().for_each(|k| self.reg.unregister(k));
@@ -126,7 +140,7 @@ impl Shortcuts {
             }
             taken.push(k);
         }
-        for (k, _) in g.keys.iter().filter(|(k, _)| k != voice::FN && !want.iter().any(|(w, _)| w == k)) {
+        for (k, _) in g.keys.iter().filter(|(k, _)| !tapped(k) && !want.iter().any(|(w, _)| w == k)) {
             self.reg.unregister(k);
         }
         g.parsed = want.iter().filter_map(|(k, c)| Some((k.parse().ok()?, *c))).collect();
@@ -140,7 +154,7 @@ impl Shortcuts {
         let want = if v.on && !s.paused { v.keys() } else { vec![] };
         self.swap(&mut s.voice, want, "dictation")?;
         // The recorder hears fn from the tap too, so it watches while paused.
-        if v.on && (v.keys().iter().any(|(k, _)| k == voice::FN) || s.paused) {
+        if v.on && (v.keys().iter().any(|(k, _)| k == voice::FN || voice::mods(k).is_some()) || s.paused) {
             self.reg.watch_fn();
         }
         Ok(())
@@ -171,6 +185,27 @@ impl Shortcuts {
         Some(Do::Dictate { pressed, clean: *clean })
     }
 
+    /// The held modifiers changed: the release of the modifier-only key whose press was answered, once the set
+    /// isn't its set any more (even when paused, off or changed since), then the press of a key whose set this
+    /// now is exactly. Either, both in that order, or none.
+    pub fn dispatch_mods(&self, held: u8) -> Vec<Do> {
+        let mut s = self.state.lock().unwrap();
+        let was = std::mem::replace(&mut s.held, held);
+        let mut todo = vec![];
+        if let Some((_, clean)) = s.down.filter(|(set, _)| *set != held) {
+            todo.push(Do::Dictate { pressed: false, clean });
+            s.down = None;
+        }
+        if s.paused || held == was {
+            return todo;
+        }
+        if let Some(&(_, clean)) = s.voice.keys.iter().find(|(k, _)| voice::mods(k) == Some(held)) {
+            todo.push(Do::Dictate { pressed: true, clean });
+            s.down = Some((held, clean));
+        }
+        todo
+    }
+
     /// fn going down or up.
     pub fn dispatch_fn(&self, down: bool) -> Option<Do> {
         let s = self.state.lock().unwrap();
@@ -199,7 +234,10 @@ impl Registrar for Mac {
 
     fn watch_fn(&self) {
         let app = self.0.clone();
-        crate::fnkey::watch(move |down| crate::on_fn(&app, down));
+        crate::fnkey::watch(move |c| match c {
+            crate::fnkey::Change::Fn(down) => crate::on_fn(&app, down),
+            crate::fnkey::Change::Held(set) => crate::on_mods(&app, set),
+        });
     }
 }
 
@@ -522,5 +560,146 @@ mod tests {
         let (s, f) = setup();
         s.pause(true, &voice(false, "Fn", None, None, None), &notes(false, "")).0.unwrap();
         assert_eq!(f.watches(), 0);
+    }
+
+    use crate::voice::{ALT, CTRL, SHIFT, SUPER};
+
+    fn dictate(pressed: bool, clean: bool) -> Vec<Do> {
+        vec![Do::Dictate { pressed, clean }]
+    }
+
+    // AC19
+    #[test]
+    fn two_spellings_of_one_modifier_set_clash_and_two_different_sets_dont() {
+        let n = notes(false, "");
+        let says = Some("Control Option is already the Dictate shortcut. Pick another key.");
+        assert_eq!(clash(&voice(true, "Ctrl+Alt", Some("Ctrl+Alt"), None, None), &n, Side::Voice).as_deref(), says);
+        assert!(clash(&voice(true, "Ctrl+Alt", None, Some("Alt+Ctrl"), None), &n, Side::Voice).is_some());
+        assert_eq!(clash(&voice(true, "Ctrl+Alt", Some("Ctrl+Alt+Super"), None, None), &n, Side::Voice), None);
+    }
+
+    // AC20, AC21
+    #[test]
+    fn the_exact_set_presses_and_letting_go_of_either_modifier_releases() {
+        for (v, clean) in [(voice(true, "Ctrl+Alt", None, None, None), false), (voice(true, "Alt+Space", None, Some("Ctrl+Alt"), None), true)] {
+            for leftover in [CTRL, ALT] {
+                let (s, _) = setup();
+                s.sync_voice(&v).unwrap();
+                assert_eq!(s.dispatch_mods(CTRL), vec![]);
+                assert_eq!(s.dispatch_mods(CTRL | ALT), dictate(true, clean));
+                assert_eq!(s.dispatch_mods(leftover), dictate(false, clean));
+                assert_eq!(s.dispatch_mods(0), vec![]);
+            }
+        }
+    }
+
+    // AC22, AC23
+    #[test]
+    fn a_part_or_a_larger_set_answers_nothing_and_one_more_modifier_releases() {
+        let (s, _) = setup();
+        s.sync_voice(&voice(true, "Ctrl+Alt", None, None, None)).unwrap();
+        for held in [CTRL, CTRL | SUPER, CTRL | ALT | SUPER, CTRL | SUPER, 0] {
+            assert_eq!(s.dispatch_mods(held), vec![], "{held}");
+        }
+        s.dispatch_mods(CTRL);
+        assert_eq!(s.dispatch_mods(CTRL | ALT), dictate(true, false));
+        assert_eq!(s.dispatch_mods(CTRL | ALT | SUPER), dictate(false, false));
+        assert_eq!(s.dispatch_mods(CTRL | ALT), dictate(true, false));
+    }
+
+    // AC24: every sequence of four held sets; the checks after each step cover every shorter one too.
+    #[test]
+    fn over_every_sequence_presses_and_releases_alternate_and_match_the_held_set() {
+        let v = voice(true, "Ctrl+Alt", None, None, None);
+        for n in 0..16u32.pow(4) {
+            let seq: Vec<u8> = (0..4).map(|i| (n >> (4 * i) & 15) as u8).collect();
+            let (s, _) = setup();
+            s.sync_voice(&v).unwrap();
+            let mut last: Option<bool> = None;
+            for &held in &seq {
+                for d in s.dispatch_mods(held) {
+                    let Do::Dictate { pressed, clean: false } = d else { panic!("{seq:?}: {d:?}") };
+                    assert_eq!(pressed, last != Some(true), "{seq:?}: answers alternate, the first pressed");
+                    last = Some(pressed);
+                }
+                assert_eq!(last == Some(true), held == CTRL | ALT, "{seq:?}");
+            }
+        }
+    }
+
+    // AC25
+    #[test]
+    fn a_press_gets_its_release_after_pause_off_or_a_new_key() {
+        let v = voice(true, "Ctrl+Alt", None, Some("Ctrl+Alt+Super"), None);
+        let n = notes(false, "");
+        let changes: [&dyn Fn(&Shortcuts); 3] = [
+            &|s| drop(s.pause(true, &v, &n)),
+            &|s| s.sync_voice(&Voice { on: false, ..v.clone() }).unwrap(),
+            &|s| s.sync_voice(&voice(true, "Alt+Space", None, None, None)).unwrap(),
+        ];
+        for change in changes {
+            let (s, _) = setup();
+            s.sync_voice(&v).unwrap();
+            assert_eq!(s.dispatch_mods(CTRL | ALT), dictate(true, false));
+            change(&s);
+            assert_eq!(s.dispatch_mods(CTRL | ALT | SUPER), dictate(false, false));
+            assert_eq!(s.dispatch_mods(CTRL), vec![]);
+        }
+    }
+
+    // AC26, AC27
+    #[test]
+    fn while_paused_a_set_answers_nothing_and_after_it_waits_for_the_set_again() {
+        let (v, n) = (voice(true, "Ctrl+Alt", None, None, None), notes(false, ""));
+        let (s, _) = setup();
+        s.pause(true, &v, &n).0.unwrap();
+        assert_eq!(s.dispatch_mods(CTRL | ALT), vec![]);
+        assert_eq!(s.dispatch_mods(0), vec![]);
+        assert_eq!(s.dispatch_fn(false), Some(Do::TellSettings));
+        assert_eq!(s.dispatch_mods(CTRL | ALT), vec![]);
+        s.pause(false, &v, &n).0.unwrap();
+        assert_eq!(s.dispatch_mods(CTRL | ALT | SHIFT), vec![]);
+        assert_eq!(s.dispatch_mods(CTRL | ALT), dictate(true, false));
+    }
+
+    // AC28
+    #[test]
+    fn fn_and_a_set_both_dictate_and_nothing_fires_while_off() {
+        let (s, _) = setup();
+        s.sync_voice(&voice(true, "Fn", Some("Ctrl+Alt"), None, None)).unwrap();
+        assert_eq!(s.dispatch_fn(true), Some(Do::Dictate { pressed: true, clean: false }));
+        assert_eq!(s.dispatch_fn(false), Some(Do::Dictate { pressed: false, clean: false }));
+        assert_eq!(s.dispatch_mods(CTRL | ALT), dictate(true, false));
+        assert_eq!(s.dispatch_mods(0), dictate(false, false));
+        s.sync_voice(&voice(false, "Fn", Some("Ctrl+Alt"), None, None)).unwrap();
+        assert_eq!(s.dispatch_mods(CTRL | ALT), vec![]);
+    }
+
+    // AC29
+    #[test]
+    fn a_set_answers_the_same_in_hold_and_tap_mode() {
+        for mode in ["hold", "tap"] {
+            let (s, _) = setup();
+            s.sync_voice(&Voice { mode: mode.into(), ..voice(true, "Ctrl+Alt", None, None, None) }).unwrap();
+            assert_eq!(s.dispatch_mods(CTRL | ALT), dictate(true, false));
+            assert_eq!(s.dispatch_mods(ALT), dictate(false, false));
+        }
+    }
+
+    // AC30
+    #[test]
+    fn a_modifier_only_key_is_never_registered_and_starts_the_tap() {
+        let (s, f) = setup();
+        s.sync_voice(&voice(true, "Ctrl+Alt+Super+Shift", Some("Alt+KeyD"), None, None)).unwrap();
+        assert_eq!(f.calls(), ["+Alt+KeyD"]);
+        assert_eq!(f.watches(), 1);
+        s.sync_voice(&voice(true, "Alt+Space", None, None, None)).unwrap();
+        assert_eq!(f.calls(), ["+Alt+Space", "-Alt+KeyD"]);
+    }
+
+    // AC9 (backend words for the refusal)
+    #[test]
+    fn a_modifier_only_key_is_spoken_by_its_names() {
+        assert_eq!(spoken("Ctrl+Alt+Super+Shift"), "Control Option Command Shift");
     }
 }

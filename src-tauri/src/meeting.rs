@@ -2593,6 +2593,9 @@ pub(crate) mod tests {
         assert_eq!(get(&conn), Ok(n(true, "")));
         set(&conn, &n(true, "Alt+Space")).unwrap();
         assert_eq!(get(&conn), Ok(n(true, "Alt+Space")));
+        // AC13: modifiers alone are a voice typing key only.
+        assert_eq!(set(&conn, &n(false, "Ctrl+Alt")), Err("Ctrl+Alt can't be a shortcut.".into()));
+        assert_eq!(get(&conn), Ok(n(true, "Alt+Space")));
         set(&conn, &Notes { keep_teams: true, ..n(true, "") }).unwrap();
         assert!(get(&conn).unwrap().keep_teams);
         set(&conn, &Notes { keep_meet: true, ..n(true, "") }).unwrap();

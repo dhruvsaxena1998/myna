@@ -29,6 +29,7 @@
   });
   const rec = new Recorder<Which>({
     fn: true,
+    mods: true,
     save: (which, key) => save({ ...voice, [which]: key }, true),
   });
   const recording = $derived(rec.recording);
@@ -52,7 +53,7 @@
 </script>
 
 <!-- Leaving the window ends recording, so the shortcut never stays switched off. -->
-<svelte:window onkeydown={rec.onkeydown} onblur={() => rec.record(null)} />
+<svelte:window onkeydown={rec.onkeydown} onkeyup={rec.onkeyup} onblur={() => rec.record(null)} />
 
 <section aria-labelledby="voice-h">
   <h2 id="voice-h" class="sr-only">Voice typing</h2>

@@ -12,8 +12,34 @@ pub const TAP_LIMIT_SECS: u64 = 300;
 /// fn on its own: no accelerator can hold it, so an event tap watches for it (`fnkey`).
 pub const FN: &str = "Fn";
 
+/// The modifiers of a modifier-only key, as bits of one set.
+pub const CTRL: u8 = 1;
+pub const ALT: u8 = 2;
+pub const SUPER: u8 = 4;
+pub const SHIFT: u8 = 8;
+
+/// The set of a modifier-only key: two or more of `Ctrl`, `Alt`, `Super` and `Shift`, each once, in any order, held
+/// alone. None for any other key. No accelerator can hold it, so the fn tap watches for it too.
+pub fn mods(key: &str) -> Option<u8> {
+    let mut set = 0;
+    for k in key.split('+') {
+        let bit = match k {
+            "Ctrl" => CTRL,
+            "Alt" => ALT,
+            "Super" => SUPER,
+            "Shift" => SHIFT,
+            _ => return None,
+        };
+        if set & bit != 0 {
+            return None;
+        }
+        set |= bit;
+    }
+    (set.count_ones() > 1).then_some(set)
+}
+
 fn valid(key: &str) -> bool {
-    key == FN || key.parse::<Shortcut>().is_ok()
+    key == FN || mods(key).is_some() || key.parse::<Shortcut>().is_ok()
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
@@ -213,6 +239,62 @@ mod tests {
         plant(&[("voice_on", "1"), ("voice_key", "Fn"), ("voice_mode", "tap"), ("voice_paste", "type"), ("voice_key_2", "Ctrl+KeyD")]);
         let v = get(&conn).unwrap();
         assert_eq!((v.on, v.key.as_str(), v.mode.as_str(), v.paste.as_str(), v.key2.as_deref()), (true, "Fn", "tap", "type", Some("Ctrl+KeyD")));
+    }
+
+    // AC14
+    #[test]
+    fn two_or_more_modifiers_held_alone_are_a_key_in_each_of_the_four_slots() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        let names = ["Ctrl", "Alt", "Shift", "Super"];
+        let sets: Vec<String> = (0..16u32)
+            .filter(|b| b.count_ones() >= 2)
+            .map(|b| names.iter().enumerate().filter(|(i, _)| b & (1 << i) != 0).map(|(_, n)| *n).collect::<Vec<_>>().join("+"))
+            .collect();
+        assert_eq!(sets.len(), 11);
+        for k in &sets {
+            let base = get(&conn).unwrap();
+            for v in [
+                Voice { key: k.clone(), ..base.clone() },
+                Voice { key2: Some(k.clone()), ..base.clone() },
+                Voice { clean: Some(k.clone()), ..base.clone() },
+                Voice { clean: Some("Alt+KeyC".into()), clean2: Some(k.clone()), ..base.clone() },
+            ] {
+                set(&conn, &v).unwrap();
+                assert_eq!(get(&conn), Ok(v));
+            }
+        }
+    }
+
+    // AC15
+    #[test]
+    fn one_modifier_a_repeated_one_or_fn_with_one_is_refused_and_writes_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        let was = get(&conn).unwrap();
+        for k in ["Ctrl", "Alt", "Shift", "Super", "Ctrl+Ctrl", "Fn+Ctrl"] {
+            assert_eq!(set(&conn, &Voice { key: k.into(), ..was.clone() }), Err(format!("{k} can't be a shortcut.")));
+            assert_eq!(set(&conn, &Voice { key2: Some(k.into()), ..was.clone() }), Err(format!("{k} can't be a shortcut.")));
+            assert_eq!(get(&conn), Ok(was.clone()));
+        }
+    }
+
+    // AC16
+    #[test]
+    fn a_stored_single_modifier_falls_back_to_the_default() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        conn.execute("INSERT INTO setting(key, value) VALUES ('voice_key', 'Ctrl')", []).unwrap();
+        assert_eq!(get(&conn).unwrap().key, "Alt+Space");
+    }
+
+    #[test]
+    fn mods_reads_a_modifier_only_key_in_any_order_into_one_set() {
+        assert_eq!(mods("Ctrl+Alt"), mods("Alt+Ctrl"));
+        assert_eq!(mods("Ctrl+Alt+Super+Shift"), Some(CTRL | ALT | SUPER | SHIFT));
+        for k in ["Ctrl", "Ctrl+Ctrl", "Fn+Ctrl", "Ctrl+Alt+KeyD", "Fn", "Alt+Space", ""] {
+            assert_eq!(mods(k), None, "{k}");
+        }
     }
 
     #[test]

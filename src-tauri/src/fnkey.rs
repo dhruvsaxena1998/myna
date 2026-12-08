@@ -1,12 +1,12 @@
-//! fn as voice typing's key. macOS's global shortcuts can't hold fn on its own, so an event tap
-//! watches modifier changes for it. The tap may change events (it never does), which makes its
+//! fn, and modifiers held alone, as voice typing's key. macOS's global shortcuts can't hold either, so an event tap
+//! watches modifier changes for them. The tap may change events (it never does), which makes its
 //! permission Accessibility, the one voice typing already has; a listen-only tap would need Input Monitoring.
 
 use core_foundation::base::TCFType;
 use core_foundation::runloop::{CFRunLoop, kCFRunLoopCommonModes};
 use core_graphics::event::{CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventType, CallbackResult};
 use std::sync::Once;
-use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering};
 use std::sync::mpsc;
 
 #[link(name = "ApplicationServices", kind = "framework")]
@@ -23,10 +23,26 @@ fn edge(was_down: bool, flags: CGEventFlags) -> Option<bool> {
     (down != was_down).then_some(down)
 }
 
-/// Calls `on(down)` each time fn goes down or up, from its own thread so the tap never waits on it.
+/// The set of Control, Option, Command and Shift held, as `voice::mods` reads a key. Caps Lock and fn are left out;
+/// the flags don't tell left from right.
+fn held(flags: CGEventFlags) -> u8 {
+    use crate::voice::{ALT, CTRL, SHIFT, SUPER};
+    [(CGEventFlags::CGEventFlagControl, CTRL), (CGEventFlags::CGEventFlagAlternate, ALT), (CGEventFlags::CGEventFlagCommand, SUPER), (CGEventFlags::CGEventFlagShift, SHIFT)]
+        .into_iter()
+        .filter(|(f, _)| flags.contains(*f))
+        .fold(0, |set, (_, bit)| set | bit)
+}
+
+/// What changed: fn went down or up, or the set of other modifiers held.
+pub enum Change {
+    Fn(bool),
+    Held(u8),
+}
+
+/// Calls `on` each time fn goes down or up or the held set changes, from its own thread so the tap never waits on it.
 /// Starts once; later calls do nothing. Until Accessibility is allowed macOS refuses the tap, so it
 /// tries again every second.
-pub fn watch(on: impl Fn(bool) + Send + 'static) {
+pub fn watch(on: impl Fn(Change) + Send + 'static) {
     static STARTED: Once = Once::new();
     STARTED.call_once(|| {
         let (tx, rx) = mpsc::channel();
@@ -35,9 +51,10 @@ pub fn watch(on: impl Fn(bool) + Send + 'static) {
     });
 }
 
-fn run(tx: mpsc::Sender<bool>) {
+fn run(tx: mpsc::Sender<Change>) {
     static PORT: AtomicPtr<std::ffi::c_void> = AtomicPtr::new(std::ptr::null_mut());
     static DOWN: AtomicBool = AtomicBool::new(false);
+    static HELD: AtomicU8 = AtomicU8::new(0);
     let tap = loop {
         let tx = tx.clone();
         let made = CGEventTap::new(
@@ -50,9 +67,14 @@ fn run(tx: mpsc::Sender<bool>) {
                     // macOS switches a slow or interrupted tap off; switch it back on.
                     CGEventType::TapDisabledByTimeout | CGEventType::TapDisabledByUserInput => unsafe { CGEventTapEnable(PORT.load(Ordering::SeqCst), true) },
                     CGEventType::FlagsChanged => {
-                        if let Some(down) = edge(DOWN.load(Ordering::SeqCst), event.get_flags()) {
+                        let flags = event.get_flags();
+                        if let Some(down) = edge(DOWN.load(Ordering::SeqCst), flags) {
                             DOWN.store(down, Ordering::SeqCst);
-                            let _ = tx.send(down);
+                            let _ = tx.send(Change::Fn(down));
+                        }
+                        let set = held(flags);
+                        if HELD.swap(set, Ordering::SeqCst) != set {
+                            let _ = tx.send(Change::Held(set));
                         }
                     }
                     _ => {}
@@ -101,6 +123,14 @@ mod tests {
         assert_eq!(edge(true, fn_flag | shift), None); // Shift while fn is held
         assert_eq!(edge(true, shift), Some(false));
         assert_eq!(edge(false, shift), None);
+    }
+
+    // AC32
+    #[test]
+    fn the_held_set_leaves_out_caps_lock_and_fn() {
+        let f = CGEventFlags::CGEventFlagControl | CGEventFlags::CGEventFlagAlternate | CGEventFlags::CGEventFlagAlphaShift | CGEventFlags::CGEventFlagSecondaryFn;
+        assert_eq!(held(f), crate::voice::CTRL | crate::voice::ALT);
+        assert_eq!(held(CGEventFlags::CGEventFlagCommand | CGEventFlags::CGEventFlagShift), crate::voice::SUPER | crate::voice::SHIFT);
     }
 
     #[test]

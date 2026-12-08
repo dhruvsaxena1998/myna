@@ -133,6 +133,22 @@ test("fn alone is refused with a clear message", async ({ page }) => {
   expect(await calls(page, "meeting_set")).toEqual([]);
 });
 
+test("AC12: modifiers alone are refused with a clear message; one modifier alone does nothing", async ({ page }) => {
+  await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
+  await shortcut(page).click();
+  await page.keyboard.press("Control");
+  await expect(page.getByRole("button", { name: "Press keys…" })).toBeVisible();
+  await expect(page.getByText(/Hold two or more|Modifiers alone/)).toHaveCount(0);
+  await page.keyboard.down("Control");
+  await page.keyboard.down("Alt");
+  await page.keyboard.up("Alt");
+  await page.keyboard.up("Control");
+  await expect(page.getByText("Modifiers alone can’t start meeting notes. Add another key with them.")).toBeVisible();
+  await expect(shortcut(page)).toHaveText("⌃⌥M");
+  expect(await calls(page, "meeting_set")).toEqual([]);
+  expect(await calls(page, "voice_pause")).toEqual([{ paused: true }, { paused: false }]);
+});
+
 test("System Audio shows on the page once notes are on, and Allow asks macOS", async ({ page }) => {
   await open(page, { on: true, key: "Ctrl+Alt+KeyM" }, "ask");
   const row = page.getByRole("listitem").filter({ hasText: "Screen & System Audio Recording" });

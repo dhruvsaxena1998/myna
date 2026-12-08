@@ -42,7 +42,8 @@ pub enum Sound {
 /// Esc, and Esc with each shortcut's modifiers so it works while a shortcut is held; never one of the shortcuts itself.
 fn esc_keys(v: &voice::Voice) -> Vec<String> {
     let keys: Vec<String> = v.keys().into_iter().map(|(k, _)| k).collect();
-    let mods = keys.iter().filter_map(|k| k.rsplit_once('+').map(|(m, _)| format!("{m}+Escape")));
+    // A modifier-only key is all modifiers: Esc comes with the whole set.
+    let mods = keys.iter().filter_map(|k| if voice::mods(k).is_some() { Some(format!("{k}+Escape")) } else { k.rsplit_once('+').map(|(m, _)| format!("{m}+Escape")) });
     let mut esc: Vec<String> = mods.chain(["Escape".to_string()]).filter(|e| !keys.contains(e)).collect();
     esc.sort();
     esc.dedup();
@@ -1232,6 +1233,8 @@ mod tests {
         assert_eq!(esc_keys(&v("Alt+Space", Some("Cmd+Shift+D"), None)), ["Alt+Escape", "Cmd+Shift+Escape", "Escape"]);
         assert_eq!(esc_keys(&v(voice::FN, None, None)), ["Escape"]);
         assert_eq!(esc_keys(&v("Alt+Space", None, Some("Alt+Escape"))), ["Escape"]);
+        // AC36: Esc with the whole set of a modifier-only key.
+        assert_eq!(esc_keys(&v("Ctrl+Alt", None, None)), ["Ctrl+Alt+Escape", "Escape"]);
     }
 
     /// Whisper downloaded: a sparse file at its catalog size.

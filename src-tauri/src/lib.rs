@@ -1377,9 +1377,9 @@ fn sync_shortcut(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// A voice typing key as a menu item's shortcut: none for fn, which a menu can't show alone.
+/// A voice typing key as a menu item's shortcut: none for fn or modifiers alone, which a menu can't show.
 fn menu_key(key: Option<&str>) -> Option<&str> {
-    key.filter(|k| *k != voice::FN)
+    key.filter(|k| *k != voice::FN && voice::mods(k).is_none())
 }
 
 fn voice_menu(app: &AppHandle, v: &voice::Voice) {
@@ -1619,6 +1619,12 @@ fn sync_clean_item(app: &AppHandle) {
 fn on_fn(app: &AppHandle, down: bool) {
     let todo = app.state::<Shortcuts>().dispatch_fn(down);
     act(app, todo);
+}
+
+/// The held modifiers changed: a modifier-only key's press or release, both in that order, or nothing.
+fn on_mods(app: &AppHandle, held: u8) {
+    let todo = app.state::<Shortcuts>().dispatch_mods(held);
+    todo.into_iter().for_each(|d| act(app, Some(d)));
 }
 
 /// Does what the Shortcuts module said.
@@ -2043,6 +2049,7 @@ mod tests {
         assert_eq!(web_link("file:///etc/passwd").unwrap_err(), "file:///etc/passwd isn't a web link.");
         assert_eq!(menu_key(Some("Alt+Space")), Some("Alt+Space"));
         assert_eq!(menu_key(Some(voice::FN)), None);
+        assert_eq!(menu_key(Some("Ctrl+Alt")), None, "AC33");
         assert_eq!(menu_key(None), None);
         assert_eq!(meeting_note(true), "Records whichever app is using your microphone.");
         assert_eq!(meeting_note(false), "Meeting notes are off. Turn them on in Settings.");
