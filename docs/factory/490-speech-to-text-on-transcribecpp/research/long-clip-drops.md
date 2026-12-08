@@ -81,7 +81,7 @@ Question Q13 of job 490. Measured 2026-12-08 on the same inputs, cut points and 
 - **Voz whole did not drop text.** On the 5 long inputs (clip04, clip08, clip12, chunk A, chunk B) it lacked 0 stretches that GGUF v3 whole had, and 0 pure omissions against ONNX v3 whole (1 stretch of 6 words in chunk A, a wording difference). It has the 29-word stretch that GGUF whole lost in clip08, and the 10-word stretch ONNX whole lost in clip04.
 - **Cutting did not fix anything for Voz, and cost a little text once.** In clip04, Voz cut lacks 8 words that Voz whole has, in the first piece. Chunk A cut lacks 1 stretch of 6 words that Voz whole has. Voz cut also lacks 1 pure stretch that GGUF cut has in each of clip08 (8 words) and chunk A (6 words). So Voz does not need the cut. Its Core ML model reads 15 s windows (`window_seconds` in its `meta.json`), so a long input is already handled in pieces inside Voz.
 - **Voz is the fastest of the three.** A 240 s chunk takes 2.2 s and 2.3 s (103x to 109x real time). GGUF v3 takes 4.3 s (55x) and ONNX v3 11.2 s (21x). Voz is 0.52x the GGUF time and 0.2x the ONNX time. Cut into pieces Voz runs at 79x to 83x on the chunks, a little slower than whole, and still faster than GGUF cut (62x to 69x).
-- **It is deterministic.** Every input and every cut piece (41 files) gave byte-identical text in 3 runs in one process.
+- **It is deterministic.** Every input and every cut piece (43 files) gave byte-identical text in 3 runs in one process.
 - Voz is the only setup here that dropped nothing whole. That is 5 long inputs, too few to give a rate.
 
 ### Table
