@@ -342,6 +342,16 @@ mod tests {
             remove(&find("sortformer"), tmp.path(), &all, &busy).unwrap();
             assert_eq!(runtime.exists(), kept, "{why}");
         }
+        // ONNX Runtime on disk and no model needing it: removing the GGUF entry or Whisper still leaves it.
+        let (tmp, log) = (tempfile::tempdir().unwrap(), Default::default());
+        let get = lay_down(tmp.path(), &log);
+        get(&crate::models::runtime(), &mut |_| {}).unwrap();
+        let runtime = tmp.path().join("onnxruntime/libonnxruntime.dylib");
+        for other in ["parakeet-tdt-v3-gguf", "whisper-small"] {
+            get(&find(other), &mut |_| {}).unwrap();
+            remove(&find(other), tmp.path(), &crate::models::all(), &[]).unwrap();
+            assert!(runtime.exists(), "nothing needs it: removing {other} never removes it");
+        }
         // The last model that needs it, removed with none downloading, takes it along.
         let (tmp, log) = (tempfile::tempdir().unwrap(), Default::default());
         let get = lay_down(tmp.path(), &log);

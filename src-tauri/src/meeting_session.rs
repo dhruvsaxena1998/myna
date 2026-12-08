@@ -582,7 +582,7 @@ impl Stt for Mac {
         self.0.state::<Arc<crate::session::Session>>().transcribe(audio, model)
     }
     fn speech(&self, audio: &[f32]) -> Result<Vec<(usize, usize)>, String> {
-        crate::vad::speech(&crate::vad::model_path(self.0.path().resource_dir().ok())?, audio)
+        crate::session::World::speech_check(&crate::session::Mac(self.0.clone()))(audio)
     }
 }
 

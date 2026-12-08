@@ -58,7 +58,7 @@ The slow tests are the `#[ignore]` tests of `runtime.rs`. They need the model fi
 | AC2 | [test] | `src-tauri/Cargo.lock` has no package named `whisper-rs` or `whisper-rs-sys`. A test reads the file and fails when either name is there. |
 | AC3 | [test] | Slow test. Each Whisper model of the catalog (`whisper-small`, `whisper-medium`, `whisper-large-v3-turbo`, `whisper-large-v3`, `whisper-hinglish-apex`) loads from the `.bin` file that the catalog names today and transcribes `two-speakers.wav` with a word error rate under 0.2. |
 | AC4 | [test] | Slow test. On `two-speakers.wav`, a Whisper model returns at least one segment, and every segment has `0 <= start < end <= ` the length of the audio in seconds, with starts in ascending order. |
-| AC5 | [reading] | The Whisper path passes the words to remember to transcribe.cpp as the prompt when `bias` got a text that is not empty, and passes the model's `language` (`auto` when the field is empty). |
+| AC5 | [reading] | The Whisper path passes the words to remember to transcribe.cpp as the prompt when `bias` got a text that is not empty, and passes the model's `language`. When the field is empty it passes no language, and transcribe.cpp detects it. |
 | AC6 | [test] | With an empty models folder, loading each catalog speech-to-text model that has files gives an error that starts with `Couldn't load <model name>`, and the test process does not crash. The new GGUF model and both legacy entries are in the test. |
 
 ### Metal failure

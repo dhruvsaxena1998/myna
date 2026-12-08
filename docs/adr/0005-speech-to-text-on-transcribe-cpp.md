@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Local speech-to-text runs on transcribe.cpp, and whisper-rs leaves
