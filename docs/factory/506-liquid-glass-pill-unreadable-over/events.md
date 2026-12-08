@@ -1,3 +1,4 @@
 2026-12-08 17:41 [spec] foreman: job started from #506, worktree created
 2026-12-08 17:46 [spec] router: spec opus, enrich opus, research sonnet
 2026-12-08 17:42 [spec] foreman: asked Q1-Q3; diagnosis started
+2026-12-08 17:48 [spec] research: diagnosis, the pill's Liquid Glass fill is clear at frost 50 and Clear glass stays light over white (1.31:1); loops in tests/pill-glass-contrast.spec.ts and research/glass-probe.swift
