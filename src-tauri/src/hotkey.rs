@@ -9,7 +9,8 @@ pub const DOUBLE_TAP: f64 = 0.3;
 pub const MODIFIER_ONLY_MIN: f64 = 0.3;
 /// Within this, another key ends a keyed press; after it, other keys are ignored.
 pub const CANCEL_WINDOW: f64 = 1.0;
-/// The minimum key time until the user changes it.
+/// The minimum key time until the user changes it (`voice::min_key_ms` stores it).
+#[cfg(test)]
 pub const DEFAULT_MIN_KEY: f64 = 0.2;
 /// The macOS key code of Esc.
 pub const ESC: u16 = 0x35;

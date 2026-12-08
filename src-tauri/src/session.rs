@@ -9,7 +9,8 @@ use crate::trace::{self, Step, Trace};
 use crate::{cleanup, dictation, pill, rules, voice};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use crate::shortcuts::Do;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 use tauri::AppHandle;
@@ -39,17 +40,6 @@ pub enum Sound {
     Stop,
 }
 
-/// Esc, and Esc with each shortcut's modifiers so it works while a shortcut is held; never one of the shortcuts itself.
-fn esc_keys(v: &voice::Voice) -> Vec<String> {
-    let keys: Vec<String> = v.keys().into_iter().map(|(k, _)| k).collect();
-    // A modifier-only key is all modifiers: Esc comes with the whole set.
-    let mods = keys.iter().filter_map(|k| if voice::mods(k).is_some() { Some(format!("{k}+Escape")) } else { k.rsplit_once('+').map(|(m, _)| format!("{m}+Escape")) });
-    let mut esc: Vec<String> = mods.chain(["Escape".to_string()]).filter(|e| !keys.contains(e)).collect();
-    esc.sort();
-    esc.dedup();
-    esc
-}
-
 /// A mic recording in progress.
 pub trait Recording: Send {
     /// The mic's current loudness, 0 to 1.
@@ -75,8 +65,6 @@ pub trait World: Send + Sync + 'static {
     /// Moves the pill to "bottom", "top-right", ... on the screen the user is typing on.
     fn place(&self, place: String);
     fn sound(&self, s: Sound);
-    /// Takes `keys` (Esc combinations) from every app while `on`, so Esc cancels the recording; gives them back when not.
-    fn catch_esc(&self, keys: &[String], on: bool);
     /// The app in front: its name and bundle id.
     fn front(&self) -> (Option<String>, Option<String>);
     fn transcriber(&self, m: &models::Model, models_dir: &Path) -> Result<Box<dyn Transcriber>, String>;
@@ -99,8 +87,6 @@ struct Active {
     clean: bool,
     /// Sounds was on when it started, so its stop sound matches its start sound.
     sounds: bool,
-    /// The Esc shortcuts caught while it records.
-    esc: Vec<String>,
 }
 
 pub struct Session {
@@ -111,6 +97,9 @@ pub struct Session {
     models_dir: PathBuf,
     macos: u32,
     recording: Mutex<Option<Active>>,
+    /// Whether `recording` holds a dictation, for the event tap's callback, which must never wait on the lock above
+    /// (it's held while the mic opens). Set after the slot is filled and cleared before it's emptied, under that lock.
+    live: AtomicBool,
     /// The loaded speech-to-text model and its id, kept between dictations (loading takes seconds).
     transcriber: Mutex<Loaded>,
     /// Meeting notes' model, when it isn't voice typing's (the same one shares `transcriber`, so it's in memory once).
@@ -125,20 +114,27 @@ pub struct Session {
 
 impl Session {
     pub fn new(world: Box<dyn World>, db: Arc<Mutex<Connection>>, keys: Arc<dyn ai::Keys>, models_dir: PathBuf, macos: u32, tap_limit: Duration, second: Duration) -> Arc<Self> {
-        let (recording, transcriber, meeting_transcriber, unload_gen) = Default::default();
-        Arc::new(Session { world, db, keys, models_dir, macos, recording, transcriber, meeting_transcriber, unload_gen, tap_limit, second })
+        let (recording, live, transcriber, meeting_transcriber, unload_gen) = Default::default();
+        Arc::new(Session { world, db, keys, models_dir, macos, recording, live, transcriber, meeting_transcriber, unload_gen, tap_limit, second })
     }
 
-    /// A global shortcut went down (`pressed`) or up; `clean`: it's the Dictate with cleanup one. Hold mode starts on
-    /// press and stops on release; tap mode toggles on release, since a press may repeat while the key is down and a release comes once.
-    pub fn key(self: &Arc<Self>, pressed: bool, clean: bool) {
-        let tap = voice::get(&self.db.lock().unwrap()).is_ok_and(|v| v.mode == "tap");
-        match (pressed, tap) {
-            (true, false) => self.start(true, clean),
-            (false, false) => self.stop(None),
-            (false, true) => self.toggle(clean),
-            (true, true) => {}
+    /// Runs what the Shortcuts module answered for voice typing; it decided the mode (#505).
+    pub fn run(self: &Arc<Self>, d: Do) {
+        match d {
+            Do::Start { clean } => self.start(true, clean),
+            Do::Stop => self.stop(None),
+            Do::Discard => self.end(false),
+            Do::Cancel => self.end(true),
+            Do::Toggle { clean } => self.toggle(clean),
+            Do::NeedsInput => self.world.show(Pill::Error { title: "Needs Input Monitoring".into(), hint: pill::ALLOW.into() }),
+            // A locked dictation records on as the Hold dictation it started as (Q30).
+            Do::Lock | Do::ToggleMeeting | Do::TellSettings { .. } => {}
         }
+    }
+
+    /// A dictation is recording.
+    pub fn recording(&self) -> bool {
+        self.live.load(Ordering::SeqCst)
     }
 
     /// The menu item, or a tap of the shortcut: start, or stop if already listening.
@@ -150,19 +146,26 @@ impl Session {
         }
     }
 
-    /// Esc while recording: drops what was heard and pastes nothing.
-    pub fn cancel(self: &Arc<Self>) {
-        let Some(a) = self.recording.lock().unwrap().take() else { return };
-        self.world.catch_esc(&a.esc, false);
+    /// Esc while recording (`sound`), or a discard: drops what was heard and pastes nothing.
+    fn end(self: &Arc<Self>, sound: bool) {
+        let Some(a) = self.take() else { return };
+        // Before the next start can show its pill: a discard is often followed at once by a start (Q20, the lock).
+        self.world.show(Pill::Idle);
         let s = self.clone();
         std::thread::spawn(move || {
             let _ = a.rec.finish();
-            if a.sounds {
+            if sound && a.sounds {
                 s.world.sound(Sound::Stop);
             }
-            s.world.show(Pill::Idle);
             s.schedule_unload();
         });
+    }
+
+    /// Empties the recording slot, clearing the flag first.
+    fn take(&self) -> Option<Active> {
+        let mut slot = self.recording.lock().unwrap();
+        self.live.store(false, Ordering::SeqCst);
+        slot.take()
     }
 
     /// Recording, or still turning the last recording into text.
@@ -227,7 +230,7 @@ impl Session {
     }
 
     /// Starts recording. `hold`: it stops when the shortcut is let go; otherwise on the next tap, or at the time limit.
-    fn start(self: &Arc<Self>, hold: bool, clean: bool) {
+    pub fn start(self: &Arc<Self>, hold: bool, clean: bool) {
         let mut rec = self.recording.lock().unwrap();
         if rec.is_some() {
             return; // key repeat
@@ -259,10 +262,9 @@ impl Session {
         if v.sounds {
             self.world.sound(Sound::Start); // before the mic opens, so the words don't start with it
         }
-        let esc = esc_keys(&v);
-        *rec = Some(Active { rec: self.world.record(), token: token.clone(), trace, clean, sounds: v.sounds, esc: esc.clone() });
+        *rec = Some(Active { rec: self.world.record(), token: token.clone(), trace, clean, sounds: v.sounds });
+        self.live.store(true, Ordering::SeqCst);
         drop(rec);
-        self.world.catch_esc(&esc, true);
         self.unload_gen.fetch_add(1, Ordering::SeqCst); // a pending unload must not fire mid-dictation
         self.world.show(Pill::Listening { hold, key: v.key, limit: self.tap_limit.as_secs() });
         let s = self.clone();
@@ -295,9 +297,9 @@ impl Session {
         if only.is_some_and(|t| slot.as_ref().is_none_or(|a| !Arc::ptr_eq(&a.token, t))) {
             return;
         }
-        let Some(Active { rec, trace: t, clean, sounds, esc, .. }) = slot.take() else { return };
+        self.live.store(false, Ordering::SeqCst);
+        let Some(Active { rec, trace: t, clean, sounds, .. }) = slot.take() else { return };
         drop(slot);
-        self.world.catch_esc(&esc, false);
         let released = Instant::now();
         let s = self.clone();
         std::thread::spawn(move || {
@@ -527,15 +529,6 @@ impl World for Mac {
             })
         });
     }
-    fn catch_esc(&self, keys: &[String], on: bool) {
-        use tauri_plugin_global_shortcut::GlobalShortcutExt;
-        let gs = self.0.global_shortcut();
-        for k in keys {
-            if let Err(e) = if on { gs.register(k.as_str()) } else { gs.unregister(k.as_str()) } {
-                eprintln!("dictation: Esc {k}: {e}");
-            }
-        }
-    }
     fn front(&self) -> (Option<String>, Option<String>) {
         let Some(app) = objc2_app_kit::NSWorkspace::sharedWorkspace().frontmostApplication() else { return (None, None) };
         (app.localizedName().map(|n| n.to_string()), app.bundleIdentifier().map(|b| b.to_string()))
@@ -585,8 +578,6 @@ mod tests {
         pasted: Vec<String>,
         typed: Vec<bool>,
         sounds: Vec<Sound>,
-        /// The Esc shortcuts caught right now.
-        esc: Vec<String>,
     }
 
     #[derive(Clone, Default)]
@@ -661,10 +652,6 @@ mod tests {
         fn place(&self, _: String) {}
         fn sound(&self, s: Sound) {
             self.0.lock().unwrap().sounds.push(s);
-        }
-        fn catch_esc(&self, keys: &[String], on: bool) {
-            let esc = &mut self.0.lock().unwrap().esc;
-            if on { esc.extend_from_slice(keys) } else { esc.retain(|k| !keys.contains(k)) }
         }
         fn front(&self) -> (Option<String>, Option<String>) {
             (Some("Notes".into()), Some("com.apple.Notes".into()))
@@ -752,8 +739,8 @@ mod tests {
     #[test]
     fn hold_press_talk_and_let_go_pastes_the_words() {
         let (s, mac, _tmp) = session("hold");
-        s.key(true, false);
-        s.key(false, false);
+        s.run(Do::Start { clean: false });
+        s.run(Do::Stop);
         mac.wait(|l| l.shown.len() == 3);
         assert_eq!(mac.shown(), [listening(true), Pill::Writing, Pill::Added]);
         assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."]);
@@ -798,8 +785,8 @@ mod tests {
             let mut v = voice::get(&s.db.lock().unwrap()).unwrap();
             v.paste = method.into();
             voice::set(&s.db.lock().unwrap(), &v).unwrap();
-            s.key(true, false);
-            s.key(false, false);
+            s.run(Do::Start { clean: false });
+            s.run(Do::Stop);
             mac.wait(|l| l.pasted.len() == n);
         }
         assert_eq!(mac.0.lock().unwrap().typed, [false, true]);
@@ -808,12 +795,9 @@ mod tests {
     #[test]
     fn tap_mode_and_the_menu_item_start_on_one_call_and_paste_on_the_next() {
         let (s, mac, _tmp) = session("tap");
-        s.key(true, false); // presses do nothing in tap mode
-        assert_eq!(mac.0.lock().unwrap().recorded, 0);
-        s.key(false, false);
+        s.run(Do::Toggle { clean: false });
         assert_eq!(mac.shown(), [listening(false)]);
-        s.key(true, false);
-        s.key(false, false);
+        s.run(Do::Toggle { clean: false });
         mac.wait(|l| l.shown.len() == 3); // Added: the dictation is over
 
         s.toggle(false);
@@ -826,10 +810,10 @@ mod tests {
     #[test]
     fn a_press_while_recording_is_ignored() {
         let (s, mac, _tmp) = session("hold");
-        s.key(true, false);
-        s.key(true, false); // key repeat
-        s.key(true, false);
-        s.key(false, false);
+        s.run(Do::Start { clean: false });
+        s.run(Do::Start { clean: false }); // key repeat
+        s.run(Do::Start { clean: false });
+        s.run(Do::Stop);
         mac.wait(|l| l.shown.len() == 3);
         assert_eq!(mac.0.lock().unwrap().recorded, 1);
         assert_eq!(mac.shown(), [listening(true), Pill::Writing, Pill::Added]);
@@ -842,8 +826,8 @@ mod tests {
         let press = |set: &dyn Fn(&mut Log)| {
             set(&mut mac.0.lock().unwrap());
             mac.0.lock().unwrap().shown.clear();
-            s.key(true, false);
-            s.key(false, false);
+            s.run(Do::Start { clean: false });
+            s.run(Do::Stop);
             mac.shown()
         };
 
@@ -865,12 +849,12 @@ mod tests {
     #[test]
     fn the_model_loads_while_the_user_talks_and_stays_loaded() {
         let (s, mac, _tmp) = session("hold");
-        s.key(true, false);
+        s.run(Do::Start { clean: false });
         mac.wait(|l| l.loaded.len() == 1); // before the key is let go
-        s.key(false, false);
+        s.run(Do::Stop);
         mac.wait(|l| l.pasted.len() == 1);
-        s.key(true, false);
-        s.key(false, false);
+        s.run(Do::Start { clean: false });
+        s.run(Do::Stop);
         mac.wait(|l| l.pasted.len() == 2);
         assert_eq!(mac.0.lock().unwrap().loaded, ["apple-speech"]);
     }
@@ -887,8 +871,8 @@ mod tests {
             s.toggle(clean);
             s.toggle(clean);
         } else {
-            s.key(true, clean);
-            s.key(false, clean);
+            s.run(Do::Start { clean: clean });
+            s.run(Do::Stop);
         }
         // Ends on Added, a fallback, Idle or an error.
         mac.wait(|l| l.shown.last().is_some_and(|p| !matches!(p, Pill::Listening { .. } | Pill::Writing | Pill::Cleaning)));
@@ -919,9 +903,9 @@ mod tests {
     #[test]
     fn accessibility_lost_mid_dictation_pastes_nothing() {
         let (s, mac, _tmp) = session("hold");
-        s.key(true, false);
+        s.run(Do::Start { clean: false });
         mac.0.lock().unwrap().ax = false;
-        s.key(false, false);
+        s.run(Do::Stop);
         mac.wait(|l| l.shown.len() == 3);
         assert_eq!(mac.shown()[1..], [Pill::Writing, error("Needs Accessibility", pill::ALLOW)]);
         assert!(mac.0.lock().unwrap().pasted.is_empty());
@@ -1015,11 +999,11 @@ mod tests {
         let (s, mac, _tmp) = session_timed("hold", Duration::from_secs(300), Duration::from_millis(1));
         unload_after(&s, 60);
         dictate(&s, &mac, false); // its timer would run out during the next dictation
-        s.key(true, false);
+        s.run(Do::Start { clean: false });
         s.schedule_unload(); // the idle time changed on Speech models mid-dictation
         std::thread::sleep(Duration::from_millis(150));
         assert_eq!(freed(&mac), 0);
-        s.key(false, false);
+        s.run(Do::Stop);
         mac.wait(|l| l.pasted.len() == 2);
         assert_eq!(mac.0.lock().unwrap().loaded.len(), 1, "same model, still loaded");
         mac.wait(|l| l.freed.len() == 1); // and freed once idle again
@@ -1041,7 +1025,7 @@ mod tests {
     #[test]
     fn tap_mode_stops_and_pastes_on_its_own_at_the_limit() {
         let (s, mac, _tmp) = session_timed("tap", Duration::from_millis(100), Duration::from_secs(1));
-        s.key(false, false);
+        s.run(Do::Toggle { clean: false });
         std::thread::sleep(Duration::from_millis(40));
         assert!(mac.0.lock().unwrap().pasted.is_empty(), "not before the limit");
         mac.wait(|l| l.shown.len() == 3);
@@ -1058,15 +1042,15 @@ mod tests {
             assert_eq!(levels(mac), n);
         };
         let (s, mac, _tmp) = session_timed("tap", Duration::from_millis(100), Duration::from_secs(1));
-        s.key(false, false);
+        s.run(Do::Toggle { clean: false });
         mac.wait(|l| l.pasted.len() == 1); // at the limit
         assert!(levels(&mac) > 0);
         stays(&mac);
         for mode in ["hold", "tap"] {
             let (s, mac, _tmp) = session(mode);
-            s.key(mode == "hold", false);
+            s.run(if mode == "hold" { Do::Start { clean: false } } else { Do::Toggle { clean: false } });
             mac.wait(|l| l.levels > 0);
-            s.key(false, false);
+            s.run(Do::Stop);
             mac.wait(|l| l.pasted.len() == 1);
             stays(&mac);
         }
@@ -1199,16 +1183,13 @@ mod tests {
     fn esc_while_recording_cancels_with_the_stop_sound_and_pastes_nothing() {
         for mode in ["hold", "tap"] {
             let (s, mac, _tmp) = session(mode);
-            s.key(mode == "hold", false);
-            assert_eq!(mac.0.lock().unwrap().esc, ["Alt+Escape", "Escape"], "caught only while recording");
-            s.cancel();
-            mac.wait(|l| l.shown.last() == Some(&Pill::Idle));
-            assert!(mac.0.lock().unwrap().esc.is_empty());
+            s.run(if mode == "hold" { Do::Start { clean: false } } else { Do::Toggle { clean: false } });
+            assert!(s.recording());
+            s.run(Do::Cancel);
+            assert!(!s.recording());
+            assert_eq!(mac.shown().last(), Some(&Pill::Idle));
+            mac.wait(|l| l.sounds.len() == 2);
             assert_eq!(sounds(&mac), [Sound::Start, Sound::Stop]);
-            s.key(false, false); // hold: letting go after Esc; tap: the next tap starts afresh
-            if mode == "tap" {
-                s.cancel();
-            }
             std::thread::sleep(Duration::from_millis(50));
             assert!(mac.0.lock().unwrap().pasted.is_empty(), "{mode}");
             assert!(traces(&s).is_empty());
@@ -1216,25 +1197,136 @@ mod tests {
     }
 
     #[test]
-    fn a_finished_dictation_lets_go_of_esc() {
+    fn a_discard_drops_the_dictation_with_no_sound_and_no_paste() {
         let (s, mac, _tmp) = session("hold");
-        dictate(&s, &mac, false);
-        assert!(mac.0.lock().unwrap().esc.is_empty());
-        s.cancel(); // nothing recording: nothing happens
-        assert_eq!(sounds(&mac), [Sound::Start, Sound::Stop]);
+        s.run(Do::Start { clean: false });
+        s.run(Do::Discard);
+        mac.wait(|l| l.shown.last() == Some(&Pill::Idle));
+        assert_eq!(sounds(&mac), [Sound::Start]);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(mac.0.lock().unwrap().pasted.is_empty() && traces(&s).is_empty());
     }
 
     #[test]
-    fn esc_is_caught_bare_and_with_each_shortcuts_modifiers_but_never_as_a_shortcut() {
-        let v = |key: &str, clean: Option<&str>, key2: Option<&str>| voice::Voice {
-            on: true, key: key.into(), clean: clean.map(Into::into), key2: key2.map(Into::into), clean2: None,
-            mode: "hold".into(), paste: "clipboard".into(), rate: false, sounds: true,
-        };
-        assert_eq!(esc_keys(&v("Alt+Space", Some("Cmd+Shift+D"), None)), ["Alt+Escape", "Cmd+Shift+Escape", "Escape"]);
-        assert_eq!(esc_keys(&v(voice::FN, None, None)), ["Escape"]);
-        assert_eq!(esc_keys(&v("Alt+Space", None, Some("Alt+Escape"))), ["Escape"]);
-        // AC36: Esc with the whole set of a modifier-only key.
-        assert_eq!(esc_keys(&v("Ctrl+Alt", None, None)), ["Ctrl+Alt+Escape", "Escape"]);
+    fn the_recording_flag_follows_the_slot_and_a_failed_start_never_sets_it() {
+        let (s, mac, _tmp) = session("hold");
+        mac.0.lock().unwrap().ax = false;
+        s.run(Do::Start { clean: false });
+        assert!(!s.recording(), "blocked before recording");
+        mac.0.lock().unwrap().ax = true;
+        s.run(Do::Start { clean: false });
+        assert!(s.recording());
+        s.run(Do::Stop);
+        assert!(!s.recording());
+        s.run(Do::Cancel); // nothing recording: nothing happens
+        mac.wait(|l| l.pasted.len() == 1);
+        assert_eq!(sounds(&mac), [Sound::Start, Sound::Stop]);
+    }
+
+    /// The Shortcuts module with `s`'s saved voice typing settings, and `key` as Dictate (and `clean` as cleanup).
+    fn keys(s: &Arc<Session>, key: &str, clean: Option<&str>) -> crate::shortcuts::Shortcuts {
+        let db = s.db.lock().unwrap();
+        let v = voice::Voice { key: key.into(), clean: clean.map(Into::into), ..voice::get(&db).unwrap() };
+        voice::set(&db, &v).unwrap();
+        drop(db);
+        let sh = crate::shortcuts::Shortcuts::new(Box::new(|| {}));
+        sh.sync_voice(&v, 0.0);
+        sh
+    }
+
+    /// One tap event through the module, and its actions through the session, as the tap's consumer thread runs them.
+    fn drive(s: &Arc<Session>, sh: &crate::shortcuts::Shortcuts, t: f64, e: crate::shortcuts::Input) -> bool {
+        let (acts, consumed) = sh.event(e, t, crate::shortcuts::Env { recording: s.recording(), input: true });
+        acts.into_iter().for_each(|d| s.run(d));
+        consumed
+    }
+
+    fn flags(mods: crate::hotkey::Mods) -> crate::shortcuts::Input {
+        crate::shortcuts::Input::Flags { mods }
+    }
+
+    // AC26, trial 1 C11: Esc with the set held cancels, and letting go of the set starts nothing.
+    #[test]
+    fn in_tap_mode_esc_with_the_set_held_cancels_and_letting_go_starts_nothing() {
+        use crate::hotkey::{ALT, CTRL, ESC, Mods, tests::m};
+        let (s, mac, _tmp) = session("tap");
+        let sh = keys(&s, "Ctrl+Alt", None);
+        let ca = m(&[CTRL, ALT]);
+        drive(&s, &sh, 0.0, flags(ca));
+        drive(&s, &sh, 0.4, flags(Mods::NONE));
+        assert!(s.recording());
+        drive(&s, &sh, 1.0, flags(ca));
+        assert!(drive(&s, &sh, 1.5, crate::shortcuts::Input::Press { code: ESC, mods: ca, repeat: false }), "Esc is consumed");
+        drive(&s, &sh, 1.6, flags(m(&[ALT])));
+        drive(&s, &sh, 1.7, flags(Mods::NONE));
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!s.recording());
+        assert_eq!(mac.0.lock().unwrap().recorded, 1);
+        assert!(mac.0.lock().unwrap().pasted.is_empty());
+    }
+
+    // AC37, Q30: a lock changes nothing in the session, and a locked dictation has no time limit.
+    #[test]
+    fn a_locked_dictation_keeps_the_hold_pill_and_no_time_limit() {
+        use crate::hotkey::{ALT, Mods, tests::m};
+        let (s, mac, _tmp) = session_timed("hold", Duration::from_millis(5), Duration::from_secs(1));
+        let sh = keys(&s, "Alt", None);
+        let alt = m(&[ALT]);
+        for (t, e) in [(0.0, flags(alt)), (0.1, flags(Mods::NONE)), (0.2, flags(alt)), (0.3, flags(Mods::NONE))] {
+            drive(&s, &sh, t, e);
+        }
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(s.recording(), "past the Tap limit");
+        assert!(matches!(mac.shown().last(), Some(Pill::Listening { hold: true, .. })), "{:?}", mac.shown());
+        drive(&s, &sh, 1.0, flags(alt));
+        mac.wait(|l| l.pasted.len() == 1);
+        let mode: String = s.db.lock().unwrap().query_row("SELECT mode FROM trace", [], |r| r.get(0)).unwrap();
+        assert_eq!(mode, "hold");
+        assert_eq!(mac.0.lock().unwrap().recorded, 2, "the first tap was discarded");
+    }
+
+    // AC38, trial 1 C10 and C60: C in the first moments of ⌃⌥ runs cleanup, once.
+    #[test]
+    fn a_key_in_the_first_moments_of_the_set_runs_one_dictation_with_cleanup() {
+        use crate::hotkey::{ALT, CTRL, Mods, tests::{C, m}};
+        let (s, mac, _tmp) = session("hold");
+        fast_model(&s, &crate::ai::tests::stub(vec![("/v1/chat/completions", 200, answer("Hello there!"))]));
+        let sh = keys(&s, "Ctrl+Alt", Some("Ctrl+Alt+KeyC"));
+        let ca = m(&[CTRL, ALT]);
+        drive(&s, &sh, 0.0, flags(ca));
+        assert!(drive(&s, &sh, 0.1, crate::shortcuts::Input::Press { code: C, mods: ca, repeat: false }));
+        assert!(matches!(mac.shown().last(), Some(Pill::Listening { .. })), "the discard doesn't hide the new dictation's pill: {:?}", mac.shown());
+        drive(&s, &sh, 1.0, crate::shortcuts::Input::Release { mods: ca });
+        drive(&s, &sh, 1.1, flags(Mods::NONE));
+        mac.wait(|l| l.pasted.len() == 1);
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there!"]);
+        assert_eq!(traces(&s).len(), 1);
+        assert!(cleanup_step(&s).is_some());
+    }
+
+    // AC40, trial 1 C10
+    #[test]
+    fn in_tap_mode_a_key_in_the_first_moments_of_the_set_toggles_cleanup_on() {
+        use crate::hotkey::{ALT, CTRL, Mods, tests::{C, m}};
+        let (s, mac, _tmp) = session("tap");
+        let sh = keys(&s, "Ctrl+Alt", Some("Ctrl+Alt+KeyC"));
+        let ca = m(&[CTRL, ALT]);
+        drive(&s, &sh, 0.0, flags(ca));
+        drive(&s, &sh, 0.1, crate::shortcuts::Input::Press { code: C, mods: ca, repeat: false });
+        drive(&s, &sh, 0.4, crate::shortcuts::Input::Release { mods: ca });
+        drive(&s, &sh, 0.5, flags(Mods::NONE));
+        assert!(s.recording());
+        assert_eq!(mac.0.lock().unwrap().recorded, 1);
+        assert!(s.recording.lock().unwrap().as_ref().is_some_and(|a| a.clean));
+    }
+
+    // AC80
+    #[test]
+    fn needs_input_shows_the_pill_error() {
+        let (s, mac, _tmp) = session("hold");
+        s.run(Do::NeedsInput);
+        assert_eq!(mac.shown(), [error("Needs Input Monitoring", "Allow it in Settings › Voice typing")]);
     }
 
     /// Whisper downloaded: a sparse file at its catalog size.
