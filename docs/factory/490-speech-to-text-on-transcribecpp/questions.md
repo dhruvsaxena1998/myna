@@ -2,6 +2,24 @@
 
 ## Answered
 
+### Q24: Bring the spec and the design in line with the answers to Q21 to Q23
+
+**Answer:** Done. Q21: AC51 is new, and AC45 and AC48 name it. Q22: AC29 holds a last piece of at least 1 s, and AC30 and AC31 name the moved cut as their one exception. Q23: AC34 is rewritten, AC49 and AC50 are new, and the summary, *Problem*, *What changes*, *Must never happen* item 2, AC47, `design.md` and `context.md` no longer say "every local model". The spec has 52 criteria. (enrich)
+
+The pack was written for Q7 and with Q21 and Q22 open. No criterion was removed, and no id changed.
+
+### Q25: How is a model marked as reading short windows?
+
+**Answer:** By its engine, in one function in `runtime.rs`: yes for `whisper` and `voz`, no for every other engine, the ones the function does not know included. A custom model follows its engine, so a custom Whisper model is not cut and a custom Parakeet model is. Nothing is stored. (enrich)
+
+Q23 says a model added later is cut unless it is marked. `design.md` forbids a new field on `Model`, because custom models save `Model` whole as JSON and a new field would be stored data (`AGENTS.md`, *Compatibility*). `runtime::engine` already gives one name per model, the catalog's and the custom ones. A user cannot mark a custom model: that is in *Out of scope*.
+
+### Q26: Does Whisper still read 30 s windows itself on transcribe.cpp?
+
+**Answer:** Yes. transcribe.cpp 0.5.2 sets the feature `LONG_FORM` for Whisper (`transcribe-cpp-sys-0.5.2/src/arch/whisper/capabilities.cpp`, line 27): the model handles audio longer than its window in one run. AC52 checks it on each catalog Whisper model in the slow tests. (enrich)
+
+Q23 gives whisper.cpp as the reason Whisper is not cut, and this job moves Whisper off whisper.cpp. Were the new engine to read only the first 30 s, a meeting chunk of 4 min would lose text with no error.
+
 ### Q23: Does the cut skip a model that already reads short windows?
 
 **Answer:** (b) The wrapper skips a model that reads short windows itself: Desert Ant Voz and Whisper. Every other local model gets the cut: Parakeet GGUF, ONNX Parakeet, custom Parakeet models and Apple Speech. A model added later is cut unless it is marked as reading short windows. (user)

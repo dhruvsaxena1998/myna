@@ -5,8 +5,8 @@ What the job relies on, each with one line on why.
 ## Decisions and rules
 
 - [`AGENTS.md`, *Compatibility*](../../../AGENTS.md#compatibility-a-users-data-outlives-the-build): an older Myna must work on the models folder and database after this build. It is why ids and folders only add.
-- [`questions.md`](questions.md): Q1 scope, Q3 Metal fallback, Q4 custom Whisper error, Q5 meeting default, Q7 the cut for every local model, Q8 the user with no saved pick, Q9 a speech check that fails, Q10 the id and the names, Q11 how close the ranges must be, Q12 one retry of a failed piece. Q21 and Q22 are open and not blocking.
-- [`research/long-clip-drops.md`](research/long-clip-drops.md): the measured drop and the cut rule that stopped it.
+- [`questions.md`](questions.md): Q1 scope, Q3 Metal fallback, Q4 custom Whisper error, Q5 meeting default, Q8 the user with no saved pick, Q9 a speech check that fails, Q10 the id and the names, Q11 how close the ranges must be, Q12 one retry of a failed piece, Q21 only ONNX Parakeet v3 comes before Apple Speech, Q22 a last piece of at least 1 s, Q23 which local models get the cut (it replaces Q7).
+- [`research/long-clip-drops.md`](research/long-clip-drops.md): the measured drop, the cut rule that stopped it, and Desert Ant Voz on the same clips (Q13), which is why Q23 leaves Voz and Whisper uncut.
 - Issue #486: the measurements, and the proof that `whisper-rs` and transcribe.cpp can't share a binary.
 - [transcribe-cpp research](https://github.com/dhruvsaxena1998/myna/blob/research/transcribe-cpp/docs/wiki/research/transcribe-cpp.md): build needs, the `.bin` adapter for Whisper and the VAD file, the Metal shader compile.
 - [Job 463](../463-send-only-speech-to-stt/spec.md): only speech goes to an Endpoint, by the speech check's ranges. It is why the ranges must not change.
@@ -29,8 +29,8 @@ What the job relies on, each with one line on why.
 
 ## Wiki pages
 
-- `docs/wiki/product/stories/03-models.md`: the engine and the new Parakeet v3 entry under *How it works today*, what downloads ONNX Runtime, and the decision that the ONNX Parakeet path stays hidden and is removed in a later release; the decision on the model in use with no saved pick (Q8)
-- `docs/wiki/product/stories/04-dictation.md`: the cut of audio longer than 30 s under *How it works today*, and its decisions (Q7, Q9, Q12)
+- `docs/wiki/product/stories/03-models.md`: the engine and the new Parakeet v3 entry under *How it works today*, what downloads ONNX Runtime, and the decision that the ONNX Parakeet path stays hidden and is removed in a later release; the decision on the model in use with no saved pick (Q8, Q21)
+- `docs/wiki/product/stories/04-dictation.md`: the cut of audio longer than 30 s under *How it works today*, and its decisions (Q23, Q9, Q12)
 - `docs/wiki/product/stories/05-meeting-capture.md`: the cut of a meeting chunk longer than 30 s under *How it works today*
 
 ## Glossary
@@ -46,7 +46,8 @@ Words of [`GLOSSARY.md`](../../../GLOSSARY.md) keep their meaning there: Endpoin
 | CPU backend | transcribe.cpp running a model on the CPU, used when Metal can't load it. |
 | Speech check | The bundled Silero VAD model that finds the speech in audio, as sample ranges (`vad.rs`). |
 | Pause | A gap between two speech ranges, or between a speech range and an end of the audio. |
-| The cut | Splitting audio longer than 30 s at pauses into pieces of at most 30 s, before a local model transcribes it. |
+| The cut | Splitting audio longer than 30 s at pauses into pieces of at most 30 s, before a local model that does not read short windows transcribes it. |
+| Reads short windows | A model that splits a long clip into short windows inside itself: Whisper (30 s) and Desert Ant Voz (15 s). It gets the audio whole and is not cut. Every other local model reads the whole clip in one call. |
 | Piece | One part of cut audio, sent to the model in one call. |
 | Local model | A speech-to-text model that runs on this Mac: GGUF Parakeet, Whisper, Desert Ant Voz, Apple Speech, ONNX Parakeet, a custom model. Not an Endpoint. |
 | Catalog | `models/local.json`, the models Myna offers. |

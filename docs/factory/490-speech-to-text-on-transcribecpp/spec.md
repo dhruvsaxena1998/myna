@@ -8,10 +8,10 @@ created: 2026-12-08
 ## Summary
 
 - Whisper models, the [speech check](context.md#glossary) and a new Parakeet v3 GGUF model run on [transcribe.cpp](context.md#glossary) on the Mac's GPU. `whisper-rs` leaves in the same change. The GGUF model replaces ONNX Parakeet v3 as the [catalog default](context.md#glossary).
-- Audio longer than 30 s is [cut](context.md#glossary) at a pause into pieces of at most 30 s before any local speech-to-text model transcribes it, for dictation and for meeting chunks.
+- Audio longer than 30 s is [cut](context.md#glossary) at a pause into pieces of at most 30 s before a local speech-to-text model transcribes it, for dictation and for meeting chunks. Whisper and Desert Ant Voz [read short windows](context.md#glossary) themselves and get the audio whole ([Q23](questions.md)).
 - Out: Parakeet Unified English as GGUF and the recommendation by language (#503), moving users from ONNX to GGUF (#491), load at launch (#482), idle Metal wake-ups (#502).
 - Risk tier: high (*Names a build looks up*, *Concurrency*).
-- 48 criteria: 38 by test, 10 by reading. No blocking question is open. [Q21](questions.md) and [Q22](questions.md) are open and not blocking.
+- 52 criteria: 42 by test, 10 by reading. No question is open.
 
 ## Problem
 
@@ -19,7 +19,7 @@ Parakeet runs on ONNX Runtime on the CPU, and Whisper runs on whisper.cpp throug
 
 transcribe.cpp cannot ship beside `whisper-rs`. Each crate links its own copy of [ggml](context.md#glossary) under the same symbol names, and the two versions differ. One binary with both either fails to link or mixes the two copies at run time (#486).
 
-A model can drop a stretch of text when it gets a long clip in one call. GGUF Parakeet v3 dropped 29 words of a 48 s clip, and ONNX Parakeet v3 dropped 10 words of a 32 s clip. The same GGUF clip cut at a pause lost nothing ([research](research/long-clip-drops.md)). Nobody measured the other models, so the owner wants the cut in front of every local model ([Q7](questions.md)).
+A model can drop a stretch of text when it gets a long clip in one call. GGUF Parakeet v3 dropped 29 words of a 48 s clip, and ONNX Parakeet v3 dropped 10 words of a 32 s clip. The same GGUF clip cut at a pause lost nothing ([research](research/long-clip-drops.md)). Desert Ant Voz dropped nothing on the same clips whole, and lost text in two of them when cut. Voz and Whisper read a long clip in short windows themselves. So the cut goes in front of every local model that reads the whole clip in one call ([Q23](questions.md)).
 
 ## What changes
 
@@ -32,13 +32,13 @@ How the builder does it: [design.md](design.md).
 - **Metal failure.** When a model can't load on Metal, Myna loads it on the CPU backend of transcribe.cpp and writes one log line. The dictation still gives its text ([Q3](questions.md)).
 - **A custom Whisper model that won't load.** A model that is being added is not added. For a model added by an earlier build, its row shows the load error, and each dictation with it ends with that error. Myna deletes nothing and keeps the saved pick, and the user can pick another model ([Q4](questions.md), [Q17](questions.md)).
 - **Meeting notes.** With no pick of its own, meeting notes still uses the dictation model ([Q5](questions.md)).
-- **The cut.** A dictation or a meeting chunk longer than 30 s goes to the model as pieces of at most 30 s, cut at a pause. The texts come back joined in order, and each segment keeps its time in the whole audio. This holds for every local model. Audio sent to an Endpoint is not cut ([Q7](questions.md)). When the speech check fails, the cut is every 30 s ([Q9](questions.md)). A piece that fails is transcribed once more, and a second failure fails the whole call ([Q12](questions.md)).
+- **The cut.** A dictation or a meeting chunk longer than 30 s goes to the model as pieces of at most 30 s, cut at a pause. The texts come back joined in order, and each segment keeps its time in the whole audio. This holds for every local model that does not [read short windows](context.md#glossary) itself: GGUF Parakeet, both legacy entries, a custom Parakeet model and Apple Speech. Whisper models, a custom Whisper model included, and Desert Ant Voz get the audio whole, as before this job ([Q23](questions.md)). Audio sent to an Endpoint is not cut ([Q7](questions.md)). When the speech check fails, the cut is every 30 s ([Q9](questions.md)). A piece that fails is transcribed once more, and a second failure fails the whole call ([Q12](questions.md)).
 - **An existing user with no saved pick.** With ONNX Parakeet v3 on disk, they keep it, also where Apple Speech is usable, until the GGUF entry is downloaded. Myna writes nothing to the database for this ([Q8](questions.md)).
 
 ## Must never happen
 
 1. **An older Myna stops working on the models folder or the database after this build ran** (data loss). This build adds one model id and one folder, and changes nothing an older build reads. Criteria: [AC36 to AC40](#compatibility). Rules: `AGENTS.md`, *Compatibility*.
-2. **The cut loses, repeats or reorders audio** (data loss). The pieces cover every sample once, in order, for any audio and any result of the speech check. Criteria: [AC28 to AC35](#the-cut). The failure model: a missing pause gives a cut at 30 s ([Q7](questions.md)), a speech check that fails gives a cut every 30 s ([Q9](questions.md)), and a piece that fails twice fails the whole call with no text ([Q12](questions.md)). The speech check only places the cuts here. It never decides what is transcribed.
+2. **The cut loses, repeats or reorders audio** (data loss). The pieces cover every sample once, in order, for any audio and any result of the speech check. A model that reads short windows itself gets every sample in one call ([Q23](questions.md)). Criteria: [AC28 to AC35, AC49, AC50, AC52](#the-cut). The failure model: a missing pause gives a cut at 30 s ([Q6](questions.md)), a speech check that fails gives a cut every 30 s ([Q9](questions.md)), and a piece that fails twice fails the whole call with no text ([Q12](questions.md)). The speech check only places the cuts here. It never decides what is transcribed.
 3. **Two copies of ggml in one binary** (correctness). Criteria: [AC2](#the-engine). Source: #486.
 4. **Myna deletes a file that a model on disk still needs** (data loss). ONNX Runtime stays while a legacy entry, Sortformer or a custom ONNX model on disk needs it. This build deletes no ONNX model file unless the user presses Remove on its row. Criteria: [AC22 to AC24](#onnx-runtime), [AC39](#compatibility).
 5. **A dictation ends with no text and no error because Metal failed** (correctness). Criteria: [AC7 to AC9](#metal-failure). Decision: [Q3](questions.md).
@@ -90,8 +90,9 @@ The slow tests are the `#[ignore]` tests of `runtime.rs`. They need the model fi
 | AC19 | [test] | With no saved pick and the GGUF entry downloaded, the model in use is the GGUF entry. With no saved pick, nothing downloaded and Apple Speech usable, the model in use is Apple Speech. |
 | AC20 | [test] | With no pick saved for meeting notes, meeting notes uses the voice typing model, also when that model is the GGUF entry. |
 | AC44 | [test] | The name of `parakeet-tdt-v3` is "Parakeet TDT v3 (ONNX)", and the name of `parakeet-unified-en` is "Parakeet Unified (English) (ONNX)" ([Q10](questions.md)). |
-| AC45 | [test] | With no saved pick, `parakeet-tdt-v3` installed (its files and ONNX Runtime on disk) and the GGUF entry not downloaded, the model in use is `parakeet-tdt-v3`, for voice typing and for meeting notes, with Apple Speech usable and with Apple Speech not usable ([Q8](questions.md)). What holds for `parakeet-unified-en`: [Q21](questions.md). |
+| AC45 | [test] | With no saved pick, `parakeet-tdt-v3` installed (its files and ONNX Runtime on disk) and the GGUF entry not downloaded, the model in use is `parakeet-tdt-v3`, for voice typing and for meeting notes, with Apple Speech usable and with Apple Speech not usable ([Q8](questions.md)). What holds for `parakeet-unified-en`: AC51. |
 | AC46 | [test] | After the list of AC45 is read, the `active_model` table has no row ([Q8](questions.md)). |
+| AC51 | [test] | With no saved pick, `parakeet-unified-en` installed, `parakeet-tdt-v3` not on disk and the GGUF entry not downloaded, the model in use is Apple Speech when it is usable, and the GGUF entry when it is not. It is never `parakeet-unified-en` ([Q21](questions.md)). |
 | AC21 | [test] | Slow test. The GGUF entry loads from its downloaded file, transcribes `two-speakers.wav` with a word error rate under 0.2, and returns segments with `0 <= start < end <= ` the length of the audio in seconds, with starts in ascending order. |
 
 ### ONNX Runtime
@@ -116,14 +117,18 @@ A piece is one part of the audio that goes to the model in one call. 30 s is 480
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC28 | [test] | Audio of 30 s or less goes to the model whole, in one call, and the speech check does not run for it. |
-| AC29 | [test] | Property test. For any audio length over 30 s and any list of speech ranges, the empty list included: the first piece starts at sample 0, each piece starts where the one before ends, the last piece ends at the last sample, no piece is empty, and no piece is longer than 30 s. The shortest last piece allowed: [Q22](questions.md). |
-| AC30 | [test] | When the speech ranges leave a pause inside the window that the cut rule of [design.md](design.md#the-cut) allows, the cut is inside that pause: no speech range holds the cut sample. The one exception is a cut that the rule of [Q22](questions.md) moved. |
-| AC31 | [test] | When the speech ranges leave no pause in the 30 s after a piece starts, that piece is exactly 30 s long. The one exception is a cut that the rule of [Q22](questions.md) moved. |
+| AC28 | [test] | Under the cut, audio of 30 s or less goes to the model whole, in one call, and the speech check does not run for it. |
+| AC29 | [test] | Property test. For any audio length over 30 s and any list of speech ranges, the empty list included: the first piece starts at sample 0, each piece starts where the one before ends, the last piece ends at the last sample, no piece is empty, no piece is longer than 30 s, and the last piece is at least 1 s (16,000 samples) long ([Q22](questions.md)). |
+| AC30 | [test] | When the speech ranges leave a pause inside the window that the cut rule of [design.md](design.md#the-cut) allows, the cut is inside that pause: no speech range holds the cut sample. The one exception is a cut that would leave less than 1 s: it is at 1 s before the end of the audio ([Q22](questions.md)). |
+| AC31 | [test] | When the speech ranges leave no pause in the 30 s after a piece starts, that piece is exactly 30 s long. The one exception is a cut that would leave less than 1 s: the piece ends 1 s before the end of the audio ([Q22](questions.md)). |
 | AC32 | [test] | When no call fails, the model is called once per piece, in order. The result holds every segment of every piece in that order, and each segment's start and end are moved by its piece's start in seconds. |
 | AC33 | [test] | The words given to `bias` reach the model under the cut. |
-| AC34 | [reading] | One wrapper holds the cut. Dictation and the meeting path both get their transcriber through it, for every local model: GGUF Parakeet, Whisper, Desert Ant Voz, Apple Speech, both legacy entries and every custom speech-to-text model. The path that sends audio to an Endpoint does not go through it. |
+| AC34 | [reading] | One wrapper holds the cut, and one function says whether a model reads short windows. Dictation and the meeting path both get their transcriber at one place, which puts the wrapper in front of every model for which that function says no. The path that sends audio to an Endpoint does not go through it. |
 | AC35 | [test] | Fault matrix on the wrapper, with a fake model and a fake speech check. For each of these, the result is as stated. The speech check returns an error: the audio is cut every 30 s, the result holds the segments of every piece, and one log line says that the speech check failed ([Q9](questions.md)). The speech check returns no range: the audio is cut every 30 s. The model fails once on the first, a middle or the last piece and works on the second try: the model is called twice for that piece and once for each other piece, and the result holds the segments of each piece once, in order ([Q12](questions.md)). The model fails twice on the first, a middle or the last piece: the call returns the second error and no text, and no later piece goes to the model. |
+
+| AC49 | [test] | The function that says whether a model reads short windows says yes for Desert Ant Voz, for each Whisper model of the catalog and for a custom model with the engine `whisper`. It says no for the GGUF entry, both legacy entries, Apple Speech, a custom model with the engine `parakeet-tdt` or `parakeet-unified`, and a model whose engine it does not know ([Q23](questions.md)). |
+| AC50 | [test] | With a fake model and a fake speech check, for audio longer than 30 s: a model that reads short windows is called once with every sample, and the speech check does not run. A model that does not is called once per piece ([Q23](questions.md)). |
+| AC52 | [test] | Slow test. Each Whisper model of the catalog, loaded with transcribe.cpp, reports the feature `LongForm` (it handles audio longer than its 30 s window in one run). |
 
 ### Compatibility
 
@@ -144,8 +149,8 @@ The pages are the ones [context.md](context.md#wiki-pages) names.
 | AC41 | [reading] | `docs/wiki/product/stories/03-models.md` says, under *How it works today*, what the list offers and what downloads ONNX Runtime after this job, in the page format, each item with its source link. |
 | AC42 | [reading] | The same page has, under *Decisions*, that the ONNX Parakeet path stays hidden for models on disk and custom models, and is removed in a later release, with its why. |
 | AC43 | [reading] | `README.md` names Parakeet v3 as running on the Mac's GPU, and its build notes say that the transcribe.cpp build needs CMake. |
-| AC47 | [reading] | `docs/wiki/product/stories/04-dictation.md` and `docs/wiki/product/stories/05-meeting-capture.md` each say, under *How it works today*, that audio longer than 30 s is cut at a pause into pieces of at most 30 s before a local model transcribes it. `04-dictation.md` has, under *Decisions*, the cut in front of every local model ([Q7](questions.md)), the cut every 30 s when the speech check fails ([Q9](questions.md)) and the one retry of a failed piece ([Q12](questions.md)), each with its why and its source link. |
-| AC48 | [reading] | In `docs/wiki/product/stories/03-models.md`, the decision on the model in use with no saved pick says that ONNX Parakeet v3 on disk comes before Apple Speech until the GGUF entry is downloaded, with its why and a link to [Q8](questions.md). |
+| AC47 | [reading] | `docs/wiki/product/stories/04-dictation.md` and `docs/wiki/product/stories/05-meeting-capture.md` each say, under *How it works today*, that audio longer than 30 s is cut at a pause into pieces of at most 30 s before a local model transcribes it. `04-dictation.md` has, under *Decisions*, the cut in front of every local model except Whisper and Desert Ant Voz, which read short windows themselves ([Q23](questions.md)), the cut every 30 s when the speech check fails ([Q9](questions.md)) and the one retry of a failed piece ([Q12](questions.md)), each with its why and its source link. |
+| AC48 | [reading] | In `docs/wiki/product/stories/03-models.md`, the decision on the model in use with no saved pick says that ONNX Parakeet v3 on disk comes before Apple Speech until the GGUF entry is downloaded, and that Parakeet Unified (English) on disk does not, with its why and links to [Q8](questions.md) and [Q21](questions.md). |
 
 ## Out of scope
 
@@ -156,6 +161,7 @@ The pages are the ones [context.md](context.md#wiki-pages) names.
 - A new engine under Advanced for a custom GGUF model, and Whisper files that are not `.bin`.
 - Sortformer on transcribe.cpp. Sortformer stays on ONNX Runtime.
 - Cutting audio that goes to an Endpoint ([Q7](questions.md)).
+- A way for the user to mark a custom model as one that reads short windows. A custom model follows its engine ([Q23](questions.md)).
 - A fork or a patch of transcribe.cpp.
 - A hand check of the texts before the merge. The owner read them in the interview ([Q2](questions.md), [Q6](questions.md)).
 

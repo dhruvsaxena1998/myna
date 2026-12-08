@@ -26,7 +26,6 @@ Expect no change under `src/`. The lists are filtered in Rust, and `ModelList.sv
 - **The speech check stays on the CPU**, as the comment in `vad.rs` says, so the same audio gives the same ranges. Keep `THRESHOLD` 0.4 and `MIN_SPEECH_MS` 250. Set every other VAD option to the value whisper.cpp used by default. Read those in `~/.cargo/registry/src/*/whisper-rs-sys-0.15.0/whisper.cpp/include/whisper.h` and `src/whisper.cpp` (`whisper_vad_default_params`) before `whisper-rs` leaves the lock file.
 - **No lock held across a lock.** The cut calls `vad::speech`, which locks `VAD`, from a thread that holds the transcriber slot. `vad::speech` must not take the slot or the database. A test must not hold the database `Mutex` while it calls code that takes it (`AGENTS.md`, *Tests*).
 - **Storage rules:** `AGENTS.md`, *Compatibility*. Do not edit `migrations_only_add`.
-- **Open questions.** Q21 and Q22 are open and not blocking: take the recommended option and record it as `format.md` says (`**Taken for the build:**` in `questions.md`, and `### Defaults taken` in `build.md`).
 - **AC10 that does not hold.** When the ranges differ from the recorded ones by more than Q11 allows, stop and report the difference in `build.md`. Do not widen the limit and do not record the ranges again on the new engine.
 - **One source.** The model in use is decided in one place, `models::list`, from the saved pick and the files on disk, each time it is asked. This job stores no second copy of it: Q8's rule writes nothing, and a legacy entry is derived from the catalog and the disk. The loaded transcriber in the session's slot is keyed by the model id and is loaded again when `list` names another id, as today.
 
@@ -38,7 +37,7 @@ Expect no change under `src/`. The lists are filtered in Rust, and `ModelList.sv
 4. **GGUF Parakeet.** The engine, the catalog entry, the `default` flag. Map the result's segments to `Segment` in seconds.
 5. **Lists and ONNX Runtime.** The legacy rule in `models.rs`. Then read `download::install`, `download::remove` and their callers in `lib.rs` (lines 202 to 244): `remove` gets `models::everything`, which must still hold the legacy entries so that AC24 holds.
 6. **The cut.** See below.
-7. **Q8's rule.** In `list`, between the catalog default that is installed and Apple Speech: `parakeet-tdt-v3` when it is installed. Whether `parakeet-unified-en` counts too is Q21. The fallback of meeting notes to the voice typing model stays in front of it. Write nothing to `active_model`.
+7. **Q8's rule.** In `list`, between the catalog default that is installed and Apple Speech: `parakeet-tdt-v3` when it is installed, and only that id. `parakeet-unified-en` on disk changes nothing (Q21, AC51). The fallback of meeting notes to the voice typing model stays in front of it. Write nothing to `active_model`.
 8. **Slow tests, docs, gate.**
 
 ## The cut
@@ -51,7 +50,7 @@ Two parts, so the rule is tested without a model.
 2. From the start of a piece, look at the pauses that lie 15 s to 30 s ahead. A pause is a gap between two speech ranges, or between a range and an end of the audio. Only the part of a pause inside the 15 s to 30 s window counts, for its length and for its middle, so a cut is never more than 30 s ahead. Cut in the middle of the longest one.
 3. With no pause there, look 5 s to 30 s ahead in the same way.
 4. With no pause there, cut at exactly 30 s.
-5. Q22, recommended option: when less than 1 s (16,000 samples) is left after a cut, move the cut back to 1 s before the end.
+5. Q22: when less than 1 s (16,000 samples) is left after a cut, move the cut back to 1 s before the end.
 6. Repeat from the cut until 30 s or less is left. That is the last piece.
 
 AC29 is a property test on this function: use the `proptest` crate if `Cargo.toml` has it, otherwise a loop over lengths and ranges from a seeded generator of your own. Add no dependency for it.
@@ -63,11 +62,13 @@ AC29 is a property test on this function: use the `proptest` crate if `Cargo.tom
 - **Audio of 30 s or less** is not a piece of the cut: it gets one call and no retry, as before this job (Q15).
 - **The speech check only places the cuts.** Every sample goes to the model, also in *Transcribe again* with the local model, which skips the meeting's own speech check (job 463, Q24). A meeting chunk that the meeting's speech check already cut is checked once more here when it is longer than 30 s.
 
+**Which models get the wrapper (Q23).** One function in `runtime.rs` says whether a model reads short windows itself, from `runtime::engine(m)`: yes for `whisper` and `voz`, no for every other engine, the ones it does not know included. So a model added later is cut until someone adds its engine there. A custom model follows its engine: `whisper` is not cut, `parakeet-tdt` and `parakeet-unified` are. Add no field to `Model` for it. The wrapper goes in front of a model only when the function says no. AC49 tests the function, and AC50 tests the place that applies it with a fake model. AC52 is one more assertion in the slow Whisper tests: the crate's capability probe gives `Feature::LongForm` (`transcribe-cpp-types-0.5.2/src/types.rs`). When it does not, stop and write the fact in `build.md`.
+
 Put the wrapper where both paths get their transcriber: `Session::load` calls `World::transcriber` (`session.rs`, about line 207 and line 522), and the meeting path reaches the same slot through `impl meeting::Stt for Session`. The app's `World` has the resource folder for `vad::model_path`. The tests' fake `World` passes a fake speech check. The Endpoint path does not use `Transcriber`, so it is not cut.
 
 ## Slow tests
 
-The `#[ignore]` tests of `runtime.rs` prove AC3, AC4 and AC21. They read the models folder named by `MYNA_MODELS`, or the app's own.
+The `#[ignore]` tests of `runtime.rs` prove AC3, AC4, AC21 and AC52. They read the models folder named by `MYNA_MODELS`, or the app's own.
 
 ```sh
 cargo test --release --manifest-path src-tauri/Cargo.toml -- --ignored whisper_transcribes whisper_hinglish_transcribes parakeet_transcribes --nocapture
