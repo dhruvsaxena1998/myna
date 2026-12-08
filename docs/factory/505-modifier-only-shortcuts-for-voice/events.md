@@ -30,3 +30,5 @@
 2026-12-08 18:22 [trial] evidence: C1 C10 C11 C12 C20 C60 C61 proved; C31 needs a keyboard
 2026-12-08 18:24 [trial] trial: verdict high, blocking C1 C11 C12; C10 C60 C20 escalated; C31 filed as #507
 2026-12-08 18:24 [trial] foreman: Q20 (C10, C60) and Q21 (C20) asked as spec changes
+2026-12-08 18:39 [trial] user: copy Hex's shortcut model (Q22); Q14 superseded
+2026-12-08 18:39 [spec] foreman: back to spec for Hex's model; Q23 (blocking) to Q27 asked

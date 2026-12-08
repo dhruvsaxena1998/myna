@@ -1,19 +1,19 @@
 ## Open
 
-### Q20: A keyed shortcut on the same modifiers as a modifier-only one
+### Q23: Input Monitoring for every shortcut
 
-**Blocking:** yes — a spec change from trial 1 (C10, C60): it decides what Settings refuses.
+**Blocking:** yes — it may add a permission every voice typing user has to grant, and it decides what happens to a user who updates before granting it.
 
-With Dictate ⌃⌥ and Dictate with cleanup ⌃⌥C, Settings saves both with no error, and then cleanup never works. Holding ⌃⌥ already starts plain Dictate, so pressing C can't switch it to cleanup. In Tap mode, cleanup starts and stops at once. The meeting key does the same (⌃⌥M beside Dictate ⌃⌥). Trial 1 proved this with a test.
+Under Hex's model, one tap watches key presses as well as modifier changes, and every shortcut goes through it. Apple's header says Accessibility is enough for key presses. Hex's code says current macOS also wants Input Monitoring, and holds key presses back without it (modifier changes still arrive). The build tests this first (`research/macos-modifier-shortcuts.md`, section 4).
 
-- (a) **Refuse it.** Settings refuses a shortcut whose modifiers are exactly another key's modifier-only set, in either order of setting them: "Control Option is already the Dictate shortcut, so Control Option C can't work. Pick another key."
-- (b) Allow it, and add this to *Out of scope* as a known cost.
+- (a) **Test first. If Input Monitoring is needed, ask for it like the Microphone and Accessibility:** a row in Permissions, onboarding asks for it, and the pill says so when a shortcut is pressed without it. A user who updates keeps fn and modifier-only keys working (they only need modifier changes), and the pill tells them to allow Input Monitoring the first time a keyed shortcut can't be heard.
+- (b) Never ask for Input Monitoring. If key presses need it, keyed shortcuts stay on macOS's global shortcuts. That brings back the two-system design.
 
-Recommendation: (a). Two of Myna's own keys breaking each other with no message looks like a bug.
+Recommendation: (a). It is Hex's model, and the only one-system design.
 
 ### Q21: Older builds and a modifier-only first cleanup key
 
-**Blocking:** yes — a spec change from trial 1 (C20): it is what an older build does with this data.
+**Blocking:** no — still true under Q22, since keys stay in the same settings. The builder can take (a), and a later change is small.
 
 If the first Dictate with cleanup key is modifier-only (⌃⌥) and the second is a normal key (⌥C), an older Myna can't read the first and keeps the second. It then refuses every voice typing change with "Set the first Dictate with cleanup key before a second one." No data is lost, and clearing the second key fixes it. Trial 1 proved this against beta.28.
 
@@ -23,7 +23,68 @@ If the first Dictate with cleanup key is modifier-only (⌃⌥) and the second i
 
 Recommendation: (a). No refusal, nothing for the user to do, and the older build keeps working. The only visible change is the order of the two cleanup keys.
 
+### Q24: One modifier alone
+
+**Blocking:** no — a later change is one check in the recorder.
+
+Hex allows one modifier alone (⌥). You said earlier that one modifier alone should be refused.
+
+- (a) **Keep it refused.** Two or more modifiers, or modifiers with a key.
+- (b) Allow it, as Hex does. The 0.3 s rule covers quick ⌥ taps.
+
+Recommendation: (a), your earlier rule.
+
+### Q25: Left and right modifiers, fn as a modifier
+
+**Blocking:** no — Hex has both, and either can be added later without changing stored keys.
+
+- (a) **fn counts as a modifier** (fn⌃ is a set). Left and right are the same.
+- (b) Both, as Hex does: also choose left ⌥ or right ⌥.
+
+Recommendation: (a). It covers your request, and choosing a side needs new recorder UI.
+
+### Q26: Meeting notes' key
+
+**Blocking:** no — follows from one system.
+
+- (a) **Through the same tap**, with the same rules for keyed shortcuts. Modifier-only keys stay voice typing only, as today.
+- (b) Leave meeting notes on macOS's global shortcuts.
+
+Recommendation: (a). One system for every shortcut, as Hex does.
+
+### Q27: Shortcuts in password fields
+
+**Blocking:** no — Hex accepts it, and a fallback can come later.
+
+While a password field has focus, macOS hides key presses from every tap (Secure Input). Modifier changes still arrive. So fn and modifier-only keys work there, and keyed shortcuts don't.
+
+- (a) **Accept it.**
+- (b) Fall back to macOS's global shortcuts during Secure Input, as VoiceInk does.
+
+Recommendation: (a). Dictating into a password field is rare, and (b) brings back the second system.
+
 ## Answered
+
+### Q22: Copy Hex's shortcut model
+
+**Answer:** Copy Hex's model: one event tap watches every shortcut (key presses and modifier changes), with Hex's timing rules. No hacky, patchy work. (user)
+
+Replaces the scope in Q14 and the answers built on it (Q2, Q3, Q12). Trial 1 showed that Q14's two-system design (macOS global shortcuts for keyed shortcuts, the fn tap for modifier sets) breaks where the two meet (C10, C11, C12, C60). Hex's rules (`docs/hotkey-semantics.md` in kitlangton/Hex):
+
+- Modifier-only: recording starts on press. In the first 0.3 s, a release, a click, another key or another modifier discards it silently. After 0.3 s, only Esc cancels, and a release stops and transcribes.
+- Keyed: a press shorter than 0.2 s is discarded silently. Between 0.2 s and 1 s, another key or another modifier stops it. After 1 s, other keys are ignored. A release or Esc always stops.
+- Esc is read from the tap, so no `<set>+Escape` is registered (this also settles #507).
+
+### Q20: A keyed shortcut on the same modifiers as a modifier-only one [superseded by Q22]
+
+**Answer:** Not needed. Under Hex's model (Q22), pressing C within 0.3 s of ⌃⌥ discards the ⌃⌥ press, and ⌃⌥C then fires as its own key. (user, Q22)
+
+With Dictate ⌃⌥ and Dictate with cleanup ⌃⌥C, Settings saves both with no error, and then cleanup never works. Holding ⌃⌥ already starts plain Dictate, so pressing C can't switch it to cleanup. In Tap mode, cleanup starts and stops at once. The meeting key does the same (⌃⌥M beside Dictate ⌃⌥). Trial 1 proved this with a test.
+
+- (a) **Refuse it.** Settings refuses a shortcut whose modifiers are exactly another key's modifier-only set, in either order of setting them: "Control Option is already the Dictate shortcut, so Control Option C can't work. Pick another key."
+- (b) Allow it, and add this to *Out of scope* as a known cost.
+
+Recommendation: (a). Two of Myna's own keys breaking each other with no message looks like a bug.
 
 ### Q15: The two new error texts in the recorder
 
@@ -36,7 +97,7 @@ The recorder needs a line for one modifier alone, and the meeting notes recorder
 
 Recommendation: (a). The second line follows today's "fn alone can’t start meeting notes. Add another key with it."
 
-### Q14: Scope of the job
+### Q14: Scope of the job [superseded by Q22]
 
 **Answer:** Keep shortcuts as they work today. Add one thing: two or more modifiers held together, the Hyper key (⌃⌥⌘⇧) included, can be a voice typing shortcut. (user)
 
@@ -46,13 +107,13 @@ The owner cut the job to this after Q1 to Q13 were asked ("you are overthinking 
 
 **Answer:** Today's rule stays, with one addition: two or more modifiers alone (⌃⌥, ⌘⇧, ⌃⌥⌘, ⌃⌥⌘⇧…) are allowed. One modifier alone stays refused. (user, Q14)
 
-### Q2: When does a modifier-only shortcut start in Hold mode?
+### Q2: When does a modifier-only shortcut start in Hold mode? [superseded by Q22]
 
 **Answer:** Like any shortcut today: it starts when the set is held and stops when it's let go. No hold threshold and no cancel on another key. (user, Q14)
 
 Known cost: holding the set for another app's shortcut (⌃⌥⌘← in a window manager) starts a dictation too, because Myna doesn't watch other keys. Accepted with the scope cut.
 
-### Q3: How does a modifier-only shortcut work in Tap mode?
+### Q3: How does a modifier-only shortcut work in Tap mode? [superseded by Q22]
 
 **Answer:** Like any shortcut today: pressing the set starts, pressing it again stops. (user, Q14)
 
@@ -90,7 +151,7 @@ macOS treats fn as a key only on Apple keyboards; most other keyboards never sen
 
 **Answer:** Not handled. Keys clash only when they are the same, as today. (user, Q14)
 
-### Q12: Watching other keys may need Input Monitoring
+### Q12: Watching other keys may need Input Monitoring [superseded by Q22]
 
 **Answer:** Not needed. Myna watches only modifier changes, as the fn tap does today, so Accessibility stays the only permission. (user, Q14)
 
