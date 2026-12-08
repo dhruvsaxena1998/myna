@@ -1,5 +1,17 @@
 ## Open
 
+### Q23: Does the cut skip a model that already reads short windows?
+
+**Blocking:** yes — the Q13 measurement shows the cut costs Voz text, so Q7's rule changes what a Voz user gets.
+
+Q13 (`research/long-clip-drops.md`, *Desert Ant Voz*): Voz whole dropped nothing on the 5 long inputs. Cut at 30 s, it lost a stretch it had whole in clip04 (8 words) and in chunk A (6 words). Voz reads 15 s windows inside its Core ML model (`window_seconds` in its `meta.json`). Whisper reads 30 s windows inside whisper.cpp. Parakeet GGUF and ONNX read the whole clip in one call, and that is where the drops were.
+
+- (a) Keep Q7: cut in front of every local model.
+- (b) The wrapper skips a model that reads short windows itself: Voz and Whisper. Every other local model gets the cut: Parakeet GGUF, ONNX Parakeet, custom Parakeet models and Apple Speech.
+- (c) Cut only Parakeet models.
+
+Recommendation: (b). The cut fixes the models that read the whole clip, and the measurement shows it hurts Voz. A model added later is cut unless it says it reads short windows, so the default stays safe.
+
 ### Q21: With no saved pick, does ONNX Parakeet Unified (English) on disk come before Apple Speech too?
 
 **Blocking:** no — it is the default for a rare state, nothing is stored, and a later change is one condition in `models::list`.

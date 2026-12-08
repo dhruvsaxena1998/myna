@@ -13,3 +13,5 @@
 2026-12-08 10:02 [enrich] enrich: pass (2 non-blocking open)
 2026-12-08 10:03 [enrich] research: Voz (Q13) dropped 0 stretches whole in 5 long inputs, cut lost text once (clip04, 8 words); 2.2 s per 240 s chunk, 0.52x GGUF and 0.2x ONNX time
 2026-12-08 10:03 [enrich] foreman: enrich cycle 1 passed (48 criteria, Q21 Q22 open, not blocking)
+2026-12-08 10:10 [enrich] router: builder opus, prosecutor opus, judge opus
+2026-12-08 10:03 [enrich] foreman: Q23 asked (Voz loses text when cut, Q13)
