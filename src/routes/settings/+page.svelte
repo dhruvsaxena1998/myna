@@ -257,9 +257,9 @@
           {#if !data.storage.ok}
             <ErrorState title="Myna couldn't open its data folder" message={data.storage.error} />
           {:else if view.sub === "models"}
-            {#if stt}<ModelList task={stt} label="Speech-to-text model" help="Used for voice typing. Downloads are shared with meeting notes." bind:active={sttActive} onchange={() => reloadPicks("stt")} />{:else}{@render noModels()}{/if}
+            {#if stt}<ModelList task={stt} label="Speech-to-text model" help="Used for voice typing. Downloads are shared with meeting notes." bind:active={sttActive} onchange={() => reloadPicks("stt")} moves />{:else}{@render noModels()}{/if}
           {:else if view.sub === "mmodels"}
-            {#if meet}<ModelList task={meet} label="Meeting notes speech-to-text model" help="Used for meeting notes. Downloads are shared with voice typing." bind:active={meetActive} onchange={() => reloadPicks("meeting_stt")} />{:else}{@render noModels()}{/if}
+            {#if meet}<ModelList task={meet} label="Meeting notes speech-to-text model" help="Used for meeting notes. Downloads are shared with voice typing." bind:active={meetActive} onchange={() => reloadPicks("meeting_stt")} moves />{:else}{@render noModels()}{/if}
           {:else if view.sub === "diar"}
             {#if diar}<ModelList task={diar} label="Speaker diarization model" help="Works out who said what. Runs on this Mac. Your own voice is always “Me”." search={false} bind:active={diarActive} />{:else}{@render noModels()}{/if}
           {:else if view.sub === "remember" || view.sub === "keep"}

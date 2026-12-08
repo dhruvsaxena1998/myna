@@ -4,6 +4,8 @@
 
 **Blocking:** no — the issue says "a user whose dictation or meeting model is" ONNX v3, and the model in use includes the fallback.
 
+**Taken for the build:** (a) anyone whose dictation or meeting model in use is ONNX v3, saved pick or fallback.
+
 - (a) Anyone whose dictation or meeting model in use is ONNX v3: a saved pick, or no pick and ONNX v3 on disk (the fallback #490 kept, its Q8).
 - (b) Only a saved pick of ONNX v3.
 
@@ -12,6 +14,8 @@ Recommendation: (a). Most users never picked a model and got ONNX v3 as the old 
 ### Q3: Does the move run once, or on every launch?
 
 **Blocking:** no — only (a) respects a choice the user makes after the move.
+
+**Taken for the build:** (a) once; a later pick of ONNX v3 stays.
 
 After the move, ONNX v3 is still listed in Speech models while its files are there, and the user can pick it again.
 
@@ -23,6 +27,8 @@ Recommendation: (a). With the switch at launch ([Q4](#q4-when-does-the-gguf-mode
 ### Q5: When does the background download start?
 
 **Blocking:** no — a default, and a later change is cheap.
+
+**Taken for the build:** (a) at launch, in the background, after 30 s.
 
 The GGUF Parakeet v3 is 739 MB.
 
@@ -37,6 +43,8 @@ The spec takes 30 s for the short delay (`MOVE_DELAY` in design.md). A later cha
 
 **Blocking:** no — a default, and a failed try shows nothing.
 
+**Taken for the build:** (a) once per launch, with no limit.
+
 - (a) Once per launch, with no limit, until the move is done, or until ONNX v3 is no longer in use.
 - (b) Give up after 3 launches.
 
@@ -47,6 +55,8 @@ With (a), a check that fails keeps the GGUF files and runs again at each later l
 ### Q7: Which size does the Delete line name?
 
 **Blocking:** no — wording of one line.
+
+**Taken for the build:** (a) what Delete frees, ONNX Runtime included when nothing else needs it.
 
 The line: "Parakeet v3 now runs on the faster engine. Delete the older version to free <size>?"
 
@@ -59,6 +69,8 @@ Recommendation: (a). The number matches the space the user gets back.
 
 **Blocking:** no — a small UI detail, and a later change is one line of the row.
 
+**Taken for the build:** (a) the row's Delete opens the same Keep or Delete step.
+
 Today a row's Remove opens a step with Keep and Delete. After the switch the row's button reads Delete, as the issue has it. The ONNX files can't be downloaded again.
 
 - (a) The row's Delete opens the same Keep or Delete step as Remove does today.
@@ -69,6 +81,8 @@ Recommendation: (a). The files can't come back, and the step is already there. T
 ### Q9: Which lists show the line?
 
 **Blocking:** no — a small UI detail, and a later change is cheap.
+
+**Taken for the build:** (a) both lists.
 
 The issue says "the top of Settings › Speech models". Settings has two speech-to-text lists, one for voice typing and one for meeting notes, and both list the same models.
 

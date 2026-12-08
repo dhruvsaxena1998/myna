@@ -11,6 +11,8 @@ export const ENGINES: Record<"stt" | "diar", [string, string][]> = {
   stt: [["whisper", "Whisper (ggml .bin)"], ["parakeet-tdt", "Parakeet TDT (ONNX)"], ["parakeet-unified", "Parakeet Unified (ONNX)"]],
   diar: [["sortformer", "Sortformer (ONNX)"]],
 };
+/** A moved model's older files, which Settings offers to delete (model_move.rs Offer). `open`: the line still shows. */
+export type Offer = { from: string; to: string; name: string; open: boolean; frees: number };
 /** `meeting_stt`: meeting notes' own pick from the speech-to-text catalog; voice typing's until one is saved. */
 export type Task = { id: "stt" | "diar" | "meeting_stt"; models: Model[]; active: string | null };
 

@@ -4,13 +4,13 @@
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
   import { invalidateAll } from "$app/navigation";
-  import { ENGINES, fmtSize, type Model, type Task } from "$lib/models";
+  import { ENGINES, fmtSize, type Model, type Offer, type Task } from "$lib/models";
   import { cancelDownload, dl, startDownload, watchDownloads } from "$lib/downloads.svelte";
   import { fuzzy } from "$lib/fuzzy";
 
   // `search`: false for a short list, like the diarization models. `onchange`: after a pick or a removal, which can change the other speech-to-text task's pick too.
-  // `advanced`: false hides adding a model of your own (setup).
-  let { task, label, help, active = $bindable(), onchange, search = true, advanced = true }: { task: Task; label: string; help: string; active: string | null; onchange?: () => void; search?: boolean; advanced?: boolean } = $props();
+  // `advanced`: false hides adding a model of your own (setup). `moves`: shows the offer to delete a moved model's older files (Settings' speech-to-text lists, #491).
+  let { task, label, help, active = $bindable(), onchange, search = true, advanced = true, moves = false }: { task: Task; label: string; help: string; active: string | null; onchange?: () => void; search?: boolean; advanced?: boolean; moves?: boolean } = $props();
 
   let error = $state("");
   let q = $state("");
@@ -18,6 +18,26 @@
 
   const installed = (m: { id: string; installed: boolean }) => dl.installed[m.id] ?? m.installed;
   onMount(watchDownloads);
+
+  // Failing, the list reads as it did before the move: no line, no "Older version".
+  let offers = $state<Offer[]>([]);
+  let lineError = $state("");
+  const loadMoves = async () => { offers = moves ? await invoke<Offer[]>("model_moves").catch(() => []) : []; };
+  onMount(loadMoves);
+  const older = (id: string) => offers.some((o) => o.from === id);
+  async function deleteOlder(id: string) {
+    await remove(id);
+    [lineError, error] = [error, ""];
+  }
+  async function keep(from: string) {
+    lineError = "";
+    try {
+      await invoke("model_move_keep", { from });
+      await loadMoves();
+    } catch (e) {
+      lineError = String(e);
+    }
+  }
 
   // The chosen model never searches out of sight.
   let hits = $derived(task.models.filter((m) => fuzzy(q, m.name)));
@@ -38,6 +58,7 @@
       dl.installed[id] = false;
       delete dl.errors[id];
       delete dl.retry[id]; // a load failure set it; a removed model offers Download, not Retry
+      await loadMoves(); // a Delete of the older files closes the line
     } catch (e) {
       error = String(e);
     }
@@ -83,6 +104,13 @@
   <input bind:value={q} type="search" placeholder="Search models" aria-label="Search models" autocomplete="off" spellcheck="false"
     onkeydown={(e) => { if (e.key === "Escape" && q) { e.preventDefault(); q = ""; } }} />
 </label>{/if}
+{#each offers.filter((o) => o.open) as o (o.from)}
+  <div class="move">
+    <p>{o.name} now runs on the faster engine. Delete the older version to free {fmtSize(o.frees)}?{#if lineError}<span class="err" role="status">{lineError}</span>{/if}</p>
+    <button class="btn sm danger" onclick={() => deleteOlder(o.from)}>Delete</button>
+    <button class="btn quiet sm" onclick={() => keep(o.from)}>Keep</button>
+  </div>
+{/each}
 <section>
   <p class="help">{help}</p>
   <div role="radiogroup" aria-label={label}>
@@ -95,7 +123,7 @@
           <input type="radio" name="model-{task.id}" id="m-{task.id}-{m.id}" value={m.id} aria-label="Use {m.name}" checked={active === m.id}
             disabled={blocked || !installed(m)} onchange={() => pick(m.id)} />
           <span>
-            <span class="name"><span class="title">{m.name}</span>{" "}<span class="meta">{m.vendor}{m.default ? " · Recommended" : ""}{m.size ? ` · ${fmtSize(m.size)}` : ""}</span></span>
+            <span class="name"><span class="title">{m.name}</span>{" "}<span class="meta">{older(m.id) ? "Older version" : m.vendor}{m.default ? " · Recommended" : ""}{m.size ? ` · ${fmtSize(m.size)}` : ""}</span></span>
             <span class="desc" class:bad={failed || (custom && blocked)} title={failed || m.desc}>{failed || m.desc}</span>
           </span>
           <!-- Fixed width, so a state change (Download, progress, Installed) never moves the row. Apple's download can't stop, and SDK models can't cancel either. -->
@@ -116,7 +144,7 @@
             {:else if installed(m)}
               <span class="ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{m.system ? "Built in" : "Installed"}</span>
               <!-- A download asks first; a model of the user's own on this Mac is never deleted, so it just goes. -->
-              {#if !m.system}<button class="btn quiet sm" aria-label="Remove {m.name}" onclick={() => (custom ? remove(m.id) : (doomed = m.id))}>Remove</button>{/if}
+              {#if !m.system}{@const verb = older(m.id) ? "Delete" : "Remove"}<button class="btn quiet sm" aria-label="{verb} {m.name}" onclick={() => (custom ? remove(m.id) : (doomed = m.id))}>{verb}</button>{/if}
             {:else if m.files.length === 0 && !m.system && !m.sdk && !custom}
               <span class="pill">Coming later</span>
             {:else}
@@ -165,10 +193,12 @@
   .meta { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-footnote); font-weight: var(--fw-regular); color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .mrow .desc.bad { color: var(--danger-text); }
   .mstate { width: 152px; }
-  .btn.danger { color: var(--danger-text); }
   .bar { width: 72px; height: 4px; border-radius: 2px; background: var(--fill-track); overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
   .pct { min-width: 32px; text-align: right; font-size: var(--fs-footnote); color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .move { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+  .move p { flex: 1; margin: 0; min-width: 0; }
+  .move .err { display: block; }
   .adv { margin-top: var(--sp-5); }
   .adv form { display: flex; flex-direction: column; gap: var(--sp-3); }
   .field .input { width: 100%; }
