@@ -15,3 +15,4 @@
 2026-12-08 18:53 [trial] foreman: trial 1 started
 2026-12-08 18:55 [trial] trial: testimony and leads, 9 leads
 2026-12-08 19:20 [trial] trial: verify round 1, 31/31 proved, 10 exhibits
+2026-12-08 19:25 [trial] trial: phase one, 20 charges and E1; phase two experiments sent to Evidence
