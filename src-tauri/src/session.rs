@@ -609,7 +609,8 @@ mod tests {
 
     impl Drop for FakeModel {
         fn drop(&mut self) {
-            self.1.0.lock().unwrap().freed.push(self.0.clone());
+            // A failed assert that held this lock poisons it; take it anyway, or the unwind aborts the test binary.
+            self.1.0.lock().unwrap_or_else(|e| e.into_inner()).freed.push(self.0.clone());
         }
     }
 
