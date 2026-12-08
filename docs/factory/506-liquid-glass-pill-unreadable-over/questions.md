@@ -1,8 +1,11 @@
 ## Open
 
+## Answered
+
 ### Q1: How should the pill stay readable over a light window?
 
-**Blocking:** yes — the choice changes how the pill looks and which code changes (CSS fill or the native glass style).
+**Answer:** (a) Keep a dark tint behind the words at every slider position; the slider adds more from there. (user)
+
 
 With Liquid Glass on, the pill's own fill is fully clear at the default Glass opacity (50) and below, and its glass is macOS's Clear style. Over a white page the white words have nothing dark behind them.
 
@@ -17,7 +20,8 @@ The diagnosis (`research/diagnosis.md`) rules out (b) on its own: Regular glass 
 
 ### Q2: Which pill states does the fix cover?
 
-**Blocking:** yes — it sets the scope.
+**Answer:** (a) Every pill state and the ask bar. (user)
+
 
 The meeting-detected pill is the one reported, but dictation, recording, the ending countdown, the written-up notes and the ask bar use the same clear fill.
 
@@ -26,9 +30,22 @@ The meeting-detected pill is the one reported, but dictation, recording, the end
 
 Recommendation: (a). They share one fill, so fixing one fixes all, and each has the same problem over a white page.
 
+### Q3: What does the clear end of the Glass opacity slider say?
+
+**Answer:** (a) Keep "Clear" and the current description. (user)
+
+
+With Q1 (a), the slider's clear end is no longer fully clear.
+
+- (a) Keep "Clear" and the current description.
+- (b) Rename the end to "Lightest".
+
+Recommendation: (a). It is still the clearest the pill gets, and the description already says Tinted reads better on a busy desktop.
+
 ### Q4: Diagnosis: how dark is the tint at the clear end of the slider?
 
-**Blocking:** yes — it sets how the pill looks over every window, and the criteria's contrast floor.
+**Answer:** (a) Main words at 4.5:1 and grey words at 3:1 over white: about 0.63 at the clear end, rising to about 0.9 at Tinted. (user)
+
 
 The diagnosis (`research/diagnosis.md`) confirmed the cause with a failing test in every pill state. Ranked hypotheses:
 
@@ -45,16 +62,3 @@ So the clear end needs a dark fill of about 0.6 or more, close to the 0.74 of th
 - (c) About 0.55, counting on the native glass to darken the rest. Lighter, but it relies on a measurement made outside the real pill (H5).
 
 Recommendation: (a). It matches the bar the pill without Liquid Glass already meets, and the fix's test checks it over a white backdrop in every state.
-
-### Q3: What does the clear end of the Glass opacity slider say?
-
-**Blocking:** no — wording only, and a later change is one string.
-
-With Q1 (a), the slider's clear end is no longer fully clear.
-
-- (a) Keep "Clear" and the current description.
-- (b) Rename the end to "Lightest".
-
-Recommendation: (a). It is still the clearest the pill gets, and the description already says Tinted reads better on a busy desktop.
-
-## Answered
