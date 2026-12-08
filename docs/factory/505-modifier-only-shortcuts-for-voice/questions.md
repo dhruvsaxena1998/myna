@@ -1,8 +1,14 @@
 ## Open
 
+## Answered
+
+### Q28: Hex's activation modes and minimum key time
+
+**Answer:** As Hex does: Hold gains Hex's double-tap lock (tap twice within 0.3 s to keep recording hands-free, then press again to stop) and its "double-tap only" option, and the minimum key time (default 0.2 s) is a setting. Myna's Tap mode stays, because Hex has no single-press toggle to copy and removing it would take a feature away. (user, Q22)
+
 ### Q23: Input Monitoring for every shortcut
 
-**Blocking:** yes — it may add a permission every voice typing user has to grant, and it decides what happens to a user who updates before granting it.
+**Answer:** As Hex does: one tap sees key presses and modifier changes. If macOS needs Input Monitoring for key presses, Myna asks for it like the Microphone and Accessibility (a Permissions row, onboarding, the pill). Until it is granted, fn and modifier-only keys still work. (user, Q22)
 
 Under Hex's model, one tap watches key presses as well as modifier changes, and every shortcut goes through it. Apple's header says Accessibility is enough for key presses. Hex's code says current macOS also wants Input Monitoring, and holds key presses back without it (modifier changes still arrive). The build tests this first (`research/macos-modifier-shortcuts.md`, section 4).
 
@@ -13,7 +19,7 @@ Recommendation: (a). It is Hex's model, and the only one-system design.
 
 ### Q21: Older builds and a modifier-only first cleanup key
 
-**Blocking:** no — still true under Q22, since keys stay in the same settings. The builder can take (a), and a later change is small.
+**Answer:** (a) Store the keyed cleanup key first. Hex has nothing to copy here: this is Myna's rule that older builds keep working (`AGENTS.md`, *Compatibility*). (user, Q22)
 
 If the first Dictate with cleanup key is modifier-only (⌃⌥) and the second is a normal key (⌥C), an older Myna can't read the first and keeps the second. It then refuses every voice typing change with "Set the first Dictate with cleanup key before a second one." No data is lost, and clearing the second key fixes it. Trial 1 proved this against beta.28.
 
@@ -25,7 +31,7 @@ Recommendation: (a). No refusal, nothing for the user to do, and the older build
 
 ### Q24: One modifier alone
 
-**Blocking:** no — a later change is one check in the recorder.
+**Answer:** As Hex does: one modifier alone (⌥, ⌘, ⌃, ⇧) can be a shortcut. The 0.3 s rule keeps quick taps from starting it. This replaces Q1's refusal of one modifier and Q15's one-modifier error. (user, Q22)
 
 Hex allows one modifier alone (⌥). You said earlier that one modifier alone should be refused.
 
@@ -36,7 +42,7 @@ Recommendation: (a), your earlier rule.
 
 ### Q25: Left and right modifiers, fn as a modifier
 
-**Blocking:** no — Hex has both, and either can be added later without changing stored keys.
+**Answer:** As Hex does: fn is a modifier like the others, and ⌘, ⌥, ⌃ and ⇧ can each be set to left, right or either side. fn has no side. This replaces Q8 and Q9. (user, Q22)
 
 - (a) **fn counts as a modifier** (fn⌃ is a set). Left and right are the same.
 - (b) Both, as Hex does: also choose left ⌥ or right ⌥.
@@ -45,7 +51,7 @@ Recommendation: (a). It covers your request, and choosing a side needs new recor
 
 ### Q26: Meeting notes' key
 
-**Blocking:** no — follows from one system.
+**Answer:** The same tap and rules for meeting notes' key. Hex has no meetings. Modifier-only keys stay voice typing only (Q5). (user, Q22)
 
 - (a) **Through the same tap**, with the same rules for keyed shortcuts. Modifier-only keys stay voice typing only, as today.
 - (b) Leave meeting notes on macOS's global shortcuts.
@@ -54,7 +60,7 @@ Recommendation: (a). One system for every shortcut, as Hex does.
 
 ### Q27: Shortcuts in password fields
 
-**Blocking:** no — Hex accepts it, and a fallback can come later.
+**Answer:** As Hex does: no special handling. In a password field, fn and modifier-only keys work and keyed shortcuts don't. (user, Q22)
 
 While a password field has focus, macOS hides key presses from every tap (Secure Input). Modifier changes still arrive. So fn and modifier-only keys work there, and keyed shortcuts don't.
 
@@ -62,8 +68,6 @@ While a password field has focus, macOS hides key presses from every tap (Secure
 - (b) Fall back to macOS's global shortcuts during Secure Input, as VoiceInk does.
 
 Recommendation: (a). Dictating into a password field is rare, and (b) brings back the second system.
-
-## Answered
 
 ### Q22: Copy Hex's shortcut model
 
@@ -86,7 +90,7 @@ With Dictate ⌃⌥ and Dictate with cleanup ⌃⌥C, Settings saves both with n
 
 Recommendation: (a). Two of Myna's own keys breaking each other with no message looks like a bug.
 
-### Q15: The two new error texts in the recorder
+### Q15: The two new error texts in the recorder [superseded by Q22]
 
 **Answer:** (a). One modifier: "Hold two or more of ⌃ ⌥ ⇧ ⌘, or add a key." Meeting notes: "Modifiers alone can’t start meeting notes. Add another key with them." (user)
 
@@ -103,7 +107,7 @@ Recommendation: (a). The second line follows today's "fn alone can’t start mee
 
 The owner cut the job to this after Q1 to Q13 were asked ("you are overthinking and deviating a lot"). Q1 to Q13 below are answered from it: the smallest change that adds modifier combos and changes nothing else.
 
-### Q1: The full rule for what can't be a shortcut
+### Q1: The full rule for what can't be a shortcut [superseded by Q22]
 
 **Answer:** Today's rule stays, with one addition: two or more modifiers alone (⌃⌥, ⌘⇧, ⌃⌥⌘, ⌃⌥⌘⇧…) are allowed. One modifier alone stays refused. (user, Q14)
 
@@ -135,11 +139,11 @@ Known cost: holding the set for another app's shortcut (⌃⌥⌘← in a window
 
 macOS treats fn as a key only on Apple keyboards; most other keyboards never send it (`research/macos-modifier-shortcuts.md`, section 2). No app can fix that.
 
-### Q8: Left and right modifiers
+### Q8: Left and right modifiers [superseded by Q22]
 
 **Answer:** The same: left ⌥ and right ⌥ are both ⌥. (user, Q14)
 
-### Q9: fn as one of the modifiers in a set
+### Q9: fn as one of the modifiers in a set [superseded by Q22]
 
 **Answer:** No. fn stays a key of its own, alone, as today. (user, Q14)
 

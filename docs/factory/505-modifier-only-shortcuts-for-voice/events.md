@@ -32,3 +32,4 @@
 2026-12-08 18:24 [trial] foreman: Q20 (C10, C60) and Q21 (C20) asked as spec changes
 2026-12-08 18:39 [trial] user: copy Hex's shortcut model (Q22); Q14 superseded
 2026-12-08 18:39 [spec] foreman: back to spec for Hex's model; Q23 (blocking) to Q27 asked
+2026-12-08 18:42 [spec] user: every open question answered as Hex does it (Q21, Q23-Q28)
