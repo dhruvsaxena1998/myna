@@ -302,7 +302,7 @@
   .ask .fix:hover { background: color-mix(in srgb, var(--hud-fg) 22%, transparent); }
   .ask svg { width: var(--ic); height: var(--ic); stroke: currentColor; fill: none; stroke-width: var(--ic-stroke); stroke-linecap: round; stroke-linejoin: round; }
   /* Liquid Glass: like the pill, only the native glass shows behind it. */
-  :global(html[data-liquid]) .ask { background: rgba(28,28,30, calc(max(0, var(--frost, .5) - .5) * .9)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  :global(html[data-liquid]) .ask { background: rgba(28,28,30, calc(.63 + var(--frost, .5) * .27)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
   .spot { position: fixed; z-index: var(--z-hud); display: flex;
     opacity: 0; visibility: hidden; translate: 0 8px;
     transition: opacity var(--dur-fast) var(--ease-in), translate var(--dur-fast) var(--ease-in), visibility 0s var(--dur-fast); }
@@ -314,6 +314,9 @@
   .bottom-right, .top-right { right: var(--sp-5); }
   /* Liquid Glass: only the native glass shows, and the pill fades in place so the glass stays behind it. */
   :global(html[data-liquid]) .spot { translate: none; }
-  /* Opacity slider: clear (default .5) shows only the glass; Tinted darkens the pill behind its words. */
-  :global(html[data-liquid]) .spot :global(.hud) { background: rgba(28,28,30, calc(max(0, var(--frost, .5) - .5) * .9)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  /* Opacity slider: a tint floor of .63 at Clear keeps the white words readable over a white window, as the glass alone
+     stays light there (#506); Tinted darkens it to .9. */
+  :global(html[data-liquid]) .spot :global(.hud) { background: rgba(28,28,30, calc(.63 + var(--frost, .5) * .27)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  /* The key's grey letters on its own fill are 2.56:1 over white at the floor (#506 Q6); Settings' previews keep them grey. */
+  :global(html[data-liquid]) .spot :global(kbd) { color: var(--hud-fg); }
 </style>
