@@ -1,10 +1,19 @@
 ## Open
 
+## Answered
+
 ### Q6: Ship GGUF v3 after reading the two clips that differ most?
 
-**Blocking:** yes — if GGUF v3 drops words that ONNX keeps, the swap loses dictated text, and the job changes.
+**Answer:** (d) Go ahead, and cut any audio longer than 30 s at a pause into pieces of at most 30 s before GGUF Parakeet transcribes it, for dictation and for meeting chunks. A test checks the cut. (user)
 
 The owner chose (b) on 2026-12-08: measure first. The measurement writes `research/long-clip-drops.md`; the answer follows from it.
+
+Result (`research/long-clip-drops.md`): the drop is the same on every run, for both engines. ONNX drops too. On GGUF v3, the one drop (29 words, clip08 whole) came back when the clip was cut at 30 s, and no GGUF cut run dropped a stretch. Two 4 min chunks dropped nothing on GGUF. The sample is small: 5 long inputs.
+
+- (d) Go ahead, and cut any audio longer than 30 s at a pause into pieces of at most 30 s before GGUF Parakeet transcribes it, for dictation and for meeting chunks. A test checks the cut.
+- (e) Go ahead with no cut. Dictation clips over 30 s are rare, and meetings showed no drop.
+
+Recommendation: (d). The cut stopped every GGUF drop measured, cost no measurable time, and the app already has the Silero speech check to find the pause.
 
 In the 48.0 s clip of #486 (clip08), GGUF v3 dropped one stretch of about 25 words that ONNX kept. In the 32.1 s clip (clip04, Hindi and English mixed), GGUF v3 kept more words than ONNX. In two short clips (clip06, clip09), ONNX dropped words that GGUF v3 kept.
 
@@ -14,7 +23,7 @@ In the 48.0 s clip of #486 (clip08), GGUF v3 dropped one stretch of about 25 wor
 
 Recommendation: (b). It is a short run on the spike branch, and its result decides whether the spec needs a chunk limit for dictation.
 
-## Answered
+The owner plans live dictation text next (#280, #479): chunks transcribed during the hold, cut at pauses. The cut built here is meant to be the base for it.
 
 ### Q1: Split the job to cut how much it changes at once?
 
