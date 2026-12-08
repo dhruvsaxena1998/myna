@@ -20,6 +20,7 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 - The theme you pick also sets the look of the menu bar menu and the Settings sidebar. ([commit](https://github.com/dhruvsaxena1998/myna/commit/1519fed8658553ce03a663c7c6303dd9dbfc7dd1))
 - On macOS 26 or later, the Experimental page has a Liquid Glass switch, off by default, that puts macOS's own glass behind the pill and the Settings window. The page shows only while Use experimental features in General is on. ([commit](https://github.com/dhruvsaxena1998/myna/commit/91e6878664c2867c17faa430c2010b90ccc39844), [commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))
 - A Glass opacity slider under Liquid Glass goes from clear to tinted. It is dimmed while Liquid Glass is off. ([commit](https://github.com/dhruvsaxena1998/myna/commit/16daaf0b996c66156faaf2c14cb5e22ef720a5cb))
+- Even at the clear end of Glass opacity, the pill keeps a dark tint behind its words (0.63, rising to 0.9 at Tinted), so it reads over a light window. ([spec](../../../factory/506-liquid-glass-pill-unreadable-over/spec.md), [issue](https://github.com/dhruvsaxena1998/myna/issues/506))
 
 ### Requirements
 
@@ -34,6 +35,7 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 - **Liquid Glass puts its own `NSGlassEffectView` behind each area a page asks for.** Why: the pill's glass can then fit the pill and not its wider window, so nothing moves when the pill changes. Why not `window-vibrancy`: it keeps one glass view per window and puts it under the window's vibrancy. ([commit](https://github.com/dhruvsaxena1998/myna/commit/91e6878664c2867c17faa430c2010b90ccc39844))
 - **While Liquid Glass is on, the Settings window hides its sidebar vibrancy.** Why: glass on top of the vibrancy showed only the vibrancy, which was near-white in light mode. ([commit](https://github.com/dhruvsaxena1998/myna/commit/91e6878664c2867c17faa430c2010b90ccc39844))
 - **The Glass opacity slider changes Myna's own frosted fill, not the glass.** Why: macOS glass has no opacity scale, only a Regular or Clear style and a tint. ([commit](https://github.com/dhruvsaxena1998/myna/commit/16daaf0b996c66156faaf2c14cb5e22ef720a5cb))
+- **The clear end of Glass opacity keeps a dark tint behind the pill's words.** Why: macOS's glass stays light over a white window (Clear 1.31:1, Regular 2.06:1 against the white words), so a fully clear pill can't be read there. Why not Regular glass: it is still unreadable over white. Why not dark words over light windows: Myna would need Screen Recording to see what is behind the pill. Why not only a higher default: anyone already at 50 or below stays unreadable. ([questions](../../../factory/506-liquid-glass-pill-unreadable-over/questions.md), [diagnosis](../../../factory/506-liquid-glass-pill-unreadable-over/research/diagnosis.md))
 
 ## Plan (history)
 

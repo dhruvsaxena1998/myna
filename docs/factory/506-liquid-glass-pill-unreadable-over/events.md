@@ -10,3 +10,5 @@
 2026-12-08 17:57 [enrich] user: Q5 and Q6 answered, recommendations taken
 2026-12-08 17:57 [enrich] router: builder opus, prosecutor sonnet, judge opus
 2026-12-08 17:57 [build] foreman: build round 1 started
+2026-12-08 17:59 [build] builder: tests red (21 failing)
+2026-12-08 18:00 [build] builder: tests green
