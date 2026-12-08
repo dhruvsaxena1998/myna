@@ -47,3 +47,7 @@ Format, at most 3 lines each:
 ### P7: Per-meeting state (memory, side files, the folder) outlives a Delete and is picked up by a new meeting that reuses the id (`meeting.id` has no AUTOINCREMENT)
 - detect: a per-meeting store keyed by id that Delete clears best-effort (`let _`) or after a gap, and that a later read trusts before the database
 - paths: src-tauri/src/** | hits: 2 | last: 2026-12-07
+
+### P8: A model or backend kept loaded in a slot stays there after a run fails, so a backend error state is reused by every later call
+- detect: a cached model or session reused after an `Err` from a run, with no drop or reload; check what the backend does after a failure (ggml Metal keeps an error state until the backend is created again) and that a retry does not hit the same broken instance
+- paths: src-tauri/src/** | hits: 1 | last: 2026-12-08

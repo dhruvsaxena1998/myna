@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q28: When a loaded model fails at run time, what does Myna do?
+
+**Answer:** (a) Fix it in this job. When a loaded local model's run fails (after the one retry of a piece), Myna drops it from its slot, so the next dictation or meeting chunk loads it again through Metal, then the CPU. (user)
+
+From trial 2, charge C4: ggml's Metal backend keeps an error state after a failed command buffer until it is created again (`ggml-metal-context.m:271-301, 474-477` in transcribe-cpp-sys 0.5.2), and Myna kept the failed model in its slot, so every later dictation and every remaining meeting chunk failed until the model unloaded. Q3 covered only a failed load. With #482 keeping the model loaded by default, it would never recover. The other option was to leave it to #482. New criterion: AC53.
+
 ### Q27: The speech check on transcribe.cpp differs by one Silero frame. Change the limit?
 
 **Answer:** (a) Allow 672 samples, and update the meeting test of the quiet word and the -25 dB line on `docs/wiki/product/stories/05-meeting-capture.md` to what transcribe.cpp finds. (user)

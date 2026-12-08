@@ -40,3 +40,4 @@
 2026-12-08 16:24 [trial] evidence: phase two: C4, C20, C21 confirmed; AC7 load fallback proved on the real library
 2026-12-08 16:26 [trial] trial: rebuttals in; judge started
 2026-12-08 16:27 [trial] trial: verdict high, blocking C1 C2 C4; C4 escalated (spec-change)
+2026-12-08 16:28 [build] foreman: Q28 answered (user): drop a model that fails at run time (AC53); P8 added; round 3 started

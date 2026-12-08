@@ -228,7 +228,7 @@ Judge agent, verbatim.
 ### Precedents and debt
 
 - No architecture debt filed (C21 acquitted under P4).
-- Proposed precedent, for the owner to approve: "A model or backend kept loaded in a slot stays there after a run fails, so a backend error state is reused by every later call." detect: a cached model or session reused after `Err` from a run, with no drop or reload; check what the backend does after a failure (ggml Metal keeps an error state until recreated). paths: `src-tauri/src/**`. From C4. Likely to recur: #482 keeps the dictation model loaded by default.
+- Precedent P8 approved by the owner and added to `.claude/skills/trial/precedents.md` on this branch: "A model or backend kept loaded in a slot stays there after a run fails, so a backend error state is reused by every later call." detect: a cached model or session reused after `Err` from a run, with no drop or reload; check what the backend does after a failure (ggml Metal keeps an error state until recreated). paths: `src-tauri/src/**`. From C4. Likely to recur: #482 keeps the dictation model loaded by default.
 
 ## Retro
 

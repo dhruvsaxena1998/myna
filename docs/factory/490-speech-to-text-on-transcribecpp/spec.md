@@ -11,7 +11,7 @@ created: 2026-12-08
 - Audio longer than 30 s is [cut](context.md#glossary) at a pause into pieces of at most 30 s before a local speech-to-text model transcribes it, for dictation and for meeting chunks. Whisper and Desert Ant Voz [read short windows](context.md#glossary) themselves and get the audio whole ([Q23](questions.md)).
 - Out: Parakeet Unified English as GGUF and the recommendation by language (#503), moving users from ONNX to GGUF (#491), load at launch (#482), idle Metal wake-ups (#502).
 - Risk tier: high (*Names a build looks up*, *Concurrency*).
-- 52 criteria: 42 by test, 10 by reading. No question is open.
+- 53 criteria: 43 by test, 10 by reading. No question is open.
 
 ## Problem
 
@@ -129,6 +129,7 @@ A piece is one part of the audio that goes to the model in one call. 30 s is 480
 | AC49 | [test] | The function that says whether a model reads short windows says yes for Desert Ant Voz, for each Whisper model of the catalog and for a custom model with the engine `whisper`. It says no for the GGUF entry, both legacy entries, Apple Speech, a custom model with the engine `parakeet-tdt` or `parakeet-unified`, and a model whose engine it does not know ([Q23](questions.md)). |
 | AC50 | [test] | With a fake model and a fake speech check, for audio longer than 30 s: a model that reads short windows is called once with every sample, and the speech check does not run. A model that does not is called once per piece ([Q23](questions.md)). |
 | AC52 | [test] | Slow test. Each Whisper model of the catalog, loaded with transcribe.cpp, reports the feature `LongForm` (it handles audio longer than its 30 s window in one run). |
+| AC53 | [test] | When a loaded local model's run fails, after the one retry of a piece when the audio is cut, Myna drops that model from its slot (the dictation slot or the meeting slot). The next dictation or meeting chunk loads the model again, through the Metal-then-CPU load of AC7 to AC9. With a fake model that fails from one call on: the failing dictation shows its error, and the next dictation loads the model again; the same for two meeting chunks ([Q28](questions.md)). |
 
 ### Compatibility
 
