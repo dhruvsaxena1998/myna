@@ -18,3 +18,4 @@
 2026-12-08 15:16 [enrich] foreman: Q21 Q22 Q23 answered (user, recommendations); enrich again
 2026-12-08 15:18 [enrich] enrich: pass (0 non-blocking open)
 2026-12-08 15:19 [enrich] foreman: high risk, waiting for the owner to confirm the build
+2026-12-08 15:19 [build] foreman: owner confirmed the high-risk build; round 1 started
