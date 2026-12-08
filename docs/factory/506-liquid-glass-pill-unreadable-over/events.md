@@ -25,4 +25,4 @@
 2026-12-08 18:42 [pr] foreman: gate fail: UI tests (port 1430 held by job 491's Playwright run, not this change); rerun queued
 2026-12-08 18:47 [pr] gate: pass (7 checks; UI tests 462 passed)
 2026-12-08 18:53 [pr] gate: pre-merge pass (6 checks in the gate run; UI tests rerun alone after job 491 freed port 1430: 462 passed)
-2026-12-08 18:53 [pr] foreman: PR #508 merged (low tier, auto-merge)
+2026-12-08 18:54 [pr] foreman: merge refused, main moved; rebasing and running the gate again
