@@ -103,6 +103,33 @@ mod tests {
         assert!(res.get("resources/ggml-silero-v5.1.2.bin").is_some() && res.get("resources/silero-vad-LICENSE.txt").is_some(), "{res}");
     }
 
+    /// 84 s: the fixture six times, with pauses of 3 to 7 s around each (job 490, AC10).
+    fn long_clip() -> Vec<f32> {
+        let said = fixture();
+        let mut audio = Vec::new();
+        for secs in [3, 5, 2, 6, 4, 7] {
+            audio.extend(std::iter::repeat_n(0.0, secs * 16_000));
+            audio.extend_from_slice(&said);
+        }
+        audio.extend(std::iter::repeat_n(0.0, 3 * 16_000));
+        audio
+    }
+
+    // Job 490, AC10: the ranges the whisper-rs build gave on `long_clip`, recorded before the swap to transcribe.cpp.
+    #[test]
+    fn the_ranges_are_the_ones_the_whisper_rs_build_gave() {
+        let found = speech(&model(), &long_clip()).unwrap();
+        let recorded = [
+            (47680, 73760), (76320, 114720), (125440, 192960), (275040, 341440), (352800, 419840), (453600, 479680), (482400, 520640),
+            (531520, 599040), (696800, 763360), (774720, 842240), (907840, 933920), (936480, 974240), (985600, 1053120),
+            (1166880, 1192960), (1195520, 1233440), (1244640, 1312160),
+        ];
+        assert_eq!(found.len(), recorded.len(), "{found:?}");
+        for (f, r) in found.iter().zip(recorded) {
+            assert!(f.0.abs_diff(r.0) <= 512 && f.1.abs_diff(r.1) <= 512, "{f:?} vs {r:?}: {found:?}");
+        }
+    }
+
     // AC25: one full window, timed. Run: cargo test --release --manifest-path src-tauri/Cargo.toml -- --ignored one_window_is_timed --nocapture
     #[test]
     #[ignore]
