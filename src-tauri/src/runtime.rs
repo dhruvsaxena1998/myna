@@ -260,7 +260,9 @@ impl Transcriber for Ggml {
     fn transcribe(&mut self, audio: &[f32]) -> Result<Vec<Segment>, String> {
         let options = RunOptions { language: self.language.clone(), prompt: (!self.prompt.is_empty()).then(|| self.prompt.clone()), ..Default::default() };
         let r = self.session.run(audio, &options).map_err(|e| e.to_string())?;
-        let secs = |ms: i64| ms as f32 / 1000.0;
+        // Whisper may end the last segment at the end of its 30 s window, past the audio (job 490, AC4).
+        let len = audio.len() as f32 / RATE as f32;
+        let secs = |ms: i64| (ms as f32 / 1000.0).min(len);
         Ok(r.segments.into_iter().map(|s| Segment { start: secs(s.t0_ms), end: secs(s.t1_ms), text: s.text.trim().to_string() }).collect())
     }
 }

@@ -19,3 +19,5 @@
 2026-12-08 15:18 [enrich] enrich: pass (0 non-blocking open)
 2026-12-08 15:19 [enrich] foreman: high risk, waiting for the owner to confirm the build
 2026-12-08 15:19 [build] foreman: owner confirmed the high-risk build; round 1 started
+2026-12-08 15:23 [build] builder: AC10 ranges recorded on the whisper-rs build (16 ranges, 84 s clip)
+2026-12-08 15:24 [build] builder: tests red (1 failing: AC2)
