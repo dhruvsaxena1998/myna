@@ -4,3 +4,4 @@
 2026-12-08 18:14 [spec] foreman: Q1 answered (user): Unified moves in the same release; this job builds the move per ONNX-GGUF pair with v3's pair, #503 adds Unified's
 2026-12-08 18:22 [spec] spec: pack written (31 criteria)
 2026-12-08 18:22 [spec] spec: Q8, Q9 asked, not blocking
+2026-12-08 18:25 [enrich] enrich: pass (7 non-blocking open)

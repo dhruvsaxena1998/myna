@@ -31,6 +31,8 @@ The GGUF Parakeet v3 is 739 MB.
 
 Recommendation: (a). It is simpler, and Myna is idle at launch.
 
+The spec takes 30 s for the short delay (`MOVE_DELAY` in design.md). A later change is one constant.
+
 ### Q6: How long does Myna keep trying after a failed download?
 
 **Blocking:** no — a default, and a failed try shows nothing.
@@ -39,6 +41,8 @@ Recommendation: (a). It is simpler, and Myna is idle at launch.
 - (b) Give up after 3 launches.
 
 Recommendation: (a). A failed try costs nothing the user sees.
+
+With (a), a check that fails keeps the GGUF files and runs again at each later launch with no new download (AC4). On a Mac where the GGUF model never loads, that is one model load of about 739 MB each launch, 30 s in, which the user does not see.
 
 ### Q7: Which size does the Delete line name?
 
@@ -94,3 +98,33 @@ Recommendation: (a). (b) swaps a model the user chose for another one that may b
 The user asked how an update reaches a Mac. In Auto mode the update downloads in the background, and it installs only on Restart (`update_restart`, which waits for a dictation to end). So a user runs the old build until they restart, and the new build starts clean. The GGUF download can start only in the new build, since the old one doesn't know the GGUF model. Switching on a later launch means a model is never swapped while it is loaded or in use, and it fits #482, which loads the model at launch. The cost: the user stays on the slower engine until Myna next launches, which can be days.
 
 Options were: (a) switch at once, and a run under way finishes on ONNX; (b) switch on the next launch. The user chose (b).
+
+### Q10: What if the background step can't write `started`?
+
+**Answer:** It asks for no download, and logs the error. The next launch tries again. (enrich)
+
+The spec's failure model says a failed database write leaves the state where it was so nothing switches. In the background step, a download that went ahead after a failed write would land the GGUF files with no state, and `list` would then switch a user with no saved pick during the launch (*Must never happen* 2). AC2 now has this case, and design.md piece 3 and *One source and the order of writes* say so.
+
+### Q11: Is an unknown state the same as no state?
+
+**Answer:** For reading, yes: it is not held and gives no offer. For writing, no: no step writes over it, since a newer Myna wrote it. (enrich)
+
+design.md said an unknown value "reads as no row", while AC2 and AC11 say the steps leave it alone. Read as no row, the background step would have written `started` over a newer build's value. AC27 and design.md *The state* now keep the two apart.
+
+### Q12: Does onboarding's list show the line?
+
+**Answer:** No. Only the two speech-to-text lists of Settings show the line and the "Older version" row, as the spec says. When `model_moves` fails, the list reads as today. (enrich)
+
+`ModelList.svelte` also draws onboarding's speech-to-text list (`src/routes/onboarding/+page.svelte`), so a rule keyed on the task alone would show the line there. AC18 and design.md *Rules* now say so.
+
+### Q13: Which write comes first, and which lock is let go?
+
+**Answer:** design.md has a new section, *One source and the order of writes*, with the order of each piece's writes and what a quit between them leaves. The background step lets the database lock go before it calls `model_download`, which takes the same lock. (enrich)
+
+### Q14: Which fault-matrix test covers *Must never happen* 3?
+
+**Answer:** AC14. Its part (a) now also checks that `models::is_installed` is true for ONNX v3 and ONNX Runtime after every event, which is what an older Myna sees, and item 3 links to it. (enrich)
+
+### Q15: Does the offer count ONNX Runtime when it isn't on disk?
+
+**Answer:** No. `frees` adds the ONNX Runtime file only when that file is on disk and no other model needs it. (enrich)
