@@ -1,2 +1,3 @@
 2026-12-08 17:55 [spec] foreman: job started from #491
 2026-12-08 17:55 [spec] router: spec fable, enrich opus, research sonnet
+2026-12-08 18:06 [spec] foreman: Q4 answered (user): switch on the next launch; Q1 open, blocking; Q2, Q3, Q5-Q7 open, not blocking
