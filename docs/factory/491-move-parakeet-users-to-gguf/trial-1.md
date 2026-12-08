@@ -206,3 +206,24 @@ Run by Evidence in its worktree `trial-491` at the job branch's `94a0ceb`, with 
 | C80 | screenshot | `exhibits/settings-models-move-downloading-{light,dark}.png`: state `started`, ONNX picked, the GGUF row at 37 % with Cancel, no line and no other sign of the move; the footer says a model downloads only when you ask. |
 | C84 | proved | After Space on the line's Keep: `activeElement: BODY`, line count 0. |
 
+## Rebuttal
+
+By the author witness (the builder), with evidence only.
+
+- **E1:** partial. design.md:34: "The hold applies to the v3 pair only, because only ONNX v3 has a fallback in `list` (#490, Q21)". AC24 (spec.md:96) asks the second-pair test to cover launch, background, check and offer, not the hold. Concedes #503 would need an edit at models.rs:181.
+- **C1:** no rebuttal (proved by the experiment).
+- **C2:** no rebuttal (proved by the experiment).
+- **C3:** partial. A stale `ready` with no GGUF files goes back to `started` at the next launch and changes no pick (model_move.rs:82-83); test `the_launch_step_changes_no_pick_unless_ready_with_the_gguf_files` (model_move.rs:544, case `(Some("ready"), false, Some("started"))` at :547): `test result: ok. 1 passed`. Concedes the write has no condition.
+- **C20:** partial. AC26 (spec.md:103) allows rewriting `active_model.model_id` "from one catalog id to another that #490 already saves"; AC29 (spec.md:106) asks only that beta.28 "returns no error", confirmed. Concedes the meeting fallback and that the wiki and verify.md don't say so.
+- **C21:** no rebuttal (AGENTS.md:87 confirms Dev shares `Myna/models`).
+- **C40:** partial, as E1 (design.md:34); the experiment notes no model in use changes. Concedes the two-way dependency and that `held` ignores `pairs`.
+- **C41:** no rebuttal (proved).
+- **C42:** severity only: R7 is `should` (CODE_STANDARDS.md:45-46). No rebuttal on placement.
+- **C70, C71, C72, C80:** no rebuttal.
+- **C81:** the spec requires it: failure model (spec.md:48) retries "a download the user cancels" at a later launch; AC3 (spec.md:60) asks again at the next launch, also after 5 failed launches; Q6's recommendation (questions.md:51), taken as a default, "once per launch, with no limit". Q6 is an open default the owner can change.
+- **C82:** the order is in the spec (spec.md:35, `[Delete] [Keep]`); the missing confirm is Q8's recommendation (questions.md:79), taken as a default. No rebuttal on the copy not saying the files can't be downloaded again.
+- **C83:** the wording is in the spec (spec.md:35, tested by AC18, spec.md:85); 710 MB follows Q7 (a), taken as a default; AC22 (spec.md:89) requires "Older version · 670 MB".
+- **C84:** no rebuttal (proved).
+- **C90:** severity only, as C42.
+- **E2:** no rebuttal.
+
