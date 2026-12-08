@@ -1,0 +1,75 @@
+# Design: speech-to-text on transcribe.cpp
+
+How the builder carries out [spec.md](spec.md). The spec says what must hold. This file gives the outputs, the rules, the order and the commands.
+
+## Outputs
+
+| File | Change |
+|---|---|
+| `src-tauri/Cargo.toml`, `Cargo.lock` | `whisper-rs` out. `transcribe-cpp = { version = "=0.5.2", features = ["metal"] }` in. `parakeet-rs` stays as it is. |
+| `src-tauri/src/vad.rs` | The speech check on `transcribe_cpp::Model::vad_session`. `speech` keeps its signature. |
+| `src-tauri/src/runtime.rs` | Whisper on transcribe.cpp, a GGUF Parakeet engine, the Metal fallback, the cut wrapper. |
+| `src-tauri/src/models.rs` | Legacy entries leave the lists unless on disk. The rule of Q8, once answered. |
+| `src-tauri/src/download.rs`, `lib.rs` | Only what AC22 to AC24 need. Read first: the code may already hold. |
+| `models/local.json` | The new entry, `default` moved to it. |
+| `docs/wiki/product/stories/03-models.md`, `README.md` | AC41 to AC43. |
+
+Expect no change under `src/`. The lists are filtered in Rust, and `ModelList.svelte` reads `default` for the Recommended mark.
+
+## Rules
+
+- **Read the crate, not this file, for its API.** The spike used `Model::load(path)`, `model.session()`, `session.run(pcm, &RunOptions::default())`, `model.backend()`, `model.vad_session()`, `vad.run(pcm, &VadOptions::default())` with `start_sample` and `end_sample` (`git show origin/spike/ggml-bench-486:spike/ggml-bench/src/main.rs`). The names for the CPU backend, the prompt, the language and the segment times are in the crate source under `~/.cargo/registry/src/*/transcribe-cpp-0.5.2/` and `transcribe-cpp-types-0.5.2/`.
+- **No `unsafe impl Send`.** `Transcriber` is `Send`. If a transcribe.cpp type is not `Send`, stop and write the fact in `build.md` for the foreman.
+- **No new field on `Model`.** A legacy entry is a catalog speech-to-text model with `runtime` true and an empty `engine`. Derive it in one function. Custom models save `Model` whole as JSON, so a new field would be stored data.
+- **A new engine name stays out of `ENGINES`.** `runtime::engine` maps the new id to an internal name such as `parakeet-gguf`. `ENGINES` is the list that Advanced offers, and a custom GGUF model is out of scope.
+- **`models::find` and `models::get` still return a legacy entry.** Only `list` and `task_models` leave it out, and only while its files are not on disk. On disk means `models::is_installed`: every catalog file in `models/<id>/` at its catalog size. A legacy entry with files on disk and no ONNX Runtime keeps today's row, which offers Download for the runtime.
+- **The speech check stays on the CPU**, as the comment in `vad.rs` says, so the same audio gives the same ranges. Keep `THRESHOLD` 0.4 and `MIN_SPEECH_MS` 250. Set every other VAD option to the value whisper.cpp used by default. Read those in `~/.cargo/registry/src/*/whisper-rs-sys-0.15.0/whisper.cpp/include/whisper.h` and `src/whisper.cpp` (`whisper_vad_default_params`) before `whisper-rs` leaves the lock file.
+- **No lock held across a lock.** The cut calls `vad::speech`, which locks `VAD`, from a thread that holds the transcriber slot. `vad::speech` must not take the slot or the database. A test must not hold the database `Mutex` while it calls code that takes it (`AGENTS.md`, *Tests*).
+- **Storage rules:** `AGENTS.md`, *Compatibility*. Do not edit `migrations_only_add`.
+- **Open questions.** Q8 and Q9 are blocking: do not build their parts on a guess. Q10 and Q11 are not: take the recommended option and record it as `format.md` says.
+
+## Order of steps
+
+1. **Record the ranges first.** On the unchanged code, write the AC10 test: build a clip of at least 60 s from `two-speakers.wav` and silence with at least 3 pauses, print `vad::speech` on it, and write the ranges into the test as the expected value. Run it green. Commit. This is the only proof of "as before", and it is gone once `whisper-rs` is.
+2. **Swap the crate.** Remove `whisper-rs`, add `transcribe-cpp`. Port `vad.rs`, then Whisper in `runtime.rs`. The AC10 and AC11 tests are the check. Add the AC2 test on `Cargo.lock`.
+3. **Metal fallback.** One load function that takes the two loads as closures, Metal first, then CPU, and the log as a third, so AC7 to AC9 run with fakes and no model file. Log with `eprintln!`, as the file does today.
+4. **GGUF Parakeet.** The engine, the catalog entry, the `default` flag. Map the result's segments to `Segment` in seconds.
+5. **Lists and ONNX Runtime.** The legacy rule in `models.rs`. Then read `download::install`, `download::remove` and their callers in `lib.rs` (lines 202 to 244): `remove` gets `models::everything`, which must still hold the legacy entries so that AC24 holds.
+6. **The cut.** See below.
+7. **Q8's rule**, when answered.
+8. **Slow tests, docs, gate.**
+
+## The cut
+
+Two parts, so the rule is tested without a model.
+
+**A pure function** from the audio length and the speech ranges to the pieces, as sample ranges. The rule is the one measured in [research/long-clip-drops.md](research/long-clip-drops.md), *Method*, step 2:
+
+1. Audio of 30 s or less is one piece.
+2. From the start of a piece, look at the pauses that lie 15 s to 30 s ahead. A pause is a gap between two speech ranges, or between a range and an end of the audio. Cut in the middle of the longest one.
+3. With no pause there, look 5 s to 30 s ahead in the same way.
+4. With no pause there, cut at exactly 30 s.
+5. Repeat from the cut until 30 s or less is left. That is the last piece.
+
+AC29 is a property test on this function: use the `proptest` crate if `Cargo.toml` has it, otherwise a loop over lengths and ranges from a seeded generator of your own. Add no dependency for it.
+
+**A wrapper** that implements `Transcriber` around any `Box<dyn Transcriber>` and a speech check passed in as a closure. `transcribe` returns the inner result for audio of 30 s or less. Otherwise it runs the speech check once on the whole audio, gets the pieces, calls the inner model once per piece in order, moves each segment's `start` and `end` by the piece's start in seconds, and returns all segments. The first error ends the call with that error. `bias` goes to the inner model. What it does when the speech check returns an error is Q9.
+
+Put the wrapper where both paths get their transcriber: `Session::load` calls `World::transcriber` (`session.rs`, about line 207 and line 522), and the meeting path reaches the same slot through `impl meeting::Stt for Session`. The app's `World` has the resource folder for `vad::model_path`. The tests' fake `World` passes a fake speech check. The Endpoint path does not use `Transcriber`, so it is not cut.
+
+## Slow tests
+
+The `#[ignore]` tests of `runtime.rs` prove AC3, AC4 and AC21. They read the models folder named by `MYNA_MODELS`, or the app's own.
+
+```sh
+cargo test --release --manifest-path src-tauri/Cargo.toml -- --ignored whisper_transcribes whisper_hinglish_transcribes parakeet_transcribes --nocapture
+```
+
+- Change `parakeet_transcribes` to run the GGUF entry. Keep one ignored test for the legacy entries.
+- A model that is not on the Mac is downloaded into a folder of its own, with the revision and SHA-256 of the catalog, and `MYNA_MODELS` points there. Never write into `~/Library/Application Support/Myna/models`.
+- Run with the Bash tool's time limit, or in the background with a deadline.
+- Paste the last lines of the output under `### Gate` in `build.md`, one line per model. A model that could not be downloaded is named there as not run.
+
+## Gate
+
+The rows of `.claude/factory/config.md`, *Gate*, through `pnpm gate`. The first build compiles transcribe.cpp with cmake, pinned in `mise.local.toml`. If the app build passes its 15 min deadline on a clean `target/`, record the time in `build.md` and run it again.

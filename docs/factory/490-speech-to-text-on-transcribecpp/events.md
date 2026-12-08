@@ -5,3 +5,6 @@
 2026-12-08 08:59 [spec] foreman: Q6: owner chose measure first; research started
 2026-12-08 09:15 [spec] research: GGUF v3 dropped 1 stretch (29 words) in 3 long clips, same every run; cut at 30 s: 0 drops; 4 min chunks: 0 pure GGUF drops (research/long-clip-drops.md)
 2026-12-08 09:18 [spec] foreman: Q6 answered (user): cut at 30 s pauses before GGUF Parakeet
+2026-12-08 09:21 [spec] foreman: Q7 answered (user): the 30 s pause cut wraps every local model
+2026-12-08 09:25 [spec] spec: pack written (43 criteria)
+2026-12-08 09:25 [spec] spec: Q8-Q11 asked (Q8, Q9 blocking)

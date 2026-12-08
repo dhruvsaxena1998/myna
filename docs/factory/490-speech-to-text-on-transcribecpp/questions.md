@@ -1,8 +1,64 @@
 ## Open
 
+### Q8: Which model does a user with ONNX Parakeet v3 and no saved pick get after the update?
+
+**Blocking:** yes — it decides which model every user who never picked one dictates with after the update.
+
+Today the rule that picks the model in use (`models.rs`, `list`) takes the saved pick first, then the catalog default when it is downloaded, then Apple Speech, then the catalog default not downloaded. A user who never picked a model and has ONNX Parakeet v3 runs it because it is the default and is downloaded. This job makes the GGUF entry the default. For that user the GGUF entry is not downloaded, so the rule moves on. On macOS 26 and later they get Apple Speech. On an older macOS they get the GGUF entry that is not downloaded, and dictation fails until they download it.
+
+The issue's answer to this was the saved v3 choice on first launch, and Q1 moved it to #503. #491 moves these users to GGUF later. Between this build and those two, the gap is open.
+
+- (a) With no saved pick, an ONNX Parakeet model on disk is used before Apple Speech, until the GGUF entry is downloaded. Nothing is written to the database.
+- (b) On the first launch of this build, save `parakeet-tdt-v3` as the pick of a user who has it on disk and never picked. This is the item of #503, brought back into this job.
+- (c) Change nothing. These users get Apple Speech, or a failing dictation below macOS 26, until they download the GGUF entry.
+
+Recommendation: (a). The user keeps the model they dictate with, this build stores nothing new, and #491 and #503 can still move them later.
+
+### Q9: What does the cut do when the speech check fails?
+
+**Blocking:** yes — it is the failure model of the cut, and the spec's guarantee against lost audio is tested on it.
+
+The cut finds its pauses with the speech check. The speech check can fail: the bundled model file is missing, or the model does not load. Q7 settles the case with no pause, a cut at 30 s. It does not settle a speech check that returns an error.
+
+- (a) Cut every 30 s with no pause search, and write a log line. Every piece is still at most 30 s. A word at a cut can be split.
+- (b) Send the audio whole in one call, and write a log line. This is what happens before this job. A long clip can lose a stretch of text.
+- (c) Fail the dictation or the chunk with the error.
+
+Recommendation: (a). It keeps the 30 s limit that stopped the measured drop, and the user gets their text.
+
+A model that fails on one piece makes the whole call fail with that error, as a failed call does today (`spec.md`, AC35). Say so if a partial text should be kept.
+
+### Q10: The id and the names of the two Parakeet v3 rows
+
+**Blocking:** no — any new id works, the names are wording, and both can change until the merge.
+
+The issue gives no id for the GGUF entry. The id is also the folder name in the models folder and the value saved in the database, so it stays as chosen once a release has it. While the ONNX files are on disk, the list shows two Parakeet v3 rows.
+
+- (a) Id `parakeet-tdt-v3-gguf`. The GGUF row is named "Parakeet TDT v3". A legacy row gets " (ONNX)" after its name: "Parakeet TDT v3 (ONNX)", "Parakeet Unified (English) (ONNX)".
+- (b) Id `parakeet-tdt-v3-gguf`. Both rows keep the name "Parakeet TDT v3", told apart by size and the Recommended mark.
+
+Recommendation: (a). Two rows with one name can't be told apart in the pill or in Stats for nerds.
+
+### Q11: How close must the speech check's ranges be to the ranges of the `whisper-rs` build?
+
+**Blocking:** no — it is a test tolerance, and a later change is one number.
+
+The issue asks for the same ranges as before on a fixed clip. `whisper-rs` gives times in hundredths of a second, and transcribe.cpp gives samples, so the two can differ by rounding.
+
+- (a) The same number of ranges, and each start and end within 512 samples (32 ms, one Silero frame) of the recorded value.
+- (b) Equal to the sample after rounding to hundredths of a second.
+
+Recommendation: (a). When the ranges differ by more, the builder stops and reports the difference in `build.md`.
+
 ## Answered
 
-### Q6: Ship GGUF v3 after reading the two clips that differ most?
+### Q7: Which models does the 30 s pause cut apply to?
+
+**Answer:** Every local speech-to-text model, not only GGUF Parakeet. The cut is one wrapper in front of the `Transcriber`: audio longer than 30 s is cut at a pause into pieces of at most 30 s, each piece is transcribed, and the texts are joined, with segment times moved by each piece's start. It applies to dictation and to meeting chunks. It covers Whisper, Desert Ant Voz, Apple Speech, custom models under Advanced and the hidden ONNX Parakeet path. Cloud transcription is not covered. (user)
+
+The owner's reason: a model may drop text on long clips whether or not anyone measured it. Voz is the same Parakeet v3 weights as GGUF v3 and was not measured. With the cut in front of every model, the drop is handled before audio reaches any model. Q6 measured the drop and the fix on GGUF v3 and ONNX v3 only (`research/long-clip-drops.md`).
+
+### Q6: Ship GGUF v3 after reading the two clips that differ most? [superseded by Q7]
 
 **Answer:** (d) Go ahead, and cut any audio longer than 30 s at a pause into pieces of at most 30 s before GGUF Parakeet transcribes it, for dictation and for meeting chunks. A test checks the cut. (user)
 
