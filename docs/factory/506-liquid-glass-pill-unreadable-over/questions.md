@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q11: Sign off AC10 with main words at 4.46:1 over plain white at opacity 0?
+
+**Answer:** Pass as is. (user)
+
+The hand check on the real glass (`research/pill-probe.swift`) met the bars in every case but one: main words over plain white at Glass opacity 0 measured 4.46:1 against the 4.5:1 of Q4. The gap is invisible and on bold words. The other option was raising the clear end from 0.63 to 0.65, at the cost of another build round. The probe also showed that the glass in a transparent window lets white through almost unchanged, so the page's fill carries the words (H5 of the diagnosis).
+
 ### Q5: Which words does the 4.5:1 bar cover?
 
 **Answer:** (a) The 4.5:1 bar covers main words straight on the pill's fill; words on a button's own fill and every other word and icon are held to 3:1. The fill stays at 0.63. (user)

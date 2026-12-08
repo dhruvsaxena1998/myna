@@ -20,3 +20,4 @@
 2026-12-08 18:27 [trial] trial: 1 charge filed (C1, quality)
 2026-12-08 18:27 [trial] trial: C1 guilty (quality, not blocking); verdict: no blocking charges
 2026-12-08 18:27 [trial] foreman: waiting on the owner's manual check of AC10 (real glass)
+2026-12-08 18:39 [trial] user: AC10 manual check signed off (pass; 4.46:1 over plain white at opacity 0 accepted)
