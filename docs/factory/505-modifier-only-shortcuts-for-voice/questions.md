@@ -17,7 +17,7 @@ Recommendation: (a). It only adds what you asked for, and nobody who set F5 alon
 
 ⌃⌥⌘ is also the start of many other apps' shortcuts (window managers, Raycast, a Hyper key). Myna can't tell "held ⌃⌥⌘ to talk" from "about to press ← for Rectangle" until a key comes or time passes.
 
-- (a) **Start after a short hold.** Audio is kept from the moment the set is held, but the pill and start sound wait 250 ms. A key pressed before then cancels silently: no pill, no sound, nothing pasted. A key pressed after then cancels the dictation as Esc does.
+- (a) **Start after a short hold.** Audio is kept from the moment the set is held, but the pill and start sound wait 300 ms, the threshold Hex uses. A key, a mouse click or a change in the modifiers before then cancels silently: no pill, no sound, nothing pasted. A key pressed after then cancels the dictation as Esc does.
 - (b) Start at once, and cancel when another key comes. The pill and sound flash on every ⌃⌥⌘ shortcut you use in other apps.
 - (c) Start at once, never cancel.
 
@@ -65,7 +65,12 @@ Recommendation: (a). It's the same thing an older build already does with a key 
 
 **Blocking:** yes — fixing it or explaining it in Settings are different jobs.
 
-Waiting on research (`research/macos-modifier-shortcuts.md`). This question is filled in when the research returns.
+macOS treats fn as a key only on Apple keyboards: the MacBook's own and the Magic Keyboard. Logitech says its keyboards, MX Keys for Mac included, don't send fn the way macOS needs, and most Microsoft and generic keyboards keep fn inside the keyboard. No app can add fn to a keyboard that doesn't send it, and a tap can't tell in advance whether a keyboard sends it (`research/macos-modifier-shortcuts.md`, section 2).
+
+- (a) **Say so in Settings.** When fn is one of the keys, the shortcut row says: "fn works on Apple keyboards. Most other keyboards don't send it to your Mac. Add a second key for those." The second-key slot that already exists is where that key goes.
+- (b) Say nothing, and leave it to the release notes.
+
+Recommendation: (a). It's the friend's exact problem, and the fix (a second key such as ⌃⌥) is one click away on the same row.
 
 ### Q8: Left and right modifiers
 
@@ -101,8 +106,32 @@ Recommendation: (a). With (b) you could never record ⌃⌥⌘, because it would
 For example, Dictate is ⌃⌥ and Dictate with cleanup is ⌃⌥⌘. Your fingers pass through ⌃⌥ on the way to ⌃⌥⌘.
 
 - (a) **Refuse it** with "⌃⌥ is part of ⌃⌥⌘, the Dictate with cleanup shortcut. Pick another key."
-- (b) Allow it. The set held when the 250 ms pass (Q2) decides, and a modifier added after that cancels.
+- (b) Allow it. The set held when the 300 ms pass (Q2) decides, and a modifier added after that cancels.
 
 Recommendation: (a). (b) gives a dictation that fails when you press too slowly.
+
+### Q12: Watching other keys may need Input Monitoring
+
+**Blocking:** yes — it may add a permission, and the cancel in Q2 and Q3 depends on it.
+
+To cancel when another key comes (Q2, Q3), Myna's tap must see key presses, not only modifier changes. Apple's header says Accessibility, which voice typing already has, is enough. Hex's code says current macOS also wants Input Monitoring for key presses, and holds them back without it, though modifier changes still arrive. The research couldn't settle it, so the build tests it on this Mac first (`research/macos-modifier-shortcuts.md`, section 4).
+
+- (a) **Test first. If Accessibility is enough, no new permission.** If Input Monitoring is needed, Settings asks for it only once a modifier-only key is set, in the Permissions row voice typing already shows. Until it's granted, the modifier-only key still works, starts only after the 300 ms hold, and the row says other apps' shortcuts may start it.
+- (b) Never ask for Input Monitoring. Use the 300 ms hold only, so a slow ⌃⌥⌘← in another app can start a dictation.
+- (c) Refuse modifier-only keys until Input Monitoring is granted.
+
+Recommendation: (a). It adds a permission only if macOS needs one, only for people who pick such a key, and the key never stops working.
+
+### Q13: A hint on combos other apps use a lot
+
+**Blocking:** no — one line of text, cheap to change.
+
+⌃⌥⌘ and ⌃⌥⌘⇧ are the common "Hyper" key (Caps Lock remapped in Raycast or Karabiner). ⌘⇧ and ⌃⌘ start many macOS shortcuts (screenshots, lock screen). ⌃⌥ is the least used.
+
+- (a) **A quiet hint, never a refusal.** Under the key: "Other apps use ⌃⌥⌘ a lot. A quick press for them won't start dictation." The same hint applies to ⌃⌥⌘⇧, ⌘⇧ and ⌃⌘.
+- (b) No hint.
+- (c) Refuse those combos.
+
+Recommendation: (a). Your friend wants ⌃⌥⌘, so refusing it is out, and the hold threshold already covers quick presses.
 
 ## Answered
