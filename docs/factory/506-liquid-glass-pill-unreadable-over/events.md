@@ -22,3 +22,5 @@
 2026-12-08 18:27 [trial] foreman: waiting on the owner's manual check of AC10 (real glass)
 2026-12-08 18:39 [trial] user: AC10 manual check signed off (pass; 4.46:1 over plain white at opacity 0 accepted)
 2026-12-08 18:39 [pr] foreman: stage pr; rebasing on main
+2026-12-08 18:42 [pr] foreman: gate fail: UI tests (port 1430 held by job 491's Playwright run, not this change); rerun queued
+2026-12-08 18:47 [pr] gate: pass (7 checks; UI tests 462 passed)
