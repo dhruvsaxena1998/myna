@@ -12,3 +12,4 @@
 2026-12-08 18:38 [build] builder: tests green (Rust)
 2026-12-08 18:52 [build] builder: tests green
 2026-12-08 18:52 [build] builder: gate pass
+2026-12-08 18:53 [trial] foreman: trial 1 started
