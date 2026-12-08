@@ -8,3 +8,4 @@
 2026-12-08 09:21 [spec] foreman: Q7 answered (user): the 30 s pause cut wraps every local model
 2026-12-08 09:25 [spec] spec: pack written (43 criteria)
 2026-12-08 09:25 [spec] spec: Q8-Q11 asked (Q8, Q9 blocking)
+2026-12-08 09:56 [spec] foreman: Q8-Q11 answered (user, recommendations); Q12 retry a failed piece once; Q13 measure Voz

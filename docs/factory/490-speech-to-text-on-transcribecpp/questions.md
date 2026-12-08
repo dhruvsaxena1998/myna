@@ -1,8 +1,22 @@
 ## Open
 
+## Answered
+
+### Q12: Retry a piece that fails?
+
+**Answer:** Yes. When the model fails on one piece of the cut, the wrapper transcribes that piece once more. When the retry fails too, the whole call fails with the error, as AC35 says. (user)
+
+A failed piece loses up to 30 s of text. One retry covers a passing error, such as the GPU being busy. A second failure is a real fault, and the call fails as a failed call does today.
+
+### Q13: Measure Desert Ant Voz on the same clips
+
+**Answer:** Yes. Run the Q6 measurement on Desert Ant Voz too, next to GGUF v3 and ONNX v3: speed, dropped stretches whole and cut at 30 s. The result goes to `research/long-clip-drops.md`. It informs the spec and does not block enrich. (user)
+
+Voz is the same Parakeet v3 weights on the Neural Engine. Q7 puts the cut in front of it either way; the numbers show whether Voz drops text on long clips and how fast it is against the two other setups.
+
 ### Q8: Which model does a user with ONNX Parakeet v3 and no saved pick get after the update?
 
-**Blocking:** yes — it decides which model every user who never picked one dictates with after the update.
+**Answer:** (a) With no saved pick, an ONNX Parakeet model on disk is used before Apple Speech, until the GGUF entry is downloaded. Nothing is written to the database. (user)
 
 Today the rule that picks the model in use (`models.rs`, `list`) takes the saved pick first, then the catalog default when it is downloaded, then Apple Speech, then the catalog default not downloaded. A user who never picked a model and has ONNX Parakeet v3 runs it because it is the default and is downloaded. This job makes the GGUF entry the default. For that user the GGUF entry is not downloaded, so the rule moves on. On macOS 26 and later they get Apple Speech. On an older macOS they get the GGUF entry that is not downloaded, and dictation fails until they download it.
 
@@ -16,7 +30,7 @@ Recommendation: (a). The user keeps the model they dictate with, this build stor
 
 ### Q9: What does the cut do when the speech check fails?
 
-**Blocking:** yes — it is the failure model of the cut, and the spec's guarantee against lost audio is tested on it.
+**Answer:** (a) Cut every 30 s with no pause search, and write a log line. (user)
 
 The cut finds its pauses with the speech check. The speech check can fail: the bundled model file is missing, or the model does not load. Q7 settles the case with no pause, a cut at 30 s. It does not settle a speech check that returns an error.
 
@@ -30,7 +44,7 @@ A model that fails on one piece makes the whole call fail with that error, as a 
 
 ### Q10: The id and the names of the two Parakeet v3 rows
 
-**Blocking:** no — any new id works, the names are wording, and both can change until the merge.
+**Answer:** (a) Id `parakeet-tdt-v3-gguf`. The GGUF row is named "Parakeet TDT v3". A legacy row gets " (ONNX)" after its name. (user)
 
 The issue gives no id for the GGUF entry. The id is also the folder name in the models folder and the value saved in the database, so it stays as chosen once a release has it. While the ONNX files are on disk, the list shows two Parakeet v3 rows.
 
@@ -41,7 +55,7 @@ Recommendation: (a). Two rows with one name can't be told apart in the pill or i
 
 ### Q11: How close must the speech check's ranges be to the ranges of the `whisper-rs` build?
 
-**Blocking:** no — it is a test tolerance, and a later change is one number.
+**Answer:** (a) The same number of ranges, and each start and end within 512 samples (32 ms, one Silero frame) of the recorded value. (user)
 
 The issue asks for the same ranges as before on a fixed clip. `whisper-rs` gives times in hundredths of a second, and transcribe.cpp gives samples, so the two can differ by rounding.
 
@@ -49,8 +63,6 @@ The issue asks for the same ranges as before on a fixed clip. `whisper-rs` gives
 - (b) Equal to the sample after rounding to hundredths of a second.
 
 Recommendation: (a). When the ranges differ by more, the builder stops and reports the difference in `build.md`.
-
-## Answered
 
 ### Q7: Which models does the 30 s pause cut apply to?
 
