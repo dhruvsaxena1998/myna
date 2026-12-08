@@ -1,3 +1,27 @@
+---
+tier: high
+blocking: [C1, C2, C4]
+charges:
+  C1: guilty
+  C2: guilty
+  C3: acquitted
+  C4: escalated
+  C20: acquitted
+  C21: acquitted
+  C30: guilty
+  C31: guilty
+  C32: guilty
+---
+## Verdict
+
+Tier high. Blocking: C1, C2, C4. C4 is escalated to the owner (spec-change: run-time failure of a loaded model).
+
+- C1: AC26's `failed` event has no test, though AC26 is tagged `[test]`.
+- C2: the AC24 leg "removing the GGUF entry or a Whisper model never removes ONNX Runtime" can't go red.
+- C4: a Metal failure at run time leaves the failed model in its slot; the retry and every later dictation and meeting chunk fail until it unloads. Guilty on the evidence; the fix waits for the owner's ruling.
+
+Not blocking, fix when cheap: C30 (two lookups of the bundled VAD model, quality), C31 (ADR 0005 says `proposed`), C32 (wiki line repeats Q27's reasoning).
+
 ## Tier
 
 High. Target `9352b70..HEAD` on `factory/490-speech-to-text-on-transcribecpp`.
@@ -141,3 +165,71 @@ All three experiments hold the charges. No new charges. Courtroom `trial-490-spe
   The model loaded once and was never reloaded; the Q12 retry sent piece 1 twice to the same model. Reading `transcribe-cpp-sys-0.5.2`: the Metal error state persists (`ggml-metal-context.m:271-301, 474-477`; `ggml-backend.cpp:2548-2551` drops the synchronize result); the Metal backend is created only at load (`src/transcribe-load-common.cpp:256`); nothing in transcribe.cpp re-creates it after `TRANSCRIBE_ERR_BACKEND`. A real run-time Metal failure could not be caused. New proof for AC7: transcribe.cpp's fault injection at load (`TRANSCRIBE_TEST_DEV_INIT_THROW=MTL`) gave "Parakeet TDT v3 runs on the CPU: it couldn't load on Metal (...)" and WER 0.000, so the load-time fallback works on the real library.
 - **C20.** Mechanism confirmed: `mark_broken` saves `"needs":"Won't load","checked":false`; `select` gives `Err("ggml-small.bin: Won't load.")`, and `select`, `task_models`, `needs`, `saved` and `customs` are byte-identical at `v0.0.2-beta.28`. Every whisper.cpp `.bin` on this Mac loads on transcribe.cpp (the five catalog files and one other app's turbo q5_0). By reading, two gates refuse files whisper.cpp may load: `n_vocab` other than 51864 to 51866 (`transcribe-bin-loader.cpp:97`) and any unused tensor, such as tinydiarize's head in `*-tdrz.bin` (`arch/whisper/bin_load.cpp:428-441`). No real tdrz file was fetched (465 MB).
 - **C21.** A scratch `future-onnx` entry (`runtime: true`, no engine, not on disk) is missing from the voice typing list: "a new catalog ONNX model can't be downloaded".
+
+## Rebuttal
+
+No author witness in this session; the fresh witness rebuts, with evidence only.
+
+- **C1:** no rebuttal. The `failed` emit is unchanged code (`session.rs:526-534`), and Q17 records that this path already sends the state (questions.md:87-91), but AC26 is tagged `[test]` (spec.md:111) and no test asserts the event (`grep -n '"failed"' src-tauri/src/*.rs` finds none in session.rs or models.rs tests).
+- **C2:** no rebuttal. Only `the_catalog_offers_parakeet_v3_as_gguf_and_recommends_it` (`assert!(m.default && !m.runtime)`) and the AC22 test guard the leg.
+- **C3:** deviation, not a defect. AC5 is `[reading]` (spec.md:61); the code comment says "No language detects it, as "auto" did on whisper.cpp; transcribe.cpp refuses "auto""; `transcribe-cpp-0.5.2/src/session.rs:397-399` passes `None` as a null pointer, which detects, and `"auto"` is INVALID_ARG (`arch/whisper/model.cpp:1442-1466`); `whisper_transcribes` passes with WER 0.000 to 0.040, and every catalog Whisper entry but Hinglish has an empty language. Fix the spec's wording.
+- **C4:** partial. Not new for Whisper: `git show 9352b70:src-tauri/Cargo.toml` has `whisper-rs = { version = "0.16", features = ["metal"] }`, and the old `struct Whisper` reused one `WhisperState` with no fallback. New for the default Parakeet. The retry on the same model is what Q12 chose (questions.md:111-115) and AC35 pins (P4). Q3 and AC7 to AC9 cover a failed load only; *Out of scope* leaves load and unload to #482. Must-never-happen 5 is not breached: the pill shows an error (`Error { hint: "backend is in error state" }`). The poisoned session staying in the slot is a case the owner didn't foresee: no evidence rebuts it.
+- **C20:** partial. `git diff --quiet 9352b70..HEAD -- src-tauri/src/lib.rs` exits 0: `mark_broken` and `download::remove` are base code; only the engine behind `runtime::check` changed. An engine tag would be a new stored field, which design.md:23 rules out. Every whisper.cpp `.bin` on this Mac loads on transcribe.cpp; the only refused files are by reading (`n_vocab`, `*-tdrz.bin`). Recoverable on beta.28 by pressing Download again.
+- **C21:** P4. design.md:23 pins it: "A legacy entry is a catalog speech-to-text model with `runtime` true and an empty `engine`. Derive it in one function." `models.rs:171-175` does exactly that; only the two named entries match today.
+- **C30:** no rebuttal. design.md:67 chose `World` as the seam, but nothing chose two path lookups; session.rs:535-538 and meeting_session.rs:584-586 duplicate `vad::model_path(resource_dir)`.
+- **C31:** partial. `.claude/skills/domain-modeling/ADR-FORMAT.md:21` allows status frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`). No rebuttal on the value: `status: proposed` contradicts a body that says the move is done.
+- **C32:** no rebuttal. Q27 (a) pins the fact (-26 dB), not the explanation; `docs/wiki/README.md:34`: "The full reasons stay in the source: don't copy or reword its text."
+
+## Ruling
+
+Judge agent, verbatim.
+
+### C1: guilty
+- reason: spec.md:111 tags AC26 `[test]`. The emit at session.rs:526-534 exists, but the rebuttal concedes, and its grep confirms, that no test asserts the `failed` event. That AC leg has no test.
+- fix: add a test through the `World` seam: a fake whose `transcriber` fails, then assert the `failed` model event with the error. Check that the test goes red when the emit is removed.
+
+### C2: guilty
+- reason: mutation R4 set the GGUF entry to `runtime: true` and the AC24 test stayed green. Sortformer is on disk in every state of the test, so the "removing the GGUF entry or a Whisper model never removes ONNX Runtime" leg (spec.md:104) can't fail. The rebuttal concedes this.
+- fix: add a state to the AC24 test where ONNX Runtime is on disk and no other model needs it, then remove the GGUF entry and a Whisper model and assert ONNX Runtime stays. Show that R4 now turns this test red.
+
+### C3: acquitted
+- reason: the behaviour matches what AC5 asks for. transcribe.cpp rejects `"auto"` as INVALID_ARG (`arch/whisper/model.cpp:1442-1466`) and detects the language when given `None` (`session.rs:397-399`). `whisper_transcribes` passes with WER 0.000 to 0.040. AC5 is `[reading]`, and only its wording is out of date.
+- fix: none
+
+### C4: guilty
+- reason: the scratch session test shows the model loaded once (`loaded: ["apple-speech"]`). After the model starts failing, dictations 2 and 3 and both meeting chunks still go to the same failed model and fail. The cited Metal lines (`ggml-metal-context.m:271-301, 474-477`, `ggml-backend.cpp:2548-2551`) say the error state persists, and the backend is created only at load. runtime.rs:158 retries on the same `self.model`, and session.rs:312-316 keeps the model in its slot after `dictation::text` fails. Must-never-happen 5 is not breached, because an error is shown. Q3 and AC7 to AC9 cover only a failed load, and this is new exposure for the default Parakeet, a case the owner didn't foresee (P4 exception).
+- fix: when a loaded local model fails a run, which the Q12 retry already treats as a real fault, drop it from the transcriber slot so the next dictation or chunk reloads it and goes through `metal_or_cpu`. Prove it with the scratch test: dictation 3 reloads.
+- spec-change: yes. Question for the owner: when the loaded model fails at run time (Metal in an error state), should Myna drop it so the next dictation reloads it (Metal, then CPU fallback) in this job, or leave that to #482, which owns load and unload?
+
+### C20: acquitted
+- reason: `mark_broken` and `download::remove` in lib.rs are base code (`git diff --quiet 9352b70..HEAD -- src-tauri/src/lib.rs` exits 0). When the check fails, the files are deleted, so beta.28 refusing `select` matches a model with no files, not a lockout. Both sides record that Download on beta.28 recovers it. Every real whisper.cpp `.bin` tested loads on transcribe.cpp. The rejected cases (`n_vocab`, `*-tdrz.bin`) are only by reading, and they change the outcome for neither build.
+- fix: none
+
+### C21: acquitted
+- reason: P4 applies. design.md *Rules* pins "A legacy entry is a catalog speech-to-text model with `runtime` true and an empty `engine`. Derive it in one function", and models.rs:171-175 is exactly that. A future ONNX catalog entry is hypothetical.
+- fix: none
+
+### C30: guilty
+- reason: session.rs:535-536 and meeting_session.rs:584-585 each call `vad::model_path(resource_dir)` on their own before running `vad::speech`. That is two lookups of where the bundled VAD model lives.
+- fix: have the meeting `Stt::speech` reuse the session's `speech_check`, or add one `vad` helper that resolves the bundled path, and call it from both places.
+
+### C31: guilty
+- reason: docs/adr/0005-speech-to-text-on-transcribe-cpp.md:1 says `status: proposed`, while the body and this merge ship the decision. ADR-FORMAT.md:21 allows a status, but this value contradicts the text.
+- fix: set `status: accepted`.
+
+### C32: guilty
+- reason: docs/wiki/product/stories/05-meeting-capture.md:20 restates Q27's explanation ("transcribe.cpp scores some frames at the edge of a word higher..."). `docs/wiki/README.md:34` says "The full reasons stay in the source: don't copy or reword its text."
+- fix: keep the fact (the limit is -26 dB, moved from -25 dB with job 490) and the Q27 link, and drop the explanation.
+
+### Remarks
+- AC5's wording (`auto` when the field is empty) should be corrected to say no language is passed, which detects it. This is a wording-only fix with no change in behaviour.
+- C4 also affects Whisper on beta.28 (whisper-rs with `metal`, one reused `WhisperState`), so this is not a regression for Whisper users.
+
+### Precedents and debt
+
+- No architecture debt filed (C21 acquitted under P4).
+- Proposed precedent, for the owner to approve: "A model or backend kept loaded in a slot stays there after a run fails, so a backend error state is reused by every later call." detect: a cached model or session reused after `Err` from a run, with no drop or reload; check what the backend does after a failure (ggml Metal keeps an error state until recreated). paths: `src-tauri/src/**`. From C4. Likely to recur: #482 keeps the dictation model loaded by default.
+
+## Retro
+
+None. C30 is a duplicated lookup in one change, not a pattern of how code is written here. C31 and C32 cite no rule and are about one ADR and one wiki line.

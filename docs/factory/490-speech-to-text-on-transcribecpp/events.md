@@ -38,3 +38,5 @@
 2026-12-08 16:15 [trial] trial: architecture: C30 (two speech-check seams), C31 (ADR status), C32 (wiki line repeats reasoning) filed
 2026-12-08 16:17 [trial] trial: correctness: C4 (Metal failure at run time poisons the loaded model) filed; phase two started
 2026-12-08 16:24 [trial] evidence: phase two: C4, C20, C21 confirmed; AC7 load fallback proved on the real library
+2026-12-08 16:26 [trial] trial: rebuttals in; judge started
+2026-12-08 16:27 [trial] trial: verdict high, blocking C1 C2 C4; C4 escalated (spec-change)
