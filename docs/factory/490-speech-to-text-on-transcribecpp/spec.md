@@ -73,7 +73,7 @@ The slow tests are the `#[ignore]` tests of `runtime.rs`. They need the model fi
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC10 | [test] | On a fixed clip of at least 60 s that has at least 3 pauses, the speech check gives the ranges that the `whisper-rs` build gave. The expected ranges are recorded from the `whisper-rs` build before the swap and written in the test. The check gives the same number of ranges, and each start and each end is within 512 samples of the recorded value ([Q11](questions.md)). |
+| AC10 | [test] | On a fixed clip of at least 60 s that has at least 3 pauses, the speech check gives the ranges that the `whisper-rs` build gave. The expected ranges are recorded from the `whisper-rs` build before the swap and written in the test. The check gives the same number of ranges, and each start and each end is within 672 samples of the recorded value ([Q11](questions.md), [Q27](questions.md)). The meeting test of the quiet word expects what transcribe.cpp finds, and `docs/wiki/product/stories/05-meeting-capture.md` says the same ([Q27](questions.md)). |
 | AC11 | [test] | The tests that `vad.rs` has today pass with their assertions unchanged: a missing model file is an error that names the file, 30 s of silence gives no range and no error, speech placed at 10 s is found there, and the bundled model file has the same SHA-256. |
 
 ### The catalog

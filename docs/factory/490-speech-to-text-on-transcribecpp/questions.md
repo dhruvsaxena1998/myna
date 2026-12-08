@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q27: The speech check on transcribe.cpp differs by one Silero frame. Change the limit?
 
-**Blocking:** yes — AC10 and a meeting test fail, and the answer changes a criterion and a wiki line (build.md Round 1).
+**Answer:** (a) Allow 672 samples, and update the meeting test of the quiet word and the -25 dB line on `docs/wiki/product/stories/05-meeting-capture.md` to what transcribe.cpp finds. (user)
 
 On the AC10 clip, transcribe.cpp gives the same 16 ranges as whisper.cpp. One range end is 576 samples away, and Q11 allows 512. The other 31 starts and ends are within 64 samples. The cause is one Silero frame: whisper.cpp scored it 0.2456, just under the 0.25 that ends speech, and transcribe.cpp scored it 0.4391. The same difference makes the meeting test `a_lone_quiet_word_is_found_by_the_real_check_and_its_piece_is_long_enough` find a word at -25 dB that whisper.cpp missed.
 
@@ -11,8 +13,6 @@ On the AC10 clip, transcribe.cpp gives the same 16 ranges as whisper.cpp. One ra
 - (c) Patch transcribe.cpp. Out of scope.
 
 Recommendation: (a). The difference is one frame at the edge of a range, and the new engine hears a quiet word the old one missed.
-
-## Answered
 
 ### Q24: Bring the spec and the design in line with the answers to Q21 to Q23
 
@@ -159,7 +159,7 @@ The issue gives no id for the GGUF entry. The id is also the folder name in the 
 
 Recommendation: (a). Two rows with one name can't be told apart in the pill or in Stats for nerds.
 
-### Q11: How close must the speech check's ranges be to the ranges of the `whisper-rs` build?
+### Q11: How close must the speech check's ranges be to the ranges of the `whisper-rs` build? [superseded by Q27]
 
 **Answer:** (a) The same number of ranges, and each start and end within 512 samples (32 ms, one Silero frame) of the recorded value. (user)
 
