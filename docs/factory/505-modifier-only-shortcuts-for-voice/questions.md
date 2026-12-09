@@ -1,43 +1,9 @@
 ## Open
 
-### Q47: When a double tap locks, if the second press starts a different shortcut (trial 5 C410, C450)
-**Blocking:** yes — a spec-change charge from trial 5
-
-Dictate ⌥ and cleanup ⌥D: tap ⌥, then press ⌥D within 0.3 s. The second ⌥ press locks the Dictate dictation, the D types ∂ into the app, and cleanup never starts. With a meeting key ⌥M, meeting notes start and a locked dictation keeps recording beside them. Q44 says the second press locks, but didn't consider a second press that is the start of another shortcut.
-
-Options:
-- (a) The second press continues the same dictation at once (no new start, no sound, as Q44), and the lock takes hold when that press is let go, as Hex does. If another key comes while the second press is held (D, M), the dictation is discarded silently and that shortcut starts.
-- (b) Lock at the second press only when no other key starts with the same modifiers; otherwise as (a).
-- (c) Keep Q44 as built.
-
-Recommended: (a). It is Hex's place for the lock, it keeps Q44's one dictation and one sound, and it is one rule for every key.
-
-### Q48: Labels and texts of the quick-tap setting (trial 5 C431, C432, C403, C433)
-**Blocking:** yes — spec-change charges from trial 5
-
-Since Q44, "Ignore presses shorter than" no longer ignores anything: a shorter press starts at once and counts as a quick tap. Its description says "unless you tap again to lock" even when the lock is off. At 0.0 s no quick tap exists, so the lock can never happen. At 2.0 s, a 1.5 s press where the user talked ends in "Didn't hear anything".
-
-Options:
-- (a) Rename it "Count as a tap under", with the description "A shorter press is a tap: tap twice to lock." (or "A shorter press adds nothing." with the lock off). Offer 0.1 s to 0.5 s only, so the lock always works and a spoken press is never thrown away.
-- (b) As (a), but keep 0.0 s to 2.0 s, with a note on the lock row at 0.0 s.
-- (c) Keep it as built.
-
-Recommended: (a). It fixes all four problems with one change.
-
-### Q49: Show which side a recorded modifier is (trial 5 C430)
-**Blocking:** yes — a spec-change charge from trial 5
-
-Since Q43 removed the Sides rows, right ⌥ and either-side ⌥ show the same ⌥ keycap, so the user can't see what the recorder saved.
-
-Options:
-- (a) A small "L" or "R" mark on a sided keycap (⌥ with a small R), and the full name ("Right Option") on hover.
-- (b) Only the name on hover.
-- (c) Keep it as built.
-
-Recommended: (a). The user sees at a glance what they recorded.
+## Answered
 
 ### Q50: How to go on after round 5
-**Blocking:** yes
+**Answer:** (a) Build round 6: the blocking charges, the answers to Q47–Q49, and the cheap quality charges (C400, C420–C424, C434). Then trial 6 and a short keyboard recheck. (user)
 
 Trial 5 left three blocking charges (C401, C402 and C411: two missing tests and onboarding's Tap wording). None is a recurring charge.
 
@@ -48,7 +14,41 @@ Options:
 
 Recommended: (a). The causes are known and the fixes are small.
 
-## Answered
+### Q49: Show which side a recorded modifier is (trial 5 C430)
+**Answer:** (a) A small L or R mark on a sided keycap, and the full name ("Right Option") on hover. (user)
+
+Since Q43 removed the Sides rows, right ⌥ and either-side ⌥ show the same ⌥ keycap, so the user can't see what the recorder saved.
+
+Options:
+- (a) A small "L" or "R" mark on a sided keycap (⌥ with a small R), and the full name ("Right Option") on hover.
+- (b) Only the name on hover.
+- (c) Keep it as built.
+
+Recommended: (a). The user sees at a glance what they recorded.
+
+### Q48: Labels and texts of the quick-tap setting (trial 5 C431, C432, C403, C433)
+**Answer:** (a) Rename the setting "Count as a tap under". Its description is "A shorter press is a tap: tap twice to lock.", or "A shorter press adds nothing." with the lock off. The choices run from 0.1 s to 0.5 s only. (user)
+
+Since Q44, "Ignore presses shorter than" no longer ignores anything: a shorter press starts at once and counts as a quick tap. Its description says "unless you tap again to lock" even when the lock is off. At 0.0 s no quick tap exists, so the lock can never happen. At 2.0 s, a 1.5 s press where the user talked ends in "Didn't hear anything".
+
+Options:
+- (a) Rename it "Count as a tap under", with the description "A shorter press is a tap: tap twice to lock." (or "A shorter press adds nothing." with the lock off). Offer 0.1 s to 0.5 s only, so the lock always works and a spoken press is never thrown away.
+- (b) As (a), but keep 0.0 s to 2.0 s, with a note on the lock row at 0.0 s.
+- (c) Keep it as built.
+
+Recommended: (a). It fixes all four problems with one change.
+
+### Q47: When a double tap locks, if the second press starts a different shortcut (trial 5 C410, C450)
+**Answer:** (a) The second press continues the same dictation at once, with no new start and no sound. The lock takes hold when that press is let go, as Hex does. If another key comes while the second press is held (D, M), the dictation is discarded silently and that shortcut starts. (user)
+
+Dictate ⌥ and cleanup ⌥D: tap ⌥, then press ⌥D within 0.3 s. The second ⌥ press locks the Dictate dictation, the D types ∂ into the app, and cleanup never starts. With a meeting key ⌥M, meeting notes start and a locked dictation keeps recording beside them. Q44 says the second press locks, but didn't consider a second press that is the start of another shortcut.
+
+Options:
+- (a) The second press continues the same dictation at once (no new start, no sound, as Q44), and the lock takes hold when that press is let go, as Hex does. If another key comes while the second press is held (D, M), the dictation is discarded silently and that shortcut starts.
+- (b) Lock at the second press only when no other key starts with the same modifiers; otherwise as (a).
+- (c) Keep Q44 as built.
+
+Recommended: (a). It is Hex's place for the lock, it keeps Q44's one dictation and one sound, and it is one rule for every key.
 
 ### Q46: Fix Q43 to Q45 in this job, or in a follow-up
 **Answer:** (a) In this job: build round 5, a fifth trial, then a short keyboard recheck. (user)

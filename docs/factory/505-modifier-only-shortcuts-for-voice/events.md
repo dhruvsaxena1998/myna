@@ -114,3 +114,4 @@
 2026-12-09 15:07 [trial] evidence: C410 C411 C420 C421 C430 proved, C424 in a harness, C450 filed
 2026-12-09 15:09 [trial] trial: round 5 verdict high, blocking C401 C402 C411; 7 escalated (Q47-Q49)
 2026-12-09 15:09 [trial] foreman: waiting on spec-change: Q47-Q50
+2026-12-09 15:39 [build] foreman: Q47-Q50 answered (a); build round 6 started
