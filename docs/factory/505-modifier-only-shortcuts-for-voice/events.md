@@ -119,3 +119,5 @@
 2026-12-09 15:43 [build] builder: tests red (10 failing): Q47 lock at the second release
 2026-12-09 16:01 [build] builder: tests green (Rust 691, voice and onboarding UI)
 2026-12-09 16:20 [build] builder: gate pass
+2026-12-09 16:20 [trial] foreman: trial 6 started
+2026-12-09 16:42 [trial] evidence: 86/89 proved, 0 failing; trial 5 charges fixed; Q47-Q49 match; filed C500-C503
