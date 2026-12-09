@@ -54,11 +54,11 @@ Words that [`GLOSSARY.md`](../../../GLOSSARY.md) defines keep its meaning and li
 | Stop | End the dictation and paste what was said. |
 | Discard | End the dictation with no paste and no sound, and hide the pill. Used for a press another key, a click or another modifier ended. |
 | Drop | End the dictation with no paste and no sound, and show "Didn’t hear anything". Used for a quick tap no second press followed ([Q44](questions.md)). |
-| Quick tap | A press let go before the minimum key time. Its dictation waits 0.3 s for a second press, which locks it. |
+| Quick tap | A press let go before the minimum key time. Its dictation waits 0.3 s for a second press, which goes on with it and locks it when let go ([Q47](questions.md)). |
 | Cancel | What Esc does: end the dictation with no paste, as Myna's Esc does today. |
 | Consumed | The tap stops the event, so the app in front never gets it. |
-| Minimum key time | The setting "Ignore presses shorter than", 0.2 s at first. A press let go sooner is a quick tap. A modifier-only press is discarded by another key, a click or another modifier for the larger of it and 0.3 s. |
-| Double-tap lock | The hands-free gesture: a quick tap and a second press less than 0.3 s after it keep the first tap's dictation recording until the shortcut is pressed again ([Q44](questions.md)). |
+| Minimum key time | The setting "Count as a tap under", 0.2 s at first, 0.1 s to 0.5 s ([Q48](questions.md)). A press let go sooner is a quick tap. A modifier-only press is discarded by another key, a click or another modifier for the larger of it and 0.3 s. |
+| Double-tap lock | The hands-free gesture: a quick tap and a second press less than 0.3 s after it keep the first tap's dictation recording until the shortcut is pressed again ([Q44](questions.md)). It locks when the second press is let go ([Q47](questions.md)). |
 | Locked dictation | A dictation the double-tap lock keeps recording with nothing held. It has no time limit. |
 | Double-tap only | A setting for keyed shortcuts in Hold mode: one press does nothing, and two taps start a locked dictation. |
 | Tap (event tap) | The macOS event tap in `fnkey.rs` that shows Myna key presses, modifier changes and clicks, and can stop an event. Not Tap mode. |
