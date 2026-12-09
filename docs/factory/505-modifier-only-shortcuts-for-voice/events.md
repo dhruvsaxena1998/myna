@@ -54,3 +54,13 @@
 2026-12-09 09:55 [trial] trial: round 2 tier high
 2026-12-09 09:58 [trial] trial: round 2 testimony and 8 leads recorded
 2026-12-09 10:22 [trial] evidence: 83/87 proved, AC22 fails, AC84-86 manual; C101, C102 filed
+2026-12-09 10:23 [trial] trial: standards filed no charges (round 2)
+2026-12-09 10:24 [trial] trial: compatibility filed no charges; C20 fixed (round 2)
+2026-12-09 10:24 [trial] trial: security filed no charges; 2 leads (locked screen, user switching)
+2026-12-09 10:24 [trial] trial: ui filed C150, C151 (quality)
+2026-12-09 10:24 [trial] trial: architecture filed C130 (P6), C131, C132
+2026-12-09 10:25 [trial] trial: ux filed C160 (correctness), C161, C162 (spec-change), C163
+2026-12-09 10:29 [trial] trial: correctness filed C110, C111 (P6), C112; trial 1 C1 C11 C12 fixed; phase two started
+2026-12-09 10:35 [trial] evidence: 11 proved, C112 by reading, C132 disproved
+2026-12-09 10:36 [trial] trial: round 2 verdict high, blocking C101 C102 C110 C111 C112; C160 C161 C162 escalated
+2026-12-09 10:37 [trial] foreman: waiting on spec-change: Q38 (C160), Q39 (C161), Q40 (C162)
