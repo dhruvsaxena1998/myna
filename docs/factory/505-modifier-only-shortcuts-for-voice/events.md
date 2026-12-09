@@ -127,3 +127,4 @@
 2026-12-09 16:45 [trial] trial: correctness filed no charges (round 6), stale-Second lead acquitted; judge ruling
 2026-12-09 16:46 [trial] trial: round 6 verdict high, blocking C502; C501 escalated (Q51)
 2026-12-09 16:46 [trial] foreman: waiting on spec-change: Q51, Q52
+2026-12-09 16:56 [build] foreman: Q51, Q52 answered (a); build round 7 started

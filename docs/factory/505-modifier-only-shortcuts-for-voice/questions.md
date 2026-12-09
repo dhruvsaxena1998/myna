@@ -1,18 +1,9 @@
 ## Open
 
-### Q51: Show the L/R mark everywhere a key is shown (trial 6 C501, C520)
-**Blocking:** yes — a spec-change charge from trial 6
-
-The L/R mark shows on the shortcut button only. The Listen header ("Hold ⌥"), onboarding's last step and the pill ("Release ⌥ to paste") show a bare ⌥ for right ⌥.
-
-Options:
-- (a) Every place that shows a key shows the mark, through one shared keycap component. That fixes C520 too.
-- (b) The shortcut button only, as built.
-
-Recommended: (a). One component, and the key reads the same everywhere.
+## Answered
 
 ### Q52: How to go on after round 6
-**Blocking:** yes
+**Answer:** (a) Build round 7: C502, Q51, and the small quality charges C500, C503, C521 and C530, then trial 7 on that diff. The owner's keyboard recheck runs on the current build meanwhile. (user)
 
 Trial 6 left one blocking charge (C502, a missing test assertion).
 
@@ -22,7 +13,16 @@ Options:
 
 Recommended: (a).
 
-## Answered
+### Q51: Show the L/R mark everywhere a key is shown (trial 6 C501, C520)
+**Answer:** (a) Every place that shows a key shows the L/R mark, through one shared keycap component. (user)
+
+The L/R mark shows on the shortcut button only. The Listen header ("Hold ⌥"), onboarding's last step and the pill ("Release ⌥ to paste") show a bare ⌥ for right ⌥.
+
+Options:
+- (a) Every place that shows a key shows the mark, through one shared keycap component. That fixes C520 too.
+- (b) The shortcut button only, as built.
+
+Recommended: (a). One component, and the key reads the same everywhere.
 
 ### Q50: How to go on after round 5
 **Answer:** (a) Build round 6: the blocking charges, the answers to Q47–Q49, and the cheap quality charges (C400, C420–C424, C434). Then trial 6 and a short keyboard recheck. (user)
