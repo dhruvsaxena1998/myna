@@ -59,8 +59,8 @@ pub fn get(conn: &Connection) -> Result<Notes, String> {
 }
 
 pub fn set(conn: &Connection, n: &Notes) -> Result<(), String> {
-    // fn alone isn't a global shortcut; the recorder refuses it too.
-    if !n.key.is_empty() && n.key.parse::<tauri_plugin_global_shortcut::Shortcut>().is_err() {
+    // A keyed shortcut with no fn only: an older build reads this key with no check and sends it back with every save (Q36).
+    if !n.key.is_empty() && !crate::voice::plain(&n.key) {
         return Err(format!("{} can't be a shortcut.", n.key));
     }
     let err = |e: rusqlite::Error| format!("Couldn't save meeting notes' settings: {e}");
@@ -2593,6 +2593,16 @@ pub(crate) mod tests {
         assert_eq!(get(&conn), Ok(n(true, "")));
         set(&conn, &n(true, "Alt+Space")).unwrap();
         assert_eq!(get(&conn), Ok(n(true, "Alt+Space")));
+        // AC49: modifiers alone and fn are voice typing's only, and every key taken is one an older build reads.
+        for k in ["Ctrl+Alt", "Alt", "LAlt", "Fn", "Fn+KeyM", "Fn+Alt+KeyM"] {
+            assert_eq!(set(&conn, &n(false, k)), Err(format!("{k} can't be a shortcut.")));
+            assert_eq!(get(&conn), Ok(n(true, "Alt+Space")));
+        }
+        for k in ["Ctrl+Alt+KeyM", "Alt+Space", "F5", "Cmd+Shift+D"] {
+            set(&conn, &n(true, k)).unwrap();
+            assert!(k.parse::<tauri_plugin_global_shortcut::Shortcut>().is_ok(), "{k}");
+        }
+        set(&conn, &n(true, "Alt+Space")).unwrap();
         set(&conn, &Notes { keep_teams: true, ..n(true, "") }).unwrap();
         assert!(get(&conn).unwrap().keep_teams);
         set(&conn, &Notes { keep_meet: true, ..n(true, "") }).unwrap();

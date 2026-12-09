@@ -1,8 +1,14 @@
 // Shortcuts are stored as accelerators like "Alt+Space" or "Ctrl+Shift+KeyD": the form the global
 // shortcut and the menubar menu both read. These turn them into keycaps and back from a key press.
-// "Fn" is fn on its own, which the backend watches for and tells the recorder about ("voice-fn").
+// "Fn" is fn, which the backend watches for and tells the recorder about ("voice-fn"). A modifier-only key may name a
+// side: "LAlt" is left Option, "RAlt" right Option (#505).
 
 const MODS: Record<string, string> = { Ctrl: "⌃", Alt: "⌥", Shift: "⇧", Super: "⌘", Fn: "fn" };
+const WORDS: Record<string, string> = { Ctrl: "Control", Alt: "Option", Shift: "Shift", Super: "Command", Fn: "fn" };
+const SIDES: Record<string, string> = { L: "Left", R: "Right" };
+
+/** "LAlt" → ["Left", "Alt"]; "Alt" → [null, "Alt"]. */
+export const sided = (k: string): [string | null, string] => (/^[LR](Ctrl|Alt|Super|Shift)$/.test(k) ? [SIDES[k[0]], k.slice(1)] : [null, k]);
 const PUNCT: Record<string, string> = {
   Comma: ",", Period: ".", Slash: "/", Semicolon: ";", Quote: "'", BracketLeft: "[", BracketRight: "]",
   Backslash: "\\", Minus: "-", Equal: "=", Backquote: "`", Enter: "Return", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
@@ -13,11 +19,14 @@ const NAMES: Record<string, string> = { PageUp: "Page Up", PageDown: "Page Down"
 
 /** "Ctrl+Shift+KeyD" → ["⌃", "⇧", "D"]. */
 export const keycaps = (accel: string) =>
-  accel.split("+").map((k) => MODS[k] ?? PUNCT[k] ?? NAMES[k] ?? k.replace(/^(Key|Digit)/, ""));
+  accel.split("+").map((k) => MODS[sided(k)[1]] ?? PUNCT[k] ?? NAMES[k] ?? k.replace(/^(Key|Digit)/, ""));
 
-/** Words for screen readers: "Control Shift D". */
+/** Words for screen readers: "Control Shift D", "Control Left Option". */
 export const spoken = (accel: string) =>
-  accel.split("+").map((k) => ({ Ctrl: "Control", Alt: "Option", Shift: "Shift", Super: "Command" } as Record<string, string>)[k] ?? keycaps(k)[0]).join(" ");
+  accel.split("+").map((k) => { const [side, m] = sided(k); return [side, WORDS[m] ?? keycaps(k)[0]].filter(Boolean).join(" "); }).join(" ");
+
+/** Whether `accel` is modifiers alone, fn included. */
+export const modsOnly = (accel: string) => accel.split("+").every((k) => sided(k)[1] in MODS);
 
 /**
  * The accelerator for a key press, `null` while only modifiers are down (wait for the rest),

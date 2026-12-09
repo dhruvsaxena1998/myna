@@ -10,7 +10,7 @@
   import BrowserAddon from "$lib/BrowserAddon.svelte";
   import ShortcutButton from "$lib/ShortcutButton.svelte";
   import { PRESS, Recorder } from "$lib/recorder.svelte";
-  import { keycaps } from "$lib/shortcut";
+  import Keys from "$lib/Keys.svelte";
   import ModelList from "$lib/ModelList.svelte";
   import { dl, watchDownloads } from "$lib/downloads.svelte";
 
@@ -71,6 +71,7 @@
 
   const rec = new Recorder<"key">({
     fn: true,
+    mods: true,
     save: async (_, key) => {
       try {
         await invoke("voice_set", { voice: { ...voice, key } });
@@ -107,7 +108,7 @@
 
 {#snippet mark(ok: boolean)}{#if ok}<span class="ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Works</span>{/if}{/snippet}
 
-<svelte:window onkeydown={rec.onkeydown} onblur={() => rec.record(null)} />
+<svelte:window onkeydown={rec.onkeydown} onkeyup={rec.onkeyup} onblur={() => rec.record(null)} />
 
 <div class="window" role="dialog" aria-labelledby="ob-h">
   <div class="titlebar" data-tauri-drag-region>Set up Myna</div>
@@ -126,8 +127,8 @@
           </li>
         </ul>
       {:else if at === "perms"}
-        <header><h1 id="ob-h">Allow access</h1><p class="lead">Your Mac asks once for each. For Accessibility, switch Myna on in System Settings, then come back.</p></header>
-        <ul class="list"><Permissions bind:initial={perms} kinds={[...(useVoice || useMeet ? ["mic" as const] : []), ...(useVoice ? ["ax" as const] : []), ...(useMeet ? ["audio" as const] : [])]} rows /></ul>
+        <header><h1 id="ob-h">Allow access</h1><p class="lead">Your Mac asks once for each. For Accessibility and Input Monitoring, switch Myna on in System Settings, then come back.</p></header>
+        <ul class="list"><Permissions bind:initial={perms} kinds={[...(useVoice || useMeet ? ["mic" as const] : []), ...(useVoice || useMeet ? ["ax" as const, "input" as const] : []), ...(useMeet ? ["audio" as const] : [])]} rows /></ul>
       {:else if at === "key"}
         <header><h1 id="ob-h">Your voice typing key</h1><p class="lead">Hold it, talk, and let go. Click the key to pick another one; <kbd>fn</kbd> works too.</p></header>
         <ul class="list">
@@ -145,7 +146,7 @@
         <p class="err" role="status">{rec.error}</p>
         <section aria-labelledby="try-h">
           <h2 id="try-h">Try it</h2>
-          <p class="help">Click the box, {voice.mode === "hold" ? "hold" : "press"} your key, say “{PHRASE}”, then {voice.mode === "hold" ? "let go" : "press it again"}.</p>
+          <p class="help">Click the box, hold your key, say “{PHRASE}”, then let go.</p>
           <textarea class="input try" rows="2" bind:value={tried} placeholder="Your words appear here" aria-label="Try voice typing here"></textarea>
           <ul class="list">
             <li class="row"><span><span class="name">Key</span><span class="desc">{heard ? "Myna heard your key." : "Waiting for your key…"}</span></span>{@render mark(heard)}</li>
@@ -163,10 +164,10 @@
         <header><h1 id="ob-h">You’re set</h1><p class="lead">Try it now.</p></header>
         <ul class="list">
           {#if useVoice}
-            <li class="row"><span><span class="name">Voice typing</span><span class="desc">Click into any text field, {voice.mode === "hold" ? "hold" : "press"} <span class="keys">{#each keycaps(voice.key) as k}<kbd>{k}</kbd>{/each}</span> and talk.</span></span></li>
+            <li class="row"><span><span class="name">Voice typing</span><span class="desc">Click into any text field, hold <Keys accel={voice.key} /> and talk.</span></span></li>
           {/if}
           {#if useMeet}
-            <li class="row"><span><span class="name">Meeting notes</span><span class="desc">Start from the Myna icon in the menu bar{#if notes.key}, or press <span class="keys">{#each keycaps(notes.key) as k}<kbd>{k}</kbd>{/each}</span>{/if}. Myna also offers to record when a call starts.</span></span></li>
+            <li class="row"><span><span class="name">Meeting notes</span><span class="desc">Start from the Myna icon in the menu bar{#if notes.key}, or press <Keys accel={notes.key} />{/if}. Myna also offers to record when a call starts.</span></span></li>
           {/if}
           <li class="row"><span><span class="name">Settings</span><span class="desc">Everything here, and more, is in Settings from the menu bar icon.</span></span></li>
         </ul>
@@ -193,6 +194,5 @@
   footer { display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-5); border-top: 1px solid var(--line); }
   .fill { flex: 1 1 0; min-width: 0; }
   .help { color: var(--text-3); font-size: var(--fs-footnote); }
-  .keys { display: inline-flex; gap: 2px; }
   .try { width: 100%; box-sizing: border-box; margin-bottom: var(--sp-2); resize: none; user-select: text; }
 </style>

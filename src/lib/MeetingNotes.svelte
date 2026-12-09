@@ -22,6 +22,7 @@
 
   const rec = new Recorder<"notes">({
     fn: false,
+    mods: false,
     save: (_, key) => save({ ...notes, key }, false, true),
   });
 
@@ -46,7 +47,7 @@
   const KEEP = [["keep_teams", "Microsoft Teams on the web"], ["keep_meet", "Google Meet"]] as const;
 </script>
 
-<svelte:window onkeydown={rec.onkeydown} onblur={() => rec.record(null)} />
+<svelte:window onkeydown={rec.onkeydown} onkeyup={rec.onkeyup} onblur={() => rec.record(null)} />
 
 <section aria-labelledby="meet-h">
   <h2 id="meet-h" class="sr-only">Meeting notes</h2>
@@ -105,6 +106,6 @@
   {@render models()}
   <section aria-labelledby="perm-h">
     <h2 id="perm-h">Permissions</h2>
-    <ul class="list"><Permissions initial={perms} kinds={["mic", "audio"]} rows /></ul>
+    <ul class="list"><Permissions initial={perms} kinds={["mic", "audio", ...(notes.key ? (["ax", "input"] as const) : [])]} rows shortcut /></ul>
   </section>
 {/if}

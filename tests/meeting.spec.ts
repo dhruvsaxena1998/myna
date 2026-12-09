@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
-// `meeting_set` fails for Ctrl+Alt+N, like a shortcut another app holds, and for a key a voice typing shortcut has (the backend's message). Asking for System Audio allows it.
+// `meeting_set` fails for Ctrl+Alt+N, like a save that couldn't be written, for a key with fn, and for a key a voice typing shortcut has (the backend's message). Asking for System Audio allows it.
 // `extra` adds or replaces handlers; `addon_get` can answer late, to show the page waits for it.
 async function open(page: Page, notes: { on: boolean; key: string; keep_teams?: boolean; keep_meet?: boolean } = { on: false, key: "Ctrl+Alt+KeyM" }, audio = "allowed", addon = { connected: false, code: "MYNA-4F7Q-K2" }, extra = "", late = 0) {
   await fakeTauri(page, `{
@@ -10,11 +10,12 @@ async function open(page: Page, notes: { on: boolean; key: string; keep_teams?: 
     addon_get: () => new Promise((ok) => setTimeout(() => ok(${JSON.stringify(addon)}), ${late})),
     addon_disconnect: () => "MYNA-NEW1-23", addon_folder: () => {}, text_copy: () => {}, voice_pause: () => {},
     meeting_set: ({ notes }) => {
-      if (notes.key === "Ctrl+Alt+KeyN") throw "Another app is using that shortcut. Pick a different one.";
+      if (notes.key === "Ctrl+Alt+KeyN") throw "Couldn't save meeting notes' settings: disk full";
+      if (notes.key.startsWith("Fn+")) throw notes.key + " can't be a shortcut.";
       if (notes.key === "Alt+Space") throw "Option Space is already the Dictate shortcut. Pick another key.";
       if (notes.key === "Ctrl+Shift+KeyC") throw "Control Shift C is already the Dictate with cleanup shortcut. Pick another key.";
     },
-    permissions_state: () => ({ ...(window.__perms ??= { mic: "allowed", ax: true, audio: ${JSON.stringify(audio)} }) }),
+    permissions_state: () => ({ ...(window.__perms ??= { mic: "allowed", ax: true, audio: ${JSON.stringify(audio)}, input: true }) }),
     permission_ask: ({ kind }) => { if (kind === "audio" && window.__perms.audio === "ask") window.__perms.audio = "allowed"; },
     ${extra}
   }`);
@@ -103,11 +104,11 @@ test("the shortcut can be removed, and No shortcut means an empty key", async ({
   expect((await heights(row))[0]).toBe(before);
 });
 
-test("a shortcut another app holds is refused and the old one stays", async ({ page }) => {
+test("a save that fails says so and the old key stays", async ({ page }) => {
   await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
   await shortcut(page).click();
   await page.keyboard.press("Control+Alt+KeyN");
-  await expect(page.getByText("Another app is using that shortcut. Pick a different one.")).toBeVisible();
+  await expect(page.getByText("Couldn't save meeting notes' settings: disk full")).toBeVisible();
   await expect(shortcut(page)).toHaveText("⌃⌥M");
 });
 
@@ -127,17 +128,48 @@ test("a key a voice typing shortcut uses is refused with the backend’s message
 test("fn alone is refused with a clear message", async ({ page }) => {
   await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
   await shortcut(page).click();
-  await emit(page, "voice-fn", null);
+  await emit(page, "voice-fn", true);
+  await emit(page, "voice-fn", false);
   await expect(page.getByText("fn alone can’t start meeting notes. Add another key with it.")).toBeVisible();
   await expect(shortcut(page)).toHaveText("⌃⌥M");
   expect(await calls(page, "meeting_set")).toEqual([]);
+});
+
+test("AC57: modifiers alone are refused with a clear message; one modifier alone does nothing", async ({ page }) => {
+  await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
+  await shortcut(page).click();
+  await page.keyboard.press("Control");
+  await expect(page.getByRole("button", { name: "Press keys…" })).toBeVisible();
+  await expect(page.getByText(/Hold two or more|Modifiers alone/)).toHaveCount(0);
+  await page.keyboard.down("Control");
+  await page.keyboard.down("Alt");
+  await page.keyboard.up("Alt");
+  await page.keyboard.up("Control");
+  await expect(page.getByText("Modifiers alone can’t start meeting notes. Add another key with them.")).toBeVisible();
+  await expect(shortcut(page)).toHaveText("⌃⌥M");
+  expect(await calls(page, "meeting_set")).toEqual([]);
+  expect(await calls(page, "voice_pause")).toEqual([{ paused: true }, { paused: false }]);
+});
+
+test("AC57: fn with a modifier is refused as modifiers alone, and a key pressed with fn is refused by the save", async ({ page }) => {
+  await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
+  await shortcut(page).click();
+  await emit(page, "voice-fn", true);
+  await page.keyboard.press("Control");
+  await emit(page, "voice-fn", false);
+  await expect(page.getByText("Modifiers alone can’t start meeting notes. Add another key with them.")).toBeVisible();
+  await shortcut(page).click();
+  await emit(page, "voice-fn", true);
+  await page.keyboard.press("Alt+KeyM");
+  await expect(page.getByText("Fn+Alt+KeyM can't be a shortcut.")).toBeVisible();
+  await expect(shortcut(page)).toHaveText("⌃⌥M");
+  expect(await calls(page, "meeting_set")).toEqual([{ notes: { on: true, key: "Fn+Alt+KeyM" } }]);
 });
 
 test("System Audio shows on the page once notes are on, and Allow asks macOS", async ({ page }) => {
   await open(page, { on: true, key: "Ctrl+Alt+KeyM" }, "ask");
   const row = page.getByRole("listitem").filter({ hasText: "Screen & System Audio Recording" });
   await expect(row).toContainText("So Myna can hear the other people on a call.");
-  await expect(page.getByRole("listitem").filter({ hasText: "Accessibility" })).toHaveCount(0);
   await row.getByRole("button", { name: "Allow Screen & System Audio Recording" }).click();
   await expect(row).toContainText("Allowed");
   expect(await calls(page, "permission_ask")).toEqual([{ kind: "audio" }]);
@@ -152,14 +184,32 @@ test("System Audio says plainly when Myna can't check it, in its one description
   await expect(row.getByRole("button", { name: "Open System Settings for Screen & System Audio Recording" })).toBeVisible();
 });
 
-test("Permissions: Microphone and System Audio, each one description on one 60px row, and no help line", async ({ page }) => {
+test("AC81: with a key, Accessibility and Input Monitoring join Microphone and System Audio; without one, they don't", async ({ page }) => {
+  await page.addInitScript(() => ((window as any).__perms = { mic: "allowed", ax: false, audio: "allowed", input: false }));
+  await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
+  const group = page.getByRole("region", { name: "Permissions" });
+  for (const name of ["Microphone", "Accessibility", "Input Monitoring", "Screen & System Audio Recording"]) await expect(group.getByRole("listitem").filter({ hasText: name, hasNotText: "is required" })).toHaveCount(1);
+  await expect(group.getByRole("listitem").filter({ hasText: "Input Monitoring", hasNotText: "is required" }).getByRole("button")).toHaveCount(0); // Q41
+  await expect(group.getByText("Input Monitoring is required so Myna can hear your shortcut.")).toBeVisible(); // Q38
+  await group.getByRole("button", { name: "Open Input Monitoring Settings" }).click();
+  expect(await calls(page, "permission_ask")).toEqual([{ kind: "input" }]);
+  await open(page, { on: true, key: "" });
+  await expect(page.getByRole("region", { name: "Permissions" }).getByRole("listitem")).toHaveCount(2);
+});
+
+test("AC89: with a key, Accessibility's reason is the shortcut, not the paste (Q40)", async ({ page }) => {
+  await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
+  await expect(page.getByRole("region", { name: "Permissions" }).getByRole("listitem").filter({ hasText: /^Accessibility/ })).toContainText("So Myna can hear your shortcut.");
+});
+
+test("Permissions: each one description on one 60px row, and no help line", async ({ page }) => {
   for (const audio of ["allowed", "ask", "unknown"]) {
     await open(page, { on: true, key: "Ctrl+Alt+KeyM" }, audio);
     const group = page.getByRole("region", { name: "Permissions" });
     const rows = group.getByRole("listitem");
-    await expect(rows).toHaveCount(2);
-    await expect(group.locator(".desc")).toHaveCount(2);
-    expect(await heights(rows)).toEqual([60, 60]);
+    await expect(rows).toHaveCount(4);
+    await expect(group.locator(".desc")).toHaveCount(4);
+    expect(await heights(rows)).toEqual([60, 60, 60, 60]);
     await expect(group.locator(".help")).toHaveCount(0);
     await page.goto("about:blank");
   }

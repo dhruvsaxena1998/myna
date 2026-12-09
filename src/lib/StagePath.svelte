@@ -2,13 +2,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import HostPill from "./HostPill.svelte";
-  import { keycaps, spoken } from "./shortcut";
+  import Keys from "./Keys.svelte";
 
   type Stage = "listen" | "understand" | "write";
-  let { page, on, mode, accel, model, installed, pct, paste, fast, go }: {
+  let { page, on, accel, model, installed, pct, paste, fast, go }: {
     page: Stage;
     on: boolean;
-    mode: "hold" | "tap";
     accel: string | null;
     model: string | null; // the chosen voice typing model's name
     installed: boolean;
@@ -21,7 +20,7 @@
   const STAGES: [Stage, string][] = [["listen", "Listen"], ["understand", "Understand"], ["write", "Write"]];
   // What each value says, so a change fades in and a repeat doesn't. The first paint never animates.
   const sig = $derived<Record<Stage, string>>({
-    listen: on ? `${mode}|${accel ?? ""}` : "off",
+    listen: on ? accel ?? "" : "off",
     understand: on ? (installed ? `ok|${model}` : pct != null ? `dl|${pct}` : "no") : "off",
     write: on ? `${paste}|${fast ? `${fast.model}|${fast.off}` : ""}` : "off",
   });
@@ -35,10 +34,10 @@
     <button class="stage" class:off={!on && i > 0} aria-current={page === id ? "step" : undefined} onclick={() => go(id)}>
       <span class="sn">{name}</span>
       {#key sig[id]}
-        <span class="sv" class:fresh={settled}>
+        <span class="sv" class:fresh={settled} class:keys-row={id === "listen"}>
           {#if !on}Off
-          {:else if id === "listen"}{mode === "hold" ? "Hold" : "Tap"}
-            {#if accel}<span class="keys" role="img" aria-label={spoken(accel)}>{#each keycaps(accel) as k}<kbd>{k}</kbd>{/each}</span>{:else}no key set{/if}
+          {:else if id === "listen"}Hold
+            {#if accel}<Keys {accel} />{:else}no key set{/if}
           {:else if id === "understand"}
             {#if installed}<span class="ok" title={model}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><span class="clip">{model}</span></span>
             {:else if pct != null}Downloading {pct}%
@@ -67,6 +66,8 @@
   .stage.off .sn { color: var(--text-disabled); }
   .sv { display: flex; align-items: center; gap: var(--sp-1); max-width: 100%; height: var(--lh-footnote); font-size: var(--fs-footnote); line-height: var(--lh-footnote); color: var(--text-3);
     white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+  /* A long shortcut wraps its keys to a second line rather than cut a keycap (Q53). */
+  .sv.keys-row { flex-wrap: wrap; row-gap: 0; height: auto; min-height: var(--lh-footnote); }
   .sv :global(kbd) { height: 16px; min-width: 16px; padding: 0 4px; }
   .sv :global(.ok) { color: inherit; min-width: 0; }
   .sv :global(.ok .ic) { width: 12px; height: 12px; }

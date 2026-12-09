@@ -14,6 +14,7 @@ mod echo;
 mod feedback;
 mod folder;
 mod fnkey;
+mod hotkey;
 mod folders;
 mod follow_up;
 mod look;
@@ -56,7 +57,6 @@ use tauri::{ActivationPolicy, AppHandle, Emitter, Listener, Manager, WindowEvent
 use meeting_session::MeetingSession;
 use session::Session;
 use shortcuts::{Do, Shortcuts};
-use tauri_plugin_global_shortcut::ShortcutState;
 
 /// Result of creating the data folder and database: the folder path, or the error to show.
 struct Storage(Result<String, String>);
@@ -453,7 +453,7 @@ fn permissions_state() -> permissions::State {
     permissions::state()
 }
 
-/// Asks macOS for `kind` ("mic", "ax" or "audio"); answers once there's a new state to read.
+/// Asks macOS for `kind` ("mic", "ax", "audio" or "input"); answers once there's a new state to read.
 #[tauri::command]
 async fn permission_ask(kind: String) {
     match asks(&kind, permissions::mic()) {
@@ -461,6 +461,7 @@ async fn permission_ask(kind: String) {
         Asks::Pane(anchor) => permissions::open_pane(anchor),
         Asks::Audio => permissions::ask_audio(),
         Asks::Ax => permissions::ask_ax(),
+        Asks::Input => permissions::ask_input(),
     }
 }
 
@@ -471,6 +472,7 @@ enum Asks {
     Pane(&'static str),
     Audio,
     Ax,
+    Input,
 }
 
 fn asks(kind: &str, mic: permissions::Mic) -> Asks {
@@ -478,6 +480,7 @@ fn asks(kind: &str, mic: permissions::Mic) -> Asks {
         ("mic", permissions::Mic::Ask) => Asks::Mic,
         ("mic", _) => Asks::Pane("Privacy_Microphone"),
         ("audio", _) => Asks::Audio,
+        ("input", _) => Asks::Input,
         _ => Asks::Ax,
     }
 }
@@ -701,31 +704,19 @@ fn voice_get(d: tauri::State<Data>) -> Result<voice::Voice, String> {
     voice::get(&d.db.lock().unwrap())
 }
 
-/// Saves voice typing's settings and registers the shortcut at once. A key another action already has, or one
-/// macOS won't give (another app has it), puts everything back as it was and says so. Either way the recorder
-/// is done, so the paused keys come back.
+/// Saves voice typing's settings and takes the keys at once (#505: nothing is registered, so nothing can fail after
+/// the write). A key another action already has is refused and changes nothing. Either way the recorder is done,
+/// so the paused keys come back.
 #[tauri::command]
 fn voice_set(app: AppHandle, d: tauri::State<Data>, voice: voice::Voice) -> Result<(), String> {
     let was = voice::get(&d.db.lock().unwrap())?;
     let notes = meeting::get(&d.db.lock().unwrap())?;
-    let back = |e: String| {
-        let _ = app.state::<Shortcuts>().pause(false, &was, &notes);
-        voice_menu(&app, &was);
-        Err(e)
-    };
-    if let Some(e) = shortcuts::refused((&was, &notes), (&voice, &notes), shortcuts::Side::Voice) {
-        return back(e);
-    }
-    if let Err(e) = voice::set(&d.db.lock().unwrap(), &voice) {
-        return back(e);
-    }
-    // Meeting notes' own page reports its failure to take its key back.
-    if let (Err(e), _) = app.state::<Shortcuts>().pause(false, &voice, &notes) {
-        voice::set(&d.db.lock().unwrap(), &was)?;
-        return back(e);
-    }
-    voice_menu(&app, &voice);
-    Ok(())
+    let refused = shortcuts::refused((&was, &notes), (&voice, &notes), shortcuts::Side::Voice);
+    let saved = refused.map_or_else(|| voice::set(&d.db.lock().unwrap(), &voice), Err);
+    let now = voice::get(&d.db.lock().unwrap())?;
+    app.state::<Shortcuts>().pause(false, &now, &notes, shortcuts::now());
+    voice_menu(&app, &now);
+    saved
 }
 
 /// Lets go of every shortcut (voice typing's and meeting notes') while Settings records a new one, and takes them back after.
@@ -733,9 +724,9 @@ fn voice_set(app: AppHandle, d: tauri::State<Data>, voice: voice::Voice) -> Resu
 fn voice_pause(app: AppHandle, d: tauri::State<Data>, paused: bool) -> Result<(), String> {
     let v = voice::get(&d.db.lock().unwrap())?;
     let n = meeting::get(&d.db.lock().unwrap())?;
-    let (voice_keys, meeting_key) = app.state::<Shortcuts>().pause(paused, &v, &n);
+    app.state::<Shortcuts>().pause(paused, &v, &n, shortcuts::now());
     voice_menu(&app, &v);
-    meeting_key.and(voice_keys)
+    Ok(())
 }
 
 #[tauri::command]
@@ -750,7 +741,7 @@ async fn meeting_set(app: AppHandle, d: tauri::State<'_, Data>, notes: meeting::
     let was = meeting::get(&d.db.lock().unwrap())?;
     let v = voice::get(&d.db.lock().unwrap())?;
     let back = |e: String| {
-        let _ = app.state::<Shortcuts>().pause(false, &v, &was);
+        app.state::<Shortcuts>().pause(false, &v, &was, shortcuts::now());
         let _ = sync_meeting(&app);
         Err(e)
     };
@@ -760,15 +751,8 @@ async fn meeting_set(app: AppHandle, d: tauri::State<'_, Data>, notes: meeting::
     if let Err(e) = meeting::set(&d.db.lock().unwrap(), &notes) {
         return back(e);
     }
-    let (voice_keys, meeting_key) = app.state::<Shortcuts>().pause(false, &v, &notes);
-    if voice_keys.is_err() {
-        eprintln!("dictation: couldn't take the keys back"); // Listen reports a failure
-    }
+    app.state::<Shortcuts>().pause(false, &v, &notes, shortcuts::now());
     voice_menu(&app, &v);
-    if let Err(e) = meeting_key {
-        meeting::set(&d.db.lock().unwrap(), &was)?;
-        return back(e);
-    }
     let _ = sync_meeting(&app);
     let _ = app.emit_to("pill", "meeting-show", notes.show_pill);
     // Keep my voice decides which lines the notes leave out, and those must leave the files too.
@@ -1369,17 +1353,17 @@ fn tell_update(app: &AppHandle, mode: &str, manual: bool) {
     }
 }
 
-/// Registers the saved voice typing keys through the Shortcuts module, then sets the menu items to match.
+/// Gives the saved voice typing keys to the Shortcuts module, then sets the menu items to match.
 fn sync_shortcut(app: &AppHandle) -> Result<(), String> {
     let v = voice::get(&app.state::<Data>().db.lock().unwrap())?;
-    app.state::<Shortcuts>().sync_voice(&v)?;
+    app.state::<Shortcuts>().sync_voice(&v, shortcuts::now());
     voice_menu(app, &v);
     Ok(())
 }
 
-/// A voice typing key as a menu item's shortcut: none for fn, which a menu can't show alone.
+/// A voice typing key as a menu item's shortcut: none for a modifier-only key or a key with fn, which a menu can't show.
 fn menu_key(key: Option<&str>) -> Option<&str> {
-    key.filter(|k| *k != voice::FN)
+    key.filter(|k| voice::plain(k))
 }
 
 fn voice_menu(app: &AppHandle, v: &voice::Voice) {
@@ -1395,7 +1379,7 @@ fn voice_menu(app: &AppHandle, v: &voice::Voice) {
 fn sync_meeting(app: &AppHandle) -> Result<(), String> {
     let d = app.state::<Data>();
     let n = meeting::get(&d.db.lock().unwrap())?;
-    app.state::<Shortcuts>().sync_meeting(&n)?;
+    app.state::<Shortcuts>().sync_meeting(&n);
     // The add-on's socket is open only while notes are on.
     if let Some(a) = app.try_state::<addon::Addon>() {
         if n.on {
@@ -1615,22 +1599,21 @@ fn sync_clean_item(app: &AppHandle) {
     }
 }
 
-/// fn went down or up: a voice typing key if fn is one of the shortcuts, the recorder's pick while Settings records one.
-fn on_fn(app: &AppHandle, down: bool) {
-    let todo = app.state::<Shortcuts>().dispatch_fn(down);
-    act(app, todo);
-}
-
-/// Does what the Shortcuts module said.
-fn act(app: &AppHandle, todo: Option<Do>) {
+/// Does what the Shortcuts module said, one action at a time and in its order, on the one stream's thread (`fnkey::stream`).
+fn act(app: &AppHandle, todo: Do) {
     match todo {
-        Some(Do::Dictate { pressed, clean }) => app.state::<Arc<Session>>().key(pressed, clean),
-        Some(Do::ToggleMeeting) => toggle_meeting(app),
-        Some(Do::TellSettings) => {
-            let _ = app.emit_to("settings", "voice-fn", ());
-            let _ = app.emit_to("onboarding", "voice-fn", ());
+        Do::ToggleMeeting => toggle_meeting(app),
+        Do::TellSettings { down } => {
+            let _ = app.emit_to("settings", "voice-fn", down);
+            let _ = app.emit_to("onboarding", "voice-fn", down);
         }
-        None => {}
+        // The hint only when macOS also says no: its answer can be stale either way.
+        Do::NeedsInput if permissions::input() => {}
+        d => {
+            if let Some(s) = app.try_state::<Arc<Session>>() {
+                s.run(d);
+            }
+        }
     }
 }
 
@@ -1728,22 +1711,10 @@ pub fn run() {
                     for id in failed {
                         markdown_sync(app.handle(), id);
                     }
-                    app.manage(Shortcuts::new(Box::new(shortcuts::Mac(app.handle().clone()))));
-                    app.handle().plugin(
-                        tauri_plugin_global_shortcut::Builder::new()
-                            .with_handler(|app, shortcut, e| {
-                                let todo = app.state::<Shortcuts>().dispatch(shortcut, e.state() == ShortcutState::Pressed);
-                                // Esc is caught only while recording (Session::start), and never when it's a voice typing key.
-                                if todo.is_none() && shortcut.key == tauri_plugin_global_shortcut::Code::Escape {
-                                    if e.state() == ShortcutState::Pressed {
-                                        app.state::<Arc<Session>>().cancel();
-                                    }
-                                    return;
-                                }
-                                act(app, todo);
-                            })
-                            .build(),
-                    )?;
+                    let handle = app.handle().clone();
+                    let (send, answers) = fnkey::stream();
+                    app.manage(Shortcuts::new(Box::new(move || fnkey::watch(handle.clone())), send));
+                    fnkey::answer(app.handle().clone(), answers);
                     if let Some(w) = app.get_webview_window("pill") {
                         pill::setup(&w);
                     }
@@ -2008,6 +1979,7 @@ mod tests {
         assert_eq!(asks("mic", Mic::Denied), Asks::Pane("Privacy_Microphone"));
         assert_eq!(asks("audio", Mic::Ask), Asks::Audio);
         assert_eq!(asks("ax", Mic::Ask), Asks::Ax);
+        assert_eq!(asks("input", Mic::Ask), Asks::Input);
         assert_eq!(asks("anything", Mic::Denied), Asks::Ax);
     }
 
@@ -2043,6 +2015,9 @@ mod tests {
         assert_eq!(web_link("file:///etc/passwd").unwrap_err(), "file:///etc/passwd isn't a web link.");
         assert_eq!(menu_key(Some("Alt+Space")), Some("Alt+Space"));
         assert_eq!(menu_key(Some(voice::FN)), None);
+        for k in ["Ctrl+Alt", "Alt", "LAlt", "Fn+KeyD"] {
+            assert_eq!(menu_key(Some(k)), None, "AC77: {k}");
+        }
         assert_eq!(menu_key(None), None);
         assert_eq!(meeting_note(true), "Records whichever app is using your microphone.");
         assert_eq!(meeting_note(false), "Meeting notes are off. Turn them on in Settings.");

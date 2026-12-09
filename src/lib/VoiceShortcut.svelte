@@ -1,7 +1,11 @@
 <!-- Listen's rows: the switch, Microphone, and Shortcuts (docs/settings.html, VIEWS.listen). -->
 <script lang="ts" module>
   /** `key2` and `clean2`: an optional second key for each action, e.g. one on another keyboard. */
-  export type Voice = { on: boolean; key: string; clean: string | null; key2?: string | null; clean2?: string | null; rate?: boolean; sounds?: boolean; mode: "hold" | "tap"; paste: "clipboard" | "type" };
+  /** `min_key_ms`, `double_tap_lock` and `double_tap_only`: how a press counts (#505). `mode` is kept as stored for older builds; nothing here shows it (Q45). */
+  export type Voice = {
+    on: boolean; key: string; clean: string | null; key2?: string | null; clean2?: string | null; rate?: boolean; sounds?: boolean; mode: "hold" | "tap"; paste: "clipboard" | "type";
+    min_key_ms?: number; double_tap_lock?: boolean; double_tap_only?: boolean;
+  };
   /** Which shortcut the recorder is changing. */
   type Which = "key" | "key2" | "clean" | "clean2";
 </script>
@@ -29,6 +33,7 @@
   });
   const rec = new Recorder<Which>({
     fn: true,
+    mods: true,
     save: (which, key) => save({ ...voice, [which]: key }, true),
   });
   const recording = $derived(rec.recording);
@@ -49,10 +54,14 @@
 
   // The × removes the last key, so the first is always the one set.
   const remove = (which: Which) => save({ ...voice, [which]: null });
+
+  // 0.1 s to 0.5 s: under 0.1 s no tap would lock, and over 0.5 s a press where you talked would be dropped (Q48).
+  const SECONDS = [100, 200, 300, 400, 500];
+  const lock = $derived(voice.double_tap_lock ?? true);
 </script>
 
 <!-- Leaving the window ends recording, so the shortcut never stays switched off. -->
-<svelte:window onkeydown={rec.onkeydown} onblur={() => rec.record(null)} />
+<svelte:window onkeydown={rec.onkeydown} onkeyup={rec.onkeyup} onblur={() => rec.record(null)} />
 
 <section aria-labelledby="voice-h">
   <h2 id="voice-h" class="sr-only">Voice typing</h2>
@@ -61,7 +70,7 @@
       <span><label class="name" for="voice-on">Use voice typing</label>{@render desc("Hold a key, talk, and let go. Your words appear wherever you’re typing.")}</span>
       <input id="voice-on" type="checkbox" role="switch" class="switch" checked={voice.on} onchange={(e) => save({ ...voice, on: e.currentTarget.checked })} />
     </li>
-    {#if voice.on}<Permissions initial={perms} kinds={["mic"]} rows />{/if}
+    {#if voice.on}<Permissions initial={perms} kinds={["mic", "ax", "input"]} rows shortcut />{/if}
   </ul>
   {#if !voice.on}<p class="err" role="status">{rec.error}</p>{/if}
 </section>
@@ -88,12 +97,21 @@
         </li>
       {/if}
       <li class="row">
-        <span><span class="name" id="mode-l">Activation</span>{@render desc(voice.mode === "hold" ? "Hold while you talk, let go to add. Esc cancels." : "Press to start, again to stop. Stops after 5 minutes. Esc cancels.")}</span>
-        <fieldset class="seg" aria-labelledby="mode-l">
-          {#each [["hold", "Hold"], ["tap", "Tap"]] as [v, label]}
-            <label><input type="radio" name="mode" value={v} checked={voice.mode === v} onchange={() => save({ ...voice, mode: v as Voice["mode"] })} /><span>{label}</span></label>
-          {/each}
-        </fieldset>
+        <span><label class="name" for="voice-lock">Double-tap to lock</label>{@render desc("Tap twice to keep recording, tap again to stop. Esc cancels.")}</span>
+        <input id="voice-lock" type="checkbox" role="switch" class="switch" checked={lock}
+          onchange={(e) => save({ ...voice, double_tap_lock: e.currentTarget.checked, double_tap_only: e.currentTarget.checked && !!voice.double_tap_only })} />
+      </li>
+      <li class="row">
+        <span><label class="name" for="voice-only">Double-tap only</label>{@render desc("For shortcuts with a key: hold does nothing, two taps start.")}</span>
+        <input id="voice-only" type="checkbox" role="switch" class="switch" disabled={!lock} checked={lock && !!voice.double_tap_only}
+          onchange={(e) => save({ ...voice, double_tap_only: e.currentTarget.checked })} />
+      </li>
+      <!-- The quick tap: let go sooner and the dictation is dropped, unless a second tap locks it (Q44, Q48). -->
+      <li class="row">
+        <span><label class="name" for="voice-min">Count as a tap under</label>{@render desc(lock ? "A shorter press is a tap: tap twice to lock." : "A shorter press adds nothing.")}</span>
+        <select id="voice-min" class="select" value={voice.min_key_ms ?? 200} onchange={(e) => save({ ...voice, min_key_ms: Number(e.currentTarget.value) })}>
+          {#each SECONDS as ms}<option value={ms}>{(ms / 1000).toFixed(1)} s</option>{/each}
+        </select>
       </li>
       <li class="row">
         <span><label class="name" for="voice-sounds">Start and stop sounds</label>{@render desc("Plays a sound when Myna starts and stops listening.")}</span>

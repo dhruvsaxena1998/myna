@@ -46,10 +46,14 @@ test("the stale-entry hint shows only after a trip to System Settings that didn'
   await expect(row).not.toContainText("Still asking?");
 });
 
-test("Listen shows only Microphone; Write shows only Accessibility", async ({ page }) => {
+test("Listen shows Accessibility for the shortcut (#505 Q40); Write shows only Accessibility, for the paste", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("listitem").filter({ hasText: "Accessibility" })).toHaveCount(0);
+  const ax = page.getByRole("listitem").filter({ hasText: "Accessibility" });
+  await expect(ax).toHaveCount(1);
+  await page.evaluate(() => { (window as any).__perms.ax = true; (window as any).__emit("tauri://focus", null); });
+  await expect(ax).toContainText("So Myna can hear your shortcut.");
   await page.getByRole("option", { name: "Write" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Accessibility" })).toHaveCount(1);
+  await expect(ax).toHaveCount(1);
+  await expect(ax).toContainText("So Myna can put your words into your app.");
   await expect(page.getByRole("listitem").filter({ hasText: "Microphone" })).toHaveCount(0);
 });

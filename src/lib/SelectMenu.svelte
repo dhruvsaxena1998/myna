@@ -24,6 +24,7 @@
   const opts = () => shown.filter((x): x is Extract<Item, { kind: "opt" }> => x.kind === "opt");
 
   let pressed: { x: number; y: number } | null = null; // where the press that opened the menu landed, until the next press
+  let at = 0; // where the select sat when its menu opened
   // Letting go of the press that opened the menu picks a row only after a drag onto it: the menu can open under the pointer.
   const dragged = (e: MouseEvent) => !pressed || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 4;
 
@@ -42,6 +43,7 @@
     }
     active = byKey ? s.selectedIndex : -1; // like a native menu: nothing lit until the pointer or a key picks a row
     const r = s.getBoundingClientRect();
+    at = r.top;
     const below = innerHeight - r.bottom - 8, above = r.top - 8;
     const up = below < 160 && above > below;
     pos = { left: Math.min(r.left, innerWidth - 8 - Math.max(r.width, 160)), top: up ? 0 : r.bottom + 4, minWidth: r.width, maxHeight: Math.min(up ? above - 4 : below - 4, 360) };
@@ -49,7 +51,7 @@
     (s.closest("dialog[open]") ?? home)!.appendChild(menu!);
     menu!.showPopover();
     if (up) pos.top = r.top - 4 - menu!.offsetHeight;
-    menu!.focus();
+    menu!.focus({ preventScroll: true }); // focusing scrolls the page to the menu, and a scroll closes it
     if (searchable) queueMicrotask(() => search?.focus()); // the box renders on the next tick
     menu!.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }
@@ -115,8 +117,9 @@
       if (s && [" ", "Enter", "ArrowDown", "ArrowUp"].includes(e.key) && !e.metaKey) (e.preventDefault(), open(s, true));
     };
     const shut = () => close(false);
-    // The menu is pinned to where the select was; a page scroll would leave it floating.
-    const scroll = (e: Event) => { if (!menu?.contains(e.target as Node)) close(false); };
+    // The menu is pinned to where the select was; a page scroll would leave it floating. A scroll event can land
+    // after the menu opened for a scroll from before (focusing the select), so only a select that moved closes it.
+    const scroll = (e: Event) => { if (!menu?.contains(e.target as Node) && sel?.getBoundingClientRect().top !== at) close(false); };
     document.addEventListener("scroll", scroll, true);
     document.addEventListener("mousedown", down, true);
     document.addEventListener("keydown", key, true);

@@ -1,4 +1,4 @@
-//! Microphone, Accessibility and System Audio: what macOS allows Myna, and asking for it.
+//! Microphone, Accessibility, Input Monitoring and System Audio: what macOS allows Myna, and asking for it.
 //! In `tauri dev` the binary is unbundled, so macOS asks on behalf of the app that launched it (the terminal).
 
 use block2::RcBlock;
@@ -33,10 +33,43 @@ pub struct State {
     pub mic: Mic,
     pub ax: bool,
     pub audio: Audio,
+    /// Input Monitoring, so the event tap hears a shortcut with a key in it (#505).
+    pub input: bool,
 }
 
 pub fn state() -> State {
-    State { mic: mic(), ax: ax(), audio: audio() }
+    State { mic: mic(), ax: ax(), audio: audio(), input: input() }
+}
+
+#[link(name = "IOKit", kind = "framework")]
+unsafe extern "C" {
+    fn IOHIDCheckAccess(request: u32) -> u32;
+    fn IOHIDRequestAccess(request: u32) -> bool;
+}
+
+/// `kIOHIDRequestTypeListenEvent`, and `kIOHIDAccessTypeGranted`.
+const LISTEN: u32 = 1;
+const GRANTED: u32 = 0;
+
+/// What macOS says about Input Monitoring. It can say no while key presses still arrive (a stale answer).
+pub fn input_check() -> bool {
+    unsafe { IOHIDCheckAccess(LISTEN) == GRANTED }
+}
+
+/// Input Monitoring counts as allowed when macOS says so, or when a key press reached the tap in this run, as Hex's
+/// `currentInputMonitoringTrust` reads it.
+pub fn input() -> bool {
+    input_from(input_check(), crate::fnkey::TAP.key_seen.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+pub fn input_from(granted: bool, seen: bool) -> bool {
+    granted || seen
+}
+
+/// macOS's pop-up the first time, then the Input Monitoring pane.
+pub fn ask_input() {
+    unsafe { IOHIDRequestAccess(LISTEN) };
+    open_pane("Privacy_ListenEvent");
 }
 
 unsafe extern "C" {
@@ -129,10 +162,18 @@ mod tests {
 
     #[test]
     fn state_serialises_as_the_ui_reads_it() {
-        let s = State { mic: Mic::Allowed, ax: true, audio: Audio::Unknown };
-        assert_eq!(serde_json::to_string(&s).unwrap(), r#"{"mic":"allowed","ax":true,"audio":"unknown"}"#);
-        let s = State { mic: Mic::Ask, ax: false, audio: Audio::Denied };
-        assert_eq!(serde_json::to_value(&s).unwrap(), serde_json::json!({ "mic": "ask", "ax": false, "audio": "denied" }));
+        let s = State { mic: Mic::Allowed, ax: true, audio: Audio::Unknown, input: true };
+        assert_eq!(serde_json::to_string(&s).unwrap(), r#"{"mic":"allowed","ax":true,"audio":"unknown","input":true}"#);
+        let s = State { mic: Mic::Ask, ax: false, audio: Audio::Denied, input: false };
+        assert_eq!(serde_json::to_value(&s).unwrap(), serde_json::json!({ "mic": "ask", "ax": false, "audio": "denied", "input": false }));
+    }
+
+    // AC79
+    #[test]
+    fn input_monitoring_is_allowed_when_macos_says_so_or_a_key_press_reached_the_tap() {
+        assert!(input_from(true, false));
+        assert!(input_from(false, true));
+        assert!(!input_from(false, false));
     }
 
     #[test]
