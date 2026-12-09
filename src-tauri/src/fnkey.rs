@@ -9,7 +9,7 @@ use core_foundation::base::TCFType;
 use core_foundation::runloop::{CFRunLoop, kCFRunLoopCommonModes};
 use core_graphics::event::{CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventType, CallbackResult, EventField};
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 use std::sync::{Mutex, Once, mpsc};
 
 #[link(name = "ApplicationServices", kind = "framework")]
@@ -105,20 +105,21 @@ pub fn adapt(t: &Tap, kind: CGEventType, f: &Fields) -> Option<Input> {
 
 /// After the tap was off: the modifiers held now, and the key of a keyed shortcut in progress when it's still down.
 /// macOS is asked each time and nothing is kept, since a flag sticks when a release is lost (trial 1 C12).
-pub fn catch_up(t: &Tap, mac: &dyn Mac, sh: &Shortcuts, env: Env, now: f64) -> Vec<Do> {
+pub fn catch_up(t: &Tap, mac: &dyn Mac, sh: &Shortcuts, env: Env, now: f64) {
     let flags = mac.flags_now();
     t.fn_down.store(flags & FN_FLAG != 0, Ordering::SeqCst);
     let code = sh.held_key().filter(|c| mac.key_down(*c));
-    sh.event(Input::CatchUp { code, mods: mods(flags, flags & FN_FLAG != 0) }, now, env).0
+    sh.event(Input::CatchUp { code, mods: mods(flags, flags & FN_FLAG != 0) }, now, env);
 }
 
-/// The tap's callback: the actions to run, and whether to stop the event.
-pub fn callback(t: &Tap, kind: CGEventType, f: &Fields, mac: &dyn Mac, sh: &Shortcuts, env: Env, now: f64) -> (Vec<Do>, bool) {
+/// The tap's callback: whether to stop the event. The module sends the actions.
+pub fn callback(t: &Tap, kind: CGEventType, f: &Fields, mac: &dyn Mac, sh: &Shortcuts, env: Env, now: f64) -> bool {
     if matches!(kind, CGEventType::TapDisabledByTimeout | CGEventType::TapDisabledByUserInput) {
         mac.enable();
-        return (catch_up(t, mac, sh, env, now), false);
+        catch_up(t, mac, sh, env, now);
+        return false;
     }
-    let Some(e) = adapt(t, kind, f) else { return (vec![], false) };
+    let Some(e) = adapt(t, kind, f) else { return false };
     let env = Env { input: crate::permissions::input_from(env.input, t.key_seen.load(Ordering::SeqCst)), ..env };
     sh.event(e, now, env)
 }
@@ -150,33 +151,27 @@ impl Mac for Real {
     }
 }
 
-/// What the callback reads from the app for each event.
-fn env(app: &tauri::AppHandle) -> Env {
+/// Whether the session records now. The module reads it under its lock, for each event.
+fn live(app: &tauri::AppHandle) -> bool {
     use tauri::Manager;
-    let recording = app.try_state::<std::sync::Arc<crate::session::Session>>().is_some_and(|s| s.recording());
-    // A Start on its way counts: a lock decided before its dictation opened the mic isn't stale (trial 2 C110).
-    Env { recording: recording || STARTING.load(Ordering::SeqCst) > 0, input: INPUT_OK.load(Ordering::SeqCst) }
+    app.try_state::<std::sync::Arc<crate::session::Session>>().is_some_and(|s| s.recording())
 }
 
-/// Starts the stream has taken and the session hasn't run yet.
-static STARTING: AtomicUsize = AtomicUsize::new(0);
-
 /// The one stream every answer of the Shortcuts module goes through, the tap's and the commands' alike, and the thread
-/// that runs it in order (trial 2 C111). The tap never waits on the mic or the database.
+/// that runs it in order (trial 2 C111), telling the module each answer it ran. The tap never waits on the mic or the
+/// database.
 pub fn stream(app: tauri::AppHandle) -> Box<dyn Fn(Do) + Send + Sync> {
+    use tauri::Manager;
     let (tx, rx) = mpsc::channel::<Do>();
     std::thread::spawn(move || {
         rx.into_iter().for_each(|d| {
             crate::act(&app, d);
-            if matches!(d, Do::Start { .. }) {
-                STARTING.fetch_sub(1, Ordering::SeqCst);
+            if let Some(sh) = app.try_state::<Shortcuts>() {
+                sh.ran(d);
             }
         })
     });
     Box::new(move |d| {
-        if matches!(d, Do::Start { .. }) {
-            STARTING.fetch_add(1, Ordering::SeqCst);
-        }
         let _ = tx.send(d);
     })
 }
@@ -196,7 +191,7 @@ pub fn watch(app: tauri::AppHandle) {
 fn catch_up_app(app: &tauri::AppHandle) {
     use tauri::Manager;
     if let Some(sh) = app.try_state::<Shortcuts>() {
-        catch_up(&TAP, &Real, &sh, env(app), crate::shortcuts::now());
+        catch_up(&TAP, &Real, &sh, Env { live: &|| live(app), input: INPUT_OK.load(Ordering::SeqCst) }, crate::shortcuts::now());
     }
 }
 
@@ -215,8 +210,8 @@ fn run(app: tauri::AppHandle) {
                     repeat: event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0,
                     own: event.get_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID) == me,
                 };
-                let (_, consumed) = callback(&TAP, kind, &f, &Real, &sh, env(&app), crate::shortcuts::now());
-                if consumed { CallbackResult::Drop } else { CallbackResult::Keep }
+                let env = Env { live: &|| live(&app), input: INPUT_OK.load(Ordering::SeqCst) };
+                if callback(&TAP, kind, &f, &Real, &sh, env, crate::shortcuts::now()) { CallbackResult::Drop } else { CallbackResult::Keep }
             });
             match made {
                 Ok(tap) => break tap,
@@ -294,6 +289,7 @@ pub fn open_keyboard_settings() {
 mod tests {
     use super::*;
     use crate::hotkey::tests::m;
+    use crate::shortcuts::tests::{ENV, Rec, notes, voice, with};
     use std::cell::{Cell, RefCell};
 
     struct Fake {
@@ -321,13 +317,15 @@ mod tests {
     const CTRL_L: u64 = 0x4_0000 | 0x1;
     const ALT_L: u64 = 0x8_0000 | 0x20;
     const CMD_L: u64 = 0x10_0000 | 0x8;
-    const ENV: Env = Env { recording: false, input: true };
 
-    fn shortcuts(key: &str) -> Shortcuts {
-        let s = Shortcuts::new(Box::new(|| {}), Box::new(|_| {}));
-        let v = crate::voice::Voice { on: true, key: key.into(), clean: None, key2: None, clean2: None, mode: "hold".into(), paste: "clipboard".into(), rate: false, sounds: true, min_key_ms: 200, double_tap_lock: true, double_tap_only: false };
-        s.sync_voice(&v, 0.0);
-        s
+    fn shortcuts(key: &str) -> Rec {
+        with(&voice(true, key, None, None, None), &notes(false, ""))
+    }
+
+    /// The callback: what the module sent, and whether the event is stopped.
+    fn callback(t: &Tap, kind: CGEventType, f: &Fields, mac: &dyn Mac, sh: &Rec, env: Env, now: f64) -> (Vec<Do>, bool) {
+        let consumed = super::callback(t, kind, f, mac, sh, env, now);
+        (sh.took(), consumed)
     }
 
     fn ev(code: u16, flags: u64) -> Fields {
@@ -401,7 +399,7 @@ mod tests {
     // AC79, AC80, trial 2 C131: where the tap decides, a key press it has seen counts as Input Monitoring allowed.
     #[test]
     fn after_a_key_press_reached_the_tap_no_input_monitoring_hint_shows() {
-        let no = Env { recording: false, input: false };
+        let no = Env { live: &|| false, input: false };
         let (t, mac, sh) = (Tap::default(), fake(), shortcuts("Alt+Space"));
         callback(&t, CGEventType::FlagsChanged, &ev(58, ALT_L), &mac, &sh, no, 0.0);
         assert_eq!(callback(&t, CGEventType::FlagsChanged, &ev(58, 0), &mac, &sh, no, 0.3).0, [Do::NeedsInput], "no key press seen");

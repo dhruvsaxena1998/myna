@@ -7,6 +7,7 @@ use crate::hotkey::{self, FN, Hotkey, Mods, Out, Processor, State as Press};
 use crate::meeting::Notes;
 use crate::voice::{self, Voice};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// What an event asks the app to do. None carries a key code.
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -52,12 +53,18 @@ impl Input {
 }
 
 /// What the module reads from the rest of the app for each event.
-#[derive(Clone, Copy, Debug)]
-pub struct Env {
-    /// A dictation is recording (the Dictation session's flag).
-    pub recording: bool,
+#[derive(Clone, Copy)]
+pub struct Env<'a> {
+    /// Whether a dictation records now (the Dictation session's `live` flag). Read under the lock, after the Starts.
+    pub live: &'a dyn Fn() -> bool,
     /// Input Monitoring counts as allowed.
     pub input: bool,
+}
+
+/// Whether a dictation counts as recording: the session records, or a Start is on its way to it, so a lock decided
+/// before its dictation opened the mic isn't stale (trial 2 C110).
+pub fn recording(live: bool, starting: usize) -> bool {
+    live || starting > 0
 }
 
 /// Which feature's settings are being saved.
@@ -219,7 +226,7 @@ fn feed(p: &mut Processor, e: Input, now: f64) -> Vec<Out> {
 }
 
 /// What `Shortcuts::event` answers, under its lock.
-fn decide(s: &mut State, e: Input, now: f64, env: Env) -> (Vec<Do>, bool) {
+fn decide(s: &mut State, e: Input, now: f64, recording: bool, input: bool) -> (Vec<Do>, bool) {
     let mut out = vec![];
     if let Some(m) = e.mods() {
         s.held = m;
@@ -236,7 +243,7 @@ fn decide(s: &mut State, e: Input, now: f64, env: Env) -> (Vec<Do>, bool) {
     }
     // A lock the session no longer records (the menu stopped it, or its start returned early) is over (trial 2 C110).
     if let Some(i) = s.active
-        && !env.recording
+        && !recording
         && s.slots[i].p.state == Press::Locked
     {
         s.active = None;
@@ -244,11 +251,11 @@ fn decide(s: &mut State, e: Input, now: f64, env: Env) -> (Vec<Do>, bool) {
     }
     if let Input::Press { code: hotkey::ESC, .. } = e {
         let busy = s.slots.iter().any(|x| x.p.state != Press::Idle);
-        if busy || env.recording {
+        if busy || recording {
             s.active = None;
             s.slots.iter_mut().for_each(|x| x.p.reset(true));
             // Hex cancels a press in progress before the session says it records; Tap mode has none to cancel.
-            if env.recording || !s.tap {
+            if recording || !s.tap {
                 return (vec![Do::Cancel], true);
             }
             return (out, false);
@@ -291,7 +298,7 @@ fn decide(s: &mut State, e: Input, now: f64, env: Env) -> (Vec<Do>, bool) {
     if let Input::Press { code, mods, .. } = e {
         consumed |= s.slots.iter().zip(&saw).any(|(x, saw)| *saw && x.p.hk.key == Some(code) && mods.exactly(x.p.hk.mods));
     }
-    if !env.input {
+    if !input {
         match e {
             Input::Press { .. } | Input::Release { .. } => s.armed = None,
             Input::Flags { mods } => {
@@ -321,20 +328,39 @@ pub struct Shortcuts {
     /// Takes every answer, under the lock, so the tap's and the commands' answers reach the app in the order they
     /// were given (trial 2 C111).
     send: Box<dyn Fn(Do) + Send + Sync>,
+    /// Starts sent and not yet run: `send`'s reader reports each one it ran with `ran` (trial 3 C221).
+    starting: AtomicUsize,
 }
 
 impl Shortcuts {
     pub fn new(watch: Box<dyn Fn() + Send + Sync>, send: Box<dyn Fn(Do) + Send + Sync>) -> Self {
-        Self { state: Default::default(), watch, send }
+        Self { state: Default::default(), watch, send, starting: AtomicUsize::new(0) }
     }
 
-    /// One event from the tap at `now` (seconds): the actions, in order, and whether the tap stops the event. The
-    /// actions are sent before the lock is let go.
-    pub fn event(&self, e: Input, now: f64, env: Env) -> (Vec<Do>, bool) {
+    fn put(&self, d: Do) {
+        if matches!(d, Do::Start { .. }) {
+            self.starting.fetch_add(1, Ordering::SeqCst);
+        }
+        (self.send)(d);
+    }
+
+    /// `send`'s reader ran `d`.
+    pub fn ran(&self, d: Do) {
+        if matches!(d, Do::Start { .. }) {
+            self.starting.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
+    /// One event from the tap at `now` (seconds): whether the tap stops it. Its actions are sent, in order, before
+    /// the lock is let go.
+    pub fn event(&self, e: Input, now: f64, env: Env) -> bool {
         let mut s = self.state.lock().unwrap();
-        let (out, consumed) = decide(&mut s, e, now, env);
-        out.iter().for_each(|d| (self.send)(*d));
-        (out, consumed)
+        // The Starts first: the stream sets `live` before it reports a Start ran, so a Start it runs between the two
+        // reads still counts (trial 3 C200).
+        let starting = self.starting.load(Ordering::SeqCst);
+        let (out, consumed) = decide(&mut s, e, now, recording((env.live)(), starting), env.input);
+        out.into_iter().for_each(|d| self.put(d));
+        consumed
     }
 
     /// The key of the keyed shortcut whose press is in progress: the catch-up event asks macOS whether it's still down.
@@ -345,13 +371,13 @@ impl Shortcuts {
     }
 
     /// Takes voice typing's keys and settings while it's on. A change ends a press in progress or a lock at once,
-    /// and answers its Stop or Discard; a save that changes none of them (sounds, paste) changes nothing.
-    pub fn sync_voice(&self, v: &Voice, now: f64) -> Vec<Do> {
+    /// and sends its Stop or Discard; a save that changes none of them (sounds, paste) changes nothing.
+    pub fn sync_voice(&self, v: &Voice, now: f64) {
         let mut s = self.state.lock().unwrap();
         let keys = if v.on { v.keys() } else { vec![] };
         let built = (keys, v.mode == "tap", v.min_key_ms, v.double_tap_lock, v.double_tap_only);
         if s.built.as_ref() == Some(&built) {
-            return vec![];
+            return;
         }
         let out = s.end(now);
         let hold = !built.1;
@@ -364,10 +390,9 @@ impl Shortcuts {
         }).collect();
         s.tap = built.1;
         s.built = Some(built);
-        out.iter().for_each(|d| (self.send)(*d));
+        out.into_iter().for_each(|d| self.put(d));
         drop(s);
         self.watch_if_needed();
-        out
     }
 
     /// Takes meeting notes' key while they're on and it isn't "".
@@ -379,21 +404,18 @@ impl Shortcuts {
 
     /// While the recorder listens no shortcut fires: a press in progress or a lock ends at once. After, every key still
     /// held is dirty, so it does nothing until let go. Then both features' settings are taken again.
-    pub fn pause(&self, paused: bool, v: &Voice, n: &Notes, now: f64) -> Vec<Do> {
-        let mut out = vec![];
+    pub fn pause(&self, paused: bool, v: &Voice, n: &Notes, now: f64) {
         {
             let mut s = self.state.lock().unwrap();
             if paused && !s.paused {
-                out = s.end(now);
-                out.iter().for_each(|d| (self.send)(*d));
+                s.end(now).into_iter().for_each(|d| self.put(d));
             } else if !paused && s.paused && !s.held.is_empty() {
                 s.slots.iter_mut().for_each(|x| x.p.dirty = true);
             }
             s.paused = paused;
         }
-        out.extend(self.sync_voice(v, now));
+        self.sync_voice(v, now);
         self.sync_meeting(n);
-        out
     }
 
     fn watch_if_needed(&self) {
@@ -413,7 +435,7 @@ pub fn now() -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use crate::hotkey::tests::{A, B, C, m};
     use crate::hotkey::{ALT, CTRL, ESC, LEFT, RIGHT, SHIFT, SUPER};
@@ -422,16 +444,16 @@ mod tests {
     const D: u16 = 0x02;
     const M: u16 = 0x2e;
     const N: Mods = Mods::NONE;
-    const ENV: Env = Env { recording: false, input: true };
+    pub const ENV: Env = Env { live: &|| false, input: true };
     /// The session records: what a locked dictation sees.
-    const REC: Env = Env { recording: true, input: true };
+    const REC: Env = Env { live: &|| true, input: true };
 
-    fn voice(on: bool, key: &str, key2: Option<&str>, clean: Option<&str>, clean2: Option<&str>) -> Voice {
+    pub fn voice(on: bool, key: &str, key2: Option<&str>, clean: Option<&str>, clean2: Option<&str>) -> Voice {
         let o = |k: Option<&str>| k.map(String::from);
         Voice { on, key: key.into(), clean: o(clean), key2: o(key2), clean2: o(clean2), mode: "hold".into(), paste: "clipboard".into(), rate: false, sounds: true, min_key_ms: 200, double_tap_lock: true, double_tap_only: false }
     }
 
-    fn notes(on: bool, key: &str) -> Notes {
+    pub fn notes(on: bool, key: &str) -> Notes {
         Notes { on, key: key.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true }
     }
 
@@ -443,29 +465,59 @@ mod tests {
         Voice { mode: "tap".into(), ..v }
     }
 
-    fn with(v: &Voice, n: &Notes) -> Shortcuts {
-        let s = Shortcuts::new(Box::new(|| {}), Box::new(|_| {}));
+    /// The module with a `send` that records what it was given, as the app's stream would take it (trial 3 C220).
+    pub struct Rec {
+        s: Shortcuts,
+        sent: std::sync::Arc<Mutex<Vec<Do>>>,
+    }
+
+    impl std::ops::Deref for Rec {
+        type Target = Shortcuts;
+        fn deref(&self) -> &Shortcuts {
+            &self.s
+        }
+    }
+
+    impl Rec {
+        /// What was sent since the last call, which the stream now ran.
+        pub fn took(&self) -> Vec<Do> {
+            let out = std::mem::take(&mut *self.sent.lock().unwrap());
+            out.iter().for_each(|d| self.ran(*d));
+            out
+        }
+
+        /// One event: what it sent, and whether it's consumed.
+        pub fn ev(&self, e: Input, t: f64, env: Env) -> (Vec<Do>, bool) {
+            let consumed = self.event(e, t, env);
+            (self.took(), consumed)
+        }
+    }
+
+    pub fn with(v: &Voice, n: &Notes) -> Rec {
+        let sent = std::sync::Arc::new(Mutex::new(vec![]));
+        let q = sent.clone();
+        let s = Rec { s: Shortcuts::new(Box::new(|| {}), Box::new(move |d| q.lock().unwrap().push(d))), sent };
         s.sync_voice(v, 0.0);
         s.sync_meeting(n);
         s
     }
 
-    fn of(v: &Voice) -> Shortcuts {
+    fn of(v: &Voice) -> Rec {
         with(v, &notes(false, ""))
     }
 
-    fn mods(s: &Shortcuts, t: f64, ms: Mods) -> Vec<Do> {
-        let (out, consumed) = s.event(Input::Flags { mods: ms }, t, ENV);
+    fn mods(s: &Rec, t: f64, ms: Mods) -> Vec<Do> {
+        let (out, consumed) = s.ev(Input::Flags { mods: ms }, t, ENV);
         assert!(!consumed, "a modifier change is never consumed");
         out
     }
 
-    fn press(s: &Shortcuts, t: f64, code: u16, ms: Mods) -> (Vec<Do>, bool) {
-        s.event(Input::Press { code, mods: ms, repeat: false }, t, ENV)
+    fn press(s: &Rec, t: f64, code: u16, ms: Mods) -> (Vec<Do>, bool) {
+        s.ev(Input::Press { code, mods: ms, repeat: false }, t, ENV)
     }
 
-    fn release(s: &Shortcuts, t: f64, ms: Mods) -> Vec<Do> {
-        let (out, consumed) = s.event(Input::Release { mods: ms }, t, ENV);
+    fn release(s: &Rec, t: f64, ms: Mods) -> Vec<Do> {
+        let (out, consumed) = s.ev(Input::Release { mods: ms }, t, ENV);
         assert!(!consumed, "a key release is never consumed");
         out
     }
@@ -507,7 +559,7 @@ mod tests {
         let alt = m(&[ALT]);
         let s = of(&voice(true, "Alt", None, None, None));
         assert_eq!([mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat(), [START, Do::Discard, START, Do::Lock]);
-        assert_eq!(s.event(Input::Press { code: ESC, mods: N, repeat: false }, 1.0, REC), (vec![Do::Cancel], true));
+        assert_eq!(s.ev(Input::Press { code: ESC, mods: N, repeat: false }, 1.0, REC), (vec![Do::Cancel], true));
     }
 
     // AC27
@@ -525,7 +577,7 @@ mod tests {
         assert_eq!(mods(&s, 0.6, N), [], "no Toggle at the release");
         // With a dictation recording, Esc cancels in either mode.
         let s = of(&tap(voice(true, "Ctrl+Alt", None, None, None)));
-        assert_eq!(s.event(Input::Press { code: ESC, mods: N, repeat: false }, 0.0, Env { recording: true, input: true }), (vec![Do::Cancel], true));
+        assert_eq!(s.ev(Input::Press { code: ESC, mods: N, repeat: false }, 0.0, REC), (vec![Do::Cancel], true));
     }
 
     // AC22, trial 2 C101: as in Hex, the exact shortcut's key press is consumed while the press is dirty.
@@ -568,8 +620,43 @@ mod tests {
         // While the session records, the lock holds.
         let s = of(&voice(true, "Alt", None, None, None));
         [mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat();
-        assert_eq!(s.event(Input::Click, 1.0, REC), (vec![], false));
-        assert_eq!(s.event(Input::Flags { mods: alt }, 2.0, REC), (vec![Do::Stop], false));
+        assert_eq!(s.ev(Input::Click, 1.0, REC), (vec![], false));
+        assert_eq!(s.ev(Input::Flags { mods: alt }, 2.0, REC), (vec![Do::Stop], false));
+    }
+
+    // Trial 3 C221
+    #[test]
+    fn a_dictation_counts_as_recording_while_the_session_records_or_a_start_is_on_its_way() {
+        assert!(!recording(false, 0));
+        assert!(recording(true, 0));
+        assert!(recording(false, 1));
+        assert!(recording(true, 2));
+    }
+
+    // Trial 3 C200, C221: a lock whose Start is still on its way to the session holds, also when the stream runs that
+    // Start between the module's two reads (here, inside the read of `live`).
+    #[test]
+    fn a_lock_whose_start_runs_while_the_module_reads_stays() {
+        use std::sync::atomic::AtomicBool;
+        let alt = m(&[ALT]);
+        let lock = |s: &Rec| [(0.0, alt), (0.1, N), (0.2, alt), (0.3, N)].into_iter().for_each(|(t, mods)| drop(s.event(Input::Flags { mods }, t, ENV)));
+        let s = of(&voice(true, "Alt", None, None, None));
+        lock(&s); // its Starts are on their way: the stream hasn't run them
+        let session = AtomicBool::new(false);
+        let live = || {
+            let was = session.load(Ordering::SeqCst);
+            session.store(true, Ordering::SeqCst); // the stream runs the queued answers now
+            assert_eq!(s.took(), [START, Do::Discard, START, Do::Lock]);
+            was
+        };
+        assert_eq!(s.ev(Input::Click, 1.0, Env { live: &live, input: true }), (vec![], false));
+        assert_eq!(s.ev(Input::Flags { mods: alt }, 2.0, REC), (vec![Do::Stop], false), "the lock held");
+        // The session not recording yet, with the Starts still on their way: the lock holds.
+        let s = of(&voice(true, "Alt", None, None, None));
+        lock(&s);
+        assert!(!s.event(Input::Click, 1.0, ENV));
+        assert_eq!(s.took(), [START, Do::Discard, START, Do::Lock]);
+        assert_eq!(s.ev(Input::Flags { mods: alt }, 2.0, REC), (vec![Do::Stop], false), "the lock held");
     }
 
     // AC35 through the module: a press double-tap only swallows is consumed.
@@ -580,8 +667,8 @@ mod tests {
         assert_eq!(press(&s, 0.0, A, cmd), (vec![], true));
         release(&s, 0.1, cmd);
         assert_eq!(press(&s, 0.2, A, cmd), (vec![START, Do::Lock], true));
-        assert_eq!(s.event(Input::Release { mods: cmd }, 0.3, REC), (vec![], false));
-        assert_eq!(s.event(Input::Press { code: A, mods: cmd, repeat: false }, 1.0, REC), (vec![Do::Stop], true));
+        assert_eq!(s.ev(Input::Release { mods: cmd }, 0.3, REC), (vec![], false));
+        assert_eq!(s.ev(Input::Press { code: A, mods: cmd, repeat: false }, 1.0, REC), (vec![Do::Stop], true));
     }
 
     // AC16, AC32: an auto-repeat answers nothing and is consumed; the press that stops a lock is consumed.
@@ -590,12 +677,12 @@ mod tests {
         let cmd = m(&[SUPER]);
         let s = of(&voice(true, "Super+KeyA", None, None, None));
         assert_eq!(press(&s, 0.0, A, cmd), (vec![START], true));
-        assert_eq!(s.event(Input::Press { code: A, mods: cmd, repeat: true }, 0.05, ENV), (vec![], true));
+        assert_eq!(s.ev(Input::Press { code: A, mods: cmd, repeat: true }, 0.05, ENV), (vec![], true));
         release(&s, 0.1, cmd);
         press(&s, 0.2, A, cmd);
         assert_eq!(release(&s, 0.3, cmd), [Do::Lock]);
-        assert_eq!(s.event(Input::Press { code: A, mods: cmd, repeat: false }, 1.0, REC), (vec![Do::Stop], true));
-        assert_eq!(s.event(Input::Press { code: A, mods: cmd, repeat: true }, 1.1, ENV), (vec![], true), "a repeat after the stop starts nothing");
+        assert_eq!(s.ev(Input::Press { code: A, mods: cmd, repeat: false }, 1.0, REC), (vec![Do::Stop], true));
+        assert_eq!(s.ev(Input::Press { code: A, mods: cmd, repeat: true }, 1.1, ENV), (vec![], true), "a repeat after the stop starts nothing");
     }
 
     // AC33: a press of another voice typing key does nothing to a locked dictation.
@@ -604,7 +691,7 @@ mod tests {
         let alt = m(&[ALT]);
         let s = of(&voice(true, "Alt", None, Some("Ctrl+KeyD"), None));
         [mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat();
-        let at = |t: f64, e: Input| s.event(e, t, REC);
+        let at = |t: f64, e: Input| s.ev(e, t, REC);
         assert_eq!(at(0.5, Input::Flags { mods: m(&[CTRL]) }), (vec![], false));
         assert_eq!(at(0.6, Input::Press { code: D, mods: m(&[CTRL]), repeat: false }), (vec![], false));
         assert_eq!(at(0.7, Input::Click), (vec![], false));
@@ -709,7 +796,7 @@ mod tests {
         let ca = m(&[CTRL, ALT]);
         let v = voice(true, "Ctrl+Alt", None, None, None);
         let n = notes(false, "");
-        type Change<'a> = &'a dyn Fn(&Shortcuts) -> Vec<Do>;
+        type Change<'a> = &'a dyn Fn(&Rec);
         let changes: [Change; 5] = [
             &|s| s.pause(true, &v, &n, 1.0),
             &|s| s.sync_voice(&Voice { on: false, ..v.clone() }, 1.0),
@@ -720,16 +807,19 @@ mod tests {
         for (i, change) in changes.iter().enumerate() {
             let s = of(&v);
             mods(&s, 0.0, ca);
-            assert_eq!(change(&s), [Do::Stop], "change {i}");
+            change(&s);
+            assert_eq!(s.took(), [Do::Stop], "change {i}");
             assert_eq!(mods(&s, 1.5, N), [], "change {i}: the release answers nothing");
             // Locked.
             let s = of(&v);
             [mods(&s, 0.0, ca), mods(&s, 0.1, N), mods(&s, 0.2, ca), mods(&s, 0.3, N)].concat();
-            assert_eq!(change(&s), [Do::Stop], "change {i}, locked");
+            change(&s);
+            assert_eq!(s.took(), [Do::Stop], "change {i}, locked");
         }
         let s = of(&v);
         mods(&s, 0.0, ca);
-        assert_eq!(s.sync_voice(&Voice { sounds: false, paste: "type".into(), ..v.clone() }, 1.0), [], "sounds and paste reset nothing");
+        s.sync_voice(&Voice { sounds: false, paste: "type".into(), ..v.clone() }, 1.0);
+        assert_eq!(s.took(), [], "sounds and paste reset nothing");
         assert_eq!(mods(&s, 1.5, N), [Do::Stop]);
     }
 
@@ -780,7 +870,7 @@ mod tests {
         let ca = m(&[CTRL, ALT]);
         let s = with(&voice(true, "Fn", None, None, None), &notes(true, "Ctrl+Alt+KeyM"));
         assert_eq!(press(&s, 0.0, M, ca), (vec![Do::ToggleMeeting], true));
-        assert_eq!(s.event(Input::Press { code: M, mods: ca, repeat: true }, 0.1, ENV), (vec![], true));
+        assert_eq!(s.ev(Input::Press { code: M, mods: ca, repeat: true }, 0.1, ENV), (vec![], true));
         assert_eq!(release(&s, 0.2, ca), []);
         assert_eq!(press(&s, 0.3, M, m(&[CTRL, ALT, SHIFT])), (vec![], false));
     }
@@ -805,30 +895,30 @@ mod tests {
     fn fn_and_a_set_work_without_input_monitoring() {
         let ca = m(&[CTRL, ALT]);
         let s = of(&voice(true, "Fn", Some("Ctrl+Alt"), None, None));
-        let no = Env { recording: false, input: false };
-        assert_eq!(s.event(Input::Flags { mods: m(&[FN]) }, 0.0, no).0, [START]);
-        assert_eq!(s.event(Input::Flags { mods: N }, 0.5, no).0, [Do::Stop]);
-        assert_eq!(s.event(Input::Flags { mods: ca }, 1.0, no).0, [START]);
-        assert_eq!(s.event(Input::Flags { mods: N }, 1.5, no).0, [Do::Stop]);
+        let no = Env { live: &|| false, input: false };
+        assert_eq!(s.ev(Input::Flags { mods: m(&[FN]) }, 0.0, no).0, [START]);
+        assert_eq!(s.ev(Input::Flags { mods: N }, 0.5, no).0, [Do::Stop]);
+        assert_eq!(s.ev(Input::Flags { mods: ca }, 1.0, no).0, [START]);
+        assert_eq!(s.ev(Input::Flags { mods: N }, 1.5, no).0, [Do::Stop]);
     }
 
     // AC80
     #[test]
     fn a_keyed_shortcuts_modifiers_let_go_with_no_key_seen_ask_for_input_monitoring_once() {
         let alt = m(&[ALT]);
-        let no = Env { recording: false, input: false };
+        let no = Env { live: &|| false, input: false };
         let s = of(&voice(true, "Alt+Space", None, None, None));
-        assert_eq!(s.event(Input::Flags { mods: alt }, 0.0, no).0, []);
-        assert_eq!(s.event(Input::Flags { mods: N }, 0.3, no).0, [Do::NeedsInput]);
-        s.event(Input::Flags { mods: alt }, 1.0, no);
-        assert_eq!(s.event(Input::Flags { mods: N }, 1.3, no).0, [], "once in a run");
+        assert_eq!(s.ev(Input::Flags { mods: alt }, 0.0, no).0, []);
+        assert_eq!(s.ev(Input::Flags { mods: N }, 0.3, no).0, [Do::NeedsInput]);
+        s.ev(Input::Flags { mods: alt }, 1.0, no);
+        assert_eq!(s.ev(Input::Flags { mods: N }, 1.3, no).0, [], "once in a run");
         let s = of(&voice(true, "Alt+Space", None, None, None));
-        s.event(Input::Flags { mods: alt }, 0.0, ENV);
-        assert_eq!(s.event(Input::Flags { mods: N }, 0.3, ENV).0, [], "allowed");
+        s.ev(Input::Flags { mods: alt }, 0.0, ENV);
+        assert_eq!(s.ev(Input::Flags { mods: N }, 0.3, ENV).0, [], "allowed");
         let s = of(&voice(true, "Alt+Space", None, None, None));
-        s.event(Input::Flags { mods: alt }, 0.0, no);
-        s.event(Input::Release { mods: alt }, 0.1, no);
-        assert_eq!(s.event(Input::Flags { mods: N }, 0.3, no).0, [], "a key was seen");
+        s.ev(Input::Flags { mods: alt }, 0.0, no);
+        s.ev(Input::Release { mods: alt }, 0.1, no);
+        assert_eq!(s.ev(Input::Flags { mods: N }, 0.3, no).0, [], "a key was seen");
     }
 
     #[test]
@@ -903,7 +993,8 @@ mod tests {
                 let recording = r.next(2) == 0;
                 let busy = !s.state.lock().unwrap().paused && s.state.lock().unwrap().slots.iter().any(|x| x.p.state != Press::Idle);
                 let tap_mode = v.mode == "tap";
-                let (_, consumed) = s.event(e, t, Env { recording, input: r.next(2) == 0 });
+                let consumed = s.event(e, t, Env { live: &|| recording, input: r.next(2) == 0 });
+                s.took(); // the stream ran them, so `recording` alone says whether a dictation records
                 let paused = state == 2;
                 let own = |k: &str, on: bool| on && voice::parse(k).is_some_and(|h| matches!(e, Input::Press { code, mods, .. } if h.key == Some(code) && mods.exactly(h.mods)));
                 let allowed = !paused

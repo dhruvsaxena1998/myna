@@ -1224,14 +1224,12 @@ mod tests {
     }
 
     /// The Shortcuts module with `s`'s saved voice typing settings, and `key` as Dictate (and `clean` as cleanup).
-    fn keys(s: &Arc<Session>, key: &str, clean: Option<&str>) -> crate::shortcuts::Shortcuts {
+    fn keys(s: &Arc<Session>, key: &str, clean: Option<&str>) -> crate::shortcuts::tests::Rec {
         let db = s.db.lock().unwrap();
         let v = voice::Voice { key: key.into(), clean: clean.map(Into::into), ..voice::get(&db).unwrap() };
         voice::set(&db, &v).unwrap();
         drop(db);
-        let sh = crate::shortcuts::Shortcuts::new(Box::new(|| {}), Box::new(|_| {}));
-        sh.sync_voice(&v, 0.0);
-        sh
+        crate::shortcuts::tests::with(&v, &crate::shortcuts::tests::notes(false, ""))
     }
 
     // Trial 2 C110, AC27: a lock whose dictation the menu stopped, or whose start returned early, is over: Esc goes on
@@ -1279,17 +1277,17 @@ mod tests {
         type Change<'a> = &'a dyn Fn(&crate::shortcuts::Shortcuts);
         // Must never happen 2: the recorder opens, voice typing goes off, the key changes, the mode changes.
         let changes: [Change; 4] = [
-            &|sh| drop(sh.pause(true, &v, &n, 0.1)),
-            &|sh| drop(sh.sync_voice(&voice::Voice { on: false, ..v.clone() }, 0.1)),
-            &|sh| drop(sh.sync_voice(&voice::Voice { key: "Ctrl+Shift".into(), ..v.clone() }, 0.1)),
-            &|sh| drop(sh.sync_voice(&voice::Voice { mode: "tap".into(), ..v.clone() }, 0.1)),
+            &|sh| sh.pause(true, &v, &n, 0.1),
+            &|sh| sh.sync_voice(&voice::Voice { on: false, ..v.clone() }, 0.1),
+            &|sh| sh.sync_voice(&voice::Voice { key: "Ctrl+Shift".into(), ..v.clone() }, 0.1),
+            &|sh| sh.sync_voice(&voice::Voice { mode: "tap".into(), ..v.clone() }, 0.1),
         ];
         for (i, change) in changes.iter().enumerate() {
             let queue = Arc::new(Mutex::new(vec![]));
             let q = queue.clone();
             let sh = crate::shortcuts::Shortcuts::new(Box::new(|| {}), Box::new(move |d| q.lock().unwrap().push(d)));
             sh.sync_voice(&v, 0.0);
-            let env = crate::shortcuts::Env { recording: false, input: true };
+            let env = crate::shortcuts::tests::ENV;
             sh.event(flags(m(&[CTRL, ALT])), 0.0, env); // the tap thread: Start, not run yet
             change(&sh); // a command thread
             let run: Vec<Do> = std::mem::take(&mut *queue.lock().unwrap());
@@ -1303,10 +1301,10 @@ mod tests {
         }
     }
 
-    /// One tap event through the module, and its actions through the session, as the tap's consumer thread runs them.
-    fn drive(s: &Arc<Session>, sh: &crate::shortcuts::Shortcuts, t: f64, e: crate::shortcuts::Input) -> bool {
-        let (acts, consumed) = sh.event(e, t, crate::shortcuts::Env { recording: s.recording(), input: true });
-        acts.into_iter().for_each(|d| s.run(d));
+    /// One tap event through the module, and its actions through the session, as the app's stream runs them.
+    fn drive(s: &Arc<Session>, sh: &crate::shortcuts::tests::Rec, t: f64, e: crate::shortcuts::Input) -> bool {
+        let consumed = sh.event(e, t, crate::shortcuts::Env { live: &|| s.recording(), input: true });
+        sh.took().into_iter().for_each(|d| s.run(d));
         consumed
     }
 
