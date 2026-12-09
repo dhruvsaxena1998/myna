@@ -91,3 +91,9 @@
 2026-12-09 13:20 [build] builder: gate pass
 2026-12-09 13:20 [trial] foreman: trial 4 started (retrial of C200 C201, Q41)
 2026-12-09 13:37 [trial] evidence: 86/89 proved, 0 failing; C200 C201 C220 C230 C231 Q41 fixed, C221 in part; filed C300 (quality)
+2026-12-09 13:37 [trial] trial: security, compatibility, standards filed no charges (round 4)
+2026-12-09 13:38 [trial] trial: ui, ux filed no charges (round 4); Q41 C230 C231 fixed
+2026-12-09 13:38 [trial] trial: architecture filed C320 (quality); C220 C221 resolved
+2026-12-09 13:38 [trial] trial: correctness filed no charges (round 4); judge ruling
+2026-12-09 13:39 [trial] trial: round 4 verdict high, no blocking charges
+2026-12-09 13:39 [trial] foreman: waiting on verify: AC84, AC85, AC86
