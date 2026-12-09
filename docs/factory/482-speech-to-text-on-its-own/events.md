@@ -25,3 +25,5 @@
 2026-12-09 16:44 [build] foreman: build round 2 started: C3, C4, C5 blocking, C11/C12 rulings, quality fixes
 2026-12-09 16:48 [build] builder: tests red (6 failing)
 2026-12-09 16:54 [build] builder: tests green
+2026-12-09 18:27 [build] builder: gate fail: UI tests
+2026-12-09 18:27 [build] builder: gate pass

@@ -42,6 +42,94 @@ The ruling's proof: 500 runs of the `session::` filter (137 tests, `meeting_sess
 6. **Blast radius:** Every dictation's speech job is now queued on release, so a launch load or a pick sent between a press and a release still runs before that dictation, as before; one sent after a release now runs after the dictation. `busy()` is false during a launch load, a preload or a warm-up, so Restart to update and the call offer go ahead then (Q14). A delete sends one job that only reads the dictation slot unless it held the deleted model. A download of the dictation model with a saved 0 loads nothing.
 7. **Not tested:** The real app was not run: `model_delete`'s and the download thread's calls are checked by reading (AC31). The native tooltip itself wasn't seen; the test checks the `title` attribute.
 
+### Gate
+
+- app builds: pass (261 s)
+- Rust tests: pass (243 s)
+- clippy: pass (28 s), no new warnings: 10 on the lib and 13 on the lib tests, as in round 1
+- frontend types: pass (10 s)
+- unit tests: pass (57 s)
+- extension tests: pass (3 s)
+- UI tests: fail in `pnpm gate` (181 s): 461 passed, and `tests/meeting.spec.ts:188` (the meeting pill's clock) read "Recording1:08" for "Recording1:05". The load average was 81 from another job's UI run. The test fails the same way with `main`'s `tests/tauri.ts`, and this job touches no meeting pill code. Run again with `pnpm test:ui` once the load average was under 6: pass, 462 passed (125 s). Port 1430 was free this round, so no scratch config was needed for the gate. The AC27 screenshots and the repeated runs of the clock test used a scratch config on port 1437.
+
+Tests before (round 1): Rust 648 passed, 13 ignored; unit 66; extension 30; UI 462. After: Rust 653 passed, 13 ignored; unit 66; extension 30; UI 462.
+
+<details><summary>Rust tests</summary>
+
+```
+test result: ok. 653 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 13.72s
+   Doc-tests myna_lib
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Rust tests: pass (243s)
+```
+</details>
+
+<details><summary>clippy</summary>
+
+```
+
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 27.68s
+clippy: pass (28s)
+```
+</details>
+
+<details><summary>app builds, frontend types, unit and extension tests</summary>
+
+```
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3m 01s
+       Built application at: src-tauri/target/debug/myna
+app builds: pass (261s)
+1796819909534 COMPLETED 301 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (10s)
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 56333.353375
+unit tests: pass (57s)
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2274.270167
+extension tests: pass (3s)
+```
+</details>
+
+<details><summary>UI tests</summary>
+
+```
+      199 |   await emit(page, "meeting", { started: null });
+        at tests/meeting.spec.ts:196:22
+
+    Error Context: test-results/meeting-the-recording-pill-7d8cc-live-and-goes-when-it-stops/error-context.md
+
+  1 failed
+    tests/meeting.spec.ts:188:1 › the recording pill shows Recording, the timer and Mic live, and goes when it stops 
+  461 passed (3.0m)
+[ELIFECYCLE] Command failed with exit code 1.
+UI tests: fail (181s, exit 1)
+gate failed: UI tests
+[ELIFECYCLE] Command failed with exit code 1.
+
+(re-run, pnpm test:ui)
+  ✓  460 tests/voice.spec.ts:537:1 › Understand and Write show their rows while voice typing is on (603ms)
+  ✓  461 tests/voice.spec.ts:543:1 › the recorders' right edges line up across Dictate and Dictate with cleanup (548ms)
+  ✓  462 tests/voice.spec.ts:559:1 › Set up and the other end buttons share the shortcut buttons' right edge (516ms)
+
+  462 passed (2.1m)
+```
+</details>
+
+### Left running
+
+None.
+
 ## Round 1
 
 ### What changed
