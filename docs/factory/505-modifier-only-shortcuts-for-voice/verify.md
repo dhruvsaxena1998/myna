@@ -1,5 +1,5 @@
 ---
-proved: 86/89
+proved: 89/89
 failing: []
 ---
 
@@ -104,9 +104,9 @@ Mutations this round: Rust R1 to R11 on `shortcuts.rs`, F1, F2 and M2 on `fnkey.
 | AC81 | `tests/voice.spec.ts` "AC81" ×2, `tests/meeting.spec.ts` "AC81", `tests/onboarding.spec.ts` "AC81" | U31 (the Input Monitoring row keeps its button while the warning shows) → voice "AC81" and meeting "AC81" red (`Expected: 0 Received: 1`); U32 (no button on any Input Monitoring row) → onboarding "AC81" red; round 3's U24, U28, U29 stand | pass |
 | AC82 | `exhibits/settings-voice-modifier-key-{light,dark}.png` | made by `tests/voice.spec.ts` "AC82" in the full run at `3374462`; byte-identical to the committed file | pass |
 | AC83 | `exhibits/pill-needs-input-{light,dark}.png` | made by `tests/pill.spec.ts` "AC83" in the full run; byte-identical | pass |
-| AC84 | manual: needs a real keyboard, Accessibility and the paste | round 2's checklist, plus step 10 below | waiting |
-| AC85 | manual: needs a real keyboard and another app | round 2's checklist | waiting |
-| AC86 | manual: needs Input Monitoring switched off and a password field | round 2's checklist, plus steps 8 and 9 below | waiting |
+| AC84 | manual: needs a real keyboard, Accessibility and the paste | round 2's checklist, plus step 10 below | pass (owner, 2026-12-09, on a real keyboard with `pnpm tauri dev`) |
+| AC85 | manual: needs a real keyboard and another app | round 2's checklist | pass (owner, 2026-12-09, on a real keyboard with `pnpm tauri dev`) |
+| AC86 | manual: needs Input Monitoring switched off and a password field | round 2's checklist, plus steps 8 and 9 below | pass (owner, 2026-12-09, on a real keyboard with `pnpm tauri dev`) |
 | AC87 | reading: `git diff 8366527..3374462 -- docs/wiki` | `git diff 8366527..3374462 -- docs/wiki`: `04-dictation.md` adds that the Input Monitoring row has no button while the warning shows; the rest as round 3 | pass |
 | AC88 | `tests/voice.spec.ts` "AC88"; `tests/meeting.spec.ts` "AC81" (the Q38 line); `tests/voice.spec.ts` "AC81" (no warning with `input: true`) | U21 (no warning row) → voice "AC88", both "AC81" and the C231 test red | pass |
 | AC89 | `tests/voice.spec.ts` "AC89"; `tests/meeting.spec.ts` "AC89"; `tests/dictation.spec.ts` "Listen shows Accessibility" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |

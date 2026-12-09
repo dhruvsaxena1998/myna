@@ -1,5 +1,48 @@
 ## Open
 
+### Q43: The modifier's side is read from the key the user presses, with no side toggles
+**Blocking:** yes — raised by the owner at the keyboard check
+
+The owner: "we should be able to detect if user entered left/right control/option/side and not ask user via toggles". Today the recorder saves a side-free modifier (either side), and the Sides rows let the user pick Left, Right or Either, as Hex does (`ModifierSideControls`).
+
+Options:
+- (a) The recorder saves the side of each modifier pressed: right ⌥ saves `RAlt`. The Sides rows go. Either side is no longer offered for a recorded key.
+- (b) As (a), but a key held on both sides of a modifier (left and right ⌥ together) saves that modifier as either side, so "either" can still be set.
+- (c) Keep the Sides toggles (Hex).
+
+Recommended: (a). It is what the owner asked, and it is the simplest model. A user who wants either side can re-record, and stored keys without a side still mean either side, so older keys keep working.
+
+### Q44: One start sound for a double tap
+**Blocking:** yes — raised by the owner at the keyboard check
+
+With double-tap to lock, the owner hears two start sounds: the first tap starts a dictation (sound), which is discarded when it is let go under 0.3 s, and the second tap starts the locked one (sound). Hex does the same: it plays the start sound at each start.
+
+Options:
+- (a) Play the start sound only once a press passes the 0.3 s discard window, or when a double tap locks. A quick tap is then silent, a double tap gives one sound, and a held press gives its sound 0.3 s in.
+- (b) Keep the sound at each start (Hex).
+
+Recommended: (a), because a discarded start should make no sound.
+
+### Q45: Remove Tap mode, since double tap covers it
+**Blocking:** yes — raised by the owner at the keyboard check
+
+The owner: "the tap is not needed if double tap exists". This replaces Q28 (keep Tap mode). Hold with double-tap to lock covers hands-free dictation.
+
+Options:
+- (a) Remove the Activation setting. Every key works as Hold, with double-tap to lock. A stored `voice_mode` of `tap` is read as Hold with double-tap to lock on, and is left in the database for older builds.
+- (b) Keep Tap mode.
+
+Recommended: (a). It is what the owner asked, and Hex has no Tap mode either.
+
+### Q46: Fix Q43 to Q45 in this job, or in a follow-up
+**Blocking:** yes
+
+Options:
+- (a) This job, build round 5, then a fifth trial and a short keyboard recheck. The Sides rows and the Tap-mode setting this job adds never ship only to be removed.
+- (b) Merge this job now, and file Q43 to Q45 as a new issue.
+
+Recommended: (a). The Sides rows are new in this job, and shipping them only to remove them in the next release is churn for the two beta testers.
+
 ## Answered
 
 ### Q42: How to go on after three rounds (trial 3 C200, C201)
