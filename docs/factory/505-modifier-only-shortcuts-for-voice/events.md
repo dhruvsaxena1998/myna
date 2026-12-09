@@ -132,3 +132,5 @@
 2026-12-09 17:15 [build] builder: tests green
 2026-12-09 18:08 [build] builder: gate fail: Rust tests
 2026-12-09 18:08 [build] builder: gate pass
+2026-12-09 18:08 [build] foreman: round 7 pass (gate pass, UI 489→492)
+2026-12-09 18:08 [trial] foreman: trial 7 started
