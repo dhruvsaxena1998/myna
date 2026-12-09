@@ -138,3 +138,96 @@ Phase one: correctness 2, compatibility 0, architecture 5, security 0, ui 1, ux 
 - where: src-tauri/src/session.rs:240-246 (`busy()` is now true while the slot is locked for a preload or a warm-up), src-tauri/src/lib.rs:1337 (`update::install(&app, s.busy())`), src-tauri/src/update.rs:21 (`BUSY = "Finish recording first"`)
 - evidence: Reading. The speech thread holds `transcriber` through the whole preload, which is load plus warm-up: up to about 12.6 s on the first launch of a new build. That is exactly when a user who just installed an update, or who was offered one at launch, clicks Restart. `busy()` reads the lock as a dictation in progress, so the update refuses and tells the user to finish a recording they never started. The same refusal follows a pick in Settings › Understand or the end of a model download. The doc comment on `busy()` still says "Recording, or still turning the last recording into text". The call offer (lib.rs:1067) is held back during the same window too, but it polls every 500 ms, so it only shows a few seconds late. Not pinned by any AC (the spec's Q12 notes that `busy()` is true during these, but says nothing about what the user sees).
 - experiment: A `session.rs` test: set `hold_load = true`, `onboarded(&s)`, `s.launch_load()`, wait until the load starts. Then assert `update::can_install(s.busy(), &Downloaded{..}) == Err(BUSY)` while no key was pressed. Fix options: `busy()` counts only a recording or a dictation that was let go (for example a flag `stop` sets), not a preload, or the update waits for the preload rather than refusing it.
+
+## Evidence, phase two
+
+
+Courtroom: `/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.trial-482-speech-to-text`, fast-forwarded to `bf79cba` (the target's HEAD; only docs moved since `ddc847b`). The experiment tests were appended to `src-tauri/src/session.rs`'s `tests` module, run, then reverted (`git checkout src-tauri/src/session.rs`; tree clean). A copy of the file with the tests is at `/tmp/482-session-with-exp.rs`. Each test asserts what the charge says happens today, so a pass proves the charge.
+
+Run: `cargo test --lib exp_c -- --nocapture` → `test result: ok. 5 passed; 0 failed` (0.11 s).
+
+### C1
+- result: proved
+- command: built the lib test binary, then two workers ran `target/debug/deps/myna_lib-3ffd2b39c0157db2 session::` 250 times each in parallel (500 full runs of the `session::` filter, 131 tests each, which includes `meeting_session::`). Meanwhile `CARGO_TARGET_DIR=/tmp/482-load-target{,2,3} cargo build --lib` ran as a second cold build, restarted twice so the load covered the whole run. Script: `/tmp/482-stress/run.sh`, logs `/tmp/482-stress/out{1,2}.log`.
+- decisive output (of 500 runs):
+  ```
+  11 session::tests::two_dictations_in_a_row_paste_in_order_and_never_run_at_once ... FAILED   (session.rs:1577)
+   8 session::tests::a_dictation_a_meeting_chunk_and_a_warm_up_each_count_as_the_last_run ... FAILED   (session.rs:1743, left: 2 right: 1)
+  ```
+  All 11 AC4 failures are the reorder:
+  ```
+  left: [24000, 32000, 16000]
+  right: [24000, 16000, 32000]
+  ```
+  So the 2 s dictation (sent second) was transcribed before the 1 s one, which confirms the race between the two `stop` threads. The AC16 failures are a second warm-up: the 200 ms sleeps against the 300 ms "minute" drift past it under load.
+- Under the same load, these also failed once each: `a_key_press_warms_the_model_again_after_a_minute_without_a_run` (AC15, filed as C13), `a_dictation_during_the_idle_time_restarts_the_wait` (session.rs:1165, left 1 right 0), `the_model_is_never_freed_mid_dictation` (session.rs:1149, left 1 right 0), and `meeting_session::tests::transcribe_again_that_cant_replace_the_file_writes_nothing_to_the_database` (meeting_session.rs:1004). `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting` failed 49 times (meeting_session.rs:1047, left 4 right 3). That test is untouched by this diff (blame: commit 2ab7b9a8), so it is a timing flake that was there before the job, and no charge is filed for it here. No run hit the 120 s per-run alarm (no hang).
+
+### C2
+- result: proved (reading)
+- `tests/tauri.ts:24`: `if (cmd === "stt_unload_get" && !(cmd in h)) return 300;`
+- `src-tauri/src/models.rs:446`: `const UNLOAD_DEFAULT: i64 = -1; // Never ...`, returned by `unload_after` when nothing is saved (models.rs:450).
+
+### C3
+- result: proved
+- test `exp_c3_c5_unrelated_download_loads_dictation_into_an_empty_slot`, part 1: `session("hold")`, `onboarded`, `unload_after(&s, 60)`, nothing loaded, then `s.preload()` (as a download of an unrelated model does) and `drained`.
+- output: `C3 loaded=["apple-speech"] heard=[24000]`. The dictation model was loaded and warmed although nothing dictation-related was downloaded.
+
+### C4
+- result: proved
+- test `exp_c4_deleted_dictation_model_stays_loaded`: Whisper picked and loaded by `launch_load`, then its folder removed and `crate::forget_model` called (what `model_delete` does). `active_stt()` is now `apple-speech`. After 50 ms and a drain:
+- output: `C4 slot=Some("whisper-large-v3-turbo") loaded=["whisper-large-v3-turbo"] freed=[]`. The deleted model stays in the slot under the Never default, and the default that takes over is not preloaded.
+
+### C5
+- result: proved
+- same test, part 2: `launch_load` → loaded, then `unload_after(&s, 60)`, `*s.transcriber.lock().unwrap() = None`, `s.preload()`, `drained`.
+- output: `C5 loaded=["apple-speech", "apple-speech"] heard=[24000, 24000]`, one more load and one more warm-up from an unrelated download.
+
+### C6
+- result: proved
+- test `exp_c6_c12_busy_during_launch_load_with_nothing_recording`: `onboarded`, `hold_load = true`, `launch_load`, wait until the load starts, `recording` is `None`.
+- output: `C6/C12 busy=true can_install=Err("Finish recording first")`. `busy()` became false again once the load was released (asserted).
+
+### C7
+- result: proved
+- test `exp_c7_one_write_up_ending_frees_the_meeting_model_another_uses`: meeting notes on Whisper, dictation on Apple Speech. Chunk (meeting B), then `s.free_meeting()` (meeting A's `idle`), then chunk (meeting B).
+- output: `C7 loaded=["whisper-large-v3-turbo", "whisper-large-v3-turbo"] freed=["whisper-large-v3-turbo"]`. Whisper was loaded twice. The stale comment is at `meeting_session.rs:523` as charged.
+
+### C8
+- result: proved (reading)
+- `src-tauri/Cargo.toml:58-62`: `[profile.release]` … `panic = "abort"`. The comments at session.rs:94-95 (`STOPPED`), :170 (`on_speech_later`) and the `busy` comment ("A slot poisoned by a panic…") describe recovery that only a dev or test build reaches.
+
+### C9
+- result: proved (reading)
+- `session.rs:316` `run(slot, |m| m.transcribe(&[0.0; 24_000]))`, `runtime.rs:742` `t.transcribe(&[0.0; 24_000])`, `session.rs:314` `self.second * 60`. There is a third copy in the test fake (`session.rs:706`, `audio.len() == 24_000`), plus `warm_ups()` (`**n == 24_000`). `runtime::RATE = 16_000` exists (runtime.rs:11).
+
+### C10
+- result: proved at the default size 880x520; disproved at the minimum 640x420
+- command: a throwaway `tests/exhibits.spec.ts` with a scratch config on port 1437 (vite `--strictPort`), fakes: `MODELS`, `stt_unload_get: -1` (fresh database), `storage_status`. Viewport set to each size, Understand opened, the description hovered, screenshot taken. Spec and config deleted afterwards.
+- output:
+  ```
+  C10 880x520 dark  {"title":null,"parentTitle":null,"clientW":406,"scrollW":729,"overflow":"ellipsis","ws":"nowrap"} truncated=true
+  C10 880x520 light {"title":null,"parentTitle":null,"clientW":406,"scrollW":729,"overflow":"ellipsis","ws":"nowrap"} truncated=true
+  C10 640x420 dark  {"title":null,"parentTitle":null,"clientW":352,"scrollW":352,"overflow":"ellipsis","ws":"normal"} truncated=false
+  C10 640x420 light (same as dark)
+  ```
+  At 880x520 the screenshot shows "Never keeps it ready, so your words appear sooner. A time frees mem…": the memory and battery cost is cut off, and no `title` is set on the description or any parent, so hovering shows no tooltip. At 640x420 the narrow layout switches the row to `white-space: normal`, and the full text wraps over three lines with the select below it, so nothing is cut off there.
+- exhibits (in the witness pack, untracked): `docs/factory/482-speech-to-text-on-its-own/exhibits/settings-understand-unload-880x520-dark.png`, `-880x520-light.png`, `-640x420-dark.png`, `-640x420-light.png`.
+
+### C11
+- result: proved
+- test `exp_c11_unload_zero_launch_loads_warms_and_frees`: `unload_after(&s, 0)`, `onboarded`, `launch_load`, `drained`, sleep 50 ms.
+- output: `C11 loaded=["apple-speech"] heard=[24000] freed=["apple-speech"] pasted=[]`: one load, one warm-up and one free, with no key press.
+
+### C12
+- result: proved
+- same test as C6: `update::can_install(s.busy(), &State::Downloaded{..})` == `Err("Finish recording first")` while the launch load runs and nothing records.
+
+### C13: The AC15 re-warm test also fails under load, because a 5 ms test second makes a "minute" 300 ms and the test's own gaps are timed against it
+- prosecutor: evidence
+- class: quality
+- where: src-tauri/src/session.rs:1720-1728 (`a_key_press_warms_the_model_again_after_a_minute_without_a_run`)
+- evidence: in the C1 stress run (500 runs of `session::` in parallel with a cold `cargo build`), it failed once at session.rs:1727 with `left: [24000, 16000, 24000, 16000, 24000, 16000]` and `right: [24000, 16000, 24000, 16000, 16000]`. The third dictation got a warm-up of its own, because under load more than 300 ms passed between the end of the second run and the third key press. That is the same cause as AC16 in C1, and the builder's oath (assumption e) foresaw it. A gate run on a busy machine can fail on it with nothing broken.
+- experiment: the C1 stress run above, done. Fix direction: with a test second of 5 ms or more, make the "under a minute" gaps small against 300 ms, or set `last` directly instead of sleeping.
+
+## Processes left running
+None. The stress workers and the three load builds have finished, and their target dirs are deleted. The vite server on 1437 was stopped by Playwright.

@@ -16,3 +16,4 @@
 2026-12-09 14:33 [trial] trial: testimony in, 13 leads
 2026-12-09 15:05 [trial] trial: evidence phase zero, 31/32 proved, 2 charges
 2026-12-09 15:11 [trial] trial: phase one, 12 charges (C1–C12); phase two experiments started
+2026-12-09 16:18 [trial] evidence: phase two: C1–C12 proved (C10 only at 880x520), C13 filed
