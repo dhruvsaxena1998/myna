@@ -2,6 +2,18 @@
 
 ## Answered
 
+### Q4: Which `### Decisions` list on the meeting capture wiki page?
+
+**Answer:** The one under `## How it works today`. The page has two `### Decisions` lists, and the other one, under `## Plan (history)`, records the plan as it was. AC8, design step 6 and `context.md` now name it. (enrich)
+
+### Q5: The position tolerance in AC3, "within 800" or "fewer than 800"?
+
+**Answer:** Fewer than 800 samples from 40,000, as the assertion on `main` checks (`< RATE as i64 / 20`, strict). AC3 now says so, so it agrees with AC7. (enrich)
+
+### Q6: The test name `loop.sh` takes
+
+**Answer:** The full path, `meeting::tests::<test>`: `loop.sh` runs the test binary with `--exact`, so a bare name matches no test and prints nothing. AC5 and design step 5 now say so. (enrich)
+
 ### Q3: Diagnosis: how does the test place the call's sound?
 
 **Answer:** (a) A fake call that keeps the ear it is given, and the test places the sound at the meeting's own start plus 3 s. The slow-mic loop test is switched on with the same fake. (user)

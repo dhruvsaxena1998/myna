@@ -48,9 +48,9 @@ None is of class security or data loss, so no fault matrix is needed.
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC3 | [test] | `them_wav_lines_up_with_mic_wav_and_the_first_app_is_the_source` uses the fake call that keeps its ear. After `start`, it hands the ear half a second of sound that ends at the meeting origin plus 3 s, and asserts that the first non-zero sample of them.wav is within 800 samples of 40,000 (2.5 s at 16 kHz). |
+| AC3 | [test] | `them_wav_lines_up_with_mic_wav_and_the_first_app_is_the_source` uses the fake call that keeps its ear. After `start`, it hands the ear half a second of sound that ends at the meeting origin plus 3 s, and asserts that the first non-zero sample of them.wav is fewer than 800 samples from 40,000 (2.5 s at 16 kHz). |
 | AC4 | [test] | The same test still asserts that them.wav and mic.wav have the same length, that `m.deaf()` is false, and that the meeting's `source_app` is `Zoom` when the ear hears `Zoom` first and `Google Chrome` after it. |
-| AC5 | [test] | `loop.sh 6 <test>` passes 96 of 96 runs for each of the two tests, and `build.md` records both outputs. |
+| AC5 | [test] | `loop.sh 6 meeting::tests::<test>` (the full path: `loop.sh` runs it with `--exact`) passes 96 of 96 runs for each of the two tests, and `build.md` records both outputs. |
 
 ### The fix stays in the test
 
@@ -58,7 +58,7 @@ None is of class security or data loss, so no fault matrix is needed.
 |---|---|---|
 | AC6 | [reading] | The diff against `main` changes no line of `src-tauri/src/meeting.rs` outside `mod tests`, and no other file under `src-tauri/src/` or `src/`. |
 | AC7 | [reading] | Both tests assert the position with `(first - RATE as i64 * 5 / 2).abs() < RATE as i64 / 20`, as the original test does on `main`. |
-| AC8 | [reading] | `docs/wiki/product/stories/05-meeting-capture.md` has a `### Decisions` entry saying the them.wav placement tests place the call's sound against the meeting origin, with why, linking to Q3 of this pack's `questions.md`. |
+| AC8 | [reading] | `docs/wiki/product/stories/05-meeting-capture.md` has an entry in the `### Decisions` under `## How it works today` (not the one under `## Plan (history)`) saying the them.wav placement tests place the call's sound against the meeting origin, with why, linking to Q3 of this pack's `questions.md`. |
 
 ## Out of scope
 

@@ -21,7 +21,7 @@
 
 ## Wiki pages
 
-- `docs/wiki/product/stories/05-meeting-capture.md`: a `### Decisions` entry that the them.wav placement tests place the call's sound against the meeting's own clock start, and why.
+- `docs/wiki/product/stories/05-meeting-capture.md`: an entry in the `### Decisions` under `## How it works today` that the them.wav placement tests place the call's sound against the meeting's own clock start, and why.
 
 ## Glossary
 

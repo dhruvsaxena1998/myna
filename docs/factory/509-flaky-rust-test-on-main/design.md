@@ -8,7 +8,7 @@ All code changes are in `mod tests` of `src-tauri/src/meeting.rs`. Nothing outsi
 - A helper, `origin(&Meetings) -> Instant`, that reads the running meeting's origin.
 - `them_wav_lines_up_with_mic_wav_and_the_first_app_is_the_source` rewritten on `Kept`.
 - `them_wav_lines_up_with_mic_wav_when_the_mic_is_slow_to_write` on `Kept`, with its `#[ignore]` and its "#509 loop" doc comment removed.
-- One `### Decisions` entry on `docs/wiki/product/stories/05-meeting-capture.md`.
+- One entry in the `### Decisions` under `## How it works today` of `docs/wiki/product/stories/05-meeting-capture.md`.
 - `build.md` with the red run (step 1) and the two loop runs (step 5).
 
 ## Steps
@@ -50,9 +50,9 @@ All code changes are in `mod tests` of `src-tauri/src/meeting.rs`. Nothing outsi
 
 4. **Switch on the slow-mic test.** Remove `#[ignore]` and the "#509 diagnosis loop" doc comment, and give it a one-line doc comment: the mic's first write takes 200 ms, as on a loaded machine, and the sound still lands at 2.5 s. Keep the `Slow` mic. Replace `Call` with `Kept` and hand the ear the same `Zoom` and audio events as step 3 (no Chrome event, no `deaf` or `source_app` checks). Keep its position assertion as it is.
 
-5. **Loop.** Run `docs/factory/509-flaky-rust-test-on-main/research/loop.sh 6 <test>` for each of the two tests, in the background watched by Monitor. Each must print `96 1 passed` and no `not` line. Put both outputs in `build.md` (AC5).
+5. **Loop.** Run `docs/factory/509-flaky-rust-test-on-main/research/loop.sh 6 meeting::tests::<test>` for each of the two tests, with the `meeting::tests::` path (`loop.sh` runs the test `--exact`), in the background watched by Monitor. Each must print `96 1 passed` and no `not` line. Put both outputs in `build.md` (AC5).
 
-6. **Wiki.** Add to `### Decisions` of `docs/wiki/product/stories/05-meeting-capture.md`, in that list's form: **The tests that them.wav lines up with mic.wav place the call's sound against the meeting's own clock start.** Why: a fake call that read its own clock read it after the mic's first write, so on a busy machine the sound landed late and the test failed with Myna right. Why not widen the tolerance: it would let a real misplacement through. Link: `([Q3](../../../factory/509-flaky-rust-test-on-main/questions.md))`.
+6. **Wiki.** Add to the `### Decisions` under `## How it works today` of `docs/wiki/product/stories/05-meeting-capture.md` (not the one under `## Plan (history)`), in that list's form: **The tests that them.wav lines up with mic.wav place the call's sound against the meeting's own clock start.** Why: a fake call that read its own clock read it after the mic's first write, so on a busy machine the sound landed late and the test failed with Myna right. Why not widen the tolerance: it would let a real misplacement through. Link: `([Q3](../../../factory/509-flaky-rust-test-on-main/questions.md))`.
 
 7. **Gate.** `pnpm gate` as `AGENTS.md` (*Tests*) says, in the background watched by Monitor.
 
