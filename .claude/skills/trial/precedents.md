@@ -42,7 +42,7 @@ Format, at most 3 lines each:
 
 ### P6: An event that mirrors state held under a lock is emitted after the lock is released, so a stale event can overwrite a newer one
 - detect: a `.lock()` whose guard ends in one statement, followed by an emit or notify about what it held; check every path that changes that state emits under the same lock. Also a read of state moved out from under the lock that guards its writes, then written back under that lock
-- paths: src-tauri/src/** | hits: 1 | last: 2026-12-07
+- paths: src-tauri/src/** | hits: 2 | last: 2026-12-09
 
 ### P7: Per-meeting state (memory, side files, the folder) outlives a Delete and is picked up by a new meeting that reuses the id (`meeting.id` has no AUTOINCREMENT)
 - detect: a per-meeting store keyed by id that Delete clears best-effort (`let _`) or after a gap, and that a later read trusts before the database
