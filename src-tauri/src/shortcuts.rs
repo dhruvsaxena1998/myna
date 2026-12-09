@@ -1127,7 +1127,8 @@ pub mod tests {
                 let e = match r.next(if state == 5 { 3 } else { 6 }) {
                     0 | 1 => {
                         let side = sides[r.next(sides.len() as u64) as usize];
-                        held = Mods(held.0 ^ side.0);
+                        // Sometimes everything is let go at once, so quick taps, second presses and locks come up (trial 6 C521).
+                        held = if r.next(3) == 0 { Mods::NONE } else { Mods(held.0 ^ side.0) };
                         Input::Flags { mods: held }
                     }
                     2 => match r.next(3) {
@@ -1145,6 +1146,11 @@ pub mod tests {
                 let busy = !s.state.lock().unwrap().paused && s.state.lock().unwrap().slots.iter().any(|x| x.p.state != Press::Idle);
                 let consumed = s.event(e, t, Env { live: &|| recording, input: r.next(2) == 0 });
                 s.took(); // the stream ran them, so `recording` alone says whether a dictation records
+                // With no wait, the loop blocks until an answer comes: a tick then would have had nothing to do (trial 6 C521).
+                if s.wait(t).is_none() {
+                    s.tick(t + 1.0);
+                    assert_eq!(s.took(), [], "run {run}: a tick took something while the loop would block");
+                }
                 let paused = state == 2;
                 let own = |k: &str, on: bool| on && voice::parse(k).is_some_and(|h| matches!(e, Input::Press { code, mods, .. } if h.key == Some(code) && mods.exactly(h.mods)));
                 let allowed = !paused

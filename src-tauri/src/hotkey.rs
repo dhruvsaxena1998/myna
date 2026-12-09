@@ -588,6 +588,7 @@ pub mod tests {
         run(&mut second(), &[(0.25, None, m(&[ALT, SUPER]), &[Out::Discard]), (0.3, None, alt, NOTHING), (0.4, None, N, NOTHING), (0.5, None, alt, START)]);
         let mut p = second();
         assert_eq!(p.click(1.5), [Out::Discard]);
+        assert!(p.dirty, "⌥ is still held after the click, so it must be let go before it starts anything (trial 6 C502)");
         run(&mut p, &[(1.6, None, N, NOTHING), (1.7, None, alt, START)]);
         let mut p = second();
         assert_eq!(p.process(Some(ESC), alt, 0.25), [Out::Cancel]);

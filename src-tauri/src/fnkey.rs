@@ -394,6 +394,16 @@ mod tests {
         assert_eq!(sh.held_key(), Some(0), "still recording");
         mac.down.borrow_mut().clear();
         assert_eq!(callback(&t, CGEventType::TapDisabledByTimeout, &ev(0, 0), &mac, &sh, ENV, 2.0).0, [Do::Stop]);
+        // The second press of a double tap still held keeps recording too, and letting it go locks (trial 6 C503).
+        let sh = shortcuts("Super+KeyA");
+        callback(&t, CGEventType::KeyDown, &ev(0, CMD_L), &mac, &sh, ENV, 3.0);
+        assert_eq!(callback(&t, CGEventType::KeyUp, &ev(0, CMD_L), &mac, &sh, ENV, 3.1).0, []);
+        assert_eq!(callback(&t, CGEventType::KeyDown, &ev(0, CMD_L), &mac, &sh, ENV, 3.2), (vec![], true));
+        mac.down.borrow_mut().push(0);
+        assert_eq!(callback(&t, CGEventType::TapDisabledByTimeout, &ev(0, 0), &mac, &sh, ENV, 4.5).0, []);
+        assert_eq!(sh.held_key(), Some(0), "the second press is still recording");
+        mac.down.borrow_mut().clear();
+        assert_eq!(callback(&t, CGEventType::TapDisabledByTimeout, &ev(0, 0), &mac, &sh, ENV, 5.0).0, [Do::Lock]);
     }
 
     // AC79, AC80, trial 2 C131: where the tap decides, a key press it has seen counts as Input Monitoring allowed.
