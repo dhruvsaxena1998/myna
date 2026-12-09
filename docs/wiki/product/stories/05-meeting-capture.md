@@ -81,6 +81,7 @@ Start and stop a meeting from the menubar; mic and system audio recorded as sepa
 - **While the pill asks, the main window says it's waiting, with the seconds left.** Why: the meeting is saved but nothing is written yet, and "Writing up your notes… 0%" said otherwise. Why not the two buttons on the page too: the pick stays in one place. ([Q20](../../../factory/478-pick-local-or-cloud-transcription/questions.md))
 - **A new call's Start notes wins over the question.** Why: recording the next call matters more than the seconds left to pick, and the default is what the user set for meetings they don't think about. Why not keep the question until it ends: the first seconds of the call would go unrecorded. ([Q21](../../../factory/478-pick-local-or-cloud-transcription/questions.md))
 - **Playback mutes the mic on the lines that echo the call.** Why: with both tracks summed, each word of the call played twice, about 135 ms apart. ([commit](https://github.com/dhruvsaxena1998/myna/commit/b58508335a2f65c542570027e02543ec91c76944))
+- **The tests that them.wav lines up with mic.wav place the call's sound against the meeting's own clock start.** Why: a fake call that read its own clock read it after the mic's first write, so on a busy machine the sound landed late and the test failed with Myna right. Why not widen the tolerance: it would let a real misplacement through. ([Q3](../../../factory/509-flaky-rust-test-on-main/questions.md))
 
 ## Plan (history)
 
