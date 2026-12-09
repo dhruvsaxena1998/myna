@@ -12,7 +12,7 @@ Myna's own, from the owner's keyboard check: the recorder saves the side of the 
 Myna keeps what Hex lacks: four voice typing keys, meeting notes' key, the clash refusal, and settings an older build can read.
 Out: a time limit for a held or a locked dictation, shortcuts in password fields, fn on an external keyboard, a hint about other apps' shortcuts.
 Risk tier: **high**.
-90 criteria: 78 by test, 7 by reading, 2 by screenshot, 3 by hand on a real keyboard. AC40 is removed with Tap mode.
+91 criteria: 79 by test, 7 by reading, 2 by screenshot, 3 by hand on a real keyboard. AC40 is removed with Tap mode.
 
 ## Problem
 
@@ -178,6 +178,7 @@ UI tests on the voice typing page, unless the row says otherwise. The fakes for 
 |---|---|---|
 | AC50 | [test] | Given the Dictate recorder is listening, when the user presses left ⌥ and lets go, then `voice_set` is called once with `key` `LAlt`, and the row shows the keycap ⌥ with a small L. Right ⌥ saves `RAlt` and shows ⌥ with a small R. Hovering the key shows its full name, such as "Right Option" ([Q49](questions.md)). This holds for each of ⌃, ⌥, ⇧ and ⌘ on each side ([Q43](questions.md)). |
 | AC91 | [test] | [Q51](questions.md). With Dictate `RAlt`, the same keycap, ⌥ with a small R, shows in the Listen header ("Hold ⌥ R"), in the last step of onboarding ("hold ⌥ R and talk") and on the listening pill ("Release ⌥ R to paste"). One shared keycap component draws every one of these and the shortcut button. A key with no side, such as `Alt`, shows no mark anywhere. |
+| AC92 | [test] | [Q53](questions.md). With Dictate `LCtrl+LAlt+LSuper+LShift` and Settings at its minimum width (640px), the Listen header's value wraps to a second line rather than cut a keycap: all four keycaps and their L marks show whole, inside the toolbar. When it fits, it stays on one line. |
 | AC51 | [test] | Given the recorder is listening, when the user holds left ⌃ ⌥ ⌘ ⇧ and lets go of all four, then the key saved is `LCtrl+LAlt+LSuper+LShift`. Pressing the four in the opposite order saves the same string. |
 | AC52 | [test] | Given the recorder is listening, when the user presses ⌃, presses ⌥, lets go of ⌃, presses ⇧ and lets go of both, then nothing is saved before the last release, and the key saved is `LCtrl+LAlt+LShift`: every modifier held since the recorder opened. With left ⌥ and then right ⌥ held, the key saved is `LAlt`. |
 | AC53 | [test] | Given the recorder is listening and ⌃ ⌥ are held, when the user presses D, then the key saved is `Ctrl+Alt+KeyD`, at the key press. Letting go of the modifiers saves nothing more. A typing key alone still shows "Add ⌘, ⌥ or ⌃, so the key still types normally." |

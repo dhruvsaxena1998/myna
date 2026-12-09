@@ -161,5 +161,5 @@
   .t { font-weight: var(--fw-semibold); }
   .lines .sub { font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
   .hud :global(kbd) { font: inherit; padding: 0 4px; border-radius: var(--r-xs); background: var(--hud-fill); }
-  .hud :global(kbd .side) { color: inherit; } /* the mark takes the words' colour on the dark HUD */
+  .hud :global(kbd .side) { color: inherit; } /* the mark takes the keycap's colour on the HUD, and sits on the baseline (DESIGN.md Keycap) */
 </style>

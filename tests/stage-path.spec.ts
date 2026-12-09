@@ -42,10 +42,24 @@ test("names the three stages and marks the page you are on", async ({ page }) =>
 test("Listen's value follows the shortcut, always Hold (Q45)", async ({ page }) => {
   await open(page);
   await expect(stage(page, /^Listen/)).toContainText("Hold ⌥Space");
-  await expect(stage(page, /^Listen/).getByRole("img", { name: "Option Space" })).toBeVisible();
+  expect(await strip(page).ariaSnapshot()).toContain("Hold Option Space");
   await page.getByRole("button", { name: "Dictate shortcut: Option Space" }).click();
   await page.keyboard.press("Control+Shift+KeyD");
   await expect(stage(page, /^Listen/)).toContainText("Hold ⌃⇧D");
+});
+
+test("AC92: Hyper at the minimum width wraps the Listen header, every keycap and mark whole (Q53)", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 420 }); // tauri.conf.json minWidth
+  await open(page, { key: "LCtrl+LAlt+LSuper+LShift" });
+  const sv = stage(page, /^Listen/).locator(".sv");
+  await expect(sv.locator("kbd")).toHaveText(["⌃L", "⌥L", "⌘L", "⇧L"]);
+  const m = await sv.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth, right: el.getBoundingClientRect().right, last: el.querySelector("kbd:last-of-type")!.getBoundingClientRect().right }));
+  expect(m.scroll).toBeLessThanOrEqual(m.client);
+  expect(m.last).toBeLessThanOrEqual(m.right);
+  const box = async (s: string) => (await page.locator(s).boundingBox())!;
+  const [h, nav] = [await box("main header"), await box(".stage-path")]; // the second line stays inside the toolbar
+  expect(nav.y).toBeGreaterThanOrEqual(h.y);
+  expect(nav.y + nav.height).toBeLessThanOrEqual(h.y + h.height);
 });
 
 test("no key set reads as words", async ({ page }) => {

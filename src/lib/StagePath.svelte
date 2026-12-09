@@ -34,7 +34,7 @@
     <button class="stage" class:off={!on && i > 0} aria-current={page === id ? "step" : undefined} onclick={() => go(id)}>
       <span class="sn">{name}</span>
       {#key sig[id]}
-        <span class="sv" class:fresh={settled}>
+        <span class="sv" class:fresh={settled} class:keys-row={id === "listen"}>
           {#if !on}Off
           {:else if id === "listen"}Hold
             {#if accel}<Keys {accel} />{:else}no key set{/if}
@@ -66,6 +66,8 @@
   .stage.off .sn { color: var(--text-disabled); }
   .sv { display: flex; align-items: center; gap: var(--sp-1); max-width: 100%; height: var(--lh-footnote); font-size: var(--fs-footnote); line-height: var(--lh-footnote); color: var(--text-3);
     white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+  /* A long shortcut wraps its keys to a second line rather than cut a keycap (Q53). */
+  .sv.keys-row { flex-wrap: wrap; row-gap: 0; height: auto; min-height: var(--lh-footnote); }
   .sv :global(kbd) { height: 16px; min-width: 16px; padding: 0 4px; }
   .sv :global(.ok) { color: inherit; min-width: 0; }
   .sv :global(.ok .ic) { width: 12px; height: 12px; }

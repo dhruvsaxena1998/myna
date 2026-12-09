@@ -577,8 +577,12 @@ for (const [k, key, cap, word] of [["Control", "Ctrl", "⌃", "Control"], ["Alt"
 
 test("AC91: the Listen header shows right ⌥ with its R, drawn by the same keycap as the button (Q51)", async ({ page }) => {
   await open(page, "RAlt");
-  const header = page.getByRole("navigation", { name: "Where your voice goes" }).getByRole("img", { name: "Right Option" });
-  await expect(header).toHaveText("⌥R");
+  const nav = page.getByRole("navigation", { name: "Where your voice goes" });
+  const header = nav.locator(".keys");
+  await expect(header.locator("kbd")).toHaveText(["⌥R"]);
+  const snap = await nav.ariaSnapshot();
+  expect(snap).toContain("Hold Right Option"); // C610: the name inline, as text, not an image
+  expect(snap).not.toContain("- img");
   await expect(dictateKey(page)).toHaveText("⌥R");
   // One component: the header's keycap and the button's have the same markup.
   const html = (l: import("@playwright/test").Locator) => l.locator("kbd").first().evaluate((k) => k.innerHTML.replace(/ class="[^"]*"/g, ""));

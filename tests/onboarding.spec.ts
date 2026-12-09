@@ -41,8 +41,9 @@ test("AC91: the last step shows right ⌥ with its R (Q51)", async ({ page }) =>
   await toKey(page, `voice_get: () => ({ on: true, key: "RAlt", clean: null, mode: "hold", paste: "clipboard" })`);
   const done = page.getByRole("heading", { name: "You’re set" });
   for (let i = 0; i < 6 && !(await done.isVisible()); i++) await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("Click into any text field, hold ⌥R and talk.")).toBeVisible();
-  await expect(page.getByRole("img", { name: "Right Option" })).toHaveText("⌥R");
+  const line = page.locator(".desc", { hasText: "Click into any text field, hold" });
+  await expect(line.locator("kbd")).toHaveText(["⌥R"]);
+  expect(await line.ariaSnapshot()).toContain("Click into any text field, hold Right Option and talk."); // C610: the name inline, as text
 });
 
 test("Trial 5 C411: a stored Tap mode gets the Hold wording, since every key is held now (Q45)", async ({ page }) => {

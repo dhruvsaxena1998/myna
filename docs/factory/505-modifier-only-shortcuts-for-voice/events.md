@@ -139,3 +139,5 @@
 2026-12-09 18:33 [trial] trial: round 7 verdict high, no blocking charges; C600 escalated (Q53)
 2026-12-09 18:33 [trial] foreman: waiting on spec-change: Q53, Q54
 2026-12-09 19:45 [build] foreman: Q53 (a), Q54 answered: last fix pass, gate only, then PR; build round 8 started
+2026-12-09 19:50 [build] builder: tests red (3 failing: AC92 at 640px, AC91 pill and onboarding read the key as an image)
+2026-12-09 20:05 [build] builder: tests green

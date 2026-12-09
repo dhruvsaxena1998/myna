@@ -11,7 +11,7 @@
 <button class="btn" class:rec={recording} {id} aria-live={recording ? "polite" : undefined} {onclick}
   aria-label={recording ? undefined : key ? `${name}: ${spoken(key)}` : `Set the ${name}`} title={!recording && key ? spoken(key) : undefined}>
   {#if recording}Press keys…
-  {:else if key}<Keys accel={key} />
+  {:else if key}<Keys accel={key} named={false} />
   {:else}Set key{/if}
 </button>
 

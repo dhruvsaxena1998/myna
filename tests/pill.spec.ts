@@ -24,7 +24,7 @@ test("Listening: level bars follow the mic, with Release to paste", async ({ pag
   await open(page);
   await say(page, "listening");
   const pill = page.getByRole("status");
-  await expect(pill).toHaveText("ListeningRelease ⌥Space to paste");
+  await expect(pill).toHaveText("ListeningRelease ⌥SpaceOption Space to paste"); // the keycaps, then their name for a screen reader (C610)
   const middle = pill.locator(".lvl i").nth(2);
   await expect(middle).toHaveCSS("transform", "matrix(1, 0, 0, 0.2, 0, 0)");
   await emit(page, "dictation-level", 1);
@@ -34,9 +34,11 @@ test("Listening: level bars follow the mic, with Release to paste", async ({ pag
 test("AC91: right ⌥ shows its R on the pill, and a key with no side none (Q51)", async ({ page }) => {
   await open(page);
   await emit(page, "dictation", { state: "listening", hold: true, key: "RAlt", limit: 300 });
-  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥R to paste");
+  await expect(page.getByRole("status").locator("kbd")).toHaveText(["⌥R"]);
+  // C602, C610: a screen reader reads the key's name inline, as text, not as an image.
+  expect(await page.getByRole("status").ariaSnapshot()).toContain("Release Right Option to paste");
   await say(page, "listening");
-  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥Space to paste");
+  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥SpaceOption Space to paste");
 });
 
 test("Writing, then Added where you were typing, then it goes away", async ({ page }) => {
@@ -95,7 +97,7 @@ test("a new dictation keeps the pill up past an earlier result's timer", async (
   await page.clock.runFor(1000);
   await say(page, "listening");
   await page.clock.runFor(1000);
-  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥Space to paste");
+  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥SpaceOption Space to paste");
 });
 
 test("a tap hides the pill at once", async ({ page }) => {
@@ -159,9 +161,9 @@ test("sits against the edges of its position, and moves when the setting changes
 test("tap mode: Press again to paste, and the shortcut on the card", async ({ page }) => {
   await open(page, { style: "card", place: "bottom" });
   await say(page, "listening", false);
-  await expect(page.getByRole("status")).toHaveText("Listening Press ⌥Space again to paste");
+  await expect(page.getByRole("status")).toHaveText("Listening Press ⌥SpaceOption Space again to paste");
   await say(page, "listening", true);
-  await expect(page.getByRole("status")).toHaveText("Listening Release ⌥Space to paste");
+  await expect(page.getByRole("status")).toHaveText("Listening Release ⌥SpaceOption Space to paste");
 });
 
 // Every style says how long is left in tap mode's last 30 s.
@@ -180,7 +182,7 @@ test("hold mode never counts down", async ({ page }) => {
   await open(page);
   await say(page, "listening", true);
   await page.clock.runFor(290_000);
-  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥Space to paste");
+  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥SpaceOption Space to paste");
 });
 
 // Liquid Glass: the backend puts macOS's glass where the page says the pill is.
