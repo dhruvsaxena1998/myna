@@ -47,3 +47,4 @@
 2026-12-08 22:25 [build] builder: tests green
 2026-12-08 22:36 [build] builder: gate pass
 2026-12-09 09:46 [build] foreman: round 2 gate passed; rebase onto main before the trial
+2026-12-09 09:46 [build] builder: rebase onto origin/main started
