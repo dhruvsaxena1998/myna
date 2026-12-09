@@ -27,3 +27,7 @@
 2026-12-09 16:54 [build] builder: tests green
 2026-12-09 18:27 [build] builder: gate fail: UI tests
 2026-12-09 18:27 [build] builder: gate pass
+2026-12-09 18:27 [trial] foreman: trial 2 started on C3, C4, C5, the rulings Q13/Q14 and the round 2 diff
+2026-12-09 18:40 [trial] trial: trial 2: C3, C4, C5 fixed; C20, C21, C22, C40 guilty; no rebuttal
+2026-12-09 18:40 [trial] trial: verdict: blocking C20, C21, C40 (correctness)
+2026-12-09 18:40 [trial] foreman: C21 recurs C4 (the model that takes over is preloaded after a delete): diagnosis started
