@@ -1,3 +1,5 @@
 2026-12-09 17:54 [spec] foreman: job started from #509, worktree created
 2026-12-09 17:54 [spec] router: spec opus, enrich opus, research sonnet (defaults kept)
 2026-12-09 17:55 [spec] foreman: diagnosis started
+2026-12-09 17:59 [spec] user: Q1 and Q2 answered, recommendations taken
+2026-12-09 18:16 [spec] research: diagnosis, cause in the test: the Call fake reads its clock after the mic's 4 s write, so under load them.wav's sound lands late; Myna's placement is right

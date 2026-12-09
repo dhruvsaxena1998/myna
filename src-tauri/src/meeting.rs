@@ -1969,6 +1969,29 @@ pub(crate) mod tests {
         assert_eq!(src.as_deref(), Some("Zoom"));
     }
 
+    /// #509 loop: the same check with the mic's first write made slow (200 ms), as a loaded machine does. Red every
+    /// run while the fake Call reads its clock after the mic's write instead of with the mic's first sample.
+    #[test]
+    #[ignore = "#509 diagnosis loop: red until the test's Call fake is fixed"]
+    fn them_wav_lines_up_with_mic_wav_when_the_mic_is_slow_to_write() {
+        struct Slow(Fake);
+        impl Mic for Slow {
+            fn open(&self, on: Sink) -> Result<Stop, String> {
+                let stop = self.0.open(on)?;
+                std::thread::sleep(Duration::from_millis(200));
+                Ok(stop)
+            }
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let call = Call(vec![(0.0, Event::Apps("Zoom")), (-1.0, Event::Audio(0.5, RATE as usize / 2))]);
+        let m = meetings_with(tmp.path(), Slow(Fake(RATE as usize * 4)), call);
+        let id = m.start(1_000).unwrap();
+        m.stop().unwrap();
+        let them = samples(tmp.path().join(format!("meetings/{id}/them.wav")));
+        let first = them.iter().position(|v| *v != 0).unwrap() as i64;
+        assert!((first - RATE as i64 * 5 / 2).abs() < RATE as i64 / 20, "starts at 2.5 s on the mic's clock, not {first}");
+    }
+
     #[test]
     fn a_call_myna_cant_hear_still_records_the_mic() {
         let tmp = tempfile::tempdir().unwrap();
