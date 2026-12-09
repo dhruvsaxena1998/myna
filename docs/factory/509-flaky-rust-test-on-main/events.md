@@ -14,3 +14,15 @@
 2026-12-09 20:04 [build] builder: tests green
 2026-12-09 20:13 [build] builder: gate pass
 2026-12-09 20:13 [trial] foreman: trial round 1 started
+2026-12-09 20:14 [trial] trial: tier low (standards added)
+2026-12-09 20:20 [trial] trial: verify 8/8 proved
+2026-12-09 20:21 [trial] trial: standards: no charges
+2026-12-09 20:21 [trial] trial: security: no charges
+2026-12-09 20:21 [trial] trial: 3 charges filed (C1 quality, C2 architecture-debt, C3 quality)
+2026-12-09 20:22 [trial] trial: C1 experiment: without the Slow sleep the slow-mic test still passes (so the sleep alone is not what the test relies on); with Slow kept and the old Call it fails 3 of 3 (not 43430); the first test with the old Call and no Slow passed 96 of 96 under loop.sh here
+2026-12-09 20:22 [trial] trial: C3 experiment: on_clock +0.2 s turns both them_wav tests red (not 43200); restored
+2026-12-09 20:22 [trial] trial: C1 acquitted
+2026-12-09 20:22 [trial] trial: C2 acquitted
+2026-12-09 20:22 [trial] trial: C3 acquitted
+2026-12-09 20:22 [trial] trial: verdict: no blocking charges
+2026-12-09 20:23 [pr] foreman: stage pr; rebasing on main
