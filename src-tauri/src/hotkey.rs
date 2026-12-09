@@ -1,7 +1,8 @@
 //! Hex's hotkey processor, ported (#505): modifiers with sides, the exact match, and the state machine that turns
 //! key events into start, stop, discard, cancel and lock. Pure: the clock is an argument, so no test sleeps.
 //! Source: github.com/kitlangton/Hex, `HotKeyProcessor.swift`, `RecordingDecision.swift` and `HotKey.swift`.
-//! Myna's own start (Q44): a press starts at once, and a quick tap waits for a second press to lock, or is dropped.
+//! Myna's own start (Q44): a press starts at once, and a quick tap waits for a second press, or is dropped. The
+//! second press goes on with the same dictation, and its release locks it (Q47).
 //! Myna's other parts (several keys, the meeting key, pause) live in `shortcuts.rs`.
 
 /// The longest gap between two taps that locks (Hex's `doubleTapWindow`).
@@ -88,8 +89,10 @@ pub enum State {
     Idle,
     /// Pressed at this time and still held.
     Hold(f64),
-    /// Let go quickly at this time, still recording: a second press in the double-tap window locks (Q44).
+    /// Let go quickly at this time, still recording: a second press in the double-tap window goes on with it (Q44).
     Tapped(f64),
+    /// The second press of a double tap, held, still recording: its release locks, as in Hex (Q47).
+    Second,
     /// The double-tap lock: recording with nothing held.
     Locked,
 }
@@ -187,6 +190,7 @@ impl Processor {
         match self.state {
             State::Hold(start) if self.hk.key.is_none() && now - start < self.least() => self.reset(true),
             State::Tapped(_) => self.reset(false), // nothing is held, so nothing waits for a release
+            State::Second => self.reset(true),
             _ => return out,
         }
         out.push(Out::Discard);
@@ -210,11 +214,11 @@ impl Processor {
                 self.state = State::Hold(now);
                 vec![Out::Start]
             }
-            State::Hold(_) => vec![],
+            State::Hold(_) | State::Second => vec![],
             // The second press of a double tap: the dictation the first started goes on, with no second start (Q44).
             State::Tapped(_) => {
-                self.state = State::Locked;
-                vec![Out::Lock]
+                self.state = State::Second;
+                vec![]
             }
             State::Locked => {
                 self.reset(false);
@@ -228,6 +232,15 @@ impl Processor {
             if key.is_none() && mods.subset_of(self.hk.mods) {
                 return vec![];
             }
+            self.reset(true);
+            return vec![Out::Discard];
+        }
+        if self.state == State::Second {
+            if self.is_release(key, mods) {
+                self.state = State::Locked;
+                return vec![Out::Lock];
+            }
+            // ⌥ then ⌥D: the D is for another shortcut, which the module hands it to (Q47).
             self.reset(true);
             return vec![Out::Discard];
         }
@@ -497,39 +510,41 @@ pub mod tests {
         ]);
         let alt = m(&[ALT]);
         let mut p = hold(None, alt);
-        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, LOCK), (0.3, None, N, NOTHING), (1.0, Some(ESC), N, &[Out::Cancel])]);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, NOTHING), (0.3, None, N, LOCK), (1.0, Some(ESC), N, &[Out::Cancel])]);
         let mut p = hold(None, alt);
         run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, Some(ESC), N, &[Out::Cancel])]);
         assert_eq!(p.tick(1.0), [], "a quick tap Esc cancelled drops nothing later");
         assert_eq!(hold(None, alt).process(Some(ESC), N, 0.0), [], "nothing to cancel");
     }
 
-    // AC29 [Q44 replaces doubleTapLock_startsRecordingOnDoubleTap_modifierOnly, doubleTap_onlyLocksAfterSecondRelease]
+    // AC29 [doubleTap_onlyLocksAfterSecondRelease, as Q44 and Q47 change it; Q44 replaces doubleTapLock_startsRecordingOnDoubleTap_modifierOnly]
     #[test]
-    fn a_quick_tap_and_a_second_press_lock_the_same_dictation_with_no_second_start() {
+    fn a_quick_tap_and_a_second_press_lock_the_same_dictation_at_its_release_with_no_second_start() {
         let alt = m(&[ALT]);
         let mut p = hold(None, alt);
-        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, LOCK), (0.3, None, N, NOTHING)]);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, NOTHING)]);
+        assert_eq!(p.tick(1.0), [], "the second press is held: nothing to drop");
+        run(&mut p, &[(1.1, None, N, LOCK)]);
         assert_eq!(p.state, State::Locked);
         assert_eq!(p.tick(5.0), []);
     }
 
-    // AC30 [doubleTapLock_startsRecordingOnDoubleTap_standard, doubleTapLock_startsRecordingOnDoubleTap_multipleModifiers, as Q44 changes them]
+    // AC30 [doubleTapLock_startsRecordingOnDoubleTap_standard, doubleTapLock_startsRecordingOnDoubleTap_multipleModifiers, as Q44 and Q47 change them]
     #[test]
-    fn two_quick_taps_of_a_keyed_shortcut_or_a_set_lock_at_the_second_press() {
+    fn two_quick_taps_of_a_keyed_shortcut_or_a_set_lock_at_the_second_release() {
         let cmd = m(&[SUPER]);
         run(&mut hold(Some(A), cmd), &[
-            (0.0, Some(A), cmd, START), (0.1, None, cmd, NOTHING), (0.1, None, N, NOTHING), (0.15, None, cmd, NOTHING), (0.2, Some(A), cmd, LOCK), (0.3, None, cmd, NOTHING),
+            (0.0, Some(A), cmd, START), (0.1, None, cmd, NOTHING), (0.1, None, N, NOTHING), (0.15, None, cmd, NOTHING), (0.2, Some(A), cmd, NOTHING), (0.3, None, cmd, LOCK),
         ]);
         let am = m(&[ALT, SUPER]);
         let alt = m(&[ALT]);
-        run(&mut hold(None, am), &[(0.0, None, am, START), (0.1, None, alt, NOTHING), (0.12, None, N, NOTHING), (0.13, None, alt, NOTHING), (0.15, None, am, LOCK), (0.25, None, alt, NOTHING)]);
+        run(&mut hold(None, am), &[(0.0, None, am, START), (0.1, None, alt, NOTHING), (0.12, None, N, NOTHING), (0.13, None, alt, NOTHING), (0.15, None, am, NOTHING), (0.25, None, alt, LOCK)]);
     }
 
     // AC31 [doubleTapLock_ignoresSlowDoubleTap_modifierOnly, doubleTapLock_ignoresSlowDoubleTap_standard; Q44 replaces
     // doubleTap_secondTapHeldTooLongBecomesHold]
     #[test]
-    fn a_slow_second_press_drops_the_first_and_starts_anew_and_a_long_second_press_stays_locked() {
+    fn a_slow_second_press_drops_the_first_and_starts_anew_and_a_long_second_press_locks_at_its_release() {
         let alt = m(&[ALT]);
         let mut p = hold(None, alt);
         run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING)]);
@@ -537,7 +552,7 @@ pub mod tests {
         run(&mut p, &[(0.45, None, alt, START)]);
         run(&mut hold(None, alt), &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.45, None, alt, &[Out::Drop, Out::Start])]);
         let mut p = hold(None, alt);
-        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, LOCK), (2.3, None, N, NOTHING)]);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, NOTHING), (2.3, None, N, LOCK)]);
         assert_eq!(p.state, State::Locked);
         let cmd = m(&[SUPER]);
         run(&mut hold(Some(A), cmd), &[(0.0, Some(A), cmd, START), (0.1, None, cmd, NOTHING), (0.5, Some(A), cmd, &[Out::Drop, Out::Start])]);
@@ -559,19 +574,38 @@ pub mod tests {
         run(&mut p, &[(0.2, None, alt, START)]);
     }
 
+    // AC90, Q47: while the second press of a double tap is held, another key, another modifier or a click discards,
+    // and the press stays dirty until a full release.
+    #[test]
+    fn a_key_a_modifier_or_a_click_during_the_second_press_discards() {
+        let alt = m(&[ALT]);
+        let second = || {
+            let mut p = hold(None, alt);
+            run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, NOTHING)]);
+            p
+        };
+        run(&mut second(), &[(0.25, Some(C), alt, &[Out::Discard]), (0.3, None, alt, NOTHING), (0.4, None, N, NOTHING), (0.5, None, alt, START)]);
+        run(&mut second(), &[(0.25, None, m(&[ALT, SUPER]), &[Out::Discard]), (0.3, None, alt, NOTHING), (0.4, None, N, NOTHING), (0.5, None, alt, START)]);
+        let mut p = second();
+        assert_eq!(p.click(1.5), [Out::Discard]);
+        run(&mut p, &[(1.6, None, N, NOTHING), (1.7, None, alt, START)]);
+        let mut p = second();
+        assert_eq!(p.process(Some(ESC), alt, 0.25), [Out::Cancel]);
+    }
+
     // AC32 [doubleTapLock_stopsRecordingOnNextTap_modifierOnly, doubleTapLock_stopsRecordingOnNextTap_standard],
     // AC33 [mouseClick_ignoredInDoubleTapLock]
     #[test]
     fn a_locked_dictation_stops_at_the_next_press_and_ignores_the_rest() {
         let alt = m(&[ALT]);
         let mut p = hold(None, alt);
-        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, LOCK), (0.3, None, N, NOTHING)]);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, NOTHING), (0.3, None, N, LOCK)]);
         assert_eq!(p.click(0.6), []);
         run(&mut p, &[(0.7, Some(C), N, NOTHING), (0.8, None, N, NOTHING), (0.9, None, m(&[SUPER]), NOTHING), (0.95, None, N, NOTHING)]);
         assert_eq!(p.state, State::Locked);
         run(&mut p, &[(1.0, None, alt, STOP)]);
         let cmd = m(&[SUPER]);
-        run(&mut hold(Some(A), cmd), &[(0.0, Some(A), cmd, START), (0.1, None, cmd, NOTHING), (0.2, Some(A), cmd, LOCK), (0.3, None, cmd, NOTHING), (1.0, Some(A), cmd, STOP)]);
+        run(&mut hold(Some(A), cmd), &[(0.0, Some(A), cmd, START), (0.1, None, cmd, NOTHING), (0.2, Some(A), cmd, NOTHING), (0.3, None, cmd, LOCK), (1.0, Some(A), cmd, STOP)]);
     }
 
     // AC34 [doubleTapLock_disabled_staysPressAndHold_standard]

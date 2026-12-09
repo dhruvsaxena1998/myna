@@ -157,25 +157,21 @@ fn live(app: &tauri::AppHandle) -> bool {
     app.try_state::<std::sync::Arc<crate::session::Session>>().is_some_and(|s| s.recording())
 }
 
-/// The one stream every answer of the Shortcuts module goes through, the tap's and the commands' alike, and the thread
-/// that runs it in order (trial 2 C111): `Shortcuts::step`, which reports each answer it ran and ticks. The tap never
-/// waits on the mic or the database.
-pub fn stream(app: tauri::AppHandle) -> Box<dyn Fn(Do) + Send + Sync> {
-    use tauri::Manager;
+/// The one stream every answer of the Shortcuts module goes through, the tap's and the commands' alike (trial 2 C111):
+/// what `Shortcuts::new` sends with, and the receiver `answer` reads. The tap never waits on the mic or the database.
+pub fn stream() -> (Box<dyn Fn(Do) + Send + Sync>, mpsc::Receiver<Do>) {
     let (tx, rx) = mpsc::channel::<Do>();
+    (Box::new(move |d| { let _ = tx.send(d); }), rx)
+}
+
+/// The thread that runs the stream's answers in order: `Shortcuts::step`, which reports each answer it ran and ticks.
+/// Started once the module is managed, so it never waits for it (trial 5 C423).
+pub fn answer(app: tauri::AppHandle, rx: mpsc::Receiver<Do>) {
+    use tauri::Manager;
     std::thread::spawn(move || {
-        // The module is managed right after it's made with this stream; its answers wait in the channel till then.
-        let sh = loop {
-            match app.try_state::<Shortcuts>() {
-                Some(sh) => break sh,
-                None => std::thread::sleep(std::time::Duration::from_millis(10)),
-            }
-        };
+        let sh = app.state::<Shortcuts>();
         while sh.step(&rx, &|d| crate::act(&app, d), &crate::shortcuts::now) {}
     });
-    Box::new(move |d| {
-        let _ = tx.send(d);
-    })
 }
 
 /// Starts the tap, once; later calls do nothing. The module sends what it answers down `stream`. Until Accessibility

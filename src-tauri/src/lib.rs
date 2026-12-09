@@ -1712,7 +1712,9 @@ pub fn run() {
                         markdown_sync(app.handle(), id);
                     }
                     let handle = app.handle().clone();
-                    app.manage(Shortcuts::new(Box::new(move || fnkey::watch(handle.clone())), fnkey::stream(app.handle().clone())));
+                    let (send, answers) = fnkey::stream();
+                    app.manage(Shortcuts::new(Box::new(move || fnkey::watch(handle.clone())), send));
+                    fnkey::answer(app.handle().clone(), answers);
                     if let Some(w) = app.get_webview_window("pill") {
                         pill::setup(&w);
                     }

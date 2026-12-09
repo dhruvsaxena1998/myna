@@ -690,17 +690,14 @@ mod tests {
     }
 
     /// A session on a Mac that allows everything and has Apple Speech, with a fresh database.
-    fn session(mode: &str) -> (Arc<Session>, FakeMac, tempfile::TempDir) {
-        session_timed(mode, Duration::from_secs(voice::TAP_LIMIT_SECS), Duration::from_secs(1))
+    fn session() -> (Arc<Session>, FakeMac, tempfile::TempDir) {
+        session_timed(Duration::from_secs(voice::TAP_LIMIT_SECS), Duration::from_secs(1))
     }
 
     /// `second`: how long a second of the "unload after" setting lasts.
-    fn session_timed(mode: &str, tap_limit: Duration, second: Duration) -> (Arc<Session>, FakeMac, tempfile::TempDir) {
+    fn session_timed(tap_limit: Duration, second: Duration) -> (Arc<Session>, FakeMac, tempfile::TempDir) {
         let tmp = tempfile::tempdir().unwrap();
         let db = crate::storage::open(tmp.path()).unwrap();
-        let mut v = voice::get(&db).unwrap();
-        v.mode = mode.into();
-        voice::set(&db, &v).unwrap();
         let mac = FakeMac::default();
         {
             let mut l = mac.0.lock().unwrap();
@@ -741,7 +738,7 @@ mod tests {
 
     #[test]
     fn hold_press_talk_and_let_go_pastes_the_words() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         s.run(Do::Start { clean: false });
         s.run(Do::Stop);
         mac.wait(|l| l.shown.len() == 3);
@@ -751,7 +748,7 @@ mod tests {
 
     #[test]
     fn a_pasted_dictation_saves_its_trace() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         mac.0.lock().unwrap().words = vec!["Uh, hello", "there."];
         let before = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis() as i64;
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
@@ -775,7 +772,7 @@ mod tests {
 
     #[test]
     fn a_dictation_from_the_menu_says_tap_in_its_trace() {
-        let (s, mac, _tmp) = session("tap");
+        let (s, mac, _tmp) = session();
         dictate(&s, &mac, true);
         let mode: String = s.db.lock().unwrap().query_row("SELECT mode FROM trace", [], |r| r.get(0)).unwrap();
         assert_eq!(mode, "tap");
@@ -783,7 +780,7 @@ mod tests {
 
     #[test]
     fn the_paste_method_setting_decides_between_pasting_and_typing() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         for (method, n) in [("clipboard", 1), ("type", 2)] {
             let mut v = voice::get(&s.db.lock().unwrap()).unwrap();
             v.paste = method.into();
@@ -797,7 +794,7 @@ mod tests {
 
     #[test]
     fn the_menu_item_starts_on_one_call_and_pastes_on_the_next() {
-        let (s, mac, _tmp) = session("tap");
+        let (s, mac, _tmp) = session();
         s.toggle(false);
         assert_eq!(mac.shown(), [listening(false)]);
         s.toggle(false);
@@ -812,7 +809,7 @@ mod tests {
 
     #[test]
     fn a_press_while_recording_is_ignored() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         s.run(Do::Start { clean: false });
         s.run(Do::Start { clean: false }); // key repeat
         s.run(Do::Start { clean: false });
@@ -824,7 +821,7 @@ mod tests {
 
     #[test]
     fn checks_before_recording_run_mic_then_accessibility_then_model() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         let no_model = "Download Parakeet TDT v3 in Settings › Understand";
         let press = |set: &dyn Fn(&mut Log)| {
             set(&mut mac.0.lock().unwrap());
@@ -851,7 +848,7 @@ mod tests {
 
     #[test]
     fn the_model_loads_while_the_user_talks_and_stays_loaded() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         s.run(Do::Start { clean: false });
         mac.wait(|l| l.loaded.len() == 1); // before the key is let go
         s.run(Do::Stop);
@@ -862,15 +859,17 @@ mod tests {
         assert_eq!(mac.0.lock().unwrap().loaded, ["apple-speech"]);
     }
 
-    /// One whole dictation in `s`'s mode; returns what the pill showed after Listening.
-    fn dictate(s: &Arc<Session>, mac: &FakeMac, tap: bool) -> Vec<Pill> {
-        press(s, mac, tap, false)
+    /// One whole dictation, from the shortcut or, with `menu`, the menu bar item; returns what the pill showed after
+    /// Listening.
+    fn dictate(s: &Arc<Session>, mac: &FakeMac, menu: bool) -> Vec<Pill> {
+        press(s, mac, menu, false)
     }
 
-    /// One dictation from the Dictate shortcut, or from Dictate with cleanup if `clean`.
-    fn press(s: &Arc<Session>, mac: &FakeMac, tap: bool, clean: bool) -> Vec<Pill> {
+    /// One dictation from the Dictate shortcut, or from Dictate with cleanup if `clean`; with `menu`, from the menu bar
+    /// item, which toggles.
+    fn press(s: &Arc<Session>, mac: &FakeMac, menu: bool, clean: bool) -> Vec<Pill> {
         mac.0.lock().unwrap().shown.clear();
-        if tap {
+        if menu {
             s.toggle(clean);
             s.toggle(clean);
         } else {
@@ -884,7 +883,7 @@ mod tests {
 
     #[test]
     fn a_recording_under_a_quarter_second_shows_and_pastes_nothing() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         mac.0.lock().unwrap().audio = Some(vec![0.1; runtime::RATE as usize / 4 - 1]);
         assert_eq!(dictate(&s, &mac, false), [Pill::Idle]);
         assert!(mac.0.lock().unwrap().pasted.is_empty());
@@ -893,11 +892,11 @@ mod tests {
 
     #[test]
     fn no_words_heard_says_so_with_a_hint_for_the_shortcut_or_the_menu() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         mac.0.lock().unwrap().words = vec!["Um,", " uh."]; // all filler: nothing left after rules cleanup
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, error("Didn’t hear anything", "Hold the keys while you talk")]);
         assert_eq!(traces(&s), [traced("nothing_heard", None, &[("speech-to-text", "Um, uh."), ("rules", "")])]);
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         mac.0.lock().unwrap().words = vec![];
         assert_eq!(dictate(&s, &mac, true), [Pill::Writing, error("Didn’t hear anything", "Talk, then stop it from the menu bar")]);
         assert!(mac.0.lock().unwrap().pasted.is_empty());
@@ -905,7 +904,7 @@ mod tests {
 
     #[test]
     fn accessibility_lost_mid_dictation_pastes_nothing() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         s.run(Do::Start { clean: false });
         mac.0.lock().unwrap().ax = false;
         s.run(Do::Stop);
@@ -918,7 +917,7 @@ mod tests {
 
     #[test]
     fn a_model_or_mic_failure_says_couldnt_add_your_words_with_the_reason() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         let fails = |e: &str| error("Couldn’t add your words", e);
         mac.0.lock().unwrap().load_fails = Some("Couldn't load Apple Speech: broken");
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, fails("Couldn't load Apple Speech: broken")]);
@@ -938,7 +937,7 @@ mod tests {
 
     #[test]
     fn ask_how_it_went_follows_a_pasted_dictation_only_when_switched_on() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added], "off by default");
         let v = voice::get(&s.db.lock().unwrap()).unwrap();
         voice::set(&s.db.lock().unwrap(), &voice::Voice { rate: true, ..v }).unwrap();
@@ -953,7 +952,7 @@ mod tests {
 
     #[test]
     fn switching_models_frees_the_old_one_and_loads_the_new_one_on_the_next_dictation() {
-        let (s, mac, tmp) = session("hold");
+        let (s, mac, tmp) = session();
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
         // Whisper downloaded (a sparse file at its catalog size) and picked on Speech models.
         let dir = tmp.path().join("models/whisper-large-v3-turbo");
@@ -977,7 +976,7 @@ mod tests {
     #[test]
     fn the_model_is_freed_after_the_idle_time_unless_never() {
         // A minute of idle time is 60 ms here.
-        let (s, mac, _tmp) = session_timed("hold", Duration::from_secs(300), Duration::from_millis(1));
+        let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(1));
         unload_after(&s, 60);
         dictate(&s, &mac, false);
         assert_eq!(freed(&mac), 0, "not before the time");
@@ -991,7 +990,7 @@ mod tests {
 
     #[test]
     fn right_after_use_frees_the_model_once_the_dictation_ends() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         unload_after(&s, 0);
         dictate(&s, &mac, false);
         mac.wait(|l| l.freed == ["apple-speech"]);
@@ -999,7 +998,7 @@ mod tests {
 
     #[test]
     fn the_model_is_never_freed_mid_dictation() {
-        let (s, mac, _tmp) = session_timed("hold", Duration::from_secs(300), Duration::from_millis(1));
+        let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(1));
         unload_after(&s, 60);
         dictate(&s, &mac, false); // its timer would run out during the next dictation
         s.run(Do::Start { clean: false });
@@ -1015,7 +1014,7 @@ mod tests {
     #[test]
     fn a_dictation_during_the_idle_time_restarts_the_wait() {
         // A minute of idle time is 300 ms here.
-        let (s, mac, _tmp) = session_timed("hold", Duration::from_secs(300), Duration::from_millis(5));
+        let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(5));
         unload_after(&s, 60);
         dictate(&s, &mac, false);
         std::thread::sleep(Duration::from_millis(200));
@@ -1027,7 +1026,7 @@ mod tests {
 
     #[test]
     fn the_menu_items_dictation_stops_and_pastes_on_its_own_at_the_limit() {
-        let (s, mac, _tmp) = session_timed("tap", Duration::from_millis(100), Duration::from_secs(1));
+        let (s, mac, _tmp) = session_timed(Duration::from_millis(100), Duration::from_secs(1));
         s.toggle(false);
         std::thread::sleep(Duration::from_millis(40));
         assert!(mac.0.lock().unwrap().pasted.is_empty(), "not before the limit");
@@ -1044,14 +1043,14 @@ mod tests {
             std::thread::sleep(Duration::from_millis(150));
             assert_eq!(levels(mac), n);
         };
-        let (s, mac, _tmp) = session_timed("tap", Duration::from_millis(100), Duration::from_secs(1));
+        let (s, mac, _tmp) = session_timed(Duration::from_millis(100), Duration::from_secs(1));
         s.toggle(false);
         mac.wait(|l| l.pasted.len() == 1); // at the limit
         assert!(levels(&mac) > 0);
         stays(&mac);
-        for mode in ["hold", "tap"] {
-            let (s, mac, _tmp) = session(mode);
-            if mode == "hold" { s.run(Do::Start { clean: false }) } else { s.toggle(false) } // "tap": the menu item
+        for menu in [false, true] {
+            let (s, mac, _tmp) = session();
+            if menu { s.toggle(false) } else { s.run(Do::Start { clean: false }) }
             mac.wait(|l| l.levels > 0);
             s.run(Do::Stop);
             mac.wait(|l| l.pasted.len() == 1);
@@ -1080,7 +1079,7 @@ mod tests {
 
     #[test]
     fn dictate_with_cleanup_pastes_the_cleaned_text_and_traces_the_step() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         fast_model(&s, &crate::ai::tests::stub(vec![("/v1/chat/completions", 200, answer("Hello there!"))]));
         assert_eq!(press(&s, &mac, false, true), [Pill::Writing, Pill::Cleaning, Pill::Added]);
         assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there!"]);
@@ -1092,7 +1091,7 @@ mod tests {
 
     #[test]
     fn the_plain_shortcut_never_runs_cleanup_even_with_a_fast_model() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         fast_model(&s, &crate::ai::tests::stub(vec![("/v1/chat/completions", 200, answer("Hello there!"))]));
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
         assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."]);
@@ -1100,8 +1099,8 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_item_and_tap_mode_can_start_cleanup_too() {
-        let (s, mac, _tmp) = session("tap");
+    fn the_menu_item_can_start_cleanup_too() {
+        let (s, mac, _tmp) = session();
         fast_model(&s, &crate::ai::tests::stub(vec![("/v1/chat/completions", 200, answer("Hello there!"))]));
         assert_eq!(press(&s, &mac, true, true), [Pill::Writing, Pill::Cleaning, Pill::Added]);
         assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there!"]);
@@ -1114,7 +1113,7 @@ mod tests {
             ("a reply", crate::ai::tests::stub(vec![("/v1/chat/completions", 200, answer("Sure, here is Hello there."))]), "AI replied instead"),
             ("a rewrite", crate::ai::tests::stub(vec![("/v1/chat/completions", 200, answer("Greetings to you, my dear friend, how are you doing today"))]), "AI changed too much"),
         ] {
-            let (s, mac, _tmp) = session("hold");
+            let (s, mac, _tmp) = session();
             fast_model(&s, &base);
             assert_eq!(press(&s, &mac, false, true), [Pill::Writing, Pill::Cleaning, Pill::Fallback { reason: reason.into() }], "{name}");
             assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."], "{name}");
@@ -1134,7 +1133,7 @@ mod tests {
             std::thread::sleep(Duration::from_secs(10));
             drop(held);
         });
-        let (s, mac, _tmp) = session_timed("hold", Duration::from_secs(voice::TAP_LIMIT_SECS), Duration::from_millis(100));
+        let (s, mac, _tmp) = session_timed(Duration::from_secs(voice::TAP_LIMIT_SECS), Duration::from_millis(100));
         fast_model(&s, &base);
         assert_eq!(press(&s, &mac, false, true), [Pill::Writing, Pill::Cleaning, Pill::Fallback { reason: "AI took too long".into() }]);
         assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."]);
@@ -1142,7 +1141,7 @@ mod tests {
 
     #[test]
     fn cleanup_without_a_fast_model_pastes_the_rules_text() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         assert_eq!(press(&s, &mac, false, true), [Pill::Writing, Pill::Cleaning, Pill::Fallback { reason: "No Fast model".into() }]);
         assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."]);
         let (_, settings) = cleanup_step(&s).unwrap();
@@ -1154,19 +1153,19 @@ mod tests {
     }
 
     #[test]
-    fn a_sound_plays_at_start_and_stop_with_both_shortcuts_in_both_modes() {
-        for mode in ["hold", "tap"] {
-            let (s, mac, _tmp) = session(mode);
+    fn a_sound_plays_at_start_and_stop_with_both_shortcuts_and_from_the_menu() {
+        for menu in [false, true] {
+            let (s, mac, _tmp) = session();
             for clean in [false, true] {
-                press(&s, &mac, mode == "tap", clean);
-                assert_eq!(sounds(&mac), [Sound::Start, Sound::Stop], "{mode}, clean {clean}");
+                press(&s, &mac, menu, clean);
+                assert_eq!(sounds(&mac), [Sound::Start, Sound::Stop], "menu {menu}, clean {clean}");
             }
         }
     }
 
     #[test]
     fn a_recording_too_short_to_keep_still_plays_the_stop_sound() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         mac.0.lock().unwrap().audio = Some(vec![0.1; 10]);
         assert_eq!(dictate(&s, &mac, false), [Pill::Idle]);
         assert_eq!(sounds(&mac), [Sound::Start, Sound::Stop]);
@@ -1174,7 +1173,7 @@ mod tests {
 
     #[test]
     fn with_sounds_off_nothing_plays() {
-        let (s, mac, _tmp) = session("tap");
+        let (s, mac, _tmp) = session();
         let db = s.db.lock().unwrap();
         voice::set(&db, &voice::Voice { sounds: false, ..voice::get(&db).unwrap() }).unwrap();
         drop(db);
@@ -1186,7 +1185,7 @@ mod tests {
     #[test]
     fn a_drop_says_nothing_was_heard_and_a_discard_hides_the_pill_both_silent() {
         for (d, pill) in [(Do::Drop, error("Didn’t hear anything", "Hold the keys while you talk")), (Do::Discard, Pill::Idle)] {
-            let (s, mac, _tmp) = session("hold");
+            let (s, mac, _tmp) = session();
             s.run(Do::Start { clean: false });
             s.run(d);
             assert!(!s.recording());
@@ -1199,9 +1198,9 @@ mod tests {
 
     #[test]
     fn esc_while_recording_cancels_with_the_stop_sound_and_pastes_nothing() {
-        for mode in ["hold", "tap"] {
-            let (s, mac, _tmp) = session(mode);
-            if mode == "hold" { s.run(Do::Start { clean: false }) } else { s.toggle(false) } // "tap": the menu item
+        for menu in [false, true] {
+            let (s, mac, _tmp) = session();
+            if menu { s.toggle(false) } else { s.run(Do::Start { clean: false }) }
             assert!(s.recording());
             s.run(Do::Cancel);
             assert!(!s.recording());
@@ -1209,14 +1208,14 @@ mod tests {
             mac.wait(|l| l.sounds.len() == 2);
             assert_eq!(sounds(&mac), [Sound::Start, Sound::Stop]);
             std::thread::sleep(Duration::from_millis(50));
-            assert!(mac.0.lock().unwrap().pasted.is_empty(), "{mode}");
+            assert!(mac.0.lock().unwrap().pasted.is_empty(), "menu {menu}");
             assert!(traces(&s).is_empty());
         }
     }
 
     #[test]
     fn a_discard_drops_the_dictation_with_no_sound_and_no_paste() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         s.run(Do::Start { clean: false });
         s.run(Do::Discard);
         mac.wait(|l| l.shown.last() == Some(&Pill::Idle));
@@ -1227,7 +1226,7 @@ mod tests {
 
     #[test]
     fn the_recording_flag_follows_the_slot_and_a_failed_start_never_sets_it() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         mac.0.lock().unwrap().ax = false;
         s.run(Do::Start { clean: false });
         assert!(!s.recording(), "blocked before recording");
@@ -1256,7 +1255,7 @@ mod tests {
     fn after_the_session_ends_a_locked_dictation_esc_goes_on_and_the_next_press_starts() {
         use crate::hotkey::{ALT, ESC, Mods, tests::m};
         use crate::shortcuts::Input;
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         let sh = keys(&s, "Alt", None);
         let alt = m(&[ALT]);
         let lock = |t: f64| [flags(alt), flags(Mods::NONE), flags(alt), flags(Mods::NONE)].into_iter().enumerate().for_each(|(i, e)| {
@@ -1288,7 +1287,7 @@ mod tests {
     #[test]
     fn a_commands_stop_never_overtakes_the_taps_start() {
         use crate::hotkey::{ALT, CTRL, Mods, tests::m};
-        let (s, _mac, _tmp) = session("hold");
+        let (s, _mac, _tmp) = session();
         let v = voice::get(&s.db.lock().unwrap()).unwrap();
         let v = voice::Voice { key: "Ctrl+Alt".into(), ..v };
         let n = crate::meeting::get(&s.db.lock().unwrap()).unwrap();
@@ -1331,7 +1330,7 @@ mod tests {
     #[test]
     fn esc_with_the_set_held_cancels_and_letting_go_starts_nothing() {
         use crate::hotkey::{ALT, CTRL, ESC, Mods, tests::m};
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         let sh = keys(&s, "Ctrl+Alt", None);
         let ca = m(&[CTRL, ALT]);
         drive(&s, &sh, 0.0, flags(ca));
@@ -1349,7 +1348,7 @@ mod tests {
     #[test]
     fn a_locked_dictation_keeps_the_hold_pill_and_no_time_limit() {
         use crate::hotkey::{ALT, Mods, tests::m};
-        let (s, mac, _tmp) = session_timed("hold", Duration::from_millis(5), Duration::from_secs(1));
+        let (s, mac, _tmp) = session_timed(Duration::from_millis(5), Duration::from_secs(1));
         let sh = keys(&s, "Alt", None);
         let alt = m(&[ALT]);
         for (t, e) in [(0.0, flags(alt)), (0.1, flags(Mods::NONE)), (0.2, flags(alt)), (0.3, flags(Mods::NONE))] {
@@ -1370,7 +1369,7 @@ mod tests {
     #[test]
     fn a_key_in_the_first_moments_of_the_set_runs_one_dictation_with_cleanup() {
         use crate::hotkey::{ALT, CTRL, Mods, tests::{C, m}};
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         fast_model(&s, &crate::ai::tests::stub(vec![("/v1/chat/completions", 200, answer("Hello there!"))]));
         let sh = keys(&s, "Ctrl+Alt", Some("Ctrl+Alt+KeyC"));
         let ca = m(&[CTRL, ALT]);
@@ -1389,7 +1388,7 @@ mod tests {
     // AC80
     #[test]
     fn needs_input_shows_the_pill_error() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         s.run(Do::NeedsInput);
         assert_eq!(mac.shown(), [error("Needs Input Monitoring", "Allow it in Settings › Voice typing")]);
     }
@@ -1404,7 +1403,7 @@ mod tests {
     // Job 490, AC34, AC50: dictation and meeting notes both get the cut in front of a model that reads the whole clip.
     #[test]
     fn long_audio_reaches_apple_speech_in_pieces_and_whisper_whole() {
-        let (s, mac, tmp) = session("hold");
+        let (s, mac, tmp) = session();
         let len = 75 * runtime::RATE as usize;
         let pieces = [30, 30, 15].map(|secs| secs * runtime::RATE as usize);
         mac.0.lock().unwrap().audio = Some(vec![0.1; len]);
@@ -1420,7 +1419,7 @@ mod tests {
 
     #[test]
     fn meetings_and_dictation_share_one_loaded_model_while_they_pick_the_same() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
@@ -1429,7 +1428,7 @@ mod tests {
 
     #[test]
     fn meetings_load_their_own_model_and_dictation_keeps_its_own_then_both_idle_out() {
-        let (s, mac, tmp) = session_timed("hold", Duration::from_secs(300), Duration::from_millis(1));
+        let (s, mac, tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(1));
         whisper(&tmp);
         models::select(&s.db.lock().unwrap(), models::MEETING_STT, "whisper-large-v3-turbo", 26, &mac.speech()).unwrap();
         unload_after(&s, 60);
@@ -1444,7 +1443,7 @@ mod tests {
 
     #[test]
     fn transcribe_again_on_another_downloaded_model_loads_that_one_and_shares_dictations_when_its_the_same() {
-        let (s, mac, tmp) = session("hold");
+        let (s, mac, tmp) = session();
         whisper(&tmp);
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], Some("whisper-large-v3-turbo")).unwrap();
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], Some("apple-speech")).unwrap();
@@ -1454,7 +1453,7 @@ mod tests {
 
     #[test]
     fn a_meeting_model_not_downloaded_says_where_to_get_it() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         models::select(&s.db.lock().unwrap(), models::MEETING_STT, "whisper-large-v3-turbo", 26, &mac.speech()).unwrap();
         let err = crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap_err();
         assert_eq!(err, "Download Whisper large-v3-turbo in Settings › Meeting notes");
@@ -1462,7 +1461,7 @@ mod tests {
 
     #[test]
     fn meeting_notes_play_no_sounds() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
         assert!(sounds(&mac).is_empty());
     }
@@ -1470,7 +1469,7 @@ mod tests {
     // Job 490, AC26: a model that won't load tells the Settings window, with the error.
     #[test]
     fn a_model_that_fails_to_load_sends_its_failed_state_with_the_error() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         mac.0.lock().unwrap().load_fails = Some("Couldn't load Apple Speech: broken");
         dictate(&s, &mac, false);
         let failed = ("apple-speech".to_string(), "failed".to_string(), serde_json::json!({ "error": "Couldn't load Apple Speech: broken" }));
@@ -1481,7 +1480,7 @@ mod tests {
     // Job 490, AC53: a loaded model whose run fails leaves its slot, so the next dictation loads it again.
     #[test]
     fn a_model_whose_run_fails_is_loaded_again_by_the_next_dictation() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         mac.0.lock().unwrap().audio = Some(vec![0.1; 45 * runtime::RATE as usize]); // cut: a piece fails after its retry
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
         mac.0.lock().unwrap().transcribe_fails = Some("Metal failed.");
@@ -1496,7 +1495,7 @@ mod tests {
     #[test]
     fn a_model_whose_run_fails_is_loaded_again_by_the_next_meeting_chunk() {
         for own in [false, true] {
-            let (s, mac, tmp) = session("hold");
+            let (s, mac, tmp) = session();
             let id = if own { "whisper-large-v3-turbo" } else { "apple-speech" };
             if own {
                 whisper(&tmp);
