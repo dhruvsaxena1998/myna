@@ -28,3 +28,4 @@
 2026-12-09 20:23 [pr] foreman: stage pr; rebasing on main
 2026-12-09 20:26 [pr] gate: pass (7 checks; UI tests 462 passed)
 2026-12-09 20:26 [pr] foreman: PR #511 opened
+2026-12-09 20:30 [pr] gate: pre-merge pass (7 checks)
