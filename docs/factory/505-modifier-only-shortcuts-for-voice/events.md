@@ -82,3 +82,4 @@
 2026-12-09 12:36 [trial] evidence: C201 C220 C221 C230 C231 C232 proved, C200 by reading
 2026-12-09 12:36 [trial] trial: round 3 verdict high, blocking C200 C201; C232 escalated (Q41)
 2026-12-09 12:36 [trial] foreman: waiting on rounds-exhausted: 2 blocking charges after 3 rounds
+2026-12-09 13:00 [build] foreman: Q41 (a), Q42 one more round; build round 4 started

@@ -1,7 +1,15 @@
 ## Open
 
+## Answered
+
+### Q42: How to go on after three rounds (trial 3 C200, C201)
+
+**Answer:** (b) One more round: the builder fixes C200, C201 and the cheap quality charges C220, C221, C230 and C231, then a fourth trial checks that diff. If a blocking charge is still open after it, run a diagnosis round. (user)
+
+Round 3 was the last of `max_rounds` 3. The other options were to diagnose first or to stop the job.
+
 ### Q41: One button or two for Input Monitoring while the warning shows (trial 3 C232)
-**Blocking:** yes — a spec-change charge from trial 3
+**Answer:** (a) As Hex does: while the warning shows, the Input Monitoring row drops its button. AC81 changes. (user)
 
 While Input Monitoring is off, the Input Monitoring row ("Open System Settings") and the warning under it ("Open Input Monitoring Settings") both open the same System Settings page.
 
@@ -10,8 +18,6 @@ Options:
 - (b) Keep both buttons, as AC81 and AC88 say.
 
 Recommended: (a), because it is Hex's answer and the page offers one action once.
-
-## Answered
 
 ### Q40: Where Accessibility shows, now that every shortcut needs it (trial 2 C162)
 **Answer:** (a) As Hex does: Listen shows Accessibility next to Input Monitoring. On Listen and Meeting notes its reason is "So Myna can hear your shortcut". Write keeps the paste reason. (user)
