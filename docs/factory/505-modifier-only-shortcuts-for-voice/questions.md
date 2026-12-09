@@ -1,30 +1,18 @@
 ## Open
 
-### Q43: The modifier's side is read from the key the user presses, with no side toggles
-**Blocking:** yes — raised by the owner at the keyboard check
+## Answered
 
-The owner: "we should be able to detect if user entered left/right control/option/side and not ask user via toggles". Today the recorder saves a side-free modifier (either side), and the Sides rows let the user pick Left, Right or Either, as Hex does (`ModifierSideControls`).
-
-Options:
-- (a) The recorder saves the side of each modifier pressed: right ⌥ saves `RAlt`. The Sides rows go. Either side is no longer offered for a recorded key.
-- (b) As (a), but a key held on both sides of a modifier (left and right ⌥ together) saves that modifier as either side, so "either" can still be set.
-- (c) Keep the Sides toggles (Hex).
-
-Recommended: (a). It is what the owner asked, and it is the simplest model. A user who wants either side can re-record, and stored keys without a side still mean either side, so older keys keep working.
-
-### Q44: One start sound for a double tap
-**Blocking:** yes — raised by the owner at the keyboard check
-
-With double-tap to lock, the owner hears two start sounds: the first tap starts a dictation (sound), which is discarded when it is let go under 0.3 s, and the second tap starts the locked one (sound). Hex does the same: it plays the start sound at each start.
+### Q46: Fix Q43 to Q45 in this job, or in a follow-up
+**Answer:** (a) In this job: build round 5, a fifth trial, then a short keyboard recheck. (user)
 
 Options:
-- (a) Play the start sound only once a press passes the 0.3 s discard window, or when a double tap locks. A quick tap is then silent, a double tap gives one sound, and a held press gives its sound 0.3 s in.
-- (b) Keep the sound at each start (Hex).
+- (a) This job, build round 5, then a fifth trial and a short keyboard recheck. The Sides rows and the Tap-mode setting this job adds never ship only to be removed.
+- (b) Merge this job now, and file Q43 to Q45 as a new issue.
 
-Recommended: (a), because a discarded start should make no sound.
+Recommended: (a). The Sides rows are new in this job, and shipping them only to remove them in the next release is churn for the two beta testers.
 
 ### Q45: Remove Tap mode, since double tap covers it
-**Blocking:** yes — raised by the owner at the keyboard check
+**Answer:** (a) Tap mode is removed. Every key works as Hold, with double-tap to lock. A stored `voice_mode` of `tap` is read as Hold with double-tap to lock on, and stays in the database for older builds. (user)
 
 The owner: "the tap is not needed if double tap exists". This replaces Q28 (keep Tap mode). Hold with double-tap to lock covers hands-free dictation.
 
@@ -34,16 +22,28 @@ Options:
 
 Recommended: (a). It is what the owner asked, and Hex has no Tap mode either.
 
-### Q46: Fix Q43 to Q45 in this job, or in a follow-up
-**Blocking:** yes
+### Q44: One start sound for a double tap
+**Answer:** The owner's model, not (a) or (b): "pressing that key should start the sound and dictation". A press of a voice key starts the dictation and its start sound at once, with no 0.3 s wait. What happens next decides only how it ends. Held past 0.2 s: it records until the key is let go, then stops and pastes. Let go within 0.2 s and pressed again within the double-tap window: the same dictation goes on, locked, with no second start sound, until the next press. Let go within 0.2 s with no second press (or with double-tap to lock off): the dictation is dropped with no sound, and the pill shows that nothing was heard. A dictation that is thrown away makes no sound. (user)
+
+With double-tap to lock, the owner hears two start sounds: the first tap starts a dictation (sound), which is discarded when it is let go under 0.3 s, and the second tap starts the locked one (sound). Hex does the same: it plays the start sound at each start.
 
 Options:
-- (a) This job, build round 5, then a fifth trial and a short keyboard recheck. The Sides rows and the Tap-mode setting this job adds never ship only to be removed.
-- (b) Merge this job now, and file Q43 to Q45 as a new issue.
+- (a) Play the start sound only once a press passes the 0.3 s discard window, or when a double tap locks. A quick tap is then silent, a double tap gives one sound, and a held press gives its sound 0.3 s in.
+- (b) Keep the sound at each start (Hex).
 
-Recommended: (a). The Sides rows are new in this job, and shipping them only to remove them in the next release is churn for the two beta testers.
+Recommended: (a), because a discarded start should make no sound.
 
-## Answered
+### Q43: The modifier's side is read from the key the user presses, with no side toggles
+**Answer:** (a) The recorder saves the side of each modifier pressed (right ⌥ saves `RAlt`), and the Sides rows go. A stored key with no side still means either side. Taken from the owner's own words at the keyboard check: "we should be able to detect if user entered left/right control/option/side and not ask user via toggles". (user)
+
+The owner: "we should be able to detect if user entered left/right control/option/side and not ask user via toggles". Today the recorder saves a side-free modifier (either side), and the Sides rows let the user pick Left, Right or Either, as Hex does (`ModifierSideControls`).
+
+Options:
+- (a) The recorder saves the side of each modifier pressed: right ⌥ saves `RAlt`. The Sides rows go. Either side is no longer offered for a recorded key.
+- (b) As (a), but a key held on both sides of a modifier (left and right ⌥ together) saves that modifier as either side, so "either" can still be set.
+- (c) Keep the Sides toggles (Hex).
+
+Recommended: (a). It is what the owner asked, and it is the simplest model. A user who wants either side can re-record, and stored keys without a side still mean either side, so older keys keep working.
 
 ### Q42: How to go on after three rounds (trial 3 C200, C201)
 
@@ -84,7 +84,7 @@ Options:
 
 Recommended: (a), because it is Hex's answer and it needs no key event.
 
-### Q39: Show "Ignore presses shorter than" in Tap mode (trial 2 C161)
+### Q39: Show "Ignore presses shorter than" in Tap mode (trial 2 C161) [superseded by Q45]
 **Answer:** (a) Show "Ignore presses shorter than" in Hold and in Tap. The two double-tap switches stay Hold-only. (user)
 
 Q29 applies the minimum press time in Tap mode, but AC62 hides the setting there, so a Tap user whose quick taps are ignored has no way to change it.
@@ -156,7 +156,7 @@ The spec let fn be a modifier of any keyed shortcut. An older build reads `meeti
 - *Out of scope* names again the cost Q19 named and the rewrite dropped: an older build's fallback to `Alt+Space` beside another key on `Alt+Space`. It also says Esc does not cancel a dictation that is being written, which Hex's does.
 - *Risk*: the IPC row names `voice_get` and `voice_set`, and the Concurrency row names the recording flag.
 
-### Q29: Tap mode and Hex's minimum times
+### Q29: Tap mode and Hex's minimum times [superseded by Q45]
 
 **Answer:** (b) Hex's minimum times apply in Tap mode too: a modifier-only press under 0.3 s and a keyed press under the minimum key time toggle nothing. Otherwise a quick tap would leave the bug for Tap mode users. (user)
 
@@ -178,7 +178,7 @@ Hex's double-tap lock records until the shortcut is pressed again, with no limit
 
 Recommendation: (a). A lock that the user forgot would record with no end. The spec is written for (a) (AC37).
 
-### Q28: Hex's activation modes and minimum key time
+### Q28: Hex's activation modes and minimum key time [superseded by Q45]
 
 **Answer:** As Hex does: Hold gains Hex's double-tap lock (tap twice within 0.3 s to keep recording hands-free, then press again to stop) and its "double-tap only" option, and the minimum key time (default 0.2 s) is a setting. Myna's Tap mode stays, because Hex has no single-press toggle to copy and removing it would take a feature away. (user, Q22)
 
