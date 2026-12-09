@@ -42,29 +42,30 @@ Words that [`GLOSSARY.md`](../../../GLOSSARY.md) defines keep its meaning and li
 | Shortcut | As in [`GLOSSARY.md`](../../../GLOSSARY.md#shortcuts): a key or key combination that runs one action from any app. |
 | Hex | The open-source macOS dictation app at github.com/kitlangton/Hex. Its shortcut handling is what this job copies. |
 | Modifier | One of fn, ⌃ Control, ⌥ Option, ⌘ Command and ⇧ Shift. Caps Lock is not a modifier here. |
-| Side | Left, right or either, for ⌃, ⌥, ⌘ and ⇧ in a modifier-only key. fn has no side. |
+| Side | Left, right or either, for ⌃, ⌥, ⌘ and ⇧ in a modifier-only key. The recorder saves the side pressed ([Q43](questions.md)); either is a key saved before with no side. fn has no side. |
 | Modifier-only key | A shortcut that is one or more modifiers and no other key. Stored as `Alt`, `Ctrl+Alt`, `Fn+Ctrl`, `Ctrl+LAlt` and so on. Voice typing only. |
 | Keyed shortcut | A shortcut with a key that is not a modifier, such as `Alt+Space` or `F5`. |
 | Hyper | The four modifiers ⌃ ⌥ ⌘ ⇧ together. Some keyboards and remapping tools send it from one key. |
 | Exact match | The modifiers held are the shortcut's, none missing and none more, and the key is the shortcut's key or, for a modifier-only key, no key. |
 | Press | From the moment a shortcut matches exactly until it is let go, discarded or cancelled. |
 | Dirty | The state of a shortcut after a press that had more keys or modifiers, a discard caused by another key, modifier or click, or a cancel. It does nothing until every key and modifier is let go. A press that is still recording can be dirty too: it then stops when every key and modifier is let go. |
-| Action | What the Shortcuts module answers to an event: Start, Stop, Discard, Cancel, Lock, Toggle, ToggleMeeting, NeedsInput, or telling the Settings page about fn. |
+| Action | What the Shortcuts module answers to an event or a tick: Start, Stop, Discard, Drop, Cancel, Lock, ToggleMeeting, NeedsInput, or telling the Settings page about fn. |
 | Start | Begin a dictation, with or without cleanup. |
 | Stop | End the dictation and paste what was said. |
-| Discard | End the dictation with no paste and no sound. Used for a press Hex's rules count as an accident. |
+| Discard | End the dictation with no paste and no sound, and hide the pill. Used for a press another key, a click or another modifier ended. |
+| Drop | End the dictation with no paste and no sound, and show "Didn’t hear anything". Used for a quick tap no second press followed ([Q44](questions.md)). |
+| Quick tap | A press let go before the minimum key time. Its dictation waits 0.3 s for a second press, which locks it. |
 | Cancel | What Esc does: end the dictation with no paste, as Myna's Esc does today. |
-| Toggle | Tap mode's action: start a dictation, or stop the one that is recording. |
 | Consumed | The tap stops the event, so the app in front never gets it. |
-| Minimum key time | A setting, 0.2 s at first. A keyed press shorter than it is discarded. A modifier-only press uses it when it is more than 0.3 s. |
-| Double-tap lock | Hex's hands-free gesture in Hold mode: two taps, with the second release less than 0.3 s after the first, keep the dictation recording until the shortcut is pressed again. |
+| Minimum key time | The setting "Ignore presses shorter than", 0.2 s at first. A press let go sooner is a quick tap. A modifier-only press is discarded by another key, a click or another modifier for the larger of it and 0.3 s. |
+| Double-tap lock | The hands-free gesture: a quick tap and a second press less than 0.3 s after it keep the first tap's dictation recording until the shortcut is pressed again ([Q44](questions.md)). |
 | Locked dictation | A dictation the double-tap lock keeps recording with nothing held. It has no time limit. |
 | Double-tap only | A setting for keyed shortcuts in Hold mode: one press does nothing, and two taps start a locked dictation. |
 | Tap (event tap) | The macOS event tap in `fnkey.rs` that shows Myna key presses, modifier changes and clicks, and can stop an event. Not Tap mode. |
 | Recorder | The control in Settings and onboarding that listens for the next key press and saves it as a shortcut. |
 | Pause | While a recorder listens, no shortcut fires (`voice_pause`). |
 | Catch-up event | The event Myna makes after the tap was off: the modifiers held now, read from macOS. |
-| Hold mode, Tap mode | Voice typing's two modes: hold the shortcut while speaking, or use it once to start and once to stop. |
+| Hold mode, Tap mode | Voice typing's two modes before [Q45](questions.md). Tap mode is gone: every key works as Hold, with the double-tap lock. |
 | Dictate, Dictate with cleanup | Voice typing's two actions. Each has a key and an optional second key. |
 | Input Monitoring | The macOS permission that lets an app see key presses in other apps. Accessibility alone shows modifier changes. |
 | Secure Input | What macOS turns on in a password field. It hides key presses from every tap. |

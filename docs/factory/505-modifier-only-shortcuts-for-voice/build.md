@@ -1,5 +1,245 @@
 # Build
 
+## Round 5
+
+### What changed
+
+- `spec.md`, `design.md`, `context.md`: the owner's rulings Q43 to Q45. *What changes* items 2, 4, 5, 7, 8, 9, 11 and 14, *Must never happen* items 2, 3 and 9 and a new item 11 (a double tap plays two start sounds), criteria AC2, AC3, AC17, AC26, AC27, AC29 to AC31, AC34, AC37, AC46 to AC48, AC50 to AC52, AC55, AC58, AC60, AC62, AC71, AC82, AC84, AC85, and *Out of scope*. AC40 is removed with Tap mode: 88 criteria. The design gains a fifth place where Myna differs from Hex's code (the quick tap and the lock), `tick`, `Drop`, and `Shortcuts::step`.
+- `src-tauri/src/hotkey.rs`: a press starts at once (Q44). A release after the minimum key time is `Stop`. A quicker release moves to the new state `Tapped(at)`, still recording: a matching press within 0.3 s answers `Lock` with no second `Start`, and any event or `tick` after that answers `Drop`. In `Tapped`, another key, another modifier or a click answers `Discard`. With the lock off, a quick release is `Drop` at once. The 0.3 s floor stays for interruptions of a modifier-only press (`least`). `Out::Up` goes; `Out::Drop` is new. Tests rewritten for AC2, AC3, AC17, AC29 to AC31, AC34, plus a new one for a key, modifier or click after a quick tap.
+- `src-tauri/src/shortcuts.rs`: Tap mode goes (Q45): no `tap` field, no `Do::Toggle`, Esc cancels whenever a press is in progress or the session records. `Do::Drop` is new. `Shortcuts::tick` drops a quick tap whose window is over and frees the other keys. `Shortcuts::step` is the stream's loop: one answer, `act`, `ran`, then `tick` (C300). Tests: the stored `tap` mode works as the one mode (AC47), the tick (AC2, AC31), the loop (C300), a quick tap at a change (AC46), and the property test (AC71) with the lock off and ticks in place of Tap mode.
+- `src-tauri/src/fnkey.rs`: `stream`'s thread runs `Shortcuts::step` (C300). The catch-up test: a missed release under the minimum key time now waits and drops.
+- `src-tauri/src/session.rs`: `Do::Drop` ends with no sound and shows "Didn’t hear anything" (Q44). `Do::Discard` ends with no sound and hides the pill. The "nothing heard" hint reads the trace's mode, so a dictation from the menu gets "Talk, then stop it from the menu bar". The C111/C130 ordering test uses `shortcuts::tests::with` and `took` (C320). Tests: AC26 without Tap mode, AC29 (one start sound), AC48.
+- `src-tauri/src/voice.rs`: `mode` stays, read and written back as stored, and nothing else reads it (Q45). Test for AC47.
+- `src/lib/recorder.svelte.ts`: each modifier is saved with the side of the key pressed, from `KeyboardEvent.code`; a modifier held before the recorder opened has no side; the first side pressed of a kind is kept (Q43). The meeting notes check for modifiers alone reads sided names too.
+- `src/lib/VoiceShortcut.svelte`: no Activation row and no side choices. The three settings always show; "Ignore presses shorter than" says "A quicker tap adds nothing, unless you tap again to lock."
+- `src/lib/StagePath.svelte`, `src/routes/settings/+page.svelte`: Listen's value is always Hold, and the pill preview is the Hold form.
+- Tests: `tests/voice.spec.ts`, `tests/onboarding.spec.ts`, `tests/stage-path.spec.ts`.
+- `README.md` and the Dictation wiki page (`docs/wiki/product/stories/04-dictation.md`): no Tap mode, sides from the key pressed, the new start rules, three new decisions. `GLOSSARY.md` has no mention of Tap mode, sides or the start rules, so it is unchanged. The Meeting notes and onboarding pages don't mention them either.
+- Exhibits retaken: `settings-voice-modifier-key-*` (AC82, `LCtrl+RAlt`), `settings-listen-input-warning-*` (880 and 640), `settings-listen-no-ax-*`, `settings-voice-hyper-key-*`, `settings-voice-lock-off-*`, `settings-voice-recorder-before-*` and `-open-*`. New: `settings-voice-right-option-*`. Removed, since the screens are gone: `settings-voice-tap-mode-*`, `settings-voice-sides-hyper-*` (880, 640 and second key) and `settings-voice-left-option-*`.
+
+Tests removed because their behaviour is gone:
+- Rust: `tap_mode_toggles_at_the_release_of_a_long_enough_press` and `tap_mode_with_a_modifier_only_key_needs_0_3_s` (old AC47, AC48), `in_tap_mode_a_key_in_the_first_moments_of_the_set_toggles_cleanup_on` (AC40), and the Tap-mode parts of `esc_with_nothing_recording_and_nothing_held_is_left_alone`. `in_tap_mode_esc_with_the_set_held_cancels_and_letting_go_starts_nothing` became `esc_with_the_set_held_cancels_and_letting_go_starts_nothing`. The session's Tap-mode tests now drive the menu item, which keeps its toggle and its limit, and are renamed for it.
+- UI: "Tap saves, says how it stops, and the preview follows", "Trial 3 C230: the side description shows once…", "Trial 2 C150: each modifier's side choice stays inside the list…", the Tap part of AC62 and the side-choice part of C151 (trial 3 C201).
+
+The start sound of a press that another key, a click or another modifier interrupts has already played when the dictation is dropped: ⌥E plays the start sound and types ´, and the drop itself is silent. *Out of scope* says so (Q44).
+
+"Ignore presses shorter than" (`min_key_ms`, 0.2 s at first) is now the quick tap: a press let go sooner is dropped, unless a second press within 0.3 s locks it. It applies to every key. The spec's item 4 says so.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** Before, `hotkey::Processor` answered `Out::Up(bool)` at a release and locked at the second release; `shortcuts::State` mapped outputs per mode (`acts`, `tap`), and `fnkey::stream`'s thread ran `crate::act` then `Shortcuts::ran`. Now `Processor` has the state `Tapped(at)`: `process` and `click` first call `tick(now)`, a quick release enters `Tapped`, a matching press in it answers `Lock`, and the expiry answers `Drop`. `shortcuts::acts` is a free function with one mapping. `Shortcuts::tick(now)` takes the lock, ticks the active slot, frees it and resets the others, and `put`s the answers. `Shortcuts::step(rx, act, now)` is the stream thread's loop (`recv_timeout` 50 ms, `act`, `ran`, `tick`). `fnkey::stream` waits for the managed `Shortcuts` and loops on `step`. `Session::run` maps `Do::Drop` to `end(false, Pill::Error "Didn’t hear anything")` and `Do::Discard` to `end(false, Pill::Idle)`. In the UI, `Recorder.#seen` is a `Map` of kind to token, filled from `KeyboardEvent.code`. State lives where it did: presses in the Shortcuts lock, recording in the session's slot and `live`.
+2. **Why this approach:** For Q44 I could lock at the second release (Hex's place) or at the second press. The owner's words say the second press locks, and a second press held long then stays locked rather than becoming a second hold; I took the literal reading, and auto-repeats never reach the processor, so they can't stop it. For the drop with no event, a timer thread per tap was the other option; the stream's loop already runs on its own thread, so it ticks there every 50 ms and that also gives C300 its seam. For Q45 I kept `Voice.mode` and its read and write rather than dropping the field, so `voice_mode` stays exactly as stored with no new rule in `set`.
+3. **Assumptions:** That the stream thread finds `Shortcuts` managed soon after it's made (lib.rs manages it on the line that makes the stream); if it never were, no answer would run. That 50 ms of tick lag after the 0.3 s window is fine: the drop comes 0.3 to 0.35 s after a quick release. That the lock row `voice_double_tap_lock` was never written for a user who had Tap mode, so its default (on) gives Q45's "lock on"; a user of this unreleased branch who turned it off keeps it off. That WebKit gives `AltRight` and the like as `KeyboardEvent.code` for modifier keys, as Playwright's WebKit does; if a keyboard sent no side code, the modifier would be saved with no side, which matches either.
+4. **Races & failure:** The stream thread now takes the Shortcuts lock in `tick`, beside the tap thread, the check thread and command threads. `tick` calls only `put` (a channel send) under the lock, so it never waits on the session. A Drop and a new Start can come from one event (a press after the window, before a tick); they're ordered ends first, so the session ends the old dictation before the new one starts. If the session isn't recording when the Drop arrives (its start failed), `end` returns early and shows nothing. An older build reads `voice_mode` as it was left, so a Tap user going back keeps Tap mode; it never reads the new rows.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml`: 688 passed, 12 ignored. Red first: 7 failing after the new tests and before the fixes (the lock sequences, the tick freeing the other keys, the catch-up drop). Mutation for C300: with `self.ran(d)` deleted from `Shortcuts::step`, `the_streams_loop_runs_each_answer_reports_it_and_ticks` fails (36 passed, 1 failed in `shortcuts`). The hotkey tests pin `Lock` with no `Start` at the second press (`a_quick_tap_and_a_second_press_lock_the_same_dictation_with_no_second_start`), and the session test pins one start sound (`a_locked_dictation_keeps_the_hold_pill_and_no_time_limit`). UI: 488 passed; AC50 presses `ControlLeft`/`ControlRight` and so on and expects `LCtrl` and `RCtrl`. `pnpm check`: 0 errors.
+6. **Blast radius:** `Do` lost `Toggle` and gained `Drop`: `lib.rs::act` passes both to `Session::run`. `Session::toggle` stays for the menu items `dictate` and `dictate-clean`. `StagePath` lost its `mode` prop; its one caller is the settings page. The recorder serves Listen, onboarding and Meeting notes; meeting notes still refuses modifiers alone, and a keyed shortcut gets no sides. Traces still store `hold` or `tap` (`tap` only from the menu now).
+7. **Not tested:** The real tick on the stream thread and the real `KeyboardEvent.code` of a right-hand modifier in the app's WebView: both need the app and a keyboard (the checklist below). The 50 ms tick lag is not measured. UI tests ran on port 1438 with `.scratch/pw1438.config.ts`, because port 1430 is held by job 506's dev server (pid 42790, not this job's).
+
+Keyboard checklist for the owner (Q43 to Q45):
+- [ ] Settings › Listen shows no Activation setting and no side choices.
+- [ ] Record Dictate by pressing right ⌥ alone: the key saves, and then left ⌥ starts nothing while right ⌥ does.
+- [ ] Record left ⌃ with right ⌥, then check that only that pair starts it.
+- [ ] Press the key: the start sound plays at once. Hold it a second and let go: the words paste.
+- [ ] Tap it quickly once: no second sound, nothing pastes, and the pill says "Didn’t hear anything".
+- [ ] Tap it twice quickly: one start sound, it keeps recording with nothing held, and a third press stops and pastes.
+- [ ] With Dictate on ⌥, type ⌥E: ´ appears (the start sound plays, and nothing else).
+- [ ] Turn Double-tap to lock off: a quick tap drops, and two taps never lock.
+- [ ] If an older build had Tap mode on, the key now holds to talk and taps twice to lock.
+
+### Gate
+
+- app builds: pass (37s)
+- Rust tests: pass (95s)
+- clippy: pass (38s), no warning in this job's files (the warnings are on `main`, such as `markdown.rs`)
+- frontend types: pass (12s)
+- unit tests: pass (38s)
+- extension tests: pass (2s)
+- UI tests: pass (168s), run as `playwright test` on port 1438 (1430 held by another job's dev server)
+
+Tests: Rust 685 → 688 passed (12 ignored), UI 491 → 488 (three tests of removed screens gone), unit 66, extension 30.
+
+<details><summary>build output</summary>
+
+```
+.svelte-kit/output/server/chunks/utils.js                                38.07 kB │ gzip: 10.99 kB
+.svelte-kit/output/server/remote-entry.js                                55.31 kB │ gzip: 12.11 kB
+.svelte-kit/output/server/entries/pages/main/_page.svelte.js            107.69 kB │ gzip: 25.01 kB
+.svelte-kit/output/server/chunks/server.js                              120.06 kB │ gzip: 31.49 kB
+.svelte-kit/output/server/entries/pages/settings/_page.svelte.js        131.71 kB │ gzip: 28.20 kB
+.svelte-kit/output/server/index.js                                      131.83 kB │ gzip: 33.23 kB
+
+✓ built in 2.87s
+
+Run npm run preview to preview your production build locally.
+
+> Using @sveltejs/adapter-static
+  Wrote site to "build"
+  ✔ done
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.28 (src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 30.48s
+       Built application at: src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>rust output</summary>
+
+```
+test voice::tests::the_cleanup_shortcut_starts_unassigned_and_never_equals_the_other ... ok
+test vad::tests::the_ranges_are_the_ones_the_whisper_rs_build_gave ... ok
+test voice::tests::every_set_of_modifiers_and_each_new_form_saves_in_each_of_the_four_slots ... ok
+test meeting::tests::an_endpoint_gets_only_the_padded_speech_of_a_noisy_track ... ok
+test meeting_session::tests::transcribe_again_on_local_then_try_again_sends_nothing_to_the_endpoint_whatever_fails ... ok
+
+test result: ok. 688 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 12.11s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-c449a72c0afb524f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+```
+
+</details>
+
+<details><summary>clippy output</summary>
+
+```
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 37.30s
+```
+
+</details>
+
+<details><summary>frontend types output</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+
+failed to load config from factory/dashboard/vite.config.ts
+1796806162409 START "/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.factory-505-modifier-only-shortcuts-for-voice"
+1796806162411 COMPLETED 302 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>unit output</summary>
+
+```
+✔ each number is rounded to whole minutes and the second is never in hours (AC44) (0.102208ms)
+✔ without the meeting's length only the minutes sent show (AC45) (0.134167ms)
+✔ a record from before #463 has no minutes text (0.084125ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (1652.197ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (586.506ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (1194.337458ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1702.789125ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (1678.557084ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (891.498917ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (2126.33775ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (2537.320416ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (739.830792ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36989.494833
+```
+
+</details>
+
+<details><summary>extension output</summary>
+
+```
+✔ only Teams' and Meet's own https pages are call pages (0.174959ms)
+✔ the constants are the fixture's (1.772625ms)
+✔ every message matches the fixture (0.652875ms)
+✔ what the add-on doesn't understand is ignored (0.130625ms)
+✔ frames match the fixture (0.205209ms)
+✔ the bundled file is valid (1.605708ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.22225ms)
+✔ anything off is refused (0.442042ms)
+✔ a selector the page can't compile is refused when the caller can check (0.393208ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.225667ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.142209ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (3.588666ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1709.531042
+```
+
+</details>
+
+<details><summary>UI output</summary>
+
+```
+  ✓  471 tests/voice.spec.ts:566:3 › AC50: Shift pressed and let go is saved alone, with the side pressed (Q43) (975ms)
+  ✓  472 tests/voice.spec.ts:566:3 › AC50: Meta pressed and let go is saved alone, with the side pressed (Q43) (940ms)
+  ✓  473 tests/voice.spec.ts:577:1 › AC51: Hyper is saved as LCtrl+LAlt+LSuper+LShift, in whatever order the keys go down (1.4s)
+  ✓  474 tests/voice.spec.ts:587:1 › AC52: every modifier held since the recorder opened is saved, once all are let go (828ms)
+  ✓  475 tests/voice.spec.ts:605:1 › AC53: modifiers and a key are saved at the key press, letting go saves nothing more, and a typing key alone is refused (863ms)
+  ✓  476 tests/voice.spec.ts:620:1 › AC54: Esc while modifiers are held cancels, and letting go after saves nothing (816ms)
+  ✓  477 tests/voice.spec.ts:632:1 › AC55: fn from the backend joins the modifiers held, alone or with a key (1.0s)
+  ✓  478 tests/voice.spec.ts:652:1 › AC56: the second Dictate key and both cleanup keys take a modifier-only key too (984ms)
+  ✓  479 tests/voice.spec.ts:666:1 › AC58: no side choice shows, and a key stored with no side keeps its keycaps (Q43) (1.9s)
+  ✓  480 tests/voice.spec.ts:677:1 › AC59: a screen reader hears a key by its names, sides and fn included (1.2s)
+  ✓  481 tests/voice.spec.ts:684:1 › AC62: the lock, double-tap only and the minimum key time show; turning the lock off turns double-tap only off (840ms)
+  ✓  482 tests/voice.spec.ts:697:1 › AC81: Input Monitoring has a row under voice typing; while the warning shows, only the warning has a button (Q41) (770ms)
+  ✓  483 tests/voice.spec.ts:708:1 › Trial 3 C231: in a narrow window the Input Monitoring warning's button sits under its text (741ms)
+  ✓  484 tests/voice.spec.ts:717:1 › AC88: while Input Monitoring isn't allowed, Listen warns that Myna can't hear the shortcut, with a button to System Settings (Q38) (748ms)
+  ✓  485 tests/voice.spec.ts:725:1 › AC81: with Input Monitoring allowed, its row says Allowed and its reason, and no warning shows (763ms)
+  ✓  486 tests/voice.spec.ts:733:1 › AC89: Listen shows Accessibility beside Input Monitoring, for the shortcut (Q40) (1.0s)
+  ✓  487 tests/voice.spec.ts:744:1 › Trial 2 C151: opening the recorder on a modifier-only key moves no row (717ms)
+  ✓  488 tests/voice.spec.ts:753:1 › AC82: the Settings page with a modifier-only key and Input Monitoring missing (2.1s)
+
+  488 passed (2.8m)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 4
 
 ### What changed
