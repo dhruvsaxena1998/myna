@@ -212,6 +212,16 @@ impl Session {
         }
     }
 
+    /// Model `id` was deleted: when it's the loaded dictation model, frees it and loads the one that takes over (C4).
+    pub fn deleted(self: &Arc<Self>, id: &str) {
+        let (s, id) = (self.clone(), id.to_string());
+        self.on_speech_later(move || {
+            if s.transcriber.lock().unwrap().as_ref().is_some_and(|(loaded, ..)| *loaded == id) {
+                s.preload(); // queued next: a job never waits on another
+            }
+        });
+    }
+
     /// The load a few seconds after launch, once setup is done (#482).
     pub fn launch_load(self: &Arc<Self>) {
         if storage::read_switch(&self.db.lock().unwrap(), storage::ONBOARDED, false).unwrap_or(false) {
@@ -1957,13 +1967,19 @@ mod tests {
             // As `model_delete` does.
             std::fs::remove_dir_all(tmp.path().join("models/whisper-large-v3-turbo")).unwrap();
             models::forget(&s.db.lock().unwrap(), "whisper-large-v3-turbo").unwrap();
-            s.preload();
+            s.deleted("whisper-large-v3-turbo");
             drained(&s);
+            drained(&s); // the preload it sent
             let slot = s.transcriber.lock().unwrap().as_ref().map(|(id, ..)| id.clone());
             let l = mac.0.lock().unwrap();
             assert_eq!(l.freed, ["whisper-large-v3-turbo"], "apple: {apple}");
             assert_eq!(slot.as_deref(), apple.then_some("apple-speech"));
         }
+        // A delete of a model that isn't loaded loads nothing, even with the dictation model freed by a saved time.
+        let (s, mac, _tmp) = session("hold");
+        s.deleted("sortformer");
+        drained(&s);
+        assert!(mac.0.lock().unwrap().loaded.is_empty());
     }
 
     // AC6 (Q13): with "Right after each use" saved, nothing loads with no key press.

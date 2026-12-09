@@ -251,7 +251,7 @@ async fn model_delete(d: tauri::State<'_, Data>, s: tauri::State<'_, Arc<Session
     download::remove(m, &d.models_dir, &all, &downloading)?;
     let db = d.db.lock().unwrap();
     forget_model(&db, m)?;
-    s.preload(); // frees a deleted dictation model, and loads the one that takes over (#482)
+    s.deleted(&m.id); // frees it if it was the loaded dictation model, and loads the one that takes over (#482)
     let tasks = models::list(&db, &d.models_dir, d.macos, &apple::status())?;
     Ok(active_after(tasks, &id, task.as_deref()))
 }
