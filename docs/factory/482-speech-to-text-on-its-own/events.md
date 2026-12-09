@@ -15,3 +15,4 @@
 2026-12-09 14:30 [trial] trial: tier high (concurrency, stored data)
 2026-12-09 14:33 [trial] trial: testimony in, 13 leads
 2026-12-09 15:05 [trial] trial: evidence phase zero, 31/32 proved, 2 charges
+2026-12-09 15:11 [trial] trial: phase one, 12 charges (C1–C12); phase two experiments started

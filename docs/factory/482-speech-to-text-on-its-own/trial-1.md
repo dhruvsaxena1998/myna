@@ -47,3 +47,94 @@ High.
 ## Evidence, phase zero
 
 31 of 32 criteria proved, none failing; AC28 waits for the PR body (the measurement is in `build.md`). Matrix: [verify.md](verify.md). Each `[test]` criterion's test went red under a mutation of the lines that implement it (25 mutations). `cargo test --lib` 648 passed, 13 ignored; `session::` and `models::tests` 25 more runs, 10 under full CPU load, no failures in this job's tests; clippy clean on added lines; `pnpm check` clean; `pnpm test:ui` 462 passed on port 1437. Exhibits for AC27: `exhibits/settings-understand-unload-*.png` (fresh database Never, saved 5 min; dark and light). Wiki: the three pages in `context.md` updated, no charge. Real app not run. Pre-existing flake not caused by the diff: `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting` (5 of 35).
+
+## Charges
+
+Phase one: correctness 2, compatibility 0, architecture 5, security 0, ui 1, ux 2, standards 0; Evidence 2 from phase zero. Every lead was covered or closed with a reason in the prosecutors' lead lists (L1 → C8; L2 no charge: no engine shown to fail on silence; L3 → C3, C5; L4 → C6, C12; L5 → C11; L6 → C7; L7 no charge: debug builds only; L8 no charge: compatibility found queue wait was already counted as the slot-lock wait; L9 → C10, phase two; L10 → C3, C4; L11–L13 no charge: proven by the measurement test or outside a test's reach).
+
+### C1: The AC4 and AC16 timing tests can fail when nothing they cover is broken, and dictation order is decided by timing, not by the code
+- prosecutor: evidence
+- class: quality
+- where: src-tauri/src/session.rs:396–425 (each release's `stop` thread sends its own job), session.rs:1566–1578 (AC4 test), session.rs:1730–1744 (AC16 test)
+- evidence: `two_dictations_in_a_row_paste_in_order_and_never_run_at_once` failed at `session.rs:1577` under mutation M2, which only turns off the speech thread's QoS and has nothing to do with order. `a_dictation_a_meeting_chunk_and_a_warm_up_each_count_as_the_last_run` failed at `session.rs:1743` under M2 and under M7, which only shows a pill when a preload fails. Both passed 100/100 alone and in 25 clean full runs. Cause: two releases close together each start a `stop` thread, and the two threads race to send their speech-thread jobs, so dictation 2 can be transcribed and pasted before dictation 1 when the second release comes within the few ms the first thread needs (`rec.finish`, `voice::get`, `rules::load`). Already true with the slot mutex before the job; a person can't let go twice that fast, so the real risk is a flaky gate. The builder's oath (assumption e) admits the 5 ms test second could make AC15 or AC16 flaky.
+- experiment: run the two tests 500 times inside the full `session::` suite in parallel while a second `cargo test` builds, and count failures; print `heard` on failure to confirm the [24000, 32000, 16000] reorder.
+
+### C2: The UI tests' default fake for the unload setting still returns the old default
+- prosecutor: evidence
+- class: quality
+- where: tests/tauri.ts:24
+- evidence: `if (cmd === "stt_unload_get" && !(cmd in h)) return 300;`. The real `stt_unload_get` → `models::unload_after` now returns -1 on a fresh database (models.rs:446, `UNLOAD_DEFAULT = -1`). Every Settings test that doesn't override it shows "After 5 minutes". No current test fails.
+- experiment: none (reading). Fix: default to -1.
+
+### C3: A download of any model loads the dictation model whenever the dictation slot is empty, against AC11's "a download of a model that is not the dictation model loads nothing"
+- prosecutor: correctness
+- class: correctness
+- where: src-tauri/src/lib.rs:224-227 (download thread calls `preload()` for every model, comment claims "any other loads nothing"); src-tauri/src/session.rs:183-192 (`preload` loads the active dictation model whatever was downloaded)
+- evidence: `preload` takes no id. It reads `active_stt()` and calls `ready`, which loads and warms whenever the slot does not already hold that model. The AC11 test (session.rs:1688-1691) checks the unrelated download only right after the dictation model was loaded, so `load` is a no-op there. The slot is empty after a saved time ran out (60/300/900/3600), always with a saved 0, after a failed launch load, after a failed run (`run` frees the slot), and during onboarding before the first load. In each case downloading diarization, Who, an LLM or a meeting model runs a full load plus warm-up of the dictation model (up to 12.6 s of Metal compile, `busy()` true throughout, so update restart is refused and call offers are withdrawn), and with a saved time the timer then frees it again. With a saved 0 every unrelated download is a load and an immediate free.
+- experiment: in `session.rs` tests: `session("hold")`, `onboarded`, dictation model on disk, nothing loaded (no launch load, or set `stt_unload_secs` to 0 and run one dictation so the slot is freed). Call `s.preload()` as the download of an unrelated model does, `drained(&s)`, assert `loaded` is unchanged. Expected today: it grows by the dictation model and `heard` gains a 24,000 warm-up. Fix direction: the download thread calls `preload` only when `m.id` is the active `stt` pick (or `preload` takes the id it was called for).
+
+### C4: Deleting the dictation model leaves it loaded indefinitely under the new Never default, and the default model that takes over is not preloaded
+- prosecutor: correctness
+- class: correctness
+- where: src-tauri/src/lib.rs:247-256 (`model_delete` changes the effective `stt` pick but calls no `preload`); src/lib/ModelList.svelte:35 ("the default takes over from a deleted pick", no `model_select` after); src-tauri/src/models.rs:446 (`UNLOAD_DEFAULT = -1`)
+- evidence: before this job the 5-minute default freed a deleted model's memory soon after its last use. Now, with nothing saved, the dictation slot keeps the deleted model (a Whisper large GGUF is over 1 GB) until the next key press, because only `load` with a different id frees it and no timer is set. The spec's "Load on pick" also misses this path: the default that takes over is picked without `model_select`, so the next dictation waits for a full load, which is the wait this job removes.
+- experiment: reading, or a test: load model A at launch, remove A's files and its pick as `model_delete` does, assert the slot is freed and the new active model is loaded. Fix direction: call `s.preload()` at the end of `model_delete` (its `load` frees A and loads the new pick when it is on disk); when nothing is on disk, free the slot.
+
+### C5: Any finished download loads the dictation model, so a download of an unrelated model reloads a freed dictation model, against AC11's last sentence
+- prosecutor: architecture
+- class: correctness
+- where: src-tauri/src/lib.rs:226 (`app.state::<Arc<Session>>().preload()` for every `Ok(true)` download); src-tauri/src/session.rs:183 (`preload` takes no model id)
+- evidence: `preload` loads whatever `active_stt()` returns when the slot doesn't hold it. The download thread calls it for every model (diarization, Who, an LLM), and its comment says "any other loads nothing". That holds only while the dictation model is already loaded. With a saved time (60, 300, 900, 3600) or 0, or after a failed run freed the slot (`run` sets it to `None`), a download of any other model does a full load plus warm-up (5 to 12.6 s of Metal compile on first launch). AC11 says "A download of a model that is not the dictation model loads nothing". The AC11 test (session.rs:1688) calls `preload` only while the dictation model is loaded, so it can't see this. The knowledge "is this download the dictation model?" lives in neither caller nor callee.
+- experiment: in the AC11 test, set `unload_after(&s, 60)`, free the slot (`*s.transcriber.lock().unwrap() = None`), call `s.preload()` as a non-dictation download does, drain, and assert `loaded.len()` is unchanged. Expected today: one more load and one more warm-up. Fix: pass the downloaded id (`preload_if(&m.id)`, or check `s.active_stt() == Ok(m.id)` in lib.rs before calling `preload`).
+
+### C6: `busy()` now means "the dictation slot is locked", so a launch load, a pick or download preload, or a warm-up refuses an update restart with "Finish recording first" and holds back the call offer
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/session.rs:243 (`busy`, doc comment still "Recording, or still turning the last recording into text"); callers src-tauri/src/lib.rs:1067 (call offer, "never over a dictation") and lib.rs:1337 (`update::install(&app, s.busy())`, error `update::BUSY` = "Finish recording first")
+- evidence: `busy()` reads the slot lock as a stand-in for "a dictation is after release". Before this job only a dictation held that lock for long. Now `preload` and `launch_load` hold it for a full load plus warm-up: up to 12.6 s at launch, and again on every pick and download. Both callers mean "a dictation is under way". During those seconds a user who clicks Restart now sees "Finish recording first" with nothing recording, and a call that starts at launch isn't offered until the load ends. The inline comment admits the change ("and during a load or a warm-up"). The doc comment and both callers still assume the old meaning. The fresh witness raised it (L4). No test covers `busy()` during a preload.
+- experiment: in a session test, set `hold_load`, call `s.launch_load()` with onboarding done, and assert `s.busy()` is true while nothing records. That shows the conflation. Fix: track the dictation itself, from press to paste (for example a flag `stop` sets and clears around its `on_speech` call, next to `recording`), and make `busy()` read that, not the slot lock.
+
+### C7: A finished meeting frees the meeting slot even while another write-up is using it, and the comment at the call site still says the model idles out
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/meeting_session.rs:695–699 (`Mac::idle` calls `free_meeting()` at once); src-tauri/src/session.rs:202 (`free_meeting` ignores `unload_gen`); meeting_session.rs:523 (`w.idle(); // the model idles out like after a dictation`)
+- evidence: `write_up` spawns one thread per meeting (`resume` loops over every unfinished meeting; Retry and Transcribe again start more), so two write-ups on the same non-dictation model can run at once. The meeting slot's lock is let go between chunks. Before this job the slot was freed only by the unload timer, and every chunk bumped `unload_gen`, so a write-up still running kept it loaded. Now the first write-up to finish drops the model between the other's chunks, and that write-up's next chunk reloads it. That costs a full load, not lost words. The slot's lifetime belongs to "no write-up is using it", but the code ties it to "one transcript ended". The comment at :523 now describes the old behaviour.
+- experiment: in a session test with meeting notes on Whisper and dictation on Apple Speech, run one meeting chunk, call `s.free_meeting()` as meeting A's `idle` would, run a second chunk as meeting B, and count `loaded` (expected today: Whisper loaded twice). Fix: count write-ups in progress (or bump a meeting generation per chunk) and free only when none is running. At the least, fix the stale comment.
+
+### C8: The comments on the speech thread's panic recovery describe behaviour a shipped build never has: release builds use `panic = "abort"`
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/session.rs:95 (`STOPPED` doc: "once the speech thread is gone (a model panicked): every later one fails the same way"), session.rs:170 (`on_speech_later`: "gone only after a panic: the next dictation says so"), session.rs:243 (`busy`: "A slot poisoned by a panic is not a dictation in progress"); src-tauri/Cargo.toml:62 (`panic = "abort"`)
+- evidence: in a release build a model panic aborts the whole app, so `STOPPED`, the poisoned-lock match in `busy()` and the `rx.recv()` error path run only in dev and tests. AC32 pins the test behaviour, and this charge doesn't ask to remove it (P4). The comments do tell a reader that Myna survives a model panic and shows an error pill, and the shipped app doesn't. The fresh witness found it (L1). The author's oath assumed unwinding.
+- experiment: none (reading). Fix: one line on `STOPPED` saying that release builds abort on panic, so this path is for dev builds and tests.
+- precedent: P4 (AC32 pins the behaviour, so only the comments change)
+
+### C9: The warm-up's length is written as a bare `24_000` in the session code and again in the measurement test, which can drift apart
+- prosecutor: architecture
+- class: quality
+- where: src-tauri/src/session.rs:316 (`m.transcribe(&[0.0; 24_000])`), src-tauri/src/runtime.rs:742 (the AC28 measurement test's own `[0.0; 24_000]`), session.rs:314 (`self.second * 60`, the re-warm age)
+- evidence: AC28's numbers prove the warm-up only while the `#[ignore]` test warms with the same audio as `ready`. The two copies of `24_000` have no shared name, so a change to one leaves the measurement measuring a different warm-up. `runtime::RATE` exists and would make the 1.5 s visible. The 60 s re-warm age is also a bare literal in the expression.
+- experiment: none (reading). Fix: `pub const WARM_UP: usize = 3 * runtime::RATE as usize / 2;` (and a `REWARM_AFTER` constant), used by `ready` and the runtime test.
+
+### C10: At the Settings window's real size the new "Unload model when idle" text is cut off by an ellipsis before it names the cost of Never, and the row has no title tooltip to show the rest
+- prosecutor: ui
+- class: quality
+- where: src/lib/UnloadAfter.svelte:28 (`<span class="desc" id="unload-h">` has no `title`); design/tokens.css:305-306
+- evidence: `design/tokens.css:305-306` makes every row description one line (`.prefs .row .desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }`), with the comment "the full text goes in the row's title". DESIGN.md:95 also says "one line of description". The rows that already have long text follow this (`src/routes/settings/+page.svelte:305, 347, 355`: `class="desc" title={...}`). The old text ("Loading it again takes a few seconds.") fit on one line. The new text is about 140 characters and spans x=256 to x=984 (~728px) in `exhibits/settings-understand-unload-fresh-never-*.png`. Those exhibits were taken in a 1280px viewport. The Settings window opens at 880px wide and can shrink to 640px (`src-tauri/tauri.conf.json`, label `settings`). In the exhibits the row text gets ~806px at 1280px. At 880px that drops to roughly 400px, so the line cuts off at about "Never keeps it ready, so your words appear soon…". The memory and battery cost, which AC27 and Q6 exist to show, is in the hidden part, and hovering shows nothing. VoiceOver still reads the full text through `aria-describedby`, so this is a visual failure, not an accessibility block. Q6 pins the wording (P4), so the fix is to add `title` with the same string, not to shorten the text.
+- experiment: Screenshot Settings › Understand with a fresh database at the settings window's default size (880x520) and at its minimum (640x420), in dark and light. Check whether the "Unload model when idle" description ends in an ellipsis before "memory and saves battery", and whether hovering it shows a tooltip.
+- precedent: P4 (only constrains the fix: keep the Q6 text, add the title)
+- spec-change: no
+
+### C11: With "Unload model when idle" set to "Right after each use", Myna now loads and warms the model at every launch, every pick and every download, then frees it at once
+- prosecutor: ux
+- class: quality
+- where: src-tauri/src/session.rs:70-86 (`preload` calls `ready` then `schedule_unload`; `launch_load` checks only `ONBOARDED`), src-tauri/src/lib.rs:1715-1720 (launch), lib.rs:133 (`model_select`), lib.rs:224-227 (download thread)
+- evidence: Reading. A user who saved 0 chose memory and battery over speed: the Settings text added in this job says "A time frees memory and saves battery". `preload` ignores that choice. 3 s after every launch it loads the model (hundreds of MB, up to 12.6 s of Metal shader compile after an update), runs a 1.5 s warm-up, and `schedule_unload` with 0 frees it straight away (`last.elapsed() >= idle` holds for a zero idle). The same happens after every successful download, even one that has nothing to do with dictation (diarization, an LLM), and after every pick. The first dictation gets nothing from it, because the model is already gone. No AC pins a launch load when 0 is saved: AC24 only says 0 frees the model right after each use. While this load runs, `busy()` is true (see ux-2).
+- experiment: A `session.rs` test with `unload_after(&s, 0)`, `onboarded(&s)`, `s.launch_load()`, `drained(&s)`, then wait 50 ms. Expect 1 load, 1 warm-up and 1 free (`l.freed`) with no key press. Fix: `preload` returns early when `models::unload_after` is 0.
+
+### C12: Clicking "Restart to update" during the launch load, or right after picking or downloading a model, says "Finish recording first" when nothing is being recorded
+- prosecutor: ux
+- class: quality
+- where: src-tauri/src/session.rs:240-246 (`busy()` is now true while the slot is locked for a preload or a warm-up), src-tauri/src/lib.rs:1337 (`update::install(&app, s.busy())`), src-tauri/src/update.rs:21 (`BUSY = "Finish recording first"`)
+- evidence: Reading. The speech thread holds `transcriber` through the whole preload, which is load plus warm-up: up to about 12.6 s on the first launch of a new build. That is exactly when a user who just installed an update, or who was offered one at launch, clicks Restart. `busy()` reads the lock as a dictation in progress, so the update refuses and tells the user to finish a recording they never started. The same refusal follows a pick in Settings › Understand or the end of a model download. The doc comment on `busy()` still says "Recording, or still turning the last recording into text". The call offer (lib.rs:1067) is held back during the same window too, but it polls every 500 ms, so it only shows a few seconds late. Not pinned by any AC (the spec's Q12 notes that `busy()` is true during these, but says nothing about what the user sees).
+- experiment: A `session.rs` test: set `hold_load = true`, `onboarded(&s)`, `s.launch_load()`, wait until the load starts. Then assert `update::can_install(s.busy(), &Downloaded{..}) == Err(BUSY)` while no key was pressed. Fix options: `busy()` counts only a recording or a dictation that was let go (for example a flag `stop` sets), not a preload, or the update waits for the preload rather than refusing it.
