@@ -1,3 +1,31 @@
+---
+tier: high
+blocking: [C3, C4, C5]
+charges:
+  C1: guilty
+  C2: guilty
+  C3: guilty
+  C4: guilty
+  C5: guilty
+  C6: guilty
+  C7: guilty
+  C8: guilty
+  C9: guilty
+  C10: guilty
+  C11: escalated
+  C12: escalated
+  C13: guilty
+---
+## Verdict
+
+Tier high. Blocking: C3, C4, C5. C11 and C12 have gone to the owner because their fixes change the spec.
+
+- C3: a download of any model loads the dictation model whenever the dictation slot is empty, against AC11.
+- C4: deleting the dictation model leaves it loaded under the new Never default, and the model that takes over is not preloaded.
+- C5: the same defect as C3, seen after the slot was freed. The same fix closes both.
+
+The other guilty charges are quality issues and don't block: C1, C2, C6, C7, C8, C9, C10 and C13. The builder fixes them in round 2 because each fix is small.
+
 ## Tier
 
 High.
@@ -231,3 +259,121 @@ Run: `cargo test --lib exp_c -- --nocapture` → `test result: ok. 5 passed; 0 f
 
 ## Processes left running
 None. The stress workers and the three load builds have finished, and their target dirs are deleted. The vite server on 1437 was stopped by Playwright.
+
+## Rebuttal
+
+
+### C1
+no rebuttal. The phase-two stress run reproduced the reorder (11/500) and the extra warm-up (8/500). My oath, assumption (e), predicted exactly this.
+
+### C2
+no rebuttal. `tests/tauri.ts:24` still returns 300, and `models.rs:446` makes the default -1.
+
+### C3
+no rebuttal. AC11 (spec.md:68) says "A download of a model that is not the dictation model loads nothing", and test `exp_c3_c5_…` printed `loaded=["apple-speech"] heard=[24000]`.
+
+### C4
+no rebuttal. Test `exp_c4_…` showed the deleted model still in the slot and the model that takes over not preloaded.
+
+### C5
+no rebuttal. This is the same defect as C3. Test output: `loaded=["apple-speech","apple-speech"]`.
+
+### C6
+Partial rebuttal. The change of meaning was an agreed design decision. design.md:27 says: "`busy()` is then true during a launch load and a warm-up too, so its two readers (the call offer and the update install, in `lib.rs`) treat those seconds as a dictation". Enrich recorded it in questions.md:100 (Q12). So the conflation is in the spec pack and the build did not invent it. The stale `busy()` doc comment and the missing test both still hold, so on those points: no rebuttal.
+
+### C7
+Partial rebuttal. Freeing the meeting slot when a transcript ends is what the spec asks for. spec.md:33 says "frees it when that meeting's transcript is done", and AC22 (spec.md:89) and AC31 (spec.md:108) say the same. design.md:49 accepts the effect this charge describes: "A second transcript running at that moment loads its model again on its next chunk; the slot lock keeps that safe." The stale comment at meeting_session.rs:523 ("the model idles out like after a dictation") does hold. On the comment: no rebuttal.
+
+### C8
+no rebuttal. `Cargo.toml:62` sets `panic = "abort"`, so the comments describe a recovery that only dev and test builds have.
+
+### C9
+no rebuttal. The literal `24_000` appears at session.rs:316, at runtime.rs:742 and in the test fake.
+
+### C10
+no rebuttal at 880x520, where `clientW 406 < scrollW 729` and there is no `title`. At 640x420 the charge is already disproved by its own evidence.
+
+### C11
+no rebuttal. Test `exp_c11_…` showed one load, one warm-up and one free with a saved 0 and no key press.
+
+### C12
+Partial rebuttal. The rebuttal is the same as C6's: design.md:27 and questions.md:100 accept that `update::install` treats a launch load or a warm-up as a dictation. The user-facing text "Finish recording first" is still wrong when nothing is recording, and no spec line accepts that. On the text: no rebuttal.
+
+### C13
+no rebuttal. This is the same cause as C1's AC16 failure, and oath assumption (e) foresaw it.
+
+## Ruling
+
+
+C1: guilty
+- why: the phase-two stress run failed AC4 11/500 at session.rs:1577 with `[24000, 32000, 16000]` (the reorder from the two `stop` threads racing to send their jobs, session.rs:396–425) and AC16 8/500 at session.rs:1743; the author does not rebut.
+- next: fix the order in the code, not only in the test: send each dictation's speech-thread job in release order (for example, queue it on the releasing thread before the `stop` thread does `rec.finish`, `voice::get`, `rules::load`), so AC4's "paste in order" holds by construction. Make AC16's gaps small against the 300 ms test "minute", or set `last` directly in place of sleeping. Prove it with the same 500-run stress under load.
+
+C2: guilty
+- why: tests/tauri.ts:24 returns 300 for `stt_unload_get`, while models.rs:446–450 makes the default -1 when nothing is saved; author concedes.
+- next: default the fake to -1.
+
+C3: guilty
+- why: test `exp_c3_c5_…` printed `loaded=["apple-speech"] heard=[24000]` after a `preload()` with an empty slot, as the unrelated download at lib.rs:226 does; this breaks AC11's "a download of a model that is not the dictation model loads nothing". `preload` (session.rs:183–192) takes no id.
+- next: in the download thread, call `preload` only when `m.id` is the active `stt` pick. Add an AC11 test with an empty slot (saved time, slot freed) where an unrelated download loads nothing.
+
+C4: guilty
+- why: test `exp_c4_…` printed `slot=Some("whisper-large-v3-turbo") … freed=[]` after the model's files and pick were removed as `model_delete` (lib.rs:247–256) does; the deleted model stays loaded under the Never default and the model that takes over is not preloaded.
+- next: end `model_delete` with `s.preload()` (its `load` frees the deleted model and loads the new pick when it is on disk), and free the slot when no dictation model is on disk. Add a test that deletes the loaded dictation model and asserts it is freed.
+
+C5: guilty
+- why: same defect as C3, shown from a freed slot: `exp_c3_c5_…` part 2 printed `loaded=["apple-speech","apple-speech"] heard=[24000, 24000]`; the comment at lib.rs:226 ("any other loads nothing") is false.
+- next: the same fix and test as C3. One fix closes both.
+
+C6: guilty
+- why: test `exp_c6_c12_…` printed `busy=true` during the launch load with nothing recording, and the doc comment at session.rs:243 still says "Recording, or still turning the last recording into text". design.md:27 (Q12, an enrich decision) accepted that `busy()` is true during a load, so the change of meaning was designed. The stale doc comment and the missing test were not.
+- next: fix the doc comment to say what `busy()` now covers, and add the `busy()`-during-launch-load test. What `busy()` should mean to its callers is decided under C12.
+
+C7: guilty
+- why: only the stale comment is proven: meeting_session.rs:523 says "the model idles out like after a dictation", while `idle` now frees the meeting slot at once. The reload that `exp_c7_…` showed (Whisper loaded twice) is what spec.md:33, AC22 and design.md:49 ask for and accept, so that part is acquitted.
+- next: rewrite the comment at meeting_session.rs:523 to say the meeting slot is freed when the transcript ends. Change no code.
+
+C8: guilty
+- why: Cargo.toml:62 sets `panic = "abort"` for release, so the recovery that the comments at session.rs:95 (`STOPPED`), :170 and :245 describe runs only in dev builds and tests; author concedes.
+- next: one line on `STOPPED` saying that release builds abort on a panic, so this path is for dev builds and tests. AC32's behaviour stays (P4).
+
+C9: guilty
+- why: `[0.0; 24_000]` is written separately at session.rs:316 and runtime.rs:742 (plus the test fake), and `self.second * 60` at session.rs:314 has no name, so the AC28 measurement can drift from the real warm-up; author concedes.
+- next: a shared `WARM_UP` constant built from `runtime::RATE`, used by `ready`, the runtime measurement test and the fake. Name the 60 s re-warm age as well.
+
+C10: guilty
+- why: at the Settings window's default 880x520, phase two measured `clientW 406 < scrollW 729`, `ellipsis`, and no `title` on the description or a parent (UnloadAfter.svelte:28), so the memory and battery cost that AC27 and Q6 exist to show is cut off and hovering shows nothing. At 640x420 the text wraps, so that size is acquitted.
+- next: add `title` with the same string to the `desc` span, as the other long rows do (settings/+page.svelte:305). Keep the Q6 text (P4). Retake the AC27 screenshot at 880x520.
+
+C11: guilty
+- why: test `exp_c11_…` printed `loaded=["apple-speech"] heard=[24000] freed=["apple-speech"] pasted=[]` with a saved 0 and no key press. `preload` (session.rs:183–192) ignores the saved 0, so each launch, pick and download does a load and warm-up that is freed at once.
+- next: skip the launch, pick and download preload when the saved time is 0. That changes AC6 and the spec's "Load at launch" bullet, which load with no exception for a saved 0, so the user decides: (a) no preload when 0 is saved, with AC6 amended, or (b) keep loading at launch with 0 and accept the wasted load.
+- spec-change: yes
+
+C12: guilty
+- why: test `exp_c6_c12_…` showed `update::can_install(s.busy(), …) == Err("Finish recording first")` during the launch load with nothing recording (session.rs:240–246, lib.rs:1337, update.rs:21). design.md:27 accepts that the update treats a load as a dictation, but no spec line accepts telling the user to finish a recording they never started.
+- next: the user picks what Restart does during a preload, which changes what the user sees and the design.md:27 decision: (a) `busy()` counts only a recording or a dictation that was let go, so Restart works during a preload; (b) the update waits for the preload to end and then restarts; (c) keep the refusal with a message that fits, such as "Loading the speech model". Add a test of the chosen behaviour.
+- spec-change: yes
+
+C13: guilty
+- why: in the same 500-run stress the AC15 test failed at session.rs:1727 with an extra warm-up: under load, more than the 300 ms test "minute" passed between runs. Same cause as C1's AC16 failure; author concedes.
+- next: keep the test's "under a minute" gaps small against 300 ms, or set the slot's `last` directly in place of sleeping. Prove it with the stress run.
+
+### Escalated to the user
+
+C11 and C12 carry `spec-change: yes`. No security or compatibility charge was filed. The options for each are in its `next` above.
+
+### Remarks
+
+- `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting` failed 49/500 under load (meeting_session.rs:1047). It is older than this job (2ab7b9a8), so no charge was filed, but it can fail the gate on a busy machine.
+
+## Retro
+
+### R12: A number that two places must agree on (a buffer length, a time limit) is a named constant, never a literal written in each place
+- severity: should
+- paths: src-tauri/src/**/*.rs
+- why: the warm-up's `24_000` was written separately in the session, the measurement test and the fake, so the measurement could stop matching the real warm-up
+- from: C9
+- decision: pending
+
+Skipped: C1 and C13 are about timing races, so they belong with the precedents, not the rules. C2, C7, C8 and C10 are one-off facts that went stale, not habits of writing code. C6 is a doc comment that no longer matches the code, which is the same case as C7.

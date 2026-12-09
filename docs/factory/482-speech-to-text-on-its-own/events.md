@@ -17,3 +17,7 @@
 2026-12-09 15:05 [trial] trial: evidence phase zero, 31/32 proved, 2 charges
 2026-12-09 15:11 [trial] trial: phase one, 12 charges (C1–C12); phase two experiments started
 2026-12-09 16:18 [trial] evidence: phase two: C1–C12 proved (C10 only at 880x520), C13 filed
+2026-12-09 16:20 [trial] trial: rebuttal: C6, C7, C12 in part; no rebuttal for the rest
+2026-12-09 16:20 [trial] trial: C1–C10, C13 guilty; C11, C12 escalated (spec-change)
+2026-12-09 16:20 [trial] trial: verdict: blocking C3, C4, C5 (correctness)
+2026-12-09 16:20 [trial] foreman: waiting on spec-change: C11, C12
