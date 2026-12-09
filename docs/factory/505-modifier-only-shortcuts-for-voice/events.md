@@ -50,3 +50,7 @@
 2026-12-09 09:46 [build] builder: rebase onto origin/main started
 2026-12-09 09:55 [build] builder: rebased onto origin/main, no conflicts
 2026-12-09 09:55 [build] builder: gate pass
+2026-12-09 09:55 [trial] foreman: trial round 2 started
+2026-12-09 09:55 [trial] trial: round 2 tier high
+2026-12-09 09:58 [trial] trial: round 2 testimony and 8 leads recorded
+2026-12-09 10:22 [trial] evidence: 83/87 proved, AC22 fails, AC84-86 manual; C101, C102 filed

@@ -1,9 +1,170 @@
 ---
-proved: 35/36
-failing: []
+proved: 83/87
+failing: [AC22]
 ---
 
-35/36 proved. No row fails. AC34 waits for the owner: it needs a real keyboard and Accessibility (checklist below).
+83/87 proved.
+
+- AC22 fails: the processor half is proved, but no test checks that the `0.1: A, ⌘` press after a backslide is consumed. Making the module stop consuming a dirty shortcut's key press turned no test red (C101).
+- AC84, AC85 and AC86 wait for the owner on a real keyboard (checklist below).
+
+## Round 2
+
+Run in the trial worktree `myna.trial-505`, reset to the job branch at `0a8ba64`. "Bite" means a one-line mutation of the change's own code turned the named test red, and restoring the file turned it green again. Each mutation was applied, the suite run, and the file restored from a copy; `git status` showed no change to `src`, `src-tauri` or `tests` afterwards. Playwright ran on port 1439 through a throwaway config, because another job's vite server holds 1430.
+
+Done-checks: Rust 677 passed, 0 failed, 12 ignored. Playwright 484 passed (the full suite). `pnpm check` 0 errors, 0 warnings. Clippy no warning on a line of this diff (the `is_clean` dead-code warning in `voice.rs` and the rest predate it).
+
+Three unrelated Rust tests went red once each under CPU load from the parallel runs and passed in every other run: `them_wav_lines_up_with_mic_wav_and_the_first_app_is_the_source`, `a_stopped_meetings_clock_does_not_refresh_the_next_meeting`, `a_meeting_takes_the_tab_as_its_source_and_them_lasts_the_whole_meeting`. They are not counted below.
+
+Mutation names: `hotkey.rs` H, `shortcuts.rs` S, `fnkey.rs` F, `voice.rs` V, `session.rs` SE, `lib.rs` L, `permissions.rs` P, `meeting.rs` M, the frontend U.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1 | `shortcuts::tests::a_modifier_only_key_starts_dictate_or_cleanup` | S1 (`Start` always without cleanup) → red, restored → green | pass |
+| AC2 | `hotkey::tests::a_modifier_only_press_starts_and_its_release_discards_under_the_minimum_and_stops_after` | H1 (`MODIFIER_ONLY_MIN` 0.0) → red; H13 (every release counts as long enough) → red | pass |
+| AC3 | `hotkey::tests::the_modifier_only_minimum_is_the_larger_of_0_3_s_and_the_minimum_key_time` | H1 → red; H13 → red | pass |
+| AC4 | `hotkey::tests::a_key_in_the_first_moments_discards_and_stays_dirty` | H17 (the early discard leaves the press clean) → red | pass |
+| AC5 | `hotkey::tests::dirty_blocks_everything_until_a_full_release` | H17 → red | pass |
+| AC6 | `hotkey::tests::a_click_discards_only_in_the_first_moments` | H11 (a click never discards) → red; H1 → red | pass |
+| AC7 | `hotkey::tests::after_the_minimum_other_modifiers_and_keys_are_ignored_and_the_full_release_stops`; not consumed: AC71's property test | H14 (another key or modifier always discards) → red | pass |
+| AC8 | `hotkey::tests::letting_go_of_one_modifier_of_the_key_lets_go_of_the_key` | H7 (a modifier-only key is let go only when nothing is held) → red | pass |
+| AC9 | `hotkey::tests::an_extra_modifier_discards_early_and_is_ignored_late` | H1 → red; H14 → red | pass |
+| AC10 | `hotkey::tests::no_backslide_into_a_modifier_only_key` | H3 (no chord ever goes dirty) → red | pass |
+| AC11 | same test | H3 → red | pass |
+| AC12 | `hotkey::tests::fn_with_a_key_waits_for_a_full_release` | H3 → red | pass |
+| AC13 | same test | H3 → red | pass |
+| AC14 | `hotkey::tests::a_side_matches_only_that_side_and_either_matches_both` | H12 (sides always match) → red | pass |
+| AC15 | `hotkey::tests::the_other_side_held_too_makes_the_press_dirty` | H3 → red; H14 → red | pass |
+| AC16 | `hotkey::tests::a_keyed_press_starts_and_its_release_discards_under_the_minimum_key_time`; `shortcuts::tests::a_keyed_shortcuts_repeats_and_its_lock_stopping_press_are_consumed` | S5 (an auto-repeat is never the shortcut's own) → red | pass |
+| AC17 | `hotkey::tests::a_keyed_press_starts_and_its_release_discards_under_the_minimum_key_time` | H6 (a keyed release only when nothing is held) → red; H13 → red | pass |
+| AC18 | `hotkey::tests::letting_go_of_the_modifier_before_the_key_still_stops` | H4 (no cancel window) → red; H5 (window 10 s) → red; H6 → red | pass |
+| AC19 | `hotkey::tests::another_key_or_modifier_in_the_first_second_ends_a_keyed_press`; not consumed: AC71's property test | H4 → red | pass |
+| AC20 | same test | H4 → red | pass |
+| AC21 | `hotkey::tests::after_a_second_other_keys_are_ignored_and_the_full_release_stops` | H3 → red; H5 → red | pass |
+| AC22 | `hotkey::tests::no_backslide_into_a_keyed_shortcut_and_clicks_are_ignored` | H3 → red, so the processor half bites. The last clause, "the `0.1: A, ⌘` press is consumed", has no test: S20 (a dirty shortcut's key press is not consumed) left every test green. C101 | fail |
+| AC23 | `shortcuts::tests::esc_cancels_a_hold_press_before_the_session_records_and_the_held_keys_start_nothing`; `hotkey::tests::esc_cancels_a_press_or_a_lock_and_leaves_it_dirty` | S2 (Esc cancels only once the session records) → red; H2 (the processor ignores Esc) → red | pass |
+| AC24 | `shortcuts::tests::esc_cancels_a_hold_press_before_the_session_records_and_the_held_keys_start_nothing` (Esc at 0.5 and 0.1) | S4 (Esc leaves the keys clean) → red | pass |
+| AC25 | `shortcuts::tests::esc_cancels_a_locked_dictation`; the hotkey test above | S2 → red; H8 (no lock) → red | pass |
+| AC26 | `session::tests::in_tap_mode_esc_with_the_set_held_cancels_and_letting_go_starts_nothing` | S4b (Esc doesn't reset the keys, the trial 1 C11 code) → red | pass |
+| AC27 | `shortcuts::tests::esc_with_nothing_recording_and_nothing_held_is_left_alone` | S3 (Esc always cancels) → red; S4b → red | pass |
+| AC28 | reading: `grep -rn "global_shortcut\|esc_keys\|catch_esc" src-tauri/src` | no `esc_keys`, no `catch_esc`, no `global_shortcut()`; the plugin's only use left is its `Shortcut` parser (`voice.rs` line 6, a test in `meeting.rs`) | pass |
+| AC29 | `hotkey::tests::two_quick_taps_lock_at_the_second_release`; `shortcuts::tests::esc_cancels_a_locked_dictation` (Start, Discard, Start, Lock) | H8 → red; H13 → red | pass |
+| AC30 | `hotkey::tests::two_quick_taps_of_a_keyed_shortcut_or_a_set_lock` | H8 → red; H7 → red | pass |
+| AC31 | `hotkey::tests::a_slow_second_tap_or_a_long_second_hold_does_not_lock` | H13 → red; H6 → red | pass |
+| AC32 | `hotkey::tests::a_locked_dictation_stops_at_the_next_press_and_ignores_the_rest`; `shortcuts::tests::a_keyed_shortcuts_repeats_and_its_lock_stopping_press_are_consumed` | H9 (the next press doesn't stop a lock) → red; S5 → red | pass |
+| AC33 | `shortcuts::tests::a_locked_dictation_ignores_the_other_keys`; the hotkey test above | H16 (any other event stops a lock) → red | pass |
+| AC34 | `hotkey::tests::with_the_lock_off_two_taps_are_two_presses` | H18 (the lock switch ignored) → red. H15 alone was an equivalent mutation (no change in behaviour) | pass |
+| AC35 | `hotkey::tests::double_tap_only_starts_locked_at_a_quick_second_press`; `shortcuts::tests::double_tap_only_consumes_the_first_press` | H10 (double-tap only never on) → red; H9 → red | pass |
+| AC36 | `hotkey::tests::double_tap_only_needs_the_lock_and_a_key` | H10b (double-tap only without the lock) → red | pass |
+| AC37 | `session::tests::a_locked_dictation_keeps_the_hold_pill_and_no_time_limit` | SE1 (a Lock stops the dictation) → red; H8 → red | pass |
+| AC38 | `shortcuts::tests::a_key_in_the_first_moments_of_a_set_hands_over_to_the_keyed_cleanup_shortcut`; `session::tests::a_key_in_the_first_moments_of_the_set_runs_one_dictation_with_cleanup` | S6 (no hand-over after a discard) → both red; S1 → both red | pass |
+| AC39 | `shortcuts::tests::after_the_first_moments_the_key_is_ignored_and_dictate_stops_at_the_full_release` | H14 → red; H3 → red | pass |
+| AC40 | `session::tests::in_tap_mode_a_key_in_the_first_moments_of_the_set_toggles_cleanup_on` | S6 → red; S14 (Toggle without cleanup) → red | pass |
+| AC41 | `shortcuts::tests::the_meeting_key_inside_a_set_discards_early_and_leaves_a_late_dictation_recording` | S7 (meeting key never toggles) → red; H14 → red | pass |
+| AC42 | `shortcuts::tests::another_voice_key_during_a_late_hold_does_nothing_until_everything_is_let_go` | H3 → red; H5 → red | pass |
+| AC43 | `shortcuts::tests::off_features_answer_nothing_and_consume_nothing` | S9 (voice keys kept while voice typing is off) → red | pass |
+| AC44 | `shortcuts::tests::while_paused_nothing_fires_fn_tells_settings_and_after_it_held_keys_wait_for_a_full_release` | S10 (pause ignored) → red | pass |
+| AC45 | same test | S11 (keys held at pause end stay clean) → red | pass |
+| AC46 | `shortcuts::tests::a_hold_or_a_lock_stops_once_when_the_recorder_opens_voice_goes_off_or_a_key_or_mode_changes` | S12 (ending a press answers nothing) → red; S9 → red | pass |
+| AC47 | `shortcuts::tests::tap_mode_toggles_at_the_release_of_a_long_enough_press` | S13 (a short press toggles too) → red; H4 → red | pass |
+| AC48 | `shortcuts::tests::tap_mode_with_a_modifier_only_key_needs_0_3_s` | H1 → red; S13 → red | pass |
+| AC49 | `shortcuts::tests::the_meeting_key_toggles_once_per_press_and_only_exactly`; `meeting::tests::settings_default_off_and_save_only_real_shortcuts` | S7 → red; S8 (meeting key matches a superset) → red; M1 (`meeting::set` accepts any key `parse` reads) → red | pass |
+| AC50 | `tests/voice.spec.ts` "AC50" ×4 | U3 (one modifier alone never picks) → 4 red | pass |
+| AC51 | `tests/voice.spec.ts` "AC51" | U2 (modifiers saved in press order) → red | pass |
+| AC52 | `tests/voice.spec.ts` "AC52" | U1 (pick before every modifier is up) → red | pass |
+| AC53 | `tests/voice.spec.ts` "AC53" | passes; it pins the keyed pick at the key press, which predates this diff, so there is no line of the diff to mutate | pass |
+| AC54 | `tests/voice.spec.ts` "AC54" | U5 (Esc check removed) → red | pass |
+| AC55 | `tests/voice.spec.ts` "AC55" | U6 (fn from the backend not kept) → red; U7 (no `Fn+` before a key) → red; U1 → red | pass |
+| AC56 | `tests/voice.spec.ts` "AC56" | U3 → red | pass |
+| AC57 | `tests/meeting.spec.ts` "AC57" ×2 | U9 (meeting notes takes modifiers alone) → both red; U6, U7 → the fn test red | pass |
+| AC58 | `tests/voice.spec.ts` "AC58" | U11 (no side row for Dictate) → red; U12 (a side pick saves no side) → red | pass |
+| AC59 | `tests/voice.spec.ts` "AC59" | U13 (sides not spoken) → red | pass |
+| AC60 | `tests/onboarding.spec.ts` "AC60" | U8 (a saving pick keeps the old error) → red; U18 (onboarding `mods: false`) → red; U19 (no key-up passed) → red | pass |
+| AC61 | reading: `src/routes/onboarding/+page.svelte` lines 72-74 and 111 | the recorder is built with `fn: true, mods: true`, and `<svelte:window>` passes `onkeyup={rec.onkeyup}`, as `VoiceShortcut.svelte` line 71 does | pass |
+| AC62 | `tests/voice.spec.ts` "AC62" | U14 (Double-tap only never disabled) → red; U14b (lock off keeps double-tap only on) → red; U15 (the three show in Tap mode) → red | pass |
+| AC63 | `voice::tests::every_set_of_modifiers_and_each_new_form_saves_in_each_of_the_four_slots` | V1b (`LSuper` unknown) → red; V7 (`Fn+` before a key not read) → red | pass |
+| AC64 | `voice::tests::every_key_an_older_build_could_store_still_saves_and_loads` | V2 (`PageDown` has no key code) → red | pass |
+| AC65 | `voice::tests::each_new_form_fails_the_older_builds_check` | passes; it checks the older build's parser against the new forms, so there is no line of the diff to mutate | pass |
+| AC66 | `voice::tests::a_kind_named_twice_or_an_unknown_name_is_refused_and_writes_nothing`; `voice::tests::parse_reads_a_modifier_only_key_in_any_order_and_nothing_named_twice` | V3 (the check for a kind named twice removed) → both red (trial 1 C1 closed) | pass |
+| AC67 | `voice::tests::a_readable_cleanup_key_is_stored_first` | V4 (no swap) → red | pass |
+| AC68 | `voice::tests::the_three_hold_settings_default_and_are_stored_under_their_own_keys` | V5 (double-tap only stored without the lock) → red; V5b (no 2000 ms limit) → red; V6 (lock off by default) → red | pass |
+| AC69 | reading: `git diff 52a6a7a..HEAD -- src-tauri/src/storage.rs` and `voice.rs` | `storage.rs` unchanged; the only setting keys added are `voice_min_key_ms`, `voice_double_tap_lock`, `voice_double_tap_only`, and every old key is still written; `voice_mode` reads `MODES` (`hold`, `tap`); no `deny_unknown_fields` in the diff | pass |
+| AC70 | `shortcuts::tests::one_press_that_matches_two_keys_is_a_clash`; `a_save_is_refused_only_for_a_clash_it_brings_in` | S19 (keys compared as text) → red; H12 → red | pass |
+| AC71 | `shortcuts::tests::over_random_events_only_a_shortcuts_own_key_press_or_a_cancelling_esc_is_consumed` | S16 (a superset of the modifiers consumes) → red; S3 → red; S8 → red | pass |
+| AC72 | reading: `fnkey.rs`, `shortcuts.rs`, `hotkey.rs`, `lib.rs` `act` | no `log::`, `println`, `eprintln` or `emit` in the three files; `Do` carries no key code (`shortcuts.rs` lines 13-31); `act` emits only fn's up or down (`voice-fn`); the state kept is each processor's state and the modifiers held, never a key code but the shortcuts' own | pass |
+| AC73 | `fnkey::tests::myna_s_own_events_give_nothing_and_pass_on`; `fnkey::tests::an_arrow_or_function_key_without_fn_has_no_fn_and_caps_lock_is_never_a_modifier` | F1 (own events not skipped) → red; F2 (Caps Lock read as modifiers) → red; F2b (fn read from the event's flag) → red | pass |
+| AC74 | `fnkey::tests::a_missed_release_is_caught_up_when_the_tap_comes_back`; `fnkey::tests::a_keyed_shortcut_still_held_keeps_recording_and_one_let_go_stops` | F3 (no catch-up after the tap is switched off) → both red; F4 (macOS never says the key is down) → red; H13 → red | pass |
+| AC75 | reading: `fnkey.rs` `check` (lines 225-236), `observe_wake` (240-253), `run` (186-221) | `check` runs every second, switches a disabled tap on and catches up; wake and session-active stop the run loop, so `run` makes the tap again and calls `catch_up_app` | pass |
+| AC76 | reading: `grep -rn "CGEventTap::new\|global_shortcut" src-tauri/src`; `fnkey.rs` line 189 | one `CGEventTap::new`, listing KeyDown, KeyUp, FlagsChanged and the left, right and other mouse-down events; no `global_shortcut()` call, and `lib.rs` registers no global-shortcut plugin | pass |
+| AC77 | `lib::tests::small_choices` (the `menu_key` rows) | L1 (`menu_key` hides only `Fn`) → red | pass |
+| AC78 | `shortcuts::tests::fn_and_a_set_work_without_input_monitoring` | S18 (no event handled without Input Monitoring) → red. Reading: `env.input` is read only by the hint block (`shortcuts.rs` lines 298-312) | pass |
+| AC79 | `permissions::tests::input_monitoring_is_allowed_when_macos_says_so_or_a_key_press_reached_the_tap` | P1 (only macOS's answer counts) → red | pass |
+| AC80 | `shortcuts::tests::a_keyed_shortcuts_modifiers_let_go_with_no_key_seen_ask_for_input_monitoring_once`; `session::tests::needs_input_shows_the_pill_error` | S17 (the hint never marked shown) → red; S18 → red; SE2 (other pill text) → red | pass |
+| AC81 | `tests/voice.spec.ts` "AC81" ×2, `tests/meeting.spec.ts` "AC81", `tests/onboarding.spec.ts` "AC81" | U16 (no row under voice typing) → 2 red; U20 (no rows under meeting notes) → red; U17 (no Input Monitoring in onboarding) → red | pass |
+| AC82 | `exhibits/settings-voice-modifier-key-light.png`, `exhibits/settings-voice-modifier-key-dark.png` | made by `tests/voice.spec.ts` "AC82" in this run: ⌃ ⌥ keycaps, the side choices, the three Hold settings and the Input Monitoring row with Open System Settings, both themes | pass |
+| AC83 | `exhibits/pill-needs-input-light.png`, `exhibits/pill-needs-input-dark.png` | made by `tests/pill.spec.ts` "AC83" in this run: "Needs Input Monitoring" and "Allow it in Settings › Voice typing", both themes | pass |
+| AC84 | manual: needs a real keyboard, Accessibility and the paste | checklist below | waiting |
+| AC85 | manual: needs a real keyboard and another app | checklist below | waiting |
+| AC86 | manual: needs Input Monitoring switched off and a password field | checklist below | waiting |
+| AC87 | reading: `git diff 52a6a7a..HEAD -- README.md GLOSSARY.md docs/wiki` | `README.md` names the new forms, the lock and Input Monitoring; `GLOSSARY.md` *Shortcut* says one event tap hears every press; `04-dictation.md` adds the rules and rewrites the event tap decision for one tap, with why not round 1's two systems and its costs; `05-meeting-capture.md` and `02-onboarding.md` add the tap and Input Monitoring. Relative links on `04-dictation.md` resolve | pass |
+
+Exhibits taken this round, besides AC82 and AC83, from a throwaway `tests/exhibits.spec.ts` with `fakeTauri`, deleted after the run:
+
+- `exhibits/settings-voice-hyper-key-{light,dark}.png`: Listen with Dictate `Ctrl+Alt+Super+Shift`, the four keycaps and their side choices (replaces round 1's).
+- `exhibits/settings-voice-left-option-{light,dark}.png`: Listen with Dictate `Ctrl+LAlt`, Left picked for ⌥.
+- `exhibits/settings-voice-lock-off-{light,dark}.png`: Double-tap to lock off, Double-tap only greyed out.
+- `exhibits/settings-voice-tap-mode-{light,dark}.png`: Dictate `Alt` in Tap mode, the three Hold settings gone.
+- `exhibits/settings-meeting-modifiers-refused-{light,dark}.png`: Meeting notes after ⌃⌥ held and let go, the "Modifiers alone" error, Accessibility and Input Monitoring rows.
+- `exhibits/onboarding-perms-input-{light,dark}.png`: setup's Allow access step with the Input Monitoring row.
+- `exhibits/onboarding-key-modifier-only-{light,dark}.png`: setup's key step after ⌃⌥ was picked.
+
+Round 1's `settings-voice-one-modifier-error-*.png` show an error this round removed (one modifier alone is now a key). They are kept as round 1's record.
+
+### Manual checklist: AC84 to AC86, on a real keyboard
+
+Before you start:
+
+1. Quit the installed Myna, and any other `pnpm tauri dev`, so only one app hears the keys. The dev app uses port 1420: `lsof -iTCP:1420 -sTCP:LISTEN` should print nothing.
+2. In a terminal, `cd` to the job worktree `myna.factory-505-modifier-only-shortcuts-for-voice` and run `pnpm tauri dev`. Wait for the Myna Dev window.
+3. In `tauri dev`, macOS asks on behalf of the terminal app you ran it from. In System Settings › Privacy & Security, switch that terminal on under Accessibility and under Input Monitoring. If you change either, quit `pnpm tauri dev` (Ctrl+C) and start it again.
+4. Open TextEdit with a new document. You type into it for each check.
+
+**AC84: ⌥ alone, Hold mode**
+
+1. In Myna Dev, open Settings › Listen. Click the Dictate key, press ⌥ and let go. The key shows ⌥. Activation is Hold. Double-tap to lock is on.
+2. Click into TextEdit. Tap ⌥ quickly (well under half a second). Nothing is pasted, and no start sound plays.
+3. Hold ⌥ and click in the TextEdit text. The cursor moves there, and nothing is pasted.
+4. Hold ⌥ and press E, then let go. TextEdit gets ⌥E (the accent key, ´), and nothing is pasted.
+5. Hold ⌥, say "one two three" for about a second, and let go. The words are pasted.
+6. Do step 5 three times in a row. Each dictation starts on the first press and pastes.
+7. In Settings › Write, set the paste to typing (not the clipboard). Do step 5 three more times. Each one types the words. Set it back.
+8. Tap ⌥ twice quickly. The pill keeps recording with nothing held. Say a few words, then press ⌥ once. The words are pasted.
+9. Hold ⌥, start talking, press Esc while still holding ⌥, then let go of ⌥. The dictation is cancelled, nothing is pasted, and no new dictation starts.
+
+Write pass or fail for each step.
+
+**AC85: keyed shortcuts, meeting notes, Esc, Tap mode and sides**
+
+1. Set Dictate to ⌥Space (click the key, hold ⌥, press Space). In Settings › Meeting notes, turn meeting notes on and set its key to ⌃⌥M.
+2. Click into TextEdit. Hold ⌥Space, talk, let go. The words are pasted, and no space or non-breaking space appears from the Space press. Type a normal sentence: it types normally.
+3. Press ⌃⌥M. Meeting notes start, and no "µ" or other character appears in TextEdit. Press ⌃⌥M again to stop them.
+4. Set Dictate to ⌥⌘ (hold both, let go). Hold ⌥⌘ to start a dictation. While it records, press ⌥⌘⎋ (Option Command Esc). The dictation is cancelled. Write down whether the Force Quit window opened at that press. Press ⌥⌘⎋ again: Force Quit opens. Close it.
+5. Set Activation to Tap and Dictate to ⌥Space. Press ⌥Space for about half a second and let go: recording starts. Talk, then press it for half a second again: it stops and pastes. A quick tap (well under 0.2 s) does nothing.
+6. Set Activation back to Hold. Set Dictate to ⌥ (alone), then under Sides pick Right for ⌥. Hold left ⌥ for a second: nothing starts. Hold right ⌥ for a second and let go: it records and pastes.
+
+Write pass or fail for each step, and the Force Quit note from step 4.
+
+**AC86: no Input Monitoring, and a password field**
+
+1. Quit `pnpm tauri dev`. In System Settings › Privacy & Security › Input Monitoring, switch the terminal off (Accessibility stays on). Start `pnpm tauri dev` again.
+2. In Settings › Listen, set Dictate to ⌥Space, and click + beside it to set its second key to ⌃⌥ (hold both, let go).
+3. In TextEdit, hold ⌥Space and talk. Write down whether it dictates on this macOS.
+4. Hold ⌃⌥, talk, let go: it dictates. Then change the second key to fn (click it, press fn and let go). Hold fn, talk, let go: it dictates.
+5. If step 3 didn't dictate: hold ⌥ alone for a moment and let go. The pill shows "Needs Input Monitoring" with "Allow it in Settings › Voice typing". Do it again: the pill doesn't show it a second time.
+6. If step 3 didn't dictate: switch the terminal on again under Input Monitoring, without restarting `pnpm tauri dev`. Hold ⌥Space and talk: it dictates.
+7. Set the second key back to ⌃⌥. Click into a password field (any website's login form in Safari). Hold ⌃⌥ and talk: it dictates. Hold ⌥Space: nothing starts.
+
+Write pass or fail for each step, and the answer from step 3.
 
 ## Round 1
 
