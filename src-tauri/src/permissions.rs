@@ -62,7 +62,7 @@ pub fn input() -> bool {
     input_from(input_check(), crate::fnkey::TAP.key_seen.load(std::sync::atomic::Ordering::SeqCst))
 }
 
-fn input_from(granted: bool, seen: bool) -> bool {
+pub fn input_from(granted: bool, seen: bool) -> bool {
     granted || seen
 }
 

@@ -218,103 +218,122 @@ fn feed(p: &mut Processor, e: Input, now: f64) -> Vec<Out> {
     }
 }
 
+/// What `Shortcuts::event` answers, under its lock.
+fn decide(s: &mut State, e: Input, now: f64, env: Env) -> (Vec<Do>, bool) {
+    let mut out = vec![];
+    if let Some(m) = e.mods() {
+        s.held = m;
+        let down = m.side(FN).is_some();
+        if down != s.fn_down {
+            s.fn_down = down;
+            if s.paused {
+                out.push(Do::TellSettings { down });
+            }
+        }
+    }
+    if s.paused {
+        return (out, false);
+    }
+    // A lock the session no longer records (the menu stopped it, or its start returned early) is over (trial 2 C110).
+    if let Some(i) = s.active
+        && !env.recording
+        && s.slots[i].p.state == Press::Locked
+    {
+        s.active = None;
+        s.slots[i].p.reset(false);
+    }
+    if let Input::Press { code: hotkey::ESC, .. } = e {
+        let busy = s.slots.iter().any(|x| x.p.state != Press::Idle);
+        if busy || env.recording {
+            s.active = None;
+            s.slots.iter_mut().for_each(|x| x.p.reset(true));
+            // Hex cancels a press in progress before the session says it records; Tap mode has none to cancel.
+            if env.recording || !s.tap {
+                return (vec![Do::Cancel], true);
+            }
+            return (out, false);
+        }
+    }
+    let mut consumed = false;
+    let mut meeting = false;
+    if let (Input::Press { code, mods, repeat }, Some(m)) = (e, s.meeting)
+        && m.key == Some(code) && mods.exactly(m.mods)
+    {
+        consumed = true;
+        meeting = !repeat;
+    }
+    let n = s.slots.len();
+    let mut saw = vec![false; n];
+    match (e, s.active) {
+        // An auto-repeat changes no press; it's only stopped with its shortcut's own.
+        (Input::Press { repeat: true, .. }, active) => saw.iter_mut().enumerate().for_each(|(i, w)| *w = active.is_none_or(|a| a == i)),
+        (Input::CatchUp { .. }, None) => {}
+        (_, Some(i)) => {
+            saw[i] = true;
+            let outs = feed(&mut s.slots[i].p, e, now);
+            out.extend(s.acts(&outs, s.slots[i].clean));
+            if s.slots[i].p.state == Press::Idle {
+                s.active = None;
+                let discarded = outs.iter().any(|o| matches!(o, Out::Discard | Out::Up(false)));
+                // Hex's full release: no key and no modifier. Ended by one, nothing is left to be dirty about.
+                let full = !matches!(e, Input::Press { .. } | Input::CatchUp { code: Some(_), .. }) && e.mods().is_some_and(Mods::is_empty);
+                for j in (0..n).filter(|j| *j != i) {
+                    s.slots[j].p.reset(!discarded && !full);
+                }
+                // ⌃⌥ discarded by C in its first moments: the same C may start ⌃⌥C (Q20).
+                if discarded && !matches!(e, Input::CatchUp { .. }) {
+                    s.feed_all(e, now, Some(i), &mut saw, &mut out);
+                }
+            }
+        }
+        (_, None) => s.feed_all(e, now, None, &mut saw, &mut out),
+    }
+    if let Input::Press { code, mods, .. } = e {
+        consumed |= s.slots.iter().zip(&saw).any(|(x, saw)| *saw && x.p.hk.key == Some(code) && mods.exactly(x.p.hk.mods));
+    }
+    if !env.input {
+        match e {
+            Input::Press { .. } | Input::Release { .. } => s.armed = None,
+            Input::Flags { mods } => {
+                if s.armed.take().is_some_and(|a| mods != a && mods.subset_of(a)) && !s.hinted {
+                    s.hinted = true;
+                    out.push(Do::NeedsInput);
+                }
+                if s.slots.iter().any(|x| x.p.hk.key.is_some() && !x.p.hk.mods.is_empty() && mods.exactly(x.p.hk.mods)) {
+                    s.armed = Some(mods);
+                }
+            }
+            _ => {}
+        }
+    }
+    if meeting {
+        out.push(Do::ToggleMeeting);
+    }
+    // Ends first, so one event that ends ⌃⌥ and starts ⌃⌥C reaches the session in that order.
+    out.sort_by_key(|d| !matches!(d, Do::Discard | Do::Stop | Do::Cancel));
+    (out, consumed)
+}
+
 pub struct Shortcuts {
     state: Mutex<State>,
     /// Starts the tap. It starts once; later calls do nothing.
     watch: Box<dyn Fn() + Send + Sync>,
+    /// Takes every answer, under the lock, so the tap's and the commands' answers reach the app in the order they
+    /// were given (trial 2 C111).
+    send: Box<dyn Fn(Do) + Send + Sync>,
 }
 
 impl Shortcuts {
-    pub fn new(watch: Box<dyn Fn() + Send + Sync>) -> Self {
-        Self { state: Default::default(), watch }
+    pub fn new(watch: Box<dyn Fn() + Send + Sync>, send: Box<dyn Fn(Do) + Send + Sync>) -> Self {
+        Self { state: Default::default(), watch, send }
     }
 
-    /// One event from the tap at `now` (seconds): the actions, in order, and whether the tap stops the event.
+    /// One event from the tap at `now` (seconds): the actions, in order, and whether the tap stops the event. The
+    /// actions are sent before the lock is let go.
     pub fn event(&self, e: Input, now: f64, env: Env) -> (Vec<Do>, bool) {
         let mut s = self.state.lock().unwrap();
-        let mut out = vec![];
-        if let Some(m) = e.mods() {
-            s.held = m;
-            let down = m.side(FN).is_some();
-            if down != s.fn_down {
-                s.fn_down = down;
-                if s.paused {
-                    out.push(Do::TellSettings { down });
-                }
-            }
-        }
-        if s.paused {
-            return (out, false);
-        }
-        if let Input::Press { code: hotkey::ESC, .. } = e {
-            let busy = s.slots.iter().any(|x| x.p.state != Press::Idle);
-            if busy || env.recording {
-                s.active = None;
-                s.slots.iter_mut().for_each(|x| x.p.reset(true));
-                // Hex cancels a press in progress before the session says it records; Tap mode has none to cancel.
-                if env.recording || !s.tap {
-                    return (vec![Do::Cancel], true);
-                }
-                return (out, false);
-            }
-        }
-        let mut consumed = false;
-        let mut meeting = false;
-        if let (Input::Press { code, mods, repeat }, Some(m)) = (e, s.meeting)
-            && m.key == Some(code) && mods.exactly(m.mods)
-        {
-            consumed = true;
-            meeting = !repeat;
-        }
-        let n = s.slots.len();
-        let mut saw = vec![false; n];
-        match (e, s.active) {
-            // An auto-repeat changes no press; it's only stopped with its shortcut's own.
-            (Input::Press { repeat: true, .. }, active) => saw.iter_mut().enumerate().for_each(|(i, w)| *w = active.is_none_or(|a| a == i)),
-            (Input::CatchUp { .. }, None) => {}
-            (_, Some(i)) => {
-                saw[i] = true;
-                let outs = feed(&mut s.slots[i].p, e, now);
-                out.extend(s.acts(&outs, s.slots[i].clean));
-                if s.slots[i].p.state == Press::Idle {
-                    s.active = None;
-                    let discarded = outs.iter().any(|o| matches!(o, Out::Discard | Out::Up(false)));
-                    // Hex's full release: no key and no modifier. Ended by one, nothing is left to be dirty about.
-                    let full = !matches!(e, Input::Press { .. } | Input::CatchUp { code: Some(_), .. }) && e.mods().is_some_and(Mods::is_empty);
-                    for j in (0..n).filter(|j| *j != i) {
-                        s.slots[j].p.reset(!discarded && !full);
-                    }
-                    // ⌃⌥ discarded by C in its first moments: the same C may start ⌃⌥C (Q20).
-                    if discarded && !matches!(e, Input::CatchUp { .. }) {
-                        s.feed_all(e, now, Some(i), &mut saw, &mut out);
-                    }
-                }
-            }
-            (_, None) => s.feed_all(e, now, None, &mut saw, &mut out),
-        }
-        if let Input::Press { code, mods, .. } = e {
-            consumed |= s.slots.iter().zip(&saw).any(|(x, saw)| *saw && x.p.hk.key == Some(code) && mods.exactly(x.p.hk.mods));
-        }
-        if !env.input {
-            match e {
-                Input::Press { .. } | Input::Release { .. } => s.armed = None,
-                Input::Flags { mods } => {
-                    if s.armed.take().is_some_and(|a| mods != a && mods.subset_of(a)) && !s.hinted {
-                        s.hinted = true;
-                        out.push(Do::NeedsInput);
-                    }
-                    if s.slots.iter().any(|x| x.p.hk.key.is_some() && !x.p.hk.mods.is_empty() && mods.exactly(x.p.hk.mods)) {
-                        s.armed = Some(mods);
-                    }
-                }
-                _ => {}
-            }
-        }
-        if meeting {
-            out.push(Do::ToggleMeeting);
-        }
-        // Ends first, so one event that ends ⌃⌥ and starts ⌃⌥C reaches the session in that order.
-        out.sort_by_key(|d| !matches!(d, Do::Discard | Do::Stop | Do::Cancel));
+        let (out, consumed) = decide(&mut s, e, now, env);
+        out.iter().for_each(|d| (self.send)(*d));
         (out, consumed)
     }
 
@@ -345,6 +364,7 @@ impl Shortcuts {
         }).collect();
         s.tap = built.1;
         s.built = Some(built);
+        out.iter().for_each(|d| (self.send)(*d));
         drop(s);
         self.watch_if_needed();
         out
@@ -365,6 +385,7 @@ impl Shortcuts {
             let mut s = self.state.lock().unwrap();
             if paused && !s.paused {
                 out = s.end(now);
+                out.iter().for_each(|d| (self.send)(*d));
             } else if !paused && s.paused && !s.held.is_empty() {
                 s.slots.iter_mut().for_each(|x| x.p.dirty = true);
             }
@@ -402,6 +423,8 @@ mod tests {
     const M: u16 = 0x2e;
     const N: Mods = Mods::NONE;
     const ENV: Env = Env { recording: false, input: true };
+    /// The session records: what a locked dictation sees.
+    const REC: Env = Env { recording: true, input: true };
 
     fn voice(on: bool, key: &str, key2: Option<&str>, clean: Option<&str>, clean2: Option<&str>) -> Voice {
         let o = |k: Option<&str>| k.map(String::from);
@@ -421,7 +444,7 @@ mod tests {
     }
 
     fn with(v: &Voice, n: &Notes) -> Shortcuts {
-        let s = Shortcuts::new(Box::new(|| {}));
+        let s = Shortcuts::new(Box::new(|| {}), Box::new(|_| {}));
         s.sync_voice(v, 0.0);
         s.sync_meeting(n);
         s
@@ -484,7 +507,7 @@ mod tests {
         let alt = m(&[ALT]);
         let s = of(&voice(true, "Alt", None, None, None));
         assert_eq!([mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat(), [START, Do::Discard, START, Do::Lock]);
-        assert_eq!(press(&s, 1.0, ESC, N), (vec![Do::Cancel], true));
+        assert_eq!(s.event(Input::Press { code: ESC, mods: N, repeat: false }, 1.0, REC), (vec![Do::Cancel], true));
     }
 
     // AC27
@@ -505,6 +528,50 @@ mod tests {
         assert_eq!(s.event(Input::Press { code: ESC, mods: N, repeat: false }, 0.0, Env { recording: true, input: true }), (vec![Do::Cancel], true));
     }
 
+    // AC22, trial 2 C101: as in Hex, the exact shortcut's key press is consumed while the press is dirty.
+    #[test]
+    fn a_backslide_key_press_answers_nothing_and_is_consumed() {
+        let s = of(&voice(true, "Super+KeyA", None, None, None));
+        assert_eq!(press(&s, 0.0, A, m(&[SUPER, SHIFT])), (vec![], false));
+        assert_eq!(press(&s, 0.1, A, m(&[SUPER])), (vec![], true));
+    }
+
+    // Must never happen 7, trial 2 C102: a press ended early by another of Myna's keys leaves the others dirty until a
+    // full release.
+    #[test]
+    fn a_press_ended_by_another_voice_key_leaves_that_key_dirty_until_everything_is_let_go() {
+        let (cmd, cs) = (m(&[SUPER]), m(&[SUPER, SHIFT]));
+        let s = of(&voice(true, "Super+KeyA", Some("Super+Shift+KeyA"), None, None));
+        assert_eq!(press(&s, 0.0, A, cmd), (vec![START], true));
+        assert_eq!(press(&s, 0.5, A, cs), (vec![Do::Stop], false));
+        assert_eq!(release(&s, 0.6, cs), []);
+        assert_eq!(press(&s, 0.7, A, cs), (vec![], true), "dirty: the press ended early");
+        release(&s, 0.8, cs);
+        assert_eq!(mods(&s, 0.9, N), []);
+        assert_eq!(press(&s, 1.0, A, cs).0, [START]);
+    }
+
+    // Trial 2 C110: a lock the session no longer records (stopped from the menu, or its start returned early) is
+    // dropped, so Esc goes on to the app and the next press starts.
+    #[test]
+    fn a_lock_the_session_isnt_recording_is_dropped() {
+        let alt = m(&[ALT]);
+        let s = of(&voice(true, "Alt", None, None, None));
+        assert_eq!([mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat(), [START, Do::Discard, START, Do::Lock]);
+        assert_eq!(press(&s, 1.0, ESC, N), (vec![], false));
+        release(&s, 1.1, N);
+        assert_eq!(mods(&s, 2.0, alt), [START]);
+        // Without the Esc, the next press starts.
+        let s = of(&voice(true, "Alt", None, None, None));
+        [mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat();
+        assert_eq!(mods(&s, 2.0, alt), [START]);
+        // While the session records, the lock holds.
+        let s = of(&voice(true, "Alt", None, None, None));
+        [mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat();
+        assert_eq!(s.event(Input::Click, 1.0, REC), (vec![], false));
+        assert_eq!(s.event(Input::Flags { mods: alt }, 2.0, REC), (vec![Do::Stop], false));
+    }
+
     // AC35 through the module: a press double-tap only swallows is consumed.
     #[test]
     fn double_tap_only_consumes_the_first_press() {
@@ -513,8 +580,8 @@ mod tests {
         assert_eq!(press(&s, 0.0, A, cmd), (vec![], true));
         release(&s, 0.1, cmd);
         assert_eq!(press(&s, 0.2, A, cmd), (vec![START, Do::Lock], true));
-        assert_eq!(release(&s, 0.3, cmd), []);
-        assert_eq!(press(&s, 1.0, A, cmd), (vec![Do::Stop], true));
+        assert_eq!(s.event(Input::Release { mods: cmd }, 0.3, REC), (vec![], false));
+        assert_eq!(s.event(Input::Press { code: A, mods: cmd, repeat: false }, 1.0, REC), (vec![Do::Stop], true));
     }
 
     // AC16, AC32: an auto-repeat answers nothing and is consumed; the press that stops a lock is consumed.
@@ -527,7 +594,7 @@ mod tests {
         release(&s, 0.1, cmd);
         press(&s, 0.2, A, cmd);
         assert_eq!(release(&s, 0.3, cmd), [Do::Lock]);
-        assert_eq!(press(&s, 1.0, A, cmd), (vec![Do::Stop], true));
+        assert_eq!(s.event(Input::Press { code: A, mods: cmd, repeat: false }, 1.0, REC), (vec![Do::Stop], true));
         assert_eq!(s.event(Input::Press { code: A, mods: cmd, repeat: true }, 1.1, ENV), (vec![], true), "a repeat after the stop starts nothing");
     }
 
@@ -537,11 +604,12 @@ mod tests {
         let alt = m(&[ALT]);
         let s = of(&voice(true, "Alt", None, Some("Ctrl+KeyD"), None));
         [mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat();
-        assert_eq!(mods(&s, 0.5, m(&[CTRL])), []);
-        assert_eq!(press(&s, 0.6, D, m(&[CTRL])), (vec![], false));
-        assert_eq!(s.event(Input::Click, 0.7, ENV), (vec![], false));
-        assert_eq!(mods(&s, 0.8, N), []);
-        assert_eq!(mods(&s, 1.0, alt), [Do::Stop]);
+        let at = |t: f64, e: Input| s.event(e, t, REC);
+        assert_eq!(at(0.5, Input::Flags { mods: m(&[CTRL]) }), (vec![], false));
+        assert_eq!(at(0.6, Input::Press { code: D, mods: m(&[CTRL]), repeat: false }), (vec![], false));
+        assert_eq!(at(0.7, Input::Click), (vec![], false));
+        assert_eq!(at(0.8, Input::Flags { mods: N }), (vec![], false));
+        assert_eq!(at(1.0, Input::Flags { mods: alt }), (vec![Do::Stop], false));
     }
 
     // AC38, trial 1 C10 and C60
@@ -777,13 +845,13 @@ mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering};
         let count = Arc::new(AtomicUsize::new(0));
         let c = count.clone();
-        let s = Shortcuts::new(Box::new(move || { c.fetch_add(1, Ordering::SeqCst); }));
+        let s = Shortcuts::new(Box::new(move || { c.fetch_add(1, Ordering::SeqCst); }), Box::new(|_| {}));
         s.sync_voice(&voice(false, "Alt+Space", None, None, None), 0.0);
         s.sync_meeting(&notes(true, ""));
         assert_eq!(count.load(Ordering::SeqCst), 0);
         s.pause(true, &voice(false, "Alt+Space", None, None, None), &notes(false, ""), 0.0);
         assert!(count.load(Ordering::SeqCst) > 0);
-        let s = Shortcuts::new(Box::new(move || { count.fetch_add(1, Ordering::SeqCst); }));
+        let s = Shortcuts::new(Box::new(move || { count.fetch_add(1, Ordering::SeqCst); }), Box::new(|_| {}));
         s.sync_meeting(&notes(true, "Alt+KeyM"));
     }
 

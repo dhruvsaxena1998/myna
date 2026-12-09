@@ -153,11 +153,6 @@ impl Voice {
             .filter_map(|(k, c)| k.map(|k| (k.clone(), c)))
             .collect()
     }
-
-    /// Whether `key` starts Dictate with cleanup (and not plain Dictate).
-    pub fn is_clean(&self, key: &str) -> bool {
-        self.keys().iter().any(|(k, c)| k == key && *c)
-    }
 }
 
 pub fn set(conn: &Connection, v: &Voice) -> Result<(), String> {
@@ -250,7 +245,7 @@ mod tests {
         let v = Voice { key: "Fn".into(), key2: Some("PageDown".into()), clean: Some("Alt+Space".into()), clean2: Some("End".into()), ..get(&conn).unwrap() };
         set(&conn, &v).unwrap();
         assert_eq!(get(&conn), Ok(v.clone()));
-        assert!(v.is_clean("End") && v.is_clean("Alt+Space") && !v.is_clean("PageDown") && !v.is_clean("Fn"));
+        assert_eq!(v.keys().into_iter().filter(|(_, c)| *c).map(|(k, _)| k).collect::<Vec<_>>(), ["Alt+Space", "End"]);
         for (bad, says) in [
             (Voice { key2: Some("Alt+Nope".into()), ..v.clone() }, "can't be a shortcut"),
             (Voice { clean: None, ..v.clone() }, "first Dictate with cleanup key"),

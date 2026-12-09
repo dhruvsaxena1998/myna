@@ -714,8 +714,7 @@ fn voice_set(app: AppHandle, d: tauri::State<Data>, voice: voice::Voice) -> Resu
     let refused = shortcuts::refused((&was, &notes), (&voice, &notes), shortcuts::Side::Voice);
     let saved = refused.map_or_else(|| voice::set(&d.db.lock().unwrap(), &voice), Err);
     let now = voice::get(&d.db.lock().unwrap())?;
-    let todo = app.state::<Shortcuts>().pause(false, &now, &notes, shortcuts::now());
-    todo.into_iter().for_each(|t| act(&app, t));
+    app.state::<Shortcuts>().pause(false, &now, &notes, shortcuts::now());
     voice_menu(&app, &now);
     saved
 }
@@ -725,8 +724,7 @@ fn voice_set(app: AppHandle, d: tauri::State<Data>, voice: voice::Voice) -> Resu
 fn voice_pause(app: AppHandle, d: tauri::State<Data>, paused: bool) -> Result<(), String> {
     let v = voice::get(&d.db.lock().unwrap())?;
     let n = meeting::get(&d.db.lock().unwrap())?;
-    let todo = app.state::<Shortcuts>().pause(paused, &v, &n, shortcuts::now());
-    todo.into_iter().for_each(|t| act(&app, t));
+    app.state::<Shortcuts>().pause(paused, &v, &n, shortcuts::now());
     voice_menu(&app, &v);
     Ok(())
 }
@@ -743,8 +741,7 @@ async fn meeting_set(app: AppHandle, d: tauri::State<'_, Data>, notes: meeting::
     let was = meeting::get(&d.db.lock().unwrap())?;
     let v = voice::get(&d.db.lock().unwrap())?;
     let back = |e: String| {
-        let todo = app.state::<Shortcuts>().pause(false, &v, &was, shortcuts::now());
-        todo.into_iter().for_each(|t| act(&app, t));
+        app.state::<Shortcuts>().pause(false, &v, &was, shortcuts::now());
         let _ = sync_meeting(&app);
         Err(e)
     };
@@ -754,8 +751,7 @@ async fn meeting_set(app: AppHandle, d: tauri::State<'_, Data>, notes: meeting::
     if let Err(e) = meeting::set(&d.db.lock().unwrap(), &notes) {
         return back(e);
     }
-    let todo = app.state::<Shortcuts>().pause(false, &v, &notes, shortcuts::now());
-    todo.into_iter().for_each(|t| act(&app, t));
+    app.state::<Shortcuts>().pause(false, &v, &notes, shortcuts::now());
     voice_menu(&app, &v);
     let _ = sync_meeting(&app);
     let _ = app.emit_to("pill", "meeting-show", notes.show_pill);
@@ -1360,8 +1356,7 @@ fn tell_update(app: &AppHandle, mode: &str, manual: bool) {
 /// Gives the saved voice typing keys to the Shortcuts module, then sets the menu items to match.
 fn sync_shortcut(app: &AppHandle) -> Result<(), String> {
     let v = voice::get(&app.state::<Data>().db.lock().unwrap())?;
-    let todo = app.state::<Shortcuts>().sync_voice(&v, shortcuts::now());
-    todo.into_iter().for_each(|t| act(app, t));
+    app.state::<Shortcuts>().sync_voice(&v, shortcuts::now());
     voice_menu(app, &v);
     Ok(())
 }
@@ -1604,7 +1599,7 @@ fn sync_clean_item(app: &AppHandle) {
     }
 }
 
-/// Does what the Shortcuts module said, one action at a time and in its order, on the tap's consumer thread or a command's.
+/// Does what the Shortcuts module said, one action at a time and in its order, on the one stream's thread (`fnkey::stream`).
 fn act(app: &AppHandle, todo: Do) {
     match todo {
         Do::ToggleMeeting => toggle_meeting(app),
@@ -1717,7 +1712,7 @@ pub fn run() {
                         markdown_sync(app.handle(), id);
                     }
                     let handle = app.handle().clone();
-                    app.manage(Shortcuts::new(Box::new(move || fnkey::watch(handle.clone()))));
+                    app.manage(Shortcuts::new(Box::new(move || fnkey::watch(handle.clone())), fnkey::stream(app.handle().clone())));
                     if let Some(w) = app.get_webview_window("pill") {
                         pill::setup(&w);
                     }

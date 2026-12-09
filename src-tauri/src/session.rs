@@ -1229,9 +1229,78 @@ mod tests {
         let v = voice::Voice { key: key.into(), clean: clean.map(Into::into), ..voice::get(&db).unwrap() };
         voice::set(&db, &v).unwrap();
         drop(db);
-        let sh = crate::shortcuts::Shortcuts::new(Box::new(|| {}));
+        let sh = crate::shortcuts::Shortcuts::new(Box::new(|| {}), Box::new(|_| {}));
         sh.sync_voice(&v, 0.0);
         sh
+    }
+
+    // Trial 2 C110, AC27: a lock whose dictation the menu stopped, or whose start returned early, is over: Esc goes on
+    // to the app, and the next press starts.
+    #[test]
+    fn after_the_session_ends_a_locked_dictation_esc_goes_on_and_the_next_press_starts() {
+        use crate::hotkey::{ALT, ESC, Mods, tests::m};
+        use crate::shortcuts::Input;
+        let (s, mac, _tmp) = session("hold");
+        let sh = keys(&s, "Alt", None);
+        let alt = m(&[ALT]);
+        let lock = |t: f64| [flags(alt), flags(Mods::NONE), flags(alt), flags(Mods::NONE)].into_iter().enumerate().for_each(|(i, e)| {
+            drive(&s, &sh, t + i as f64 / 10.0, e);
+        });
+        let esc = |t: f64| {
+            let consumed = drive(&s, &sh, t, Input::Press { code: ESC, mods: Mods::NONE, repeat: false });
+            drive(&s, &sh, t + 0.1, Input::Release { mods: Mods::NONE });
+            consumed
+        };
+        lock(0.0);
+        assert!(s.recording(), "locked");
+        s.toggle(false); // the menu stops it
+        assert!(!esc(1.0), "Esc goes on to the app");
+        drive(&s, &sh, 2.0, flags(alt));
+        assert!(s.recording(), "the next press starts");
+        drive(&s, &sh, 2.5, flags(Mods::NONE));
+        mac.0.lock().unwrap().ax = false; // the start returns early
+        lock(5.0);
+        assert!(!s.recording());
+        assert!(!esc(6.0), "Esc goes on to the app");
+        mac.0.lock().unwrap().ax = true;
+        drive(&s, &sh, 7.0, flags(alt));
+        assert!(s.recording(), "the next press starts");
+    }
+
+    // Trial 2 C111 and C130: a command's Stop (the recorder opening) never overtakes the tap's Start still on its way
+    // to the session. Every answer goes through one stream, in the order the module gave it.
+    #[test]
+    fn a_commands_stop_never_overtakes_the_taps_start() {
+        use crate::hotkey::{ALT, CTRL, Mods, tests::m};
+        let (s, _mac, _tmp) = session("hold");
+        let v = voice::get(&s.db.lock().unwrap()).unwrap();
+        let v = voice::Voice { key: "Ctrl+Alt".into(), ..v };
+        let n = crate::meeting::get(&s.db.lock().unwrap()).unwrap();
+        type Change<'a> = &'a dyn Fn(&crate::shortcuts::Shortcuts);
+        // Must never happen 2: the recorder opens, voice typing goes off, the key changes, the mode changes.
+        let changes: [Change; 4] = [
+            &|sh| drop(sh.pause(true, &v, &n, 0.1)),
+            &|sh| drop(sh.sync_voice(&voice::Voice { on: false, ..v.clone() }, 0.1)),
+            &|sh| drop(sh.sync_voice(&voice::Voice { key: "Ctrl+Shift".into(), ..v.clone() }, 0.1)),
+            &|sh| drop(sh.sync_voice(&voice::Voice { mode: "tap".into(), ..v.clone() }, 0.1)),
+        ];
+        for (i, change) in changes.iter().enumerate() {
+            let queue = Arc::new(Mutex::new(vec![]));
+            let q = queue.clone();
+            let sh = crate::shortcuts::Shortcuts::new(Box::new(|| {}), Box::new(move |d| q.lock().unwrap().push(d)));
+            sh.sync_voice(&v, 0.0);
+            let env = crate::shortcuts::Env { recording: false, input: true };
+            sh.event(flags(m(&[CTRL, ALT])), 0.0, env); // the tap thread: Start, not run yet
+            change(&sh); // a command thread
+            let run: Vec<Do> = std::mem::take(&mut *queue.lock().unwrap());
+            assert_eq!(run, [Do::Start { clean: false }, Do::Discard], "change {i}");
+            s.run(run[0]); // the stream's thread, in order
+            assert!(s.recording(), "change {i}: started");
+            s.run(run[1]);
+            assert!(!s.recording(), "change {i}: the Discard came after the Start");
+            sh.event(flags(Mods::NONE), 0.2, env);
+            assert!(queue.lock().unwrap().is_empty(), "change {i}: the release answers nothing");
+        }
     }
 
     /// One tap event through the module, and its actions through the session, as the tap's consumer thread runs them.

@@ -9,9 +9,8 @@ use core_foundation::base::TCFType;
 use core_foundation::runloop::{CFRunLoop, kCFRunLoopCommonModes};
 use core_graphics::event::{CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventType, CallbackResult, EventField};
 use std::ffi::c_void;
-use std::sync::Once;
-use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
+use std::sync::{Mutex, Once, mpsc};
 
 #[link(name = "ApplicationServices", kind = "framework")]
 unsafe extern "C" {
@@ -120,11 +119,14 @@ pub fn callback(t: &Tap, kind: CGEventType, f: &Fields, mac: &dyn Mac, sh: &Shor
         return (catch_up(t, mac, sh, env, now), false);
     }
     let Some(e) = adapt(t, kind, f) else { return (vec![], false) };
-    let env = Env { input: env.input || t.key_seen.load(Ordering::SeqCst), ..env };
+    let env = Env { input: crate::permissions::input_from(env.input, t.key_seen.load(Ordering::SeqCst)), ..env };
     sh.event(e, now, env)
 }
 
-static PORT: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
+/// The tap's mach port, 0 while there is none. `check` holds the lock while it uses the port, and `run` takes it to
+/// clear the port before it frees it, so `check` never uses a freed port (trial 2 C112). The callback needs no lock:
+/// it runs on `run`'s own thread, which frees the port only after the callbacks have stopped.
+static PORT: Mutex<usize> = Mutex::new(0);
 /// The tap thread's run loop, stopped to make the tap again.
 static LOOP: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 /// `IOHIDCheckAccess` for listening, read once a second off the tap's thread.
@@ -133,10 +135,11 @@ pub static INPUT_OK: AtomicBool = AtomicBool::new(false);
 struct Real;
 
 impl Mac for Real {
+    /// Only from the callback, on the tap's own thread (see `PORT`).
     fn enable(&self) {
-        let port = PORT.load(Ordering::SeqCst);
-        if !port.is_null() {
-            unsafe { CGEventTapEnable(port, true) };
+        let port = *PORT.lock().unwrap();
+        if port != 0 {
+            unsafe { CGEventTapEnable(port as *mut c_void, true) };
         }
     }
     fn flags_now(&self) -> u64 {
@@ -151,44 +154,59 @@ impl Mac for Real {
 fn env(app: &tauri::AppHandle) -> Env {
     use tauri::Manager;
     let recording = app.try_state::<std::sync::Arc<crate::session::Session>>().is_some_and(|s| s.recording());
-    Env { recording, input: INPUT_OK.load(Ordering::SeqCst) }
+    // A Start on its way counts: a lock decided before its dictation opened the mic isn't stale (trial 2 C110).
+    Env { recording: recording || STARTING.load(Ordering::SeqCst) > 0, input: INPUT_OK.load(Ordering::SeqCst) }
 }
 
-/// Starts the tap, once; later calls do nothing. Actions run on their own thread, so the tap never waits on the mic or
-/// the database. Until Accessibility is allowed macOS refuses the tap, so it tries again every second.
+/// Starts the stream has taken and the session hasn't run yet.
+static STARTING: AtomicUsize = AtomicUsize::new(0);
+
+/// The one stream every answer of the Shortcuts module goes through, the tap's and the commands' alike, and the thread
+/// that runs it in order (trial 2 C111). The tap never waits on the mic or the database.
+pub fn stream(app: tauri::AppHandle) -> Box<dyn Fn(Do) + Send + Sync> {
+    let (tx, rx) = mpsc::channel::<Do>();
+    std::thread::spawn(move || {
+        rx.into_iter().for_each(|d| {
+            crate::act(&app, d);
+            if matches!(d, Do::Start { .. }) {
+                STARTING.fetch_sub(1, Ordering::SeqCst);
+            }
+        })
+    });
+    Box::new(move |d| {
+        if matches!(d, Do::Start { .. }) {
+            STARTING.fetch_add(1, Ordering::SeqCst);
+        }
+        let _ = tx.send(d);
+    })
+}
+
+/// Starts the tap, once; later calls do nothing. The module sends what it answers down `stream`. Until Accessibility
+/// is allowed macOS refuses the tap, so it tries again every second.
 pub fn watch(app: tauri::AppHandle) {
     static STARTED: Once = Once::new();
     STARTED.call_once(|| {
-        let (tx, rx) = mpsc::channel::<Do>();
-        let runs = app.clone();
-        std::thread::spawn(move || rx.into_iter().for_each(|d| crate::act(&runs, d)));
-        let (a, t) = (app.clone(), tx.clone());
-        std::thread::spawn(move || run(a, t));
-        std::thread::spawn(move || check(app, tx));
+        let a = app.clone();
+        std::thread::spawn(move || run(a));
+        std::thread::spawn(move || check(app));
         observe_wake();
     });
 }
 
-fn send_all(tx: &mpsc::Sender<Do>, acts: Vec<Do>) {
-    acts.into_iter().for_each(|d| {
-        let _ = tx.send(d);
-    });
-}
-
-fn catch_up_app(app: &tauri::AppHandle, tx: &mpsc::Sender<Do>) {
+fn catch_up_app(app: &tauri::AppHandle) {
     use tauri::Manager;
     if let Some(sh) = app.try_state::<Shortcuts>() {
-        send_all(tx, catch_up(&TAP, &Real, &sh, env(app), crate::shortcuts::now()));
+        catch_up(&TAP, &Real, &sh, env(app), crate::shortcuts::now());
     }
 }
 
-fn run(app: tauri::AppHandle, tx: mpsc::Sender<Do>) {
+fn run(app: tauri::AppHandle) {
     use tauri::Manager;
     let kinds = vec![CGEventType::KeyDown, CGEventType::KeyUp, CGEventType::FlagsChanged, CGEventType::LeftMouseDown, CGEventType::RightMouseDown, CGEventType::OtherMouseDown];
     let me = i64::from(std::process::id());
     loop {
         let tap = loop {
-            let (app, tx) = (app.clone(), tx.clone());
+            let app = app.clone();
             let made = CGEventTap::new(CGEventTapLocation::HID, CGEventTapPlacement::HeadInsertEventTap, CGEventTapOptions::Default, kinds.clone(), move |_, kind, event| {
                 let Some(sh) = app.try_state::<Shortcuts>() else { return CallbackResult::Keep };
                 let f = Fields {
@@ -197,8 +215,7 @@ fn run(app: tauri::AppHandle, tx: mpsc::Sender<Do>) {
                     repeat: event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0,
                     own: event.get_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID) == me,
                 };
-                let (acts, consumed) = callback(&TAP, kind, &f, &Real, &sh, env(&app), crate::shortcuts::now());
-                send_all(&tx, acts);
+                let (_, consumed) = callback(&TAP, kind, &f, &Real, &sh, env(&app), crate::shortcuts::now());
                 if consumed { CallbackResult::Drop } else { CallbackResult::Keep }
             });
             match made {
@@ -206,16 +223,16 @@ fn run(app: tauri::AppHandle, tx: mpsc::Sender<Do>) {
                 Err(()) => std::thread::sleep(std::time::Duration::from_secs(1)),
             }
         };
-        let port = tap.mach_port().as_concrete_TypeRef().cast();
+        let port: *mut c_void = tap.mach_port().as_concrete_TypeRef().cast();
         let Ok(source) = tap.mach_port().create_runloop_source(0) else { return };
         let rl = CFRunLoop::get_current();
         rl.add_source(&source, unsafe { kCFRunLoopCommonModes });
         tap.enable();
-        PORT.store(port, Ordering::SeqCst);
+        *PORT.lock().unwrap() = port as usize;
         LOOP.store(unsafe { CFRunLoopGetCurrent() }, Ordering::SeqCst);
-        catch_up_app(&app, &tx);
+        catch_up_app(&app);
         CFRunLoop::run_current(); // until wake or session-active stops it
-        PORT.store(std::ptr::null_mut(), Ordering::SeqCst);
+        *PORT.lock().unwrap() = 0; // waits for a `check` using the port; none can use it after
         rl.remove_source(&source, unsafe { kCFRunLoopCommonModes });
         unsafe { CFMachPortInvalidate(port) };
     }
@@ -223,13 +240,17 @@ fn run(app: tauri::AppHandle, tx: mpsc::Sender<Do>) {
 
 /// Once a second: whether Input Monitoring is allowed, and switching the tap back on when macOS switched it off with no
 /// message (Hex's watchdog), then catching up.
-fn check(app: tauri::AppHandle, tx: mpsc::Sender<Do>) {
+fn check(app: tauri::AppHandle) {
     loop {
         INPUT_OK.store(crate::permissions::input_check(), Ordering::SeqCst);
-        let port = PORT.load(Ordering::SeqCst);
-        if !port.is_null() && !unsafe { CGEventTapIsEnabled(port) } {
-            Real.enable();
-            catch_up_app(&app, &tx);
+        let port = PORT.lock().unwrap();
+        let off = *port != 0 && !unsafe { CGEventTapIsEnabled(*port as *mut c_void) };
+        if off {
+            unsafe { CGEventTapEnable(*port as *mut c_void, true) };
+        }
+        drop(port);
+        if off {
+            catch_up_app(&app);
         }
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
@@ -303,7 +324,7 @@ mod tests {
     const ENV: Env = Env { recording: false, input: true };
 
     fn shortcuts(key: &str) -> Shortcuts {
-        let s = Shortcuts::new(Box::new(|| {}));
+        let s = Shortcuts::new(Box::new(|| {}), Box::new(|_| {}));
         let v = crate::voice::Voice { on: true, key: key.into(), clean: None, key2: None, clean2: None, mode: "hold".into(), paste: "clipboard".into(), rate: false, sounds: true, min_key_ms: 200, double_tap_lock: true, double_tap_only: false };
         s.sync_voice(&v, 0.0);
         s
@@ -375,6 +396,19 @@ mod tests {
         assert_eq!(sh.held_key(), Some(0), "still recording");
         mac.down.borrow_mut().clear();
         assert_eq!(callback(&t, CGEventType::TapDisabledByTimeout, &ev(0, 0), &mac, &sh, ENV, 2.0).0, [Do::Stop]);
+    }
+
+    // AC79, AC80, trial 2 C131: where the tap decides, a key press it has seen counts as Input Monitoring allowed.
+    #[test]
+    fn after_a_key_press_reached_the_tap_no_input_monitoring_hint_shows() {
+        let no = Env { recording: false, input: false };
+        let (t, mac, sh) = (Tap::default(), fake(), shortcuts("Alt+Space"));
+        callback(&t, CGEventType::FlagsChanged, &ev(58, ALT_L), &mac, &sh, no, 0.0);
+        assert_eq!(callback(&t, CGEventType::FlagsChanged, &ev(58, 0), &mac, &sh, no, 0.3).0, [Do::NeedsInput], "no key press seen");
+        let (t, sh) = (Tap::default(), shortcuts("Alt+Space"));
+        callback(&t, CGEventType::KeyDown, &ev(0x0b, 0), &mac, &sh, no, 0.0);
+        callback(&t, CGEventType::FlagsChanged, &ev(58, ALT_L), &mac, &sh, no, 0.1);
+        assert_eq!(callback(&t, CGEventType::FlagsChanged, &ev(58, 0), &mac, &sh, no, 0.4).0, [], "a key press reached the tap");
     }
 
     #[test]
