@@ -57,6 +57,42 @@ The issue asks for one long-lived thread that does every load, warm-up and speec
 
 Recommendation: (b). Same speed, much smaller change, and the slot locks already keep runs one at a time.
 
+### Q7: Log lines are checked by reading, not by a test
+
+**Answer:** AC8, AC9 and AC18 now assert only what the fake Mac sees, and the new AC30 checks the `eprintln!` lines by reading. AC9 asserts the model's "failed" event in place of the log line. (enrich)
+
+The three criteria were tagged `[test]` and said a failure "is logged" or "logs no error". The design logs with `eprintln!`, which a test can't see, so those parts had no pass or fail.
+
+### Q8: The calls from `lib.rs` and `meeting_session::Mac` are checked by reading
+
+**Answer:** New AC31 checks by reading that `model_select`, the download thread and `Mac::idle` make the calls. The onboarding check moves from `setup` into `Session::launch_load` (design rule 13), so AC6 and AC8 test it. (enrich)
+
+AC11 and AC22 are tests on `Session` with the fake Mac. Nothing checked that the app calls what they test. AC8 was a test of a check the design put in `setup`, which no test reaches.
+
+### Q9: The panic promise of *Must never happen* 1 gets a criterion
+
+**Answer:** New AC32: a panic in the fake transcriber ends that dictation and the next on an Error pill, never on Writing. (enrich)
+
+Item 1 promised it and design rule 3 builds it, but no criterion tested it.
+
+### Q10: No warm-up in the meeting slot
+
+**Answer:** Design rule 8 now warms loads into the dictation slot only. The meeting slot loads as today. (enrich)
+
+The design warmed both slots. The issue says a different meeting model "loads in the meeting slot, as today", AC12 names the dictation slot only, and no criterion asks for a warm-up there. It also keeps the meeting-slot tests of job 490 as they are.
+
+### Q11: Where a change of the dictation model takes effect
+
+**Answer:** `design.md` has a new *One source* section: the database pick is the source, the write order is database then `preload`, and every use of the slot reads the pick again. (enrich)
+
+The pick is in the database and the loaded model's id is in memory. The code already reads the pick on every use (`active_stt`, then `load`); the design did not say so.
+
+### Q12: Wording made exact
+
+**Answer:** AC5 says 3 s (Q4's recommended option) in place of "a few seconds". A test sets its own test second. AC29 names the README line. The design says that existing tests' call counts change with the warm-up, and that `busy()` is true during a launch load and a warm-up. (enrich)
+
+With a fixed 1 ms test second, AC7 would sleep 3.6 s and AC15's 60 ms window would be flaky.
+
 ### Q2: Who measures the first dictation with and without the warm-up?
 
 **Answer:** (a), the builder measures on the real GGUF Parakeet v3 file; numbers go in the PR body. (user)
