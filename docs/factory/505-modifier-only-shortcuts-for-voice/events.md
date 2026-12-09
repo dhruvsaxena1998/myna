@@ -85,3 +85,4 @@
 2026-12-09 13:00 [build] foreman: Q41 (a), Q42 one more round; build round 4 started
 2026-12-09 13:03 [build] builder: round 4 started (C200 C201 C220 C221 C230 C231, Q41)
 2026-12-09 13:06 [build] builder: tests red (1 failing): C200 seam
+2026-12-09 13:09 [build] builder: tests red (4 failing): Q41, C230, C231

@@ -9,11 +9,11 @@ const STYLES = [style("default", "Default", []), style("code", "Code", ["Xcode",
 // `voice_set` answers like the backend: a key another action has is refused naming it (the fake's Recording shortcut
 // is Ctrl+Alt+KeyM), and Ctrl+Alt+KeyK fails like a save that couldn't be written.
 // `__globe` stands for the 🌐 key's setting being Do Nothing.
-async function open(page: Page, key = "Alt+Space", globe = false, extra: { clean?: string | null; ai?: object; at?: string; on?: boolean } = {}) {
+async function open(page: Page, key = "Alt+Space", globe = false, extra: { clean?: string | null; key2?: string; ai?: object; at?: string; on?: boolean } = {}) {
   await page.addInitScript((g) => ((window as any).__globe = g), globe);
   await fakeTauri(page, `{
     storage_status: () => "/tmp/Myna", models_list: () => ${MODELS},
-    voice_get: () => ({ on: ${extra.on ?? true}, key: "${key}", clean: ${JSON.stringify(extra.clean ?? null)}, mode: "hold", paste: "clipboard" }),
+    voice_get: () => ({ on: ${extra.on ?? true}, key: "${key}", key2: ${JSON.stringify(extra.key2 ?? null)}, clean: ${JSON.stringify(extra.clean ?? null)}, mode: "hold", paste: "clipboard" }),
     cleanup_get: () => ({ styles: window.__styles ??= ${JSON.stringify(STYLES)}, apps: ["Cursor", "Mail", "Notes", "Slack", "Xcode"] }),
     cleanup_spell: () => "Postgres, Myna",
     cleanup_set: ({ styles }) => {
@@ -702,13 +702,30 @@ test("AC62: Hold shows the lock, double-tap only and the minimum key time; turni
   await expect(page.getByRole("combobox", { name: "Ignore presses shorter than" })).toHaveValue("200");
 });
 
-test("AC81: Input Monitoring has a row under voice typing that asks macOS", async ({ page }) => {
+test("AC81: Input Monitoring has a row under voice typing; while the warning shows, only the warning has a button (Q41)", async ({ page }) => {
   await page.addInitScript(() => ((window as any).__perms = { mic: "allowed", ax: true, audio: "allowed", input: false }));
   await open(page);
   const row = page.getByRole("listitem").filter({ hasText: "Input Monitoring", hasNotText: "is required" });
   await expect(row).toContainText("Switch Myna on in System Settings, then come back."); // trial 2 C163
-  await row.getByRole("button", { name: "Open System Settings for Input Monitoring" }).click();
+  await expect(row.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Input Monitoring/ })).toHaveCount(1);
+  await page.getByRole("button", { name: "Open Input Monitoring Settings" }).click();
   expect(await calls(page, "permission_ask")).toEqual([{ kind: "input" }]);
+});
+
+test("Trial 3 C231: in a narrow window the Input Monitoring warning's button sits under its text", async ({ page }) => {
+  await page.addInitScript(() => ((window as any).__perms = { mic: "allowed", ax: true, audio: "allowed", input: false }));
+  await page.setViewportSize({ width: 640, height: 900 });
+  await open(page, "F5");
+  const text = (await page.getByText("Input Monitoring is required so Myna can hear your shortcut.").boundingBox())!;
+  const button = (await page.getByRole("button", { name: "Open Input Monitoring Settings" }).boundingBox())!;
+  expect(button.y).toBeGreaterThanOrEqual(text.y + text.height);
+});
+
+test("Trial 3 C230: the side description shows once for each key's sides", async ({ page }) => {
+  await open(page, "Ctrl+Alt+Super+Shift", false, { key2: "Ctrl+Alt" });
+  await expect(page.getByRole("group", { name: "Option side for the second Dictate shortcut" })).toBeVisible();
+  await expect(page.getByText("Pick which side’s key counts.")).toHaveCount(2);
 });
 
 test("AC88: while Input Monitoring isn't allowed, Listen warns that Myna can't hear the shortcut, with a button to System Settings (Q38)", async ({ page }) => {
@@ -757,6 +774,7 @@ test("Trial 2 C151: opening the recorder on a modifier-only key moves no row", a
   await dictateKey(page).click();
   await expect(page.getByRole("button", { name: "Press keys…" })).toBeVisible();
   expect((await activation.boundingBox())!.y).toBe(before);
+  await expect(page.getByRole("group", { name: "Option side for the Dictate shortcut" }).getByRole("radio", { name: "Left" })).toBeDisabled(); // trial 3 C201
 });
 
 test("AC82: the Settings page with a modifier-only key and Input Monitoring missing", async ({ page }) => {

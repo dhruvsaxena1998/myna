@@ -144,9 +144,10 @@
 <!-- Under a modifier-only key: Either, Left or Right for each of its ⌃ ⌥ ⌘ ⇧, as Hex's ModifierSideControls. One row
      each, so four fit the window (trial 2 C150). They stay while the recorder listens, so the rows below don't jump (C151). -->
 {#snippet sides(which: Which)}
-  {#each sideKinds(voice[which]) as kind (kind)}
+  {#each sideKinds(voice[which]) as kind, i (kind)}
     <li class="row">
-      <span><span class="name">{which.endsWith("2") ? "Second key’s " : ""}{spoken(kind)} side</span>{@render desc("Pick which side’s key counts.")}</span>
+      <!-- The description once per key: it says the same for each modifier (trial 3 C230). -->
+      <span><span class="name">{which.endsWith("2") ? "Second key’s " : ""}{spoken(kind)} side</span>{#if i === 0}{@render desc("Pick which side’s key counts.")}{/if}</span>
       <fieldset class="seg" disabled={recording !== null} aria-label="{spoken(kind)} side for the {which.endsWith("2") ? "second " : ""}{LABEL[which]} shortcut">
         {#each SIDE_NAMES as [side, label]}
           <label><input type="radio" name="side-{which}-{kind}" checked={sideOf(which, kind) === side} onchange={() => setSide(which, kind, side)} /><span>{label}</span></label>

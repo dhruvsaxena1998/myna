@@ -57,6 +57,8 @@
       <span class="state">
         {#if r.ok}
           <span class="ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Allowed</span>
+        {:else if r.kind === "input" && shortcut}
+          <!-- As Hex: the warning under this row has the one button (Q41). -->
         {:else if r.popup}
           <button class="btn" aria-label="Allow {r.title}" onclick={() => ask(r.kind)}>Allow</button>
         {:else}
@@ -66,7 +68,8 @@
     </li>
     {#if r.kind === "input" && !r.ok && shortcut}
       <!-- Hex's warning: without it a key with no modifier, or meeting notes' key, sends Myna nothing to hint from. -->
-      <li class="row">
+      <!-- `wide`: a narrow page puts the button under the text (trial 3 C231). -->
+      <li class="row wide">
         <span class="warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17h.01" /></svg>Input Monitoring is required so Myna can hear your shortcut.</span>
         <button class="btn" onclick={() => ask("input")}>Open Input Monitoring Settings</button>
       </li>

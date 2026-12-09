@@ -189,9 +189,10 @@ test("AC81: with a key, Accessibility and Input Monitoring join Microphone and S
   await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
   const group = page.getByRole("region", { name: "Permissions" });
   for (const name of ["Microphone", "Accessibility", "Input Monitoring", "Screen & System Audio Recording"]) await expect(group.getByRole("listitem").filter({ hasText: name, hasNotText: "is required" })).toHaveCount(1);
-  await group.getByRole("button", { name: "Open System Settings for Input Monitoring" }).click();
-  expect(await calls(page, "permission_ask")).toEqual([{ kind: "input" }]);
+  await expect(group.getByRole("listitem").filter({ hasText: "Input Monitoring", hasNotText: "is required" }).getByRole("button")).toHaveCount(0); // Q41
   await expect(group.getByText("Input Monitoring is required so Myna can hear your shortcut.")).toBeVisible(); // Q38
+  await group.getByRole("button", { name: "Open Input Monitoring Settings" }).click();
+  expect(await calls(page, "permission_ask")).toEqual([{ kind: "input" }]);
   await open(page, { on: true, key: "" });
   await expect(page.getByRole("region", { name: "Permissions" }).getByRole("listitem")).toHaveCount(2);
 });

@@ -67,7 +67,7 @@ An event's key is Hex's: an event has a key only when it is a key press (`KeyEve
 
 ### The Shortcuts module
 
-The module is pure: `event(event, now, env) -> (actions, consumed)`. `env` says whether a dictation is recording and whether Input Monitoring is allowed. It holds one processor for each voice typing key that is set, and the meeting key. It calls no registrar, no database and no session while it holds its lock.
+The module is pure: `event(event, now, env) -> consumed`, and it sends its actions through the `send` it was built with. `env` reads whether the session records and says whether Input Monitoring is allowed. A dictation counts as recording when the session records or a Start the module sent hasn't run yet (`recording(live, starting)`). The module keeps that count, and reads it before the session's flag, under its lock (trial 3 C200, C221). It holds one processor for each voice typing key that is set, and the meeting key. It calls no registrar, no database and no session while it holds its lock.
 
 Actions: `Start { clean }`, `Stop`, `Discard`, `Cancel`, `Lock`, `Toggle { clean }`, `ToggleMeeting`, `TellSettings { down }`, `NeedsInput`. None carries a key code.
 
@@ -99,7 +99,7 @@ One event runs in this order:
 
 - One tap, on its own thread as today: HID location, head insert, the default option (it may stop events), listing key down, key up, flags changed, and left, right and other mouse down. Until Accessibility is allowed macOS refuses the tap, and Myna tries again every second, as today.
 - Start it when voice typing is on, when meeting notes is on with a key, or while the recorder listens.
-- **The callback decides at once.** It turns the tap event into the module's event, calls `event`, and returns the event or drops it. The module sends every answer, the tap's and the commands' (`pause`, `sync_voice`), into one channel while it holds its lock, and one thread runs them in that order (`fnkey::stream`, trial 2 C111). No command runs an answer itself. The callback takes the Shortcuts lock only. It never takes a lock the Dictation session holds while it opens the mic or reads the database. The session shares "a dictation is recording" as an atomic flag.
+- **The callback decides at once.** It turns the tap event into the module's event, calls `event`, and returns the event or drops it. The module sends every answer, the tap's and the commands' (`pause`, `sync_voice`), into one channel while it holds its lock, and one thread runs them in that order (`fnkey::stream`, trial 2 C111). No command runs an answer itself. The callback takes the Shortcuts lock only. It never takes a lock the Dictation session holds while it opens the mic or reads the database. The session shares "a dictation is recording" as an atomic flag. The stream's thread tells the module each answer it ran (`ran`), after the session set that flag.
 - Make the callback body a function that takes the event's fields and a fake for "switch the tap on" and "the modifiers held now", so AC73 and AC74 are tests.
 - **The adapter**, as Hex's `KeyEvent(cgEvent:)` and `Modifiers.from(carbonFlags:)`:
   - Sides come from the device bits of the flags: left Control `0x1`, left Shift `0x2`, right Shift `0x4`, left Command `0x8`, right Command `0x10`, left Option `0x20`, right Option `0x40`, right Control `0x2000`. With the general flag set and neither side bit, the side is either.

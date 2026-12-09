@@ -14,6 +14,9 @@ test("AC81: Allow access asks for Accessibility and Input Monitoring when voice 
   await toKey(page);
   for (const name of ["Accessibility", "Input Monitoring"]) await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
   await expect(page.getByText("For Accessibility and Input Monitoring, switch Myna on in System Settings, then come back.")).toBeVisible(); // trial 2 C163
+  // No warning here, so the row keeps its own button (Q41).
+  await expect(page.getByText("Input Monitoring is required so Myna can hear your shortcut.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open System Settings for Input Monitoring" })).toBeVisible();
 });
 
 test("AC60: a modifier-only pick saves and clears the error a refused pick left (trial 1 C61)", async ({ page }) => {
