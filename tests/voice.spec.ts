@@ -13,7 +13,7 @@ async function open(page: Page, key = "Alt+Space", globe = false, extra: { clean
   await page.addInitScript((g) => ((window as any).__globe = g), globe);
   await fakeTauri(page, `{
     storage_status: () => "/tmp/Myna", models_list: () => ${MODELS},
-    voice_get: () => ({ on: ${extra.on ?? true}, key: "${key}", key2: ${JSON.stringify(extra.key2 ?? null)}, clean: ${JSON.stringify(extra.clean ?? null)}, mode: "hold", paste: "clipboard" }),
+    voice_get: () => ({ on: ${extra.on ?? true}, key: "${key}", ${extra.key2 ? `key2: "${extra.key2}", ` : ""}clean: ${JSON.stringify(extra.clean ?? null)}, mode: "hold", paste: "clipboard" }),
     cleanup_get: () => ({ styles: window.__styles ??= ${JSON.stringify(STYLES)}, apps: ["Cursor", "Mail", "Notes", "Slack", "Xcode"] }),
     cleanup_spell: () => "Postgres, Myna",
     cleanup_set: ({ styles }) => {
