@@ -70,3 +70,5 @@
 2026-12-09 11:53 [build] builder: tests green (Rust)
 2026-12-09 12:04 [build] builder: gate fail: UI tests
 2026-12-09 12:08 [build] builder: gate pass
+2026-12-09 12:09 [trial] foreman: trial 3 started (retrial of C101 C102 C110 C111 C112 and Q38-Q40)
+2026-12-09 12:28 [trial] evidence: 86/89 proved, 0 failing; C101 C102 C110 C111 C112 fixed; filed C200, C201
