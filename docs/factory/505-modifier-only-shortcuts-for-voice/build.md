@@ -1,5 +1,225 @@
 # Build
 
+## Round 7
+
+### What changed
+
+- `spec.md`: the owner's ruling Q51 (a). *What changes* item 11 says every place that shows a key draws it with one shared keycap component. A new AC91: right ⌥ shows its R in the Listen header, onboarding's last step and the pill, drawn by the same component as the shortcut button. AC82's screenshot names the header too. 90 criteria.
+- `src/lib/Keys.svelte` (new): one `kbd` per key, a sided modifier with a small L or R, inside a `span.keys` with `role="img"` and the spoken name. The mark is `--fs-caption` (11px, was 9px), `--text-2`, 2px up from the keycap's bottom (C530).
+- `src/lib/ShortcutButton.svelte`, `src/lib/StagePath.svelte`, `src/lib/Pill.svelte`, `src/routes/onboarding/+page.svelte`: each draws its keys with `Keys` (Q51, C520). `git grep -n "keycaps(" -- src` now finds only `Keys.svelte` and `shortcut.ts`. The pill's `kbd` style moves to `.hud :global(kbd)`, and its mark takes the words' colour. Onboarding's own `.keys` rule goes: `tokens.css` already sets it for `.prefs`. Onboarding's last step and the pill now read the key's name to a screen reader ("Right Option").
+- `DESIGN.md`: a *Keycap* entry naming the component, the mark's size, colour and place (C530).
+- `src-tauri/src/hotkey.rs`: `a_key_a_modifier_or_a_click_during_the_second_press_discards` asserts `p.dirty` right after the click (C502).
+- `src-tauri/src/fnkey.rs`: the AC74 catch-up test goes on to a keyed shortcut (⌘A) still in its second press when the tap times out: it keeps recording, and letting go locks (C503).
+- `src-tauri/src/shortcuts.rs`: the property test asserts that when `wait(t)` is none, `tick(t + 1.0)` takes nothing (C521). Its generator also lets go of everything at once a third of the time it changes modifiers, because without that the 400 runs never reached `Tapped` (443 `Hold`s, 0 `Tapped`), and the new assertion couldn't fail.
+- `design.md`: names `Shortcuts::wait`, its 50 ms poll while a press is held, and says `step` ticks every turn (C500).
+- `README.md`, `docs/wiki/product/stories/04-dictation.md`: the L or R mark shows wherever the key shows (Q51).
+- Tests: `tests/voice.spec.ts`, `tests/onboarding.spec.ts`, `tests/pill.spec.ts`, one AC91 test each.
+- Exhibits retaken: `settings-voice-modifier-key-*` (AC82, by its test), `settings-voice-right-option-*`, `settings-voice-hyper-key-*`, `settings-listen-no-ax-*`, `settings-voice-recorder-{before,open}-*` and `onboarding-key-modifier-only-*`: every shot with a sided key. New: `onboarding-done-right-option-*` (the last step, "hold ⌥R and talk") and `pill-listening-right-option-*` ("Release ⌥R to paste"). Shots with no sided key didn't change and weren't retaken.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** Before, five sites turned an accelerator into keycaps themselves with `keycaps()`, and only `ShortcutButton` drew the side mark. Now `Keys.svelte` takes `accel`, splits it on `+`, and renders each key as `keycaps(k)[0]` plus `small.side` when `sided(k)` names a side, inside `span.keys[role=img][aria-label=spoken(accel)]`. `ShortcutButton` (Listen's four keys, onboarding's key step, Meeting notes' key), `StagePath` (the Listen header), onboarding's last step (voice and meeting keys) and `Pill`'s `ends` snippet (listening) use it. No state is added; the key still comes from `voice_get`/`meeting_get` and the `dictation` event's `key`. No Rust code changed, only tests.
+2. **Why this approach:** The ruling offered two options: return the side from `shortcut.ts` with each keycap, or add one component. One component means a single place that draws the mark, so a later site can't miss it. I put the wrapper and its spoken name in the component too, because three of the five sites had a wrapper and only one named the key. For C530 I took `--fs-caption` over naming a 9px size in DESIGN.md, so no new size enters the type scale. For C521 I widened the generator, not a new test, because the ruling asks for the assertion in the property test and the test never reached `Tapped` without it.
+3. **Assumptions:** That a `role="img"` span inside the button doesn't change the button's name: the button's `aria-label` wins, and AC50's tests, which find the button by that name, pass. That an 11px mark beside a 12px symbol still reads as a mark: the exhibits show it in `--text-2`, smaller and lower. If it doesn't, only the size in `Keys.svelte` changes. That `.hud :global(kbd .side)` outranks `Keys`' own `.side` colour (0,2,1 against 0,2,0); the pill exhibit shows the mark in the words' grey.
+4. **Races & failure:** None new: the component is pure rendering of a prop. No stored data changes, so an older Myna is unaffected. The Rust changes are test-only.
+5. **Proof:** Red first: the three AC91 UI tests failed (header "⌥" against "⌥R"; the onboarding and pill texts without R). Green after `Keys`. Mutation Q5 (`reset(true)` → `reset(false)` in `click`, `State::Second`): `a_key_a_modifier_or_a_click_during_the_second_press_discards` fails at the new `assert!(p.dirty, …)`. Mutation E2 (drop `| Press::Second` in `held_key`): `a_keyed_shortcut_still_held_keeps_recording_and_one_let_go_stops` fails with `left: [Lock] right: []` at the 4.5 s catch-up. Mutation "no `Tapped` arm in `wait`": the property test fails, "run 6: a tick took something while the loop would block", `[Drop]`. Before the generator change, the same mutation passed. All three mutations reverted; the gate below ran on the clean tree.
+6. **Blast radius:** Every keycap in the app except the search fields' `/` hint (`History`, `Meetings`), which shows no shortcut. The pill's text for any key, the Listen header, onboarding's last step, the shortcut buttons on Listen, onboarding and Meeting notes. Keys with no side render as before, apart from the onboarding keys' gap (3px from `tokens.css` in place of 2px) and the new screen reader names on onboarding's last step and the pill. The property test's random sequence changed, so its 400 runs now cover different event orders; it still passes.
+7. **Not tested:** The mark on a real Retina screen in the app (headless WebKit only), and VoiceOver reading the pill's "Release Right Option to paste". The `title` hover stays on the shortcut button only; the other sites don't show a tooltip, which AC91 doesn't ask for.
+
+### Gate
+
+- app builds: pass (235s)
+- Rust tests: fail twice, then pass (246s, 69s, 84s). The two failures were wall-clock meeting tests this round doesn't touch, at load averages of 35 to 50 from other jobs' test runs: `meeting::tests::them_wav_lines_up_with_mic_wav_and_the_first_app_is_the_source` (both runs), `a_meeting_takes_the_tab_as_its_source_and_them_lasts_the_whole_meeting` and `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting` (second run). Run alone, `them_wav_lines_up…` failed 1 time in 4, so it is load-sensitive, not something this round broke. The third run passed.
+- clippy: pass (95s), 13 warnings, the same count as round 6, none in this job's files (`agent.rs`, `ai.rs`, `echo.rs`, `markdown.rs`, `lib.rs:1201` and others from `main`).
+- frontend types: pass (40s)
+- unit tests: pass (126s)
+- extension tests: fail once (3s), then pass (1s). The failure was `connect.node-test.mjs:38`, a fully faked test that waits 50 ms under that load. This round doesn't touch `extension/`.
+- UI tests: fail twice (288s, 301s), then pass (234s). Run as `playwright test` on port 1440 with `.scratch/pw.config.ts`, because port 1430 is held by job 506 and 1420 by the owner's `tauri dev`. Both failures were `calls.spec.ts:14` and `coverage.spec.ts:5`, the first test of a worker while the dev server warmed up, as in round 6. Run alone they passed 12 of 12.
+
+Tests: Rust 691 → 691 passed (12 ignored; this round extends three tests and adds none), UI 489 → 492, unit 66, extension 30.
+
+<details><summary>build output</summary>
+
+```
+   Compiling objc2-audio-toolbox v0.3.2
+   Compiling objc2-app-kit v0.3.2
+   Compiling coreaudio-rs v0.14.2
+   Compiling cpal v0.18.2
+   Compiling objc2-web-kit v0.3.2
+   Compiling tao v0.37.2
+   Compiling muda v0.20.0
+   Compiling window-vibrancy v0.8.1
+   Compiling objc2-osa-kit v0.3.2
+   Compiling global-hotkey v0.8.0
+   Compiling osakit v0.3.1
+   Compiling tauri-runtime v2.12.2
+   Compiling tray-icon v0.25.1
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.28 (src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3m 36s
+       Built application at: src-tauri/target/debug/myna
+```
+
+</details>
+<details><summary>rust output</summary>
+
+```
+test voice::tests::settings_from_a_build_without_second_keys_still_load ... ok
+test voice::tests::the_cleanup_shortcut_starts_unassigned_and_never_equals_the_other ... ok
+test voice::tests::the_three_hold_settings_default_and_are_stored_under_their_own_keys ... ok
+test voice::tests::every_set_of_modifiers_and_each_new_form_saves_in_each_of_the_four_slots ... ok
+test meeting_session::tests::transcribe_again_on_local_then_try_again_sends_nothing_to_the_endpoint_whatever_fails ... ok
+
+test result: ok. 691 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 57.49s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-c449a72c0afb524f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+```
+
+</details>
+<details><summary>clippy output</summary>
+
+```
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 33s
+```
+
+</details>
+<details><summary>check output</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [33m[UNRESOLVED_IMPORT] [0mCould not resolve '@tailwindcss/vite' in vite.config.ts
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m vite.config.ts:3:25 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m3 │[0m [38;5;249mi[0m[38;5;249mm[0m[38;5;249mp[0m[38;5;249mo[0m[38;5;249mr[0m[38;5;249mt[0m[38;5;249m [0m[38;5;249mt[0m[38;5;249ma[0m[38;5;249mi[0m[38;5;249ml[0m[38;5;249mw[0m[38;5;249mi[0m[38;5;249mn[0m[38;5;249md[0m[38;5;249mc[0m[38;5;249ms[0m[38;5;249ms[0m[38;5;249m [0m[38;5;249mf[0m[38;5;249mr[0m[38;5;249mo[0m[38;5;249mm[0m[38;5;249m [0m"@tailwindcss/vite"[38;5;249m;[0m
+ [38;5;240m  │[0m                         ─────────┬─────────  
+ [38;5;240m  │[0m                                  ╰─────────── Module not found, treating it as an external dependency
+[38;5;246m───╯[0m
+
+failed to load config from factory/dashboard/vite.config.ts
+1796818828766 START "/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.factory-505-modifier-only-shortcuts-for-voice"
+1796818829162 COMPLETED 303 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+<details><summary>unit output</summary>
+
+```
+✔ each number is rounded to whole minutes and the second is never in hours (AC44) (0.084625ms)
+✔ without the meeting's length only the minutes sent show (AC45) (0.113ms)
+✔ a record from before #463 has no minutes text (0.0665ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (3828.06275ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (5534.285209ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (9085.554542ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (7156.3795ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (3393.796083ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (4944.139333ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (14712.995584ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (5996.356125ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (2105.956416ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 125576.737209
+```
+
+</details>
+<details><summary>extension output</summary>
+
+```
+✔ only Teams' and Meet's own https pages are call pages (0.287292ms)
+✔ the constants are the fixture's (1.965834ms)
+✔ every message matches the fixture (0.469083ms)
+✔ what the add-on doesn't understand is ignored (0.132292ms)
+✔ frames match the fixture (0.195ms)
+✔ the bundled file is valid (121.424875ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.43425ms)
+✔ anything off is refused (0.805458ms)
+✔ a selector the page can't compile is refused when the caller can check (1.3385ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.819458ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.243125ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (6.45775ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 857.190167
+```
+
+</details>
+<details><summary>ui output</summary>
+
+```
+  ✓  475 tests/voice.spec.ts:566:3 › AC50: Meta pressed and let go is saved alone, with the side pressed and shown (Q43, Q49) (776ms)
+  ✓  476 tests/voice.spec.ts:578:1 › AC91: the Listen header shows right ⌥ with its R, drawn by the same keycap as the button (Q51) (722ms)
+  ✓  477 tests/voice.spec.ts:588:1 › AC51: Hyper is saved as LCtrl+LAlt+LSuper+LShift, in whatever order the keys go down (823ms)
+  ✓  478 tests/voice.spec.ts:598:1 › AC52: every modifier held since the recorder opened is saved, once all are let go (752ms)
+  ✓  479 tests/voice.spec.ts:616:1 › AC53: modifiers and a key are saved at the key press, letting go saves nothing more, and a typing key alone is refused (648ms)
+  ✓  480 tests/voice.spec.ts:631:1 › AC54: Esc while modifiers are held cancels, and letting go after saves nothing (637ms)
+  ✓  481 tests/voice.spec.ts:643:1 › AC55: fn from the backend joins the modifiers held, alone or with a key (717ms)
+  ✓  482 tests/voice.spec.ts:663:1 › AC56: the second Dictate key and both cleanup keys take a modifier-only key too (748ms)
+  ✓  483 tests/voice.spec.ts:677:1 › AC58: no side choice shows, and a key stored with no side keeps its keycaps (Q43) (1.8s)
+  ✓  484 tests/voice.spec.ts:689:1 › AC59: a screen reader hears a key by its names, sides and fn included (1.3s)
+  ✓  485 tests/voice.spec.ts:696:1 › AC62: the lock, double-tap only and the tap time show; turning the lock off saves double-tap only off (Q48, trial 5 C402) (855ms)
+  ✓  486 tests/voice.spec.ts:714:1 › AC81: Input Monitoring has a row under voice typing; while the warning shows, only the warning has a button (Q41) (744ms)
+  ✓  487 tests/voice.spec.ts:725:1 › Trial 3 C231: in a narrow window the Input Monitoring warning's button sits under its text (1.8s)
+  ✓  488 tests/voice.spec.ts:734:1 › AC88: while Input Monitoring isn't allowed, Listen warns that Myna can't hear the shortcut, with a button to System Settings (Q38) (618ms)
+  ✓  489 tests/voice.spec.ts:742:1 › AC81: with Input Monitoring allowed, its row says Allowed and its reason, and no warning shows (689ms)
+  ✓  490 tests/voice.spec.ts:750:1 › AC89: Listen shows Accessibility beside Input Monitoring, for the shortcut (Q40) (746ms)
+  ✓  491 tests/voice.spec.ts:761:1 › Trial 2 C151: opening the recorder on a modifier-only key moves no row (536ms)
+  ✓  492 tests/voice.spec.ts:770:1 › AC82: the Settings page with a modifier-only key and Input Monitoring missing (712ms)
+
+  492 passed (3.9m)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 6
 
 ### What changed
