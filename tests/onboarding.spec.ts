@@ -13,6 +13,7 @@ async function toKey(page: import("@playwright/test").Page) {
 test("AC81: Allow access asks for Accessibility and Input Monitoring when voice typing or meeting notes is chosen", async ({ page }) => {
   await toKey(page);
   for (const name of ["Accessibility", "Input Monitoring"]) await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
+  await expect(page.getByText("For Accessibility and Input Monitoring, switch Myna on in System Settings, then come back.")).toBeVisible(); // trial 2 C163
 });
 
 test("AC60: a modifier-only pick saves and clears the error a refused pick left (trial 1 C61)", async ({ page }) => {

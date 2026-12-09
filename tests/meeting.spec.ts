@@ -15,7 +15,7 @@ async function open(page: Page, notes: { on: boolean; key: string; keep_teams?: 
       if (notes.key === "Alt+Space") throw "Option Space is already the Dictate shortcut. Pick another key.";
       if (notes.key === "Ctrl+Shift+KeyC") throw "Control Shift C is already the Dictate with cleanup shortcut. Pick another key.";
     },
-    permissions_state: () => ({ ...(window.__perms ??= { mic: "allowed", ax: true, audio: ${JSON.stringify(audio)} }) }),
+    permissions_state: () => ({ ...(window.__perms ??= { mic: "allowed", ax: true, audio: ${JSON.stringify(audio)}, input: true }) }),
     permission_ask: ({ kind }) => { if (kind === "audio" && window.__perms.audio === "ask") window.__perms.audio = "allowed"; },
     ${extra}
   }`);
@@ -188,11 +188,17 @@ test("AC81: with a key, Accessibility and Input Monitoring join Microphone and S
   await page.addInitScript(() => ((window as any).__perms = { mic: "allowed", ax: false, audio: "allowed", input: false }));
   await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
   const group = page.getByRole("region", { name: "Permissions" });
-  for (const name of ["Microphone", "Accessibility", "Input Monitoring", "Screen & System Audio Recording"]) await expect(group.getByRole("listitem").filter({ hasText: name })).toHaveCount(1);
+  for (const name of ["Microphone", "Accessibility", "Input Monitoring", "Screen & System Audio Recording"]) await expect(group.getByRole("listitem").filter({ hasText: name, hasNotText: "is required" })).toHaveCount(1);
   await group.getByRole("button", { name: "Open System Settings for Input Monitoring" }).click();
   expect(await calls(page, "permission_ask")).toEqual([{ kind: "input" }]);
+  await expect(group.getByText("Input Monitoring is required so Myna can hear your shortcut.")).toBeVisible(); // Q38
   await open(page, { on: true, key: "" });
   await expect(page.getByRole("region", { name: "Permissions" }).getByRole("listitem")).toHaveCount(2);
+});
+
+test("AC89: with a key, Accessibility's reason is the shortcut, not the paste (Q40)", async ({ page }) => {
+  await open(page, { on: true, key: "Ctrl+Alt+KeyM" });
+  await expect(page.getByRole("region", { name: "Permissions" }).getByRole("listitem").filter({ hasText: /^Accessibility/ })).toContainText("So Myna can hear your shortcut.");
 });
 
 test("Permissions: each one description on one 60px row, and no help line", async ({ page }) => {

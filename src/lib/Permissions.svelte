@@ -13,7 +13,9 @@
 
   // `rows`: just the `<li>` rows, for a list that already exists (Listen's, under Use voice typing).
   // Bind `initial` to keep what was granted when this unmounts (setup's Back and Continue).
-  let { initial = $bindable(), kinds = ["mic", "ax"], rows: bare = false }: { initial: Perms; kinds?: Kind[]; rows?: boolean } = $props();
+  // `shortcut`: the page sets a shortcut (Listen, Meeting notes), so Accessibility is there to hear it, and a missing
+  // Input Monitoring gets Hex's warning (#505, Q38, Q40).
+  let { initial = $bindable(), kinds = ["mic", "ax"], rows: bare = false, shortcut = false }: { initial: Perms; kinds?: Kind[]; rows?: boolean; shortcut?: boolean } = $props();
 
   let perms = $derived(initial); // assignable: refreshed on mount, on focus and after asking
   const refresh = async () => (perms = initial = await invoke<Perms>("permissions_state"));
@@ -36,11 +38,12 @@
     await refresh();
   }
 
+  const ON = "Switch Myna on in System Settings, then come back.";
   const items = $derived(
     [
       { kind: "mic" as const, title: "Microphone", desc: "So Myna can hear you.", ok: perms.mic === "allowed", popup: perms.mic === "ask" },
-      { kind: "ax" as const, title: "Accessibility", desc: perms.ax ? "So Myna can put your words into your app." : "Switch Myna on in System Settings, then come back.", ok: perms.ax, popup: false },
-      { kind: "input" as const, title: "Input Monitoring", desc: "So Myna can hear a shortcut that has a key in it.", ok: !!perms.input, popup: false },
+      { kind: "ax" as const, title: "Accessibility", desc: !perms.ax ? ON : shortcut ? "So Myna can hear your shortcut." : "So Myna can put your words into your app.", ok: perms.ax, popup: false },
+      { kind: "input" as const, title: "Input Monitoring", desc: perms.input ? "So Myna can hear a shortcut that has a key in it." : ON, ok: !!perms.input, popup: false },
       { kind: "audio" as const, title: "Screen & System Audio Recording", desc: perms.audio === "unknown" ? "Myna can’t check this one. Your Mac asks the first time you record a meeting." : "So Myna can hear the other people on a call.", ok: perms.audio === "allowed", popup: perms.audio === "ask" },
     ].filter((r) => kinds.includes(r.kind)),
   );
@@ -61,6 +64,13 @@
         {/if}
       </span>
     </li>
+    {#if r.kind === "input" && !r.ok && shortcut}
+      <!-- Hex's warning: without it a key with no modifier, or meeting notes' key, sends Myna nothing to hint from. -->
+      <li class="row">
+        <span class="warn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17h.01" /></svg>Input Monitoring is required so Myna can hear your shortcut.</span>
+        <button class="btn" onclick={() => ask("input")}>Open Input Monitoring Settings</button>
+      </li>
+    {/if}
   {/each}
 {/snippet}
 
@@ -75,6 +85,8 @@
 {/if}
 
 <style>
+  .warn { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-medium); }
+  .warn .ic { color: var(--caution); }
   .state { display: flex; justify-content: flex-end; align-items: center; min-width: 164px; height: var(--h-ctl); }
   /* Narrow: the description gets the room (docs/settings.html). */
   @container (max-width: 480px) { .state { min-width: 0; } }

@@ -127,7 +127,7 @@
           </li>
         </ul>
       {:else if at === "perms"}
-        <header><h1 id="ob-h">Allow access</h1><p class="lead">Your Mac asks once for each. For Accessibility, switch Myna on in System Settings, then come back.</p></header>
+        <header><h1 id="ob-h">Allow access</h1><p class="lead">Your Mac asks once for each. For Accessibility and Input Monitoring, switch Myna on in System Settings, then come back.</p></header>
         <ul class="list"><Permissions bind:initial={perms} kinds={[...(useVoice || useMeet ? ["mic" as const] : []), ...(useVoice || useMeet ? ["ax" as const, "input" as const] : []), ...(useMeet ? ["audio" as const] : [])]} rows /></ul>
       {:else if at === "key"}
         <header><h1 id="ob-h">Your voice typing key</h1><p class="lead">Hold it, talk, and let go. Click the key to pick another one; <kbd>fn</kbd> works too.</p></header>

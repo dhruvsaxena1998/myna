@@ -18,7 +18,7 @@
   import type { Ai } from "./AiProviders.svelte";
   import { PRESS, Recorder } from "./recorder.svelte";
   import ShortcutButton from "./ShortcutButton.svelte";
-  import { keycaps, modsOnly, sided, spoken } from "./shortcut";
+  import { modsOnly, sided, spoken } from "./shortcut";
 
   // `globe`: the 🌐 key is set to Do Nothing, so fn only starts voice typing.
   // `ai`: the Fast model, which Dictate with cleanup needs; `setup` opens the AI providers page.
@@ -77,7 +77,7 @@
       <span><label class="name" for="voice-on">Use voice typing</label>{@render desc("Hold a key, talk, and let go. Your words appear wherever you’re typing.")}</span>
       <input id="voice-on" type="checkbox" role="switch" class="switch" checked={voice.on} onchange={(e) => save({ ...voice, on: e.currentTarget.checked })} />
     </li>
-    {#if voice.on}<Permissions initial={perms} kinds={["mic", "input"]} rows />{/if}
+    {#if voice.on}<Permissions initial={perms} kinds={["mic", "ax", "input"]} rows shortcut />{/if}
   </ul>
   {#if !voice.on}<p class="err" role="status">{rec.error}</p>{/if}
 </section>
@@ -124,13 +124,14 @@
           <input id="voice-only" type="checkbox" role="switch" class="switch" disabled={!lock} checked={lock && !!voice.double_tap_only}
             onchange={(e) => save({ ...voice, double_tap_only: e.currentTarget.checked })} />
         </li>
-        <li class="row">
+      {/if}
+      <!-- In both modes: Tap mode ignores a quicker press too (Q29, Q39). -->
+      <li class="row">
           <span><label class="name" for="voice-min">Ignore presses shorter than</label>{@render desc("A quicker press does nothing, so a slip doesn’t start voice typing.")}</span>
           <select id="voice-min" class="select" value={voice.min_key_ms ?? 200} onchange={(e) => save({ ...voice, min_key_ms: Number(e.currentTarget.value) })}>
             {#each SECONDS as ms}<option value={ms}>{(ms / 1000).toFixed(1)} s</option>{/each}
           </select>
         </li>
-      {/if}
       <li class="row">
         <span><label class="name" for="voice-sounds">Start and stop sounds</label>{@render desc("Plays a sound when Myna starts and stops listening.")}</span>
         <input id="voice-sounds" type="checkbox" role="switch" class="switch" checked={voice.sounds ?? true} onchange={(e) => save({ ...voice, sounds: e.currentTarget.checked })} />
@@ -140,23 +141,19 @@
   </section>
 {/if}
 
-<!-- Under a modifier-only key: Either, Left or Right for each of its ⌃ ⌥ ⌘ ⇧, as Hex's ModifierSideControls. -->
+<!-- Under a modifier-only key: Either, Left or Right for each of its ⌃ ⌥ ⌘ ⇧, as Hex's ModifierSideControls. One row
+     each, so four fit the window (trial 2 C150). They stay while the recorder listens, so the rows below don't jump (C151). -->
 {#snippet sides(which: Which)}
-  {#if sideKinds(voice[which]).length && recording !== which}
-    <li class="row wide">
-      <span><span class="name">{which.endsWith("2") ? "Second key’s sides" : "Sides"}</span>{@render desc("Pick which side’s key counts.")}</span>
-      <span class="end">
-        {#each sideKinds(voice[which]) as kind}
-          <kbd aria-hidden="true">{keycaps(kind)[0]}</kbd>
-          <fieldset class="seg" aria-label="{spoken(kind)} side for the {which.endsWith("2") ? "second " : ""}{LABEL[which]} shortcut">
-            {#each SIDE_NAMES as [side, label]}
-              <label><input type="radio" name="side-{which}-{kind}" checked={sideOf(which, kind) === side} onchange={() => setSide(which, kind, side)} /><span>{label}</span></label>
-            {/each}
-          </fieldset>
+  {#each sideKinds(voice[which]) as kind (kind)}
+    <li class="row">
+      <span><span class="name">{which.endsWith("2") ? "Second key’s " : ""}{spoken(kind)} side</span>{@render desc("Pick which side’s key counts.")}</span>
+      <fieldset class="seg" disabled={recording !== null} aria-label="{spoken(kind)} side for the {which.endsWith("2") ? "second " : ""}{LABEL[which]} shortcut">
+        {#each SIDE_NAMES as [side, label]}
+          <label><input type="radio" name="side-{which}-{kind}" checked={sideOf(which, kind) === side} onchange={() => setSide(which, kind, side)} /><span>{label}</span></label>
         {/each}
-      </span>
+      </fieldset>
     </li>
-  {/if}
+  {/each}
 {/snippet}
 
 {#snippet desc(text: string)}<span class="desc" title={text}>{text}</span>{/snippet}

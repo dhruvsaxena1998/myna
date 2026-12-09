@@ -66,3 +66,5 @@
 2026-12-09 10:37 [trial] foreman: waiting on spec-change: Q38 (C160), Q39 (C161), Q40 (C162)
 2026-12-09 11:43 [trial] foreman: Q39 answered (a)
 2026-12-09 11:43 [build] foreman: Q38, Q40 answered (a); build round 3 started
+2026-12-09 11:53 [build] builder: tests red (2 failing: C110, C111)
+2026-12-09 11:53 [build] builder: tests green (Rust)
