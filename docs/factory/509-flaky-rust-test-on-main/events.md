@@ -6,3 +6,4 @@
 2026-12-09 18:18 [spec] foreman: diagnosis back (cause in the test: fake call reads the time after the mic's write); asked Q3
 2026-12-09 19:57 [spec] user: Q3 answered, recommendation taken
 2026-12-09 20:00 [spec] spec: pack written (8 criteria)
+2026-12-09 20:00 [enrich] foreman: spec written (8 criteria, low); enrich cycle 1 started
