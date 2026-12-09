@@ -108,7 +108,7 @@ vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' 
 ───╯
 
 failed to load config from factory/dashboard/vite.config.ts
-1796802440987 START "/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.factory-505-modifier-only-shortcuts-for-voice"
+1796802440987 START "."
 1796802440988 COMPLETED 302 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
 ```
 
