@@ -12,3 +12,6 @@
 2026-12-09 14:14 [build] builder: tests green
 2026-12-09 14:29 [build] builder: gate pass
 2026-12-09 14:30 [trial] foreman: build round 1 passed; trial round 1 started
+2026-12-09 14:30 [trial] trial: tier high (concurrency, stored data)
+2026-12-09 14:33 [trial] trial: testimony in, 13 leads
+2026-12-09 15:05 [trial] trial: evidence phase zero, 31/32 proved, 2 charges
