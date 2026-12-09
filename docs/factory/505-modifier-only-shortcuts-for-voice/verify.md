@@ -1,12 +1,22 @@
 ---
-proved: 87/90
+proved: 88/91
 failing: []
 ---
 
-87/90 proved.
+88/91 proved.
 
 - No criterion fails.
-- AC84, AC85 and AC86 wait on the owner's keyboard recheck. Round 7 changes no key handling, so the *Round 6* checklist still holds, plus one step for Q51 (under *Round 7*).
+- AC84, AC85 and AC86 wait on the owner's keyboard recheck (*Round 6* checklist, plus step 8 under *Round 7*). Add: with VoiceOver on, the pill reads "Release Right Option to paste" in one sentence.
+
+## Round 8
+
+Builder's check, no trial. Round 8 changes `Keys.svelte`, `StagePath.svelte`, `ShortcutButton.svelte`, a Pill comment and DESIGN.md; no key handling. Round 7's rows all carry forward (pass), with these changes:
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1 to AC90 | the round 7 rows below | unchanged; green in the round 8 gate (Rust 691, UI 493) | pass, except AC84 to AC86 waiting |
+| AC91 | `tests/voice.spec.ts`, `tests/onboarding.spec.ts`, `tests/pill.spec.ts` "AC91" | now also assert the key's name reads inline in the aria snapshot ("Release Right Option to paste", "hold Right Option and talk", "Hold Right Option", no `img`); red before the C610 change with `- img "Right Option"` | pass |
+| AC92 | `tests/stage-path.spec.ts` "AC92" | 640px, Hyper: `.sv` scrollWidth ≤ clientWidth, the last kbd inside `.sv`, the nav inside the header; red before the fix (146 against 131), green after; exhibit `settings-voice-hyper-key-{light,dark}` shows the wrap | pass |
 
 ## Round 7
 

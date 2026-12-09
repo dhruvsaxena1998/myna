@@ -1,5 +1,76 @@
 # Build
 
+## Round 8
+
+### What changed
+
+- `src/lib/StagePath.svelte`: Listen's value (`.sv.keys-row`) wraps to a second line with no row gap when it doesn't fit, so every keycap and mark shows and the header stays inside the 56px toolbar (Q53 (a), C600). Understand and Write keep one clipped line.
+- `src/lib/Keys.svelte`: the kbds are `aria-hidden`, and the key's name follows as `.sr-only` text, so a screen reader reads it in the sentence, not as an image (C610). A `named` prop (default true) leaves the name out inside a control that names itself. The opening comment names #505 (C612).
+- `src/lib/ShortcutButton.svelte`: `Keys … named={false}`, since its `aria-label` already names the key.
+- `src/lib/Pill.svelte`: the comment on `.hud :global(kbd .side)` says the mark takes the keycap's colour and sits on the baseline (C601, C611).
+- `DESIGN.md` *Keycap*: "a user's shortcut"; footnote size in Settings and onboarding, the text's size elsewhere; on the pill the mark takes the keycap's colour and sits on the baseline (C601, C611); the name reads in the sentence.
+- `spec.md`: AC92 (Q53). 91 criteria.
+- Tests: `tests/stage-path.spec.ts` AC92 (640px, Hyper: `.sv` scrollWidth ≤ clientWidth, the last kbd inside `.sv`, the nav inside the header). AC91 in `tests/pill.spec.ts` and `tests/onboarding.spec.ts` asserts the aria snapshot reads "Release Right Option to paste" and "hold Right Option and talk" (C602, C610); `tests/voice.spec.ts` AC91 asserts "Hold Right Option" and no `img`. The pill's exact-text tests now include the hidden name ("⌥SpaceOption Space").
+- Exhibits retaken: `settings-voice-hyper-key-*` (640px, the header wraps). The pill's mark didn't move, so its exhibit wasn't retaken.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** No data flow changed. `Keys` renders `kbd[aria-hidden]` per key plus `span.sr-only` with `spoken(accel)`; `StagePath`'s Listen value is a wrapping flex row. CSS and markup only.
+2. **Why this approach:** Wrap over dropping the marks, as the owner ruled (Q53 (a)). For C601 I took the DESIGN.md wording over a pill layout change: the shot shows a baseline mark that reads fine, and it's zero code. For C610, the fix the charge named. `named={false}` on the button avoids a second copy of a name its `aria-label` already gives; without it 16 button-text assertions would have read "⌥SpaceOption Space".
+3. **Assumptions:** That WebKit's aria snapshot matches what VoiceOver reads; if not, the owner's VoiceOver check on the PR build shows it. That the header's 56px holds two 16px value lines with no row gap; AC92 measures it at 640px.
+4. **Races & failure:** None: pure rendering, no stored data, nothing an older Myna reads.
+5. **Proof:** Red first: AC92 failed with scrollWidth 146 against clientWidth 131 (the trial's measurement), then the nav 1px outside the header before `row-gap: 0`; AC91 pill and onboarding failed with `- img "Right Option"` in the snapshot. All green after; 161 tests in pill, onboarding, voice, stage-path and meetings pass. Header at 880px: one line, unchanged (scratch shot).
+6. **Blast radius:** Every `Keys` user: the pill's text now has the name as hidden text, onboarding's last step, the Listen header (its button name is unchanged: "Listen Hold Option Space"). The shortcut buttons render as before.
+7. **Not tested:** VoiceOver itself (the PR's manual notes); point 3 of C611 (Liquid Glass computed colours) wasn't measured, the wording says "the keycap's colour", which `color: inherit` gives by construction.
+
+### Gate
+
+- app builds: pass (36s)
+- Rust tests: pass (46s)
+- clippy: pass (18s), 13 warnings, the same as round 7, none in this job's files
+- frontend types: pass (6s), 0 errors, 0 warnings
+- unit tests: pass (30s)
+- extension tests: pass (1s)
+- UI tests: pass (99s), run as `playwright test` on port 1440 with `.scratch/pw.config.ts`, because 1430 is held by job 506 and 1420 by the owner's `tauri dev`
+
+Every check passed on its first run; nothing flaky this round.
+
+Tests: Rust 691 → 691 passed (12 ignored), UI 492 → 493, unit 66, extension 30.
+
+<details><summary>gate output (last lines)</summary>
+
+```
+== build
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 31.37s
+       Built application at: src-tauri/target/debug/myna
+== rust (the lib run above: 691 passed, 12 ignored)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+== clippy
+warning: `myna` (lib) generated 9 warnings
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.84s
+== check
+COMPLETED 303 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+== unit
+ℹ pass 66
+ℹ fail 0
+== extension
+ℹ pass 30
+ℹ fail 0
+== ui
+  493 passed (1.6m)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 7
 
 ### What changed
