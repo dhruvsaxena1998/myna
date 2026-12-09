@@ -1,5 +1,233 @@
 # Build
 
+## Round 3
+
+### What changed
+
+- `src-tauri/src/shortcuts.rs`: `Shortcuts::new` takes a `send` function, and `event`, `sync_voice` and `pause` send every answer through it while they hold the lock (C111, C130). The decision moved to `decide`, unchanged. A lock the session no longer records is dropped at the next event (C110). New tests: the backslide key press is consumed (C101), a press ended by another voice key leaves it dirty (C102), a stale lock is dropped (C110). Tests that drive a lock now say the session records (`REC`).
+- `src-tauri/src/fnkey.rs`: `stream` makes the one channel and the thread that runs it in order, and counts Starts not yet run, so a lock decided before its dictation opened the mic isn't stale. `PORT` is a `Mutex<usize>`: `check` holds it across `CGEventTapIsEnabled` and `CGEventTapEnable`, and `run` takes it to clear the port before freeing it (C112). `callback` decides Input Monitoring with `permissions::input_from` (C131), with a test.
+- `src-tauri/src/lib.rs`: the commands (`voice_set`, `voice_pause`, `meeting_set`, `sync_shortcut`) no longer run answers themselves; the module is built with `fnkey::stream`.
+- `src-tauri/src/session.rs`: tests for C110 (the menu stops a lock, a start that returns early) and C111 (a command's Stop after the tap's queued Start, for the recorder opening, voice off, a key change and a mode change).
+- `src-tauri/src/permissions.rs`: `input_from` is public to the crate. `src-tauri/src/voice.rs`: the unused `is_clean` is gone (a new clippy warning since round 2).
+- `src/lib/Permissions.svelte`: `shortcut` prop: Accessibility's reason is "So Myna can hear your shortcut.", and while Input Monitoring isn't allowed a warning row "Input Monitoring is required so Myna can hear your shortcut." with "Open Input Monitoring Settings" (Q38, Q40). The Input Monitoring row says "Switch Myna on in System Settings, then come back." when not allowed (C163).
+- `src/lib/VoiceShortcut.svelte`: Listen shows Accessibility (Q40); "Ignore presses shorter than" shows in Tap mode too (Q39); one row per modifier's side, kept while the recorder listens and disabled meanwhile (C150, C151).
+- `src/lib/MeetingNotes.svelte`: its permission rows take `shortcut`. `src/routes/onboarding/+page.svelte`: the Allow access lead names Input Monitoring (C163).
+- Tests: `tests/voice.spec.ts` (AC62 for Tap, AC81, AC88, AC89, C150 at 880 and 640 px, C151), `tests/meeting.spec.ts` (AC88, AC89), `tests/onboarding.spec.ts` (C163), `tests/dictation.spec.ts` (Listen now shows Accessibility).
+- `spec.md`: *What changes* items 1, 7 and 12, AC62 and AC81 changed, AC88 and AC89 added, *Out of scope* on Accessibility (Q38, Q39, Q40). `design.md`: the one ordered stream.
+- Exhibits retaken: `settings-voice-modifier-key-*` (AC82), `settings-listen-no-ax-*`, `settings-meeting-ax-row-*`, `settings-voice-sides-hyper-{880,640}-*`, `settings-voice-recorder-{before,open}-*`, `settings-voice-tap-mode-*`, `onboarding-perms-input-*`; new `settings-listen-input-warning-*`.
+- Docs: `README.md`, wiki `04-dictation.md`, `05-meeting-capture.md`, `02-onboarding.md`.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** Before, the tap callback sent its answers on an mpsc channel to a consumer thread, while `voice_set`, `voice_pause`, `meeting_set` and `sync_shortcut` ran `act` on their own thread with the answers `Shortcuts::pause`/`sync_voice` returned. Now `fnkey::stream(app)` makes the one channel and its thread, which runs `crate::act` in order; `Shortcuts` holds the sending end (`send`) and calls it for each answer inside `event`, `sync_voice` and `pause` before the lock is dropped. The commands only call the module. The returned `Vec<Do>` is kept for tests. `fnkey::env` reports `recording` as the session's `live` flag or a Start still in the stream (`STARTING`). At each event `decide` drops a `Locked` press when `recording` is false. `PORT` is a `Mutex<usize>` shared by `run` (set, clear) and `check` (use).
+2. **Why this approach:** C111's ruling named it: one ordered stream, with the module sending under its lock, because the module's lock already orders the tap and the commands. An alternative was to have the session report back to the module when it ends a dictation itself (menu, early return); I took the ruling's `Env.recording` check instead, as it needs no back channel. For C112 I took the lock the ruling offered rather than moving the check into the tap's run loop (a CFRunLoopTimer), which needs more FFI. For the C150 layout I took one row per modifier over wrapping `.end`, since wrapped controls still squeezed the text to nothing.
+3. **Assumptions:** That `CGEventTapEnable` and `CGEventTapIsEnabled` from the check thread never wait on the tap's thread; if they did, `check` holding `PORT` while the tap thread waits on the same lock in `Real::enable` would stall both (`Real::enable` only runs in the callback, and the tap thread clears `PORT` only after its run loop has stopped). That the session's `live` flag is set before `Session::start` returns: `STARTING` drops only after `act` returns, so a slow mic open keeps a new lock. If `start` set `live` later on another thread, a lock could be dropped while its dictation still records, and only Esc or the next press would end it. That `std::sync::mpsc::Sender` is `Sync` (Rust 1.72 and later).
+4. **Races & failure:** The tap thread and command threads both take the Shortcuts lock and send under it, so the stream holds their answers in lock order. `send` only queues; it never runs `act` under the lock, so no lock is held while the session opens the mic. `run` clears `PORT` under the lock before it invalidates the port and drops the tap, so a `check` mid-call finishes first and a later one sees 0. A dictation stopped from the menu while locked leaves the module Locked until the next event, which then drops it. An app quit mid-stream drops queued answers, as before. Nothing stored changes this round, so an older build reads the same data as round 2.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml`: 683 passed, 12 ignored. Red first: `a_lock_the_session_isnt_recording_is_dropped` failed with `([Cancel], true)` before the C110 fix; `a_commands_stop_never_overtakes_the_taps_start` failed with an empty queue before `pause` sent under the lock. Mutation S20 fails `a_backslide_key_press_answers_nothing_and_is_consumed` (and the C102 test); S15 fails `a_press_ended_by_another_voice_key_leaves_that_key_dirty_until_everything_is_let_go`. Disabling the C110 block fails the shortcuts and the session test. Mutation M2 (callback with `env.input` only) fails `after_a_key_press_reached_the_tap_no_input_monitoring_hint_shows`. UI: 489 passed; the 9 new or changed tests were red before the Svelte changes (C150 at 880 px, C151 474 → 414). The gate below.
+6. **Blast radius:** Every shortcut answer now runs on `fnkey::stream`'s thread, including those from Settings saves; `voice_set` and `meeting_set` return before their Stop runs. `Permissions.svelte` serves Listen, Write, Meeting notes and onboarding; only Listen and Meeting notes pass `shortcut`. Intended: Listen gains an Accessibility row and, without Input Monitoring, a warning row; the sides take a row each.
+7. **Not tested:** C112 has no test: the race needs a real tap and a wake; the lock makes it impossible by construction (`check` uses the port only while holding `PORT`, and `run` takes `PORT` before freeing it). `fnkey::stream`, `env` and `STARTING` run only in the app. The real keyboard rows (AC84 to AC86) wait on the owner. UI tests ran on port 1438 with a config in `.scratch/` because port 1430 is held by job 506's dev server (pid 42790, not this job's).
+
+### Gate
+
+- app builds: pass (31s)
+- Rust tests: pass (38s)
+- clippy: pass (15s), no warning in this job's files; `is_clean`'s dead-code warning from round 2 is gone
+- frontend types: pass (5s)
+- unit tests: pass (30s)
+- extension tests: pass (1s)
+- UI tests: pass (91s), run as `playwright test` on port 1438 (1430 held by another job's dev server)
+
+Tests: Rust 677 → 683 passed (12 ignored), UI 484 → 489 (484 counted as 489 less the five new tests), unit 66, extension 30. An earlier run this round failed UI tests on `tests/dictation.spec.ts` (Listen now shows Accessibility, Q40); fixed and the whole gate run again.
+
+<details><summary>build output</summary>
+
+```
+   Compiling objc2-audio-toolbox v0.3.2
+   Compiling objc2-app-kit v0.3.2
+   Compiling coreaudio-rs v0.14.2
+   Compiling cpal v0.18.2
+   Compiling objc2-web-kit v0.3.2
+   Compiling muda v0.20.0
+   Compiling tao v0.37.2
+   Compiling window-vibrancy v0.8.1
+   Compiling objc2-osa-kit v0.3.2
+   Compiling global-hotkey v0.8.0
+   Compiling osakit v0.3.1
+   Compiling tauri-runtime v2.12.2
+   Compiling tray-icon v0.25.1
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.28 (src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 26.17s
+       Built application at: src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>rust output</summary>
+
+```
+test voice::tests::the_three_hold_settings_default_and_are_stored_under_their_own_keys ... ok
+test vad::tests::the_ranges_are_the_ones_the_whisper_rs_build_gave ... ok
+test voice::tests::every_set_of_modifiers_and_each_new_form_saves_in_each_of_the_four_slots ... ok
+test meeting::tests::an_endpoint_gets_only_the_padded_speech_of_a_noisy_track ... ok
+test meeting_session::tests::transcribe_again_on_local_then_try_again_sends_nothing_to_the_endpoint_whatever_fails ... ok
+
+test result: ok. 683 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 7.25s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-c449a72c0afb524f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+```
+
+</details>
+
+<details><summary>clippy output</summary>
+
+```
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib) generated 9 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.64s
+```
+
+</details>
+
+<details><summary>check output</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [33m[UNRESOLVED_IMPORT] [0mCould not resolve '@tailwindcss/vite' in vite.config.ts
+   [38;5;246m╭[0m[38;5;246m─[0m[38;5;246m[[0m vite.config.ts:3:25 [38;5;246m][0m
+   [38;5;246m│[0m
+ [38;5;246m3 │[0m [38;5;249mi[0m[38;5;249mm[0m[38;5;249mp[0m[38;5;249mo[0m[38;5;249mr[0m[38;5;249mt[0m[38;5;249m [0m[38;5;249mt[0m[38;5;249ma[0m[38;5;249mi[0m[38;5;249ml[0m[38;5;249mw[0m[38;5;249mi[0m[38;5;249mn[0m[38;5;249md[0m[38;5;249mc[0m[38;5;249ms[0m[38;5;249ms[0m[38;5;249m [0m[38;5;249mf[0m[38;5;249mr[0m[38;5;249mo[0m[38;5;249mm[0m[38;5;249m [0m"@tailwindcss/vite"[38;5;249m;[0m
+ [38;5;240m  │[0m                         ─────────┬─────────  
+ [38;5;240m  │[0m                                  ╰─────────── Module not found, treating it as an external dependency
+[38;5;246m───╯[0m
+
+failed to load config from factory/dashboard/vite.config.ts
+1796798154593 START "myna.factory-505-modifier-only-shortcuts-for-voice"
+1796798154595 COMPLETED 302 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>unit output</summary>
+
+```
+✔ each number is rounded to whole minutes and the second is never in hours (AC44) (0.3055ms)
+✔ without the meeting's length only the minutes sent show (AC45) (0.288042ms)
+✔ a record from before #463 has no minutes text (0.055958ms)
+✔ AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are not (674.786666ms)
+✔ AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's (483.524ms)
+✔ AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin (883.731458ms)
+✔ AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin (1389.316292ms)
+✔ AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env] (918.915209ms)
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (716.452708ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1363.819083ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (1204.266917ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (525.66575ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 30149.121792
+```
+
+</details>
+
+<details><summary>extension output</summary>
+
+```
+✔ only Teams' and Meet's own https pages are call pages (0.227167ms)
+✔ the constants are the fixture's (1.670291ms)
+✔ every message matches the fixture (0.51425ms)
+✔ what the add-on doesn't understand is ignored (0.195792ms)
+✔ frames match the fixture (0.21275ms)
+✔ the bundled file is valid (2.108208ms)
+✔ a good remote file is taken, and a numeric version is allowed (0.225958ms)
+✔ anything off is refused (0.406167ms)
+✔ a selector the page can't compile is refused when the caller can check (0.581917ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.439041ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.267375ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (2.862709ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 228.558833
+```
+
+</details>
+
+<details><summary>ui output</summary>
+
+```
+  ✓  473 tests/voice.spec.ts:655:1 › AC56: the second Dictate key and both cleanup keys take a modifier-only key too (382ms)
+  ✓  474 tests/voice.spec.ts:669:1 › AC58: a modifier-only key shows Either, Left and Right for each modifier, and a pick saves its side (542ms)
+  ✓  475 tests/voice.spec.ts:683:1 › AC59: a screen reader hears a key by its names, sides and fn included (528ms)
+  ✓  476 tests/voice.spec.ts:690:1 › AC62: Hold shows the lock, double-tap only and the minimum key time; turning the lock off turns double-tap only off; Tap keeps the minimum key time (Q39) (347ms)
+  ✓  477 tests/voice.spec.ts:705:1 › AC81: Input Monitoring has a row under voice typing that asks macOS (311ms)
+  ✓  478 tests/voice.spec.ts:714:1 › AC88: while Input Monitoring isn't allowed, Listen warns that Myna can't hear the shortcut, with a button to System Settings (Q38) (312ms)
+  ✓  479 tests/voice.spec.ts:722:1 › AC81: with Input Monitoring allowed, its row says Allowed and its reason, and no warning shows (282ms)
+  ✓  480 tests/voice.spec.ts:730:1 › AC89: Listen shows Accessibility beside Input Monitoring, for the shortcut (Q40) (393ms)
+  ✓  481 tests/voice.spec.ts:741:1 › Trial 2 C150: each modifier's side choice stays inside the list at the window's default and smallest widths (427ms)
+  ✓  482 tests/voice.spec.ts:753:1 › Trial 2 C151: opening the recorder on a modifier-only key moves no row (301ms)
+  ✓  483 tests/voice.spec.ts:762:1 › AC82: the Settings page with a modifier-only key and Input Monitoring missing (428ms)
+  ✓  461 tests/pill.spec.ts:161:3 › card: tap mode counts down its last 30 s (9.2s)
+  ✓  484 tests/pill.spec.ts:171:1 › hold mode never counts down (9.6s)
+  ✓  485 tests/pill.spec.ts:187:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (287ms)
+  ✓  486 tests/pill.spec.ts:199:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (262ms)
+  ✓  487 tests/pill.spec.ts:212:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (357ms)
+  ✓  488 tests/pill.spec.ts:237:1 › a new dictation clears the question (269ms)
+  ✓  489 tests/pill.spec.ts:246:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (453ms)
+
+  489 passed (1.5m)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 2
 
 ### What changed
