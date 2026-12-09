@@ -1,19 +1,9 @@
 ## Open
 
-### Q53: The Listen header at the narrowest window (trial 7 C600)
-**Blocking:** yes — a spec-change charge from trial 7
-
-With Hyper (⌃⌥⌘⇧ on the left) as the shortcut and Settings at its minimum width (640px), the Listen header reads "Hold ⌃L ⌥L ⌘L ⇧" and cuts the last keycap in half. The L/R marks from Q51 made the keys about 15px too wide. At 700px or wider it fits.
-
-Options:
-- (a) The header's value wraps to a second line when it doesn't fit, so every key and mark still shows.
-- (b) The header drops the L/R marks only when they don't fit; the shortcut button below always shows them.
-- (c) The header never shows the marks; the button and the pill do.
-
-Recommended: (a). Every place still shows the mark, as Q51 asks, and nothing is hidden.
+## Answered
 
 ### Q54: How to go on after trial 7
-**Blocking:** yes
+**Answer:** A last fix pass for Q53 and C601, C602, C610, C611 and C612, with the gate and no further trial, then the PR. The owner's keyboard check runs once on the PR build. (user)
 
 Trial 7 left no blocking charges. Five small charges stand: the pill's mark sits on the baseline (C601), the pill's screen-reader name has no test (C602), the pill and onboarding may read the key as an image mid-sentence (C610), DESIGN.md's keycap wording (C611), and Keys.svelte's comment doesn't name #505 (C612).
 
@@ -23,7 +13,17 @@ Options:
 
 Recommended: (a). They're each a few lines, and C610 changes what a screen reader hears.
 
-## Answered
+### Q53: The Listen header at the narrowest window (trial 7 C600)
+**Answer:** (a) The header's value wraps to a second line when it doesn't fit, so every key and mark still shows. (user)
+
+With Hyper (⌃⌥⌘⇧ on the left) as the shortcut and Settings at its minimum width (640px), the Listen header reads "Hold ⌃L ⌥L ⌘L ⇧" and cuts the last keycap in half. The L/R marks from Q51 made the keys about 15px too wide. At 700px or wider it fits.
+
+Options:
+- (a) The header's value wraps to a second line when it doesn't fit, so every key and mark still shows.
+- (b) The header drops the L/R marks only when they don't fit; the shortcut button below always shows them.
+- (c) The header never shows the marks; the button and the pill do.
+
+Recommended: (a). Every place still shows the mark, as Q51 asks, and nothing is hidden.
 
 ### Q52: How to go on after round 6
 **Answer:** (a) Build round 7: C502, Q51, and the small quality charges C500, C503, C521 and C530, then trial 7 on that diff. The owner's keyboard recheck runs on the current build meanwhile. (user)

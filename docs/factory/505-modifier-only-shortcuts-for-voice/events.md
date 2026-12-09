@@ -138,3 +138,4 @@
 2026-12-09 18:32 [trial] trial: phase one filed C610 (ui), C611 (architecture), C612 (standards, R8 should); others none; judge ruling
 2026-12-09 18:33 [trial] trial: round 7 verdict high, no blocking charges; C600 escalated (Q53)
 2026-12-09 18:33 [trial] foreman: waiting on spec-change: Q53, Q54
+2026-12-09 19:45 [build] foreman: Q53 (a), Q54 answered: last fix pass, gate only, then PR; build round 8 started
