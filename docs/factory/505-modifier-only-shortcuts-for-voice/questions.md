@@ -1,5 +1,27 @@
 ## Open
 
+### Q51: Show the L/R mark everywhere a key is shown (trial 6 C501, C520)
+**Blocking:** yes — a spec-change charge from trial 6
+
+The L/R mark shows on the shortcut button only. The Listen header ("Hold ⌥"), onboarding's last step and the pill ("Release ⌥ to paste") show a bare ⌥ for right ⌥.
+
+Options:
+- (a) Every place that shows a key shows the mark, through one shared keycap component. That fixes C520 too.
+- (b) The shortcut button only, as built.
+
+Recommended: (a). One component, and the key reads the same everywhere.
+
+### Q52: How to go on after round 6
+**Blocking:** yes
+
+Trial 6 left one blocking charge (C502, a missing test assertion).
+
+Options:
+- (a) Build round 7: C502, Q51, and the small quality charges C500, C503, C521 and C530, then trial 7 on that diff. The owner's keyboard recheck runs on the current build meanwhile, since round 7 doesn't change key handling.
+- (b) Stop and merge as it is.
+
+Recommended: (a).
+
 ## Answered
 
 ### Q50: How to go on after round 5

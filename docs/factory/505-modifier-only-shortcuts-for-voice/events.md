@@ -121,3 +121,9 @@
 2026-12-09 16:20 [build] builder: gate pass
 2026-12-09 16:20 [trial] foreman: trial 6 started
 2026-12-09 16:42 [trial] evidence: 86/89 proved, 0 failing; trial 5 charges fixed; Q47-Q49 match; filed C500-C503
+2026-12-09 16:43 [trial] trial: architecture filed C520, C521 (quality); C420 C421 C423 C424 resolved
+2026-12-09 16:44 [trial] trial: security, compatibility, standards filed no charges (round 6); stale-Second lead sent to correctness
+2026-12-09 16:44 [trial] trial: ui filed C530 (quality); ux filed none
+2026-12-09 16:45 [trial] trial: correctness filed no charges (round 6), stale-Second lead acquitted; judge ruling
+2026-12-09 16:46 [trial] trial: round 6 verdict high, blocking C502; C501 escalated (Q51)
+2026-12-09 16:46 [trial] foreman: waiting on spec-change: Q51, Q52
