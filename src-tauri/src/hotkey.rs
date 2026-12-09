@@ -1,11 +1,12 @@
 //! Hex's hotkey processor, ported (#505): modifiers with sides, the exact match, and the state machine that turns
 //! key events into start, stop, discard, cancel and lock. Pure: the clock is an argument, so no test sleeps.
 //! Source: github.com/kitlangton/Hex, `HotKeyProcessor.swift`, `RecordingDecision.swift` and `HotKey.swift`.
-//! Myna's own parts (several keys, Tap mode, the meeting key, pause) live in `shortcuts.rs`.
+//! Myna's own start (Q44): a press starts at once, and a quick tap waits for a second press to lock, or is dropped.
+//! Myna's other parts (several keys, the meeting key, pause) live in `shortcuts.rs`.
 
 /// The longest gap between two taps that locks (Hex's `doubleTapWindow`).
 pub const DOUBLE_TAP: f64 = 0.3;
-/// A modifier-only press shorter than this is discarded, whatever the minimum key time.
+/// Within this, another key, a click or another modifier discards a modifier-only press, whatever the minimum key time.
 pub const MODIFIER_ONLY_MIN: f64 = 0.3;
 /// Within this, another key ends a keyed press; after it, other keys are ignored.
 pub const CANCEL_WINDOW: f64 = 1.0;
@@ -87,20 +88,22 @@ pub enum State {
     Idle,
     /// Pressed at this time and still held.
     Hold(f64),
+    /// Let go quickly at this time, still recording: a second press in the double-tap window locks (Q44).
+    Tapped(f64),
     /// The double-tap lock: recording with nothing held.
     Locked,
 }
 
-/// What the processor answers. `Up` is Hex's stop at a release, before its `RecordingDecisionEngine`: `true` when the
-/// press lasted the minimum.
+/// What the processor answers. `Discard` is Hex's, for a press another key, a click or another modifier ended; `Drop`
+/// is Myna's, for a quick tap no second press followed (Q44).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Out {
     Start,
     Stop,
     Discard,
+    Drop,
     Cancel,
     Lock,
-    Up(bool),
 }
 
 #[derive(Clone, Debug)]
@@ -127,7 +130,8 @@ impl Processor {
         self.only && self.lock && self.hk.key.is_some()
     }
 
-    /// The shortest press that counts: the minimum key time, and at least 0.3 s for a modifier-only key.
+    /// How long another key, a click or another modifier discards a press: the minimum key time, and at least 0.3 s
+    /// for a modifier-only key.
     pub fn least(&self) -> f64 {
         if self.hk.key.is_some() { self.min } else { self.min.max(MODIFIER_ONLY_MIN) }
     }
@@ -141,35 +145,52 @@ impl Processor {
 
     /// One key event: `key` is a key press's code, none for a release or a modifier change.
     pub fn process(&mut self, key: Option<u16>, mods: Mods, now: f64) -> Vec<Out> {
+        let mut out = self.tick(now);
         if key == Some(ESC) && self.state != State::Idle {
             self.reset(true);
-            return vec![Out::Cancel];
+            out.push(Out::Cancel);
+            return out;
         }
         if self.dirty {
             if key.is_none() && mods.is_empty() {
                 self.dirty = false;
             } else {
-                return vec![];
+                return out;
             }
         }
         if key == self.hk.key && mods.exactly(self.hk.mods) {
-            return self.matching(now);
+            out.extend(self.matching(now));
+            return out;
         }
         if self.chord_is_dirty(key, mods) {
             self.dirty = true;
         }
-        self.nonmatching(key, mods, now)
+        out.extend(self.nonmatching(key, mods, now));
+        out
     }
 
-    /// A mouse button went down: discards a modifier-only press in its first moments (⌥-click, ⌘-click).
-    pub fn click(&mut self, now: f64) -> Vec<Out> {
+    /// The time passed with no event: a quick tap whose double-tap window is over is dropped.
+    pub fn tick(&mut self, now: f64) -> Vec<Out> {
         match self.state {
-            State::Hold(start) if self.hk.key.is_none() && now - start < self.least() => {
-                self.reset(true);
-                vec![Out::Discard]
+            State::Tapped(at) if now - at >= DOUBLE_TAP => {
+                self.state = State::Idle;
+                vec![Out::Drop]
             }
             _ => vec![],
         }
+    }
+
+    /// A mouse button went down: discards a modifier-only press in its first moments (⌥-click, ⌘-click), and a quick
+    /// tap waiting for its second.
+    pub fn click(&mut self, now: f64) -> Vec<Out> {
+        let mut out = self.tick(now);
+        match self.state {
+            State::Hold(start) if self.hk.key.is_none() && now - start < self.least() => self.reset(true),
+            State::Tapped(_) => self.reset(false), // nothing is held, so nothing waits for a release
+            _ => return out,
+        }
+        out.push(Out::Discard);
+        out
     }
 
     fn matching(&mut self, now: f64) -> Vec<Out> {
@@ -190,6 +211,11 @@ impl Processor {
                 vec![Out::Start]
             }
             State::Hold(_) => vec![],
+            // The second press of a double tap: the dictation the first started goes on, with no second start (Q44).
+            State::Tapped(_) => {
+                self.state = State::Locked;
+                vec![Out::Lock]
+            }
             State::Locked => {
                 self.reset(false);
                 vec![Out::Stop]
@@ -198,15 +224,25 @@ impl Processor {
     }
 
     fn nonmatching(&mut self, key: Option<u16>, mods: Mods, now: f64) -> Vec<Out> {
+        if let State::Tapped(_) = self.state {
+            if key.is_none() && mods.subset_of(self.hk.mods) {
+                return vec![];
+            }
+            self.reset(true);
+            return vec![Out::Discard];
+        }
         let State::Hold(start) = self.state else { return vec![] };
         if self.is_release(key, mods) {
-            if self.lock && self.last_tap.is_some_and(|t| now - t < DOUBLE_TAP) {
-                self.state = State::Locked;
-                return vec![Out::Lock];
+            if now - start >= self.min {
+                self.state = State::Idle;
+                return vec![Out::Stop];
+            }
+            if self.lock {
+                self.state = State::Tapped(now);
+                return vec![];
             }
             self.state = State::Idle;
-            self.last_tap = self.lock.then_some(now);
-            return vec![Out::Up(now - start >= self.least())];
+            return vec![Out::Drop];
         }
         let elapsed = now - start;
         if self.hk.key.is_none() {
@@ -261,28 +297,43 @@ pub mod tests {
 
     const N: Mods = Mods::NONE;
     const START: &[Out] = &[Out::Start];
-    const STOP: &[Out] = &[Out::Up(true)];
-    const SHORT: &[Out] = &[Out::Up(false)];
+    const STOP: &[Out] = &[Out::Stop];
+    const DROP: &[Out] = &[Out::Drop];
+    const LOCK: &[Out] = &[Out::Lock];
     const NOTHING: &[Out] = &[];
 
-    // AC1 [pressAndHold_startsRecordingOnHotkey_modifierOnly], AC2 [pressAndHold_stopsRecordingOnHotkeyRelease_modifierOnly,
-    // modifierOnlyShortPressIsDiscarded, longPressModifierOnlyProceeds]
-    #[test]
-    fn a_modifier_only_press_starts_and_its_release_discards_under_the_minimum_and_stops_after() {
-        let alt = m(&[ALT]);
-        for (at, want) in [(0.1, SHORT), (0.25, SHORT), (0.3, STOP), (0.5, STOP)] {
-            run(&mut hold(None, alt), &[(0.0, None, alt, START), (at, None, N, want)]);
-        }
+    fn unlocked(key: Option<u16>, mods: Mods) -> Processor {
+        Processor::new(Hotkey { key, mods }, false, false, DEFAULT_MIN_KEY)
     }
 
-    // AC3 [modifierOnly_enforcesMinimumDuration_0_3s, modifierOnly_proceedsWhenAboveMinimumDuration, modifierOnly_respectsUserPreferenceWhenHigher]
+    // AC1 [pressAndHold_startsRecordingOnHotkey_modifierOnly], AC2 [longPressModifierOnlyProceeds; Q44 replaces
+    // modifierOnlyShortPressIsDiscarded]
     #[test]
-    fn the_modifier_only_minimum_is_the_larger_of_0_3_s_and_the_minimum_key_time() {
+    fn a_modifier_only_release_stops_after_the_minimum_key_time_and_a_quick_tap_waits_then_drops() {
+        let alt = m(&[ALT]);
+        for at in [0.2, 0.5] {
+            run(&mut hold(None, alt), &[(0.0, None, alt, START), (at, None, N, STOP)]);
+        }
+        let mut p = hold(None, alt);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING)]);
+        assert_eq!(p.tick(0.35), [], "still in the double-tap window");
+        assert_eq!(p.tick(0.4), [Out::Drop]);
+        assert_eq!(p.state, State::Idle);
+        run(&mut unlocked(None, alt), &[(0.0, None, alt, START), (0.1, None, N, DROP)]);
+    }
+
+    // AC3 [modifierOnly_enforcesMinimumDuration_0_3s, modifierOnly_respectsUserPreferenceWhenHigher, as Q44 changes them]
+    #[test]
+    fn the_minimum_key_time_is_the_quick_tap_and_the_0_3_s_floor_stays_for_interruptions() {
         let alt = m(&[ALT]);
         let p = |min| Processor::new(Hotkey { key: None, mods: alt }, true, false, min);
-        run(&mut p(0.1), &[(0.0, None, alt, START), (0.25, None, N, SHORT)]);
-        run(&mut p(0.1), &[(0.0, None, alt, START), (0.35, None, N, STOP)]);
-        run(&mut p(0.5), &[(0.0, None, alt, START), (0.4, None, N, SHORT)]);
+        run(&mut p(0.1), &[(0.0, None, alt, START), (0.15, None, N, STOP)]);
+        let mut slow = p(0.5);
+        run(&mut slow, &[(0.0, None, alt, START), (0.4, None, N, NOTHING)]);
+        assert_eq!(slow.tick(0.75), [Out::Drop]);
+        let mut q = p(0.1);
+        q.process(None, alt, 0.0);
+        assert_eq!(q.click(0.25), [Out::Discard], "a click in the first 0.3 s still discards");
     }
 
     // AC4 [pressAndHold_stopsRecordingOnKeyPressAndStaysDirty]
@@ -387,11 +438,15 @@ pub mod tests {
     // AC16 [pressAndHold_startsRecordingOnHotkey_standard], AC17 [pressAndHold_stopsRecordingOnHotkeyRelease_standard,
     // printableKey_doesNotEnforceModifierOnlyMinimum]
     #[test]
-    fn a_keyed_press_starts_and_its_release_discards_under_the_minimum_key_time() {
+    fn a_keyed_press_starts_and_its_release_stops_after_the_minimum_key_time_or_waits_for_a_second_tap() {
         let cmd = m(&[SUPER]);
-        for (at, want) in [(0.1, SHORT), (0.2, STOP), (0.5, STOP)] {
-            run(&mut hold(Some(A), cmd), &[(0.0, Some(A), cmd, START), (at, None, cmd, want)]);
+        for at in [0.2, 0.5] {
+            run(&mut hold(Some(A), cmd), &[(0.0, Some(A), cmd, START), (at, None, cmd, STOP)]);
         }
+        let mut p = hold(Some(A), cmd);
+        run(&mut p, &[(0.0, Some(A), cmd, START), (0.1, None, cmd, NOTHING)]);
+        assert_eq!(p.tick(0.4), [Out::Drop]);
+        run(&mut unlocked(Some(A), cmd), &[(0.0, Some(A), cmd, START), (0.1, None, cmd, DROP)]);
         let mut p = Processor::new(Hotkey { key: Some(A), mods: cmd }, true, false, 0.1);
         run(&mut p, &[(0.0, Some(A), cmd, START), (0.15, None, cmd, STOP)]);
     }
@@ -442,41 +497,66 @@ pub mod tests {
         ]);
         let alt = m(&[ALT]);
         let mut p = hold(None, alt);
-        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, SHORT), (0.2, None, alt, START), (0.3, None, N, &[Out::Lock]), (1.0, Some(ESC), N, &[Out::Cancel])]);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, LOCK), (0.3, None, N, NOTHING), (1.0, Some(ESC), N, &[Out::Cancel])]);
+        let mut p = hold(None, alt);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, Some(ESC), N, &[Out::Cancel])]);
+        assert_eq!(p.tick(1.0), [], "a quick tap Esc cancelled drops nothing later");
         assert_eq!(hold(None, alt).process(Some(ESC), N, 0.0), [], "nothing to cancel");
     }
 
-    // AC29 [doubleTapLock_startsRecordingOnDoubleTap_modifierOnly, doubleTap_onlyLocksAfterSecondRelease]
+    // AC29 [Q44 replaces doubleTapLock_startsRecordingOnDoubleTap_modifierOnly, doubleTap_onlyLocksAfterSecondRelease]
     #[test]
-    fn two_quick_taps_lock_at_the_second_release() {
+    fn a_quick_tap_and_a_second_press_lock_the_same_dictation_with_no_second_start() {
         let alt = m(&[ALT]);
         let mut p = hold(None, alt);
-        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, SHORT), (0.2, None, alt, START)]);
-        assert!(matches!(p.state, State::Hold(_)), "the second press alone does not lock");
-        run(&mut p, &[(0.3, None, N, &[Out::Lock])]);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, LOCK), (0.3, None, N, NOTHING)]);
         assert_eq!(p.state, State::Locked);
+        assert_eq!(p.tick(5.0), []);
     }
 
-    // AC30 [doubleTapLock_startsRecordingOnDoubleTap_standard, doubleTapLock_startsRecordingOnDoubleTap_multipleModifiers]
+    // AC30 [doubleTapLock_startsRecordingOnDoubleTap_standard, doubleTapLock_startsRecordingOnDoubleTap_multipleModifiers, as Q44 changes them]
     #[test]
-    fn two_quick_taps_of_a_keyed_shortcut_or_a_set_lock() {
+    fn two_quick_taps_of_a_keyed_shortcut_or_a_set_lock_at_the_second_press() {
         let cmd = m(&[SUPER]);
         run(&mut hold(Some(A), cmd), &[
-            (0.0, Some(A), cmd, START), (0.1, None, cmd, SHORT), (0.1, None, N, NOTHING), (0.15, None, cmd, NOTHING), (0.2, Some(A), cmd, START), (0.3, None, cmd, &[Out::Lock]),
+            (0.0, Some(A), cmd, START), (0.1, None, cmd, NOTHING), (0.1, None, N, NOTHING), (0.15, None, cmd, NOTHING), (0.2, Some(A), cmd, LOCK), (0.3, None, cmd, NOTHING),
         ]);
         let am = m(&[ALT, SUPER]);
         let alt = m(&[ALT]);
-        run(&mut hold(None, am), &[(0.0, None, am, START), (0.1, None, alt, SHORT), (0.12, None, N, NOTHING), (0.15, None, am, START), (0.25, None, alt, &[Out::Lock])]);
+        run(&mut hold(None, am), &[(0.0, None, am, START), (0.1, None, alt, NOTHING), (0.12, None, N, NOTHING), (0.13, None, alt, NOTHING), (0.15, None, am, LOCK), (0.25, None, alt, NOTHING)]);
     }
 
-    // AC31 [doubleTapLock_ignoresSlowDoubleTap_modifierOnly, doubleTapLock_ignoresSlowDoubleTap_standard, doubleTap_secondTapHeldTooLongBecomesHold]
+    // AC31 [doubleTapLock_ignoresSlowDoubleTap_modifierOnly, doubleTapLock_ignoresSlowDoubleTap_standard; Q44 replaces
+    // doubleTap_secondTapHeldTooLongBecomesHold]
     #[test]
-    fn a_slow_second_tap_or_a_long_second_hold_does_not_lock() {
+    fn a_slow_second_press_drops_the_first_and_starts_anew_and_a_long_second_press_stays_locked() {
         let alt = m(&[ALT]);
-        run(&mut hold(None, alt), &[(0.0, None, alt, START), (0.1, None, N, SHORT), (0.4, None, alt, START), (0.5, None, N, SHORT)]);
-        run(&mut hold(None, alt), &[(0.0, None, alt, START), (0.1, None, N, SHORT), (0.2, None, alt, START), (2.3, None, N, STOP)]);
+        let mut p = hold(None, alt);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING)]);
+        assert_eq!(p.tick(0.4), [Out::Drop]);
+        run(&mut p, &[(0.45, None, alt, START)]);
+        run(&mut hold(None, alt), &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.45, None, alt, &[Out::Drop, Out::Start])]);
+        let mut p = hold(None, alt);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, LOCK), (2.3, None, N, NOTHING)]);
+        assert_eq!(p.state, State::Locked);
         let cmd = m(&[SUPER]);
-        run(&mut hold(Some(A), cmd), &[(0.0, Some(A), cmd, START), (0.1, None, cmd, SHORT), (0.5, Some(A), cmd, START), (0.6, None, cmd, SHORT)]);
+        run(&mut hold(Some(A), cmd), &[(0.0, Some(A), cmd, START), (0.1, None, cmd, NOTHING), (0.5, Some(A), cmd, &[Out::Drop, Out::Start])]);
+    }
+
+    // Q44: during the double-tap window, another key, another modifier or a click discards, as in the first moments.
+    #[test]
+    fn a_key_a_modifier_or_a_click_after_a_quick_tap_discards() {
+        let alt = m(&[ALT]);
+        let tapped = || {
+            let mut p = hold(None, alt);
+            run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING)]);
+            p
+        };
+        run(&mut tapped(), &[(0.15, Some(C), N, &[Out::Discard]), (0.2, None, N, NOTHING), (0.3, None, alt, START)]);
+        run(&mut tapped(), &[(0.15, None, m(&[SUPER]), &[Out::Discard]), (0.2, None, N, NOTHING), (0.3, None, alt, START)]);
+        let mut p = tapped();
+        assert_eq!(p.click(0.15), [Out::Discard]);
+        run(&mut p, &[(0.2, None, alt, START)]);
     }
 
     // AC32 [doubleTapLock_stopsRecordingOnNextTap_modifierOnly, doubleTapLock_stopsRecordingOnNextTap_standard],
@@ -485,23 +565,21 @@ pub mod tests {
     fn a_locked_dictation_stops_at_the_next_press_and_ignores_the_rest() {
         let alt = m(&[ALT]);
         let mut p = hold(None, alt);
-        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, SHORT), (0.2, None, alt, START), (0.3, None, N, &[Out::Lock])]);
+        run(&mut p, &[(0.0, None, alt, START), (0.1, None, N, NOTHING), (0.2, None, alt, LOCK), (0.3, None, N, NOTHING)]);
         assert_eq!(p.click(0.6), []);
         run(&mut p, &[(0.7, Some(C), N, NOTHING), (0.8, None, N, NOTHING), (0.9, None, m(&[SUPER]), NOTHING), (0.95, None, N, NOTHING)]);
         assert_eq!(p.state, State::Locked);
-        run(&mut p, &[(1.0, None, alt, &[Out::Stop])]);
+        run(&mut p, &[(1.0, None, alt, STOP)]);
         let cmd = m(&[SUPER]);
-        run(&mut hold(Some(A), cmd), &[(0.0, Some(A), cmd, START), (0.1, None, cmd, SHORT), (0.2, Some(A), cmd, START), (0.3, None, cmd, &[Out::Lock]), (1.0, Some(A), cmd, &[Out::Stop])]);
+        run(&mut hold(Some(A), cmd), &[(0.0, Some(A), cmd, START), (0.1, None, cmd, NOTHING), (0.2, Some(A), cmd, LOCK), (0.3, None, cmd, NOTHING), (1.0, Some(A), cmd, STOP)]);
     }
 
     // AC34 [doubleTapLock_disabled_staysPressAndHold_standard]
     #[test]
-    fn with_the_lock_off_two_taps_are_two_presses() {
+    fn with_the_lock_off_two_taps_are_two_dropped_presses() {
         let cmd = m(&[SUPER]);
-        let mut p = Processor::new(Hotkey { key: Some(A), mods: cmd }, false, false, DEFAULT_MIN_KEY);
-        run(&mut p, &[(0.0, Some(A), cmd, START), (0.1, None, cmd, SHORT), (0.1, None, N, NOTHING), (0.15, None, cmd, NOTHING), (0.2, Some(A), cmd, START), (0.3, None, cmd, SHORT)]);
+        run(&mut unlocked(Some(A), cmd), &[(0.0, Some(A), cmd, START), (0.1, None, cmd, DROP), (0.1, None, N, NOTHING), (0.15, None, cmd, NOTHING), (0.2, Some(A), cmd, START), (0.3, None, cmd, DROP)]);
     }
-
     // AC35: Q31 (a), two taps
     #[test]
     fn double_tap_only_starts_locked_at_a_quick_second_press() {

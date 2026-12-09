@@ -158,18 +158,20 @@ fn live(app: &tauri::AppHandle) -> bool {
 }
 
 /// The one stream every answer of the Shortcuts module goes through, the tap's and the commands' alike, and the thread
-/// that runs it in order (trial 2 C111), telling the module each answer it ran. The tap never waits on the mic or the
-/// database.
+/// that runs it in order (trial 2 C111): `Shortcuts::step`, which reports each answer it ran and ticks. The tap never
+/// waits on the mic or the database.
 pub fn stream(app: tauri::AppHandle) -> Box<dyn Fn(Do) + Send + Sync> {
     use tauri::Manager;
     let (tx, rx) = mpsc::channel::<Do>();
     std::thread::spawn(move || {
-        rx.into_iter().for_each(|d| {
-            crate::act(&app, d);
-            if let Some(sh) = app.try_state::<Shortcuts>() {
-                sh.ran(d);
+        // The module is managed right after it's made with this stream; its answers wait in the channel till then.
+        let sh = loop {
+            match app.try_state::<Shortcuts>() {
+                Some(sh) => break sh,
+                None => std::thread::sleep(std::time::Duration::from_millis(10)),
             }
-        })
+        };
+        while sh.step(&rx, &|d| crate::act(&app, d), &crate::shortcuts::now) {}
     });
     Box::new(move |d| {
         let _ = tx.send(d);
@@ -374,10 +376,12 @@ mod tests {
             // The release never arrives; macOS switches the tap off. Nothing is held now.
             let (out, consumed) = callback(&t, kind, &ev(0, 0), &mac, &sh, ENV, 1.0);
             assert_eq!((mac.enabled.get(), out, consumed), (1, vec![Do::Stop], false));
-            // Under the minimum it's a discard.
+            // Under the minimum it's a quick tap: dropped once the double-tap window is over (Q44).
             let sh = shortcuts("Ctrl+Alt");
             callback(&t, CGEventType::FlagsChanged, &ev(59, CTRL_L | ALT_L), &mac, &sh, ENV, 0.0);
-            assert_eq!(callback(&t, kind, &ev(0, 0), &mac, &sh, ENV, 0.1).0, [Do::Discard]);
+            assert_eq!(callback(&t, kind, &ev(0, 0), &mac, &sh, ENV, 0.1).0, []);
+            sh.tick(0.4);
+            assert_eq!(sh.took(), [Do::Drop]);
         }
     }
 

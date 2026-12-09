@@ -100,3 +100,5 @@
 2026-12-09 13:52 [trial] foreman: AC84 AC85 AC86 pass (owner); owner raised Q43-Q45, waiting on spec-change
 2026-12-09 13:57 [build] foreman: Q43-Q46 answered; build round 5 started
 2026-12-09 13:57 [build] builder: round 5 started (Q43 Q44 Q45, C300 C320)
+2026-12-09 14:08 [build] builder: tests red (7 failing): Q44 quick tap and lock, Q45
+2026-12-09 14:10 [build] builder: tests green (Rust)

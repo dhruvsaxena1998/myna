@@ -1,14 +1,15 @@
-//! Voice typing's own settings: on or off, its two shortcuts (Dictate, and Dictate with cleanup), and whether you hold or tap them.
+//! Voice typing's own settings: on or off, its two shortcuts (Dictate, and Dictate with cleanup), and how a press counts.
 
 use crate::storage::{read_choice, read_switch, read_text, write_switch, write_text};
 use rusqlite::Connection;
 use crate::hotkey::{ALT, CTRL, EITHER, FN as FN_KIND, Hotkey, LEFT, Mods, RIGHT, SHIFT, SUPER};
 use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
 
+/// What `voice_mode` may hold. Tap mode is gone (Q45): every key works as Hold, but the row stays as an older build left it.
 pub const MODES: [&str; 2] = ["hold", "tap"];
 /// How words are added: through the clipboard, or typed out key by key.
 pub const PASTES: [&str; 2] = ["clipboard", "type"];
-/// Tap mode stops by itself after this long: one Parakeet call, no chunking.
+/// A dictation from the menu bar stops by itself after this long: one Parakeet call, no chunking.
 pub const TAP_LIMIT_SECS: u64 = 300;
 /// fn on its own: no accelerator can hold it, so an event tap watches for it (`fnkey`).
 pub const FN: &str = "Fn";
@@ -99,6 +100,7 @@ pub struct Voice {
     /// A second key for Dictate with cleanup.
     #[serde(default)]
     pub clean2: Option<String>,
+    /// `voice_mode`, read and written back as stored for older builds; nothing in this build reads it (Q45).
     pub mode: String,
     pub paste: String,
     /// "Ask how it went": 👍/👎 on the pill after each dictation. Off unless turned on.
@@ -107,13 +109,13 @@ pub struct Voice {
     /// A sound when voice typing starts and stops. On unless turned off; older builds never read it.
     #[serde(default = "on")]
     pub sounds: bool,
-    /// Hold mode: a press shorter than this, in milliseconds, is discarded (#505).
+    /// A press let go sooner than this, in milliseconds, is a quick tap: dropped unless a second press locks (#505, Q44).
     #[serde(default = "min_key_ms")]
     pub min_key_ms: u32,
-    /// Hold mode: two quick taps keep recording until the next press.
+    /// A quick tap and a second press keep recording until the next press.
     #[serde(default = "on")]
     pub double_tap_lock: bool,
-    /// Hold mode, a keyed shortcut: one press does nothing, two quick taps start a locked dictation.
+    /// A keyed shortcut: one press does nothing, two quick taps start a locked dictation.
     #[serde(default)]
     pub double_tap_only: bool,
 }
@@ -301,6 +303,18 @@ mod tests {
         plant(&[("voice_on", "1"), ("voice_key", "Fn"), ("voice_mode", "tap"), ("voice_paste", "type"), ("voice_key_2", "Ctrl+KeyD")]);
         let v = get(&conn).unwrap();
         assert_eq!((v.on, v.key.as_str(), v.mode.as_str(), v.paste.as_str(), v.key2.as_deref()), (true, "Fn", "tap", "type", Some("Ctrl+KeyD")));
+    }
+
+    // AC47, Q45: Tap mode stored by an older build reads as the one mode with the lock on, and its row stays.
+    #[test]
+    fn a_stored_tap_mode_gets_the_lock_and_is_written_back_unchanged() {
+        let (conn, _tmp) = db();
+        conn.execute("INSERT INTO setting(key, value) VALUES ('voice_mode', 'tap')", []).unwrap();
+        let v = get(&conn).unwrap();
+        assert!(v.double_tap_lock);
+        set(&conn, &Voice { min_key_ms: 300, ..v }).unwrap();
+        let mode: String = conn.query_row("SELECT value FROM setting WHERE key = 'voice_mode'", [], |r| r.get(0)).unwrap();
+        assert_eq!(mode, "tap");
     }
 
     fn db() -> (Connection, tempfile::TempDir) {

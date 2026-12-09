@@ -1,29 +1,30 @@
 //! Shortcuts: every global key and what it does (#505). The one event tap (`fnkey.rs`) gives each key press, key
 //! release, modifier change and click to `event`, which answers the actions to run and whether the tap stops the event.
-//! Each voice typing key runs a processor ported from Hex (`hotkey.rs`). Myna's own parts live here: several keys, Tap
-//! mode, the meeting key, pause, and Esc. Pure: no database, no session, no Mac, and it keeps no key code but the keys.
+//! Each voice typing key runs a processor ported from Hex (`hotkey.rs`). Myna's own parts live here: several keys, the
+//! meeting key, pause, the tick that drops a quick tap, and Esc. Pure: no database, no session, no Mac, and it keeps no key code but the keys.
 
 use crate::hotkey::{self, FN, Hotkey, Mods, Out, Processor, State as Press};
 use crate::meeting::Notes;
 use crate::voice::{self, Voice};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, mpsc};
+use std::time::Duration;
 
 /// What an event asks the app to do. None carries a key code.
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Do {
-    /// Begin a Hold dictation.
+    /// Begin a dictation, with its start sound.
     Start { clean: bool },
     /// End it and paste.
     Stop,
     /// End it with no paste and no sound: a press Hex's rules count as an accident.
     Discard,
+    /// End it with no paste and no sound, and say nothing was heard: a quick tap no second press followed (Q44).
+    Drop,
     /// Esc: end it with no paste.
     Cancel,
     /// The double-tap lock: the dictation keeps recording with nothing held. Only this module needs to know.
     Lock,
-    /// Tap mode: start a dictation, or stop the one recording.
-    Toggle { clean: bool },
     ToggleMeeting,
     /// fn went down or up while the recorder listens: tell the Settings page.
     TellSettings { down: bool },
@@ -144,14 +145,13 @@ struct Slot {
     clean: bool,
 }
 
-/// What the voice slots were built from: the keys, Tap mode, the minimum key time, the lock and double-tap only.
-type Built = (Vec<(String, bool)>, bool, u32, bool, bool);
+/// What the voice slots were built from: the keys, the minimum key time, the lock and double-tap only.
+type Built = (Vec<(String, bool)>, u32, bool, bool);
 
 #[derive(Default)]
 struct State {
     slots: Vec<Slot>,
     built: Option<Built>,
-    tap: bool,
     meeting: Option<Hotkey>,
     paused: bool,
     /// The slot whose press is in progress or locked; only it sees events until it ends.
@@ -172,29 +172,15 @@ impl State {
         if let Some(i) = self.active.take() {
             let p = &self.slots[i].p;
             match p.state {
-                Press::Hold(start) if !self.tap => out.push(if now - start >= p.least() { Do::Stop } else { Do::Discard }),
+                Press::Hold(start) => out.push(if now - start >= p.min { Do::Stop } else { Do::Discard }),
+                Press::Tapped(_) => out.push(Do::Discard),
                 Press::Locked => out.push(Do::Stop),
-                _ => {}
+                Press::Idle => {}
             }
         }
         let dirty = !self.held.is_empty();
         self.slots.iter_mut().for_each(|x| x.p.reset(dirty));
         out
-    }
-
-    /// The processor's answer as actions, for the mode.
-    fn acts(&self, outs: &[Out], clean: bool) -> Vec<Do> {
-        outs.iter()
-            .filter_map(|o| match (o, self.tap) {
-                (Out::Start, false) => Some(Do::Start { clean }),
-                (Out::Stop | Out::Up(true), false) => Some(Do::Stop),
-                (Out::Discard | Out::Up(false), false) => Some(Do::Discard),
-                (Out::Lock, false) => Some(Do::Lock),
-                (Out::Cancel, _) => Some(Do::Cancel),
-                (Out::Up(true), true) => Some(Do::Toggle { clean }),
-                _ => None,
-            })
-            .collect()
     }
 
     /// Gives `e` to every slot but `skip`; the first that starts becomes the active one.
@@ -210,9 +196,23 @@ impl State {
                 continue;
             }
             self.active = Some(j);
-            out.extend(self.acts(&outs, self.slots[j].clean));
+            out.extend(acts(&outs, self.slots[j].clean));
         }
     }
+}
+
+/// A processor's answer as actions.
+fn acts(outs: &[Out], clean: bool) -> Vec<Do> {
+    outs.iter()
+        .map(|o| match o {
+            Out::Start => Do::Start { clean },
+            Out::Stop => Do::Stop,
+            Out::Discard => Do::Discard,
+            Out::Drop => Do::Drop,
+            Out::Cancel => Do::Cancel,
+            Out::Lock => Do::Lock,
+        })
+        .collect()
 }
 
 /// One event through one processor.
@@ -254,11 +254,8 @@ fn decide(s: &mut State, e: Input, now: f64, recording: bool, input: bool) -> (V
         if busy || recording {
             s.active = None;
             s.slots.iter_mut().for_each(|x| x.p.reset(true));
-            // Hex cancels a press in progress before the session says it records; Tap mode has none to cancel.
-            if recording || !s.tap {
-                return (vec![Do::Cancel], true);
-            }
-            return (out, false);
+            // Hex cancels a press in progress before the session says it records.
+            return (vec![Do::Cancel], true);
         }
     }
     let mut consumed = false;
@@ -278,10 +275,10 @@ fn decide(s: &mut State, e: Input, now: f64, recording: bool, input: bool) -> (V
         (_, Some(i)) => {
             saw[i] = true;
             let outs = feed(&mut s.slots[i].p, e, now);
-            out.extend(s.acts(&outs, s.slots[i].clean));
+            out.extend(acts(&outs, s.slots[i].clean));
             if s.slots[i].p.state == Press::Idle {
                 s.active = None;
-                let discarded = outs.iter().any(|o| matches!(o, Out::Discard | Out::Up(false)));
+                let discarded = outs.iter().any(|o| matches!(o, Out::Discard | Out::Drop));
                 // Hex's full release: no key and no modifier. Ended by one, nothing is left to be dirty about.
                 let full = !matches!(e, Input::Press { .. } | Input::CatchUp { code: Some(_), .. }) && e.mods().is_some_and(Mods::is_empty);
                 for j in (0..n).filter(|j| *j != i) {
@@ -317,7 +314,7 @@ fn decide(s: &mut State, e: Input, now: f64, recording: bool, input: bool) -> (V
         out.push(Do::ToggleMeeting);
     }
     // Ends first, so one event that ends ⌃⌥ and starts ⌃⌥C reaches the session in that order.
-    out.sort_by_key(|d| !matches!(d, Do::Discard | Do::Stop | Do::Cancel));
+    out.sort_by_key(|d| !matches!(d, Do::Discard | Do::Drop | Do::Stop | Do::Cancel));
     (out, consumed)
 }
 
@@ -363,6 +360,33 @@ impl Shortcuts {
         consumed
     }
 
+    /// The time passed with no event: a quick tap whose double-tap window is over is dropped (Q44).
+    pub fn tick(&self, now: f64) {
+        let mut s = self.state.lock().unwrap();
+        let Some(i) = s.active.filter(|_| !s.paused) else { return };
+        let outs = s.slots[i].p.tick(now);
+        if s.slots[i].p.state == Press::Idle {
+            s.active = None;
+            // The others saw none of the events since the press: clean unless something is still held.
+            let dirty = !s.held.is_empty();
+            s.slots.iter_mut().enumerate().filter(|(j, _)| *j != i).for_each(|(_, x)| x.p.reset(dirty));
+        }
+        acts(&outs, s.slots[i].clean).into_iter().for_each(|d| self.put(d));
+    }
+
+    /// One turn of the loop that runs every answer `send` was given, in order (trial 2 C111): runs one with `act` and
+    /// reports it with `ran`, then ticks. False once nothing can send any more. The stream's thread is this loop, so a
+    /// test can drive it (trial 4 C300).
+    pub fn step(&self, rx: &mpsc::Receiver<Do>, act: &dyn Fn(Do), now: &dyn Fn() -> f64) -> bool {
+        let got = rx.recv_timeout(Duration::from_millis(50));
+        if let Ok(d) = got {
+            act(d);
+            self.ran(d);
+        }
+        self.tick(now());
+        got != Err(mpsc::RecvTimeoutError::Disconnected)
+    }
+
     /// The key of the keyed shortcut whose press is in progress: the catch-up event asks macOS whether it's still down.
     pub fn held_key(&self) -> Option<u16> {
         let s = self.state.lock().unwrap();
@@ -375,20 +399,18 @@ impl Shortcuts {
     pub fn sync_voice(&self, v: &Voice, now: f64) {
         let mut s = self.state.lock().unwrap();
         let keys = if v.on { v.keys() } else { vec![] };
-        let built = (keys, v.mode == "tap", v.min_key_ms, v.double_tap_lock, v.double_tap_only);
+        let built = (keys, v.min_key_ms, v.double_tap_lock, v.double_tap_only);
         if s.built.as_ref() == Some(&built) {
             return;
         }
         let out = s.end(now);
-        let hold = !built.1;
-        let (lock, only, min) = (hold && v.double_tap_lock, hold && v.double_tap_only, f64::from(v.min_key_ms) / 1000.0);
+        let (lock, only, min) = (v.double_tap_lock, v.double_tap_only, f64::from(v.min_key_ms) / 1000.0);
         let dirty = !s.held.is_empty();
         s.slots = built.0.iter().filter_map(|(k, clean)| {
             let mut p = Processor::new(voice::parse(k)?, lock, only, min);
             p.dirty = dirty;
             Some(Slot { p, clean: *clean })
         }).collect();
-        s.tap = built.1;
         s.built = Some(built);
         out.into_iter().for_each(|d| self.put(d));
         drop(s);
@@ -461,10 +483,6 @@ pub mod tests {
         voice(true, "Alt+Space", Some("Alt+D"), Some("Alt+C"), Some("Alt+E"))
     }
 
-    fn tap(v: Voice) -> Voice {
-        Voice { mode: "tap".into(), ..v }
-    }
-
     /// The module with a `send` that records what it was given, as the app's stream would take it (trial 3 C220).
     pub struct Rec {
         s: Shortcuts,
@@ -516,6 +534,15 @@ pub mod tests {
         s.ev(Input::Press { code, mods: ms, repeat: false }, t, ENV)
     }
 
+    /// A double tap of the modifier-only key `ms` from `t`, the session recording after the first press, as in the app.
+    fn lock(s: &Rec, t: f64, ms: Mods) -> Vec<Do> {
+        let mut out = mods(s, t, ms);
+        for (dt, held) in [(0.1, N), (0.2, ms), (0.3, N)] {
+            out.extend(s.ev(Input::Flags { mods: held }, t + dt, REC).0);
+        }
+        out
+    }
+
     fn release(s: &Rec, t: f64, ms: Mods) -> Vec<Do> {
         let (out, consumed) = s.ev(Input::Release { mods: ms }, t, ENV);
         assert!(!consumed, "a key release is never consumed");
@@ -558,26 +585,17 @@ pub mod tests {
     fn esc_cancels_a_locked_dictation() {
         let alt = m(&[ALT]);
         let s = of(&voice(true, "Alt", None, None, None));
-        assert_eq!([mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat(), [START, Do::Discard, START, Do::Lock]);
+        assert_eq!(lock(&s, 0.0, alt), [START, Do::Lock]);
         assert_eq!(s.ev(Input::Press { code: ESC, mods: N, repeat: false }, 1.0, REC), (vec![Do::Cancel], true));
     }
 
     // AC27
     #[test]
     fn esc_with_nothing_recording_and_nothing_held_is_left_alone() {
-        for mode in ["hold", "tap"] {
-            let s = of(&Voice { mode: mode.into(), ..voice(true, "Ctrl+Alt", None, None, None) });
-            assert_eq!(press(&s, 0.0, ESC, N), (vec![], false), "{mode}");
-        }
-        // Tap mode, the shortcut held and nothing recording: Esc goes on, and the press is dirty.
-        let ca = m(&[CTRL, ALT]);
-        let s = of(&tap(voice(true, "Ctrl+Alt", None, None, None)));
-        mods(&s, 0.0, ca);
-        assert_eq!(press(&s, 0.4, ESC, ca), (vec![], false));
-        assert_eq!(mods(&s, 0.6, N), [], "no Toggle at the release");
-        // With a dictation recording, Esc cancels in either mode.
-        let s = of(&tap(voice(true, "Ctrl+Alt", None, None, None)));
-        assert_eq!(s.ev(Input::Press { code: ESC, mods: N, repeat: false }, 0.0, REC), (vec![Do::Cancel], true));
+        let s = of(&voice(true, "Ctrl+Alt", None, None, None));
+        assert_eq!(press(&s, 0.0, ESC, N), (vec![], false));
+        // A dictation the menu bar started records with no press: Esc cancels it.
+        assert_eq!(s.ev(Input::Press { code: ESC, mods: N, repeat: false }, 0.1, REC), (vec![Do::Cancel], true));
     }
 
     // AC22, trial 2 C101: as in Hex, the exact shortcut's key press is consumed while the press is dirty.
@@ -609,17 +627,17 @@ pub mod tests {
     fn a_lock_the_session_isnt_recording_is_dropped() {
         let alt = m(&[ALT]);
         let s = of(&voice(true, "Alt", None, None, None));
-        assert_eq!([mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat(), [START, Do::Discard, START, Do::Lock]);
+        assert_eq!(lock(&s, 0.0, alt), [START, Do::Lock]);
         assert_eq!(press(&s, 1.0, ESC, N), (vec![], false));
         release(&s, 1.1, N);
         assert_eq!(mods(&s, 2.0, alt), [START]);
         // Without the Esc, the next press starts.
         let s = of(&voice(true, "Alt", None, None, None));
-        [mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat();
+        lock(&s, 0.0, alt);
         assert_eq!(mods(&s, 2.0, alt), [START]);
         // While the session records, the lock holds.
         let s = of(&voice(true, "Alt", None, None, None));
-        [mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat();
+        lock(&s, 0.0, alt);
         assert_eq!(s.ev(Input::Click, 1.0, REC), (vec![], false));
         assert_eq!(s.ev(Input::Flags { mods: alt }, 2.0, REC), (vec![Do::Stop], false));
     }
@@ -646,7 +664,7 @@ pub mod tests {
         let live = || {
             let was = session.load(Ordering::SeqCst);
             session.store(true, Ordering::SeqCst); // the stream runs the queued answers now
-            assert_eq!(s.took(), [START, Do::Discard, START, Do::Lock]);
+            assert_eq!(s.took(), [START, Do::Lock]);
             was
         };
         assert_eq!(s.ev(Input::Click, 1.0, Env { live: &live, input: true }), (vec![], false));
@@ -655,7 +673,7 @@ pub mod tests {
         let s = of(&voice(true, "Alt", None, None, None));
         lock(&s);
         assert!(!s.event(Input::Click, 1.0, ENV));
-        assert_eq!(s.took(), [START, Do::Discard, START, Do::Lock]);
+        assert_eq!(s.took(), [START, Do::Lock]);
         assert_eq!(s.ev(Input::Flags { mods: alt }, 2.0, REC), (vec![Do::Stop], false), "the lock held");
     }
 
@@ -678,9 +696,9 @@ pub mod tests {
         let s = of(&voice(true, "Super+KeyA", None, None, None));
         assert_eq!(press(&s, 0.0, A, cmd), (vec![START], true));
         assert_eq!(s.ev(Input::Press { code: A, mods: cmd, repeat: true }, 0.05, ENV), (vec![], true));
-        release(&s, 0.1, cmd);
-        press(&s, 0.2, A, cmd);
-        assert_eq!(release(&s, 0.3, cmd), [Do::Lock]);
+        assert_eq!(s.ev(Input::Release { mods: cmd }, 0.1, REC), (vec![], false));
+        assert_eq!(s.ev(Input::Press { code: A, mods: cmd, repeat: false }, 0.2, REC), (vec![Do::Lock], true));
+        assert_eq!(s.ev(Input::Release { mods: cmd }, 0.3, REC), (vec![], false));
         assert_eq!(s.ev(Input::Press { code: A, mods: cmd, repeat: false }, 1.0, REC), (vec![Do::Stop], true));
         assert_eq!(s.ev(Input::Press { code: A, mods: cmd, repeat: true }, 1.1, ENV), (vec![], true), "a repeat after the stop starts nothing");
     }
@@ -690,7 +708,7 @@ pub mod tests {
     fn a_locked_dictation_ignores_the_other_keys() {
         let alt = m(&[ALT]);
         let s = of(&voice(true, "Alt", None, Some("Ctrl+KeyD"), None));
-        [mods(&s, 0.0, alt), mods(&s, 0.1, N), mods(&s, 0.2, alt), mods(&s, 0.3, N)].concat();
+        lock(&s, 0.0, alt);
         let at = |t: f64, e: Input| s.ev(e, t, REC);
         assert_eq!(at(0.5, Input::Flags { mods: m(&[CTRL]) }), (vec![], false));
         assert_eq!(at(0.6, Input::Press { code: D, mods: m(&[CTRL]), repeat: false }), (vec![], false));
@@ -792,7 +810,7 @@ pub mod tests {
 
     // AC46, Must never happen 2
     #[test]
-    fn a_hold_or_a_lock_stops_once_when_the_recorder_opens_voice_goes_off_or_a_key_or_mode_changes() {
+    fn a_hold_or_a_lock_stops_once_when_the_recorder_opens_voice_goes_off_or_a_key_or_setting_changes() {
         let ca = m(&[CTRL, ALT]);
         let v = voice(true, "Ctrl+Alt", None, None, None);
         let n = notes(false, "");
@@ -801,7 +819,7 @@ pub mod tests {
             &|s| s.pause(true, &v, &n, 1.0),
             &|s| s.sync_voice(&Voice { on: false, ..v.clone() }, 1.0),
             &|s| s.sync_voice(&Voice { key: "Ctrl+Shift".into(), ..v.clone() }, 1.0),
-            &|s| s.sync_voice(&tap(v.clone()), 1.0),
+            &|s| s.sync_voice(&Voice { double_tap_lock: false, ..v.clone() }, 1.0),
             &|s| s.sync_voice(&Voice { min_key_ms: 300, ..v.clone() }, 1.0),
         ];
         for (i, change) in changes.iter().enumerate() {
@@ -812,9 +830,16 @@ pub mod tests {
             assert_eq!(mods(&s, 1.5, N), [], "change {i}: the release answers nothing");
             // Locked.
             let s = of(&v);
-            [mods(&s, 0.0, ca), mods(&s, 0.1, N), mods(&s, 0.2, ca), mods(&s, 0.3, N)].concat();
+            lock(&s, 0.0, ca);
             change(&s);
             assert_eq!(s.took(), [Do::Stop], "change {i}, locked");
+            // A quick tap waiting for its second press.
+            let s = of(&v);
+            [mods(&s, 0.0, ca), mods(&s, 0.1, N)].concat();
+            change(&s);
+            assert_eq!(s.took(), [Do::Discard], "change {i}, a quick tap");
+            s.tick(1.0);
+            assert_eq!(s.took(), [], "change {i}: nothing is dropped later");
         }
         let s = of(&v);
         mods(&s, 0.0, ca);
@@ -823,45 +848,76 @@ pub mod tests {
         assert_eq!(mods(&s, 1.5, N), [Do::Stop]);
     }
 
-    // AC47
+    // AC47, Q45: a stored Tap mode works as the one mode: the double tap locks, a held press stops.
     #[test]
-    fn tap_mode_toggles_at_the_release_of_a_long_enough_press() {
+    fn a_voice_stored_in_tap_mode_works_as_the_one_mode() {
         let alt = m(&[ALT]);
-        let s = of(&tap(voice(true, "Alt+Space", None, None, None)));
-        assert_eq!(press(&s, 0.0, SPACE, alt), (vec![], true));
-        assert_eq!(release(&s, 0.25, alt), [Do::Toggle { clean: false }]);
-        mods(&s, 0.3, N);
-        assert_eq!(press(&s, 0.45, SPACE, alt), (vec![], true));
-        assert_eq!(release(&s, 0.7, alt), [Do::Toggle { clean: false }], "a second press toggles again, no lock");
-        mods(&s, 0.8, N);
-        assert_eq!(press(&s, 1.0, SPACE, alt), (vec![], true));
-        assert_eq!(release(&s, 1.1, alt), [], "too short");
-        mods(&s, 1.2, N);
-        let s = of(&Voice { min_key_ms: 100, ..tap(voice(true, "Alt+Space", None, None, None)) });
+        let tap = Voice { mode: "tap".into(), ..voice(true, "Alt+Space", None, None, None) };
+        let s = of(&tap);
+        assert_eq!(press(&s, 0.0, SPACE, alt), (vec![START], true));
+        assert_eq!(release(&s, 0.1, alt), []);
+        assert_eq!(press(&s, 0.2, SPACE, alt), (vec![Do::Lock], true));
+        let s = of(&tap);
         press(&s, 0.0, SPACE, alt);
-        assert_eq!(release(&s, 0.15, alt), [Do::Toggle { clean: false }]);
-        let s = of(&tap(voice(true, "Alt+Space", None, None, None)));
-        press(&s, 0.0, SPACE, alt);
-        assert_eq!(press(&s, 0.1, B, alt), (vec![], false));
-        assert_eq!([release(&s, 0.4, alt), mods(&s, 0.5, N)].concat(), []);
+        assert_eq!(release(&s, 0.5, alt), [Do::Stop]);
     }
 
-    // AC48
+    // AC2, AC31, Q44 through the module: with no event, the tick drops a quick tap once its window is over.
     #[test]
-    fn tap_mode_with_a_modifier_only_key_needs_0_3_s() {
+    fn the_tick_drops_a_quick_tap_after_the_double_tap_window_and_only_then() {
         let alt = m(&[ALT]);
-        let s = of(&tap(voice(true, "Alt", None, None, None)));
-        mods(&s, 0.0, alt);
-        assert_eq!(mods(&s, 0.35, N), [Do::Toggle { clean: false }]);
-        mods(&s, 1.0, alt);
-        assert_eq!(mods(&s, 1.25, N), []);
-        let s = of(&Voice { min_key_ms: 500, ..tap(voice(true, "Alt", None, None, None)) });
-        mods(&s, 0.0, alt);
-        assert_eq!(mods(&s, 0.4, N), []);
-        let s = of(&tap(voice(true, "Alt", None, None, None)));
-        mods(&s, 0.0, alt);
-        assert_eq!(press(&s, 0.1, C, alt), (vec![], false));
-        assert_eq!([release(&s, 0.5, alt), mods(&s, 0.6, N)].concat(), []);
+        let s = of(&voice(true, "Alt", None, Some("Ctrl+KeyD"), None));
+        assert_eq!([mods(&s, 0.0, alt), mods(&s, 0.1, N)].concat(), [START]);
+        assert_eq!(press(&s, 0.2, D, m(&[CTRL])), (vec![Do::Discard, CLEAN], true), "another key in the window discards, and starts its own");
+        let s = of(&voice(true, "Alt", None, Some("Ctrl+KeyD"), None));
+        [mods(&s, 0.0, alt), mods(&s, 0.1, N)].concat();
+        s.tick(0.3);
+        assert_eq!(s.took(), []);
+        s.tick(0.4);
+        assert_eq!(s.took(), [Do::Drop]);
+        s.tick(0.5);
+        assert_eq!(s.took(), [], "once");
+        assert_eq!(press(&s, 0.6, D, m(&[CTRL])), (vec![CLEAN], true), "the other keys work again");
+        // Paused: the tick does nothing.
+        let (v, n) = (voice(true, "Alt", None, None, None), notes(false, ""));
+        let s = of(&v);
+        [mods(&s, 0.0, alt), mods(&s, 0.1, N)].concat();
+        s.pause(true, &v, &n, 0.15);
+        assert_eq!(s.took(), [Do::Discard]);
+        s.tick(1.0);
+        assert_eq!(s.took(), []);
+    }
+
+    // Trial 4 C300: the stream's loop runs each answer and reports it with `ran`, so the count of Starts on their way
+    // goes back down and a lock the session no longer records is dropped (trial 2 C110).
+    #[test]
+    fn the_streams_loop_runs_each_answer_reports_it_and_ticks() {
+        let alt = m(&[ALT]);
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        let s = Shortcuts::new(Box::new(|| {}), Box::new(move |d| tx.lock().unwrap().send(d).unwrap()));
+        s.sync_voice(&voice(true, "Alt", None, None, None), 0.0);
+        for (t, mods) in [(0.0, alt), (0.1, N), (0.2, alt), (0.3, N)] {
+            s.event(Input::Flags { mods }, t, ENV);
+        }
+        let ran = Mutex::new(vec![]);
+        let act = |d| ran.lock().unwrap().push(d);
+        while s.step(&rx, &act, &|| 0.5) && ran.lock().unwrap().len() < 2 {}
+        assert_eq!(*ran.lock().unwrap(), [START, Do::Lock]);
+        assert_eq!(s.starting.load(Ordering::SeqCst), 0, "the Start that ran was reported");
+        // The session isn't recording, and no Start is on its way: the lock is stale, so Esc goes on.
+        assert!(!s.event(Input::Press { code: ESC, mods: N, repeat: false }, 1.0, ENV));
+        // A quick tap with no answer to run: the loop's tick drops it.
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        let s = Shortcuts::new(Box::new(|| {}), Box::new(move |d| tx.lock().unwrap().send(d).unwrap()));
+        s.sync_voice(&voice(true, "Alt", None, None, None), 0.0);
+        s.event(Input::Flags { mods: alt }, 0.0, ENV);
+        s.event(Input::Flags { mods: N }, 0.1, ENV);
+        let ran = Mutex::new(vec![]);
+        let act = |d| ran.lock().unwrap().push(d);
+        while s.step(&rx, &act, &|| 1.0) && ran.lock().unwrap().len() < 2 {}
+        assert_eq!(*ran.lock().unwrap(), [START, Do::Drop]);
     }
 
     // AC49
@@ -966,10 +1022,10 @@ pub mod tests {
         for run in 0..400 {
             let pick = |r: &mut Rng| pool[r.next(pool.len() as u64) as usize].to_string();
             let opt = |r: &mut Rng| (r.next(2) == 0).then(|| pick(r));
-            let state = r.next(6); // 0 hold, 1 tap, 2 paused, 3 voice off, 4 meeting off, 5 no key events
+            let state = r.next(6); // 0 the lock on, 1 the lock off, 2 paused, 3 voice off, 4 meeting off, 5 no key events
             let (key, key2, clean) = (pick(&mut r), opt(&mut r), opt(&mut r));
             let mut v = voice(state != 3, &key, key2.as_deref(), clean.as_deref(), None);
-            v.mode = if state == 1 { "tap".into() } else { "hold".into() };
+            v.double_tap_lock = state != 1;
             v.double_tap_only = r.next(3) == 0;
             let n = notes(state != 4, ["Ctrl+Alt+KeyM", "Alt+KeyM", "F5"][r.next(3) as usize]);
             let s = with(&v, &n);
@@ -986,13 +1042,19 @@ pub mod tests {
                         held = Mods(held.0 ^ side.0);
                         Input::Flags { mods: held }
                     }
-                    2 => if r.next(2) == 0 { Input::Click } else { Input::CatchUp { code: (r.next(2) == 0).then_some(A), mods: held } },
+                    2 => match r.next(3) {
+                        0 => Input::Click,
+                        1 => Input::CatchUp { code: (r.next(2) == 0).then_some(A), mods: held },
+                        _ => {
+                            s.tick(t); // a moment with no event
+                            continue;
+                        }
+                    },
                     3 | 4 => Input::Press { code: codes[r.next(codes.len() as u64) as usize], mods: held, repeat: r.next(4) == 0 },
                     _ => Input::Release { mods: held },
                 };
                 let recording = r.next(2) == 0;
                 let busy = !s.state.lock().unwrap().paused && s.state.lock().unwrap().slots.iter().any(|x| x.p.state != Press::Idle);
-                let tap_mode = v.mode == "tap";
                 let consumed = s.event(e, t, Env { live: &|| recording, input: r.next(2) == 0 });
                 s.took(); // the stream ran them, so `recording` alone says whether a dictation records
                 let paused = state == 2;
@@ -1000,7 +1062,7 @@ pub mod tests {
                 let allowed = !paused
                     && (v.keys().iter().any(|(k, _)| own(k, v.on))
                         || own(&n.key, n.on)
-                        || matches!(e, Input::Press { code: ESC, .. }) && (recording || (busy && !tap_mode)));
+                        || matches!(e, Input::Press { code: ESC, .. }) && (recording || busy));
                 assert!(!consumed || allowed, "run {run}: {e:?} consumed with {v:?} {n:?}");
                 if matches!(e, Input::Flags { .. } | Input::Click | Input::Release { .. } | Input::CatchUp { .. }) {
                     assert!(!consumed);
