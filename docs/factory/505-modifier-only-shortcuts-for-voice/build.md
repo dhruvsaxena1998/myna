@@ -1,5 +1,172 @@
 # Build
 
+## Round 4
+
+### What changed
+
+- `src-tauri/src/shortcuts.rs`: `Shortcuts` keeps the count of Starts it sent that haven't run (`starting`), and the stream reports each answer it ran with `ran` (C221). `event` reads that count first and the session's flag second, both under the module's lock, through the new pure `recording(live, starting)` (C200, C221). `Env` now carries a reader of the session's flag (`live`) instead of a value. `event` returns only whether the event is stopped; `sync_voice` and `pause` return nothing. Every answer goes out through `send` only (C220). Tests: a `Rec` helper whose `send` records the answers (and marks them run, as the stream does), a test for `recording`, and the C200 test, which runs the queued Start inside the read of `live`.
+- `src-tauri/src/fnkey.rs`: `STARTING` and `env` are gone. The tap and `catch_up_app` pass `Env { live, input }`, so the module reads the flag under its lock and the gap in `catch_up_app` closes too (C200). `stream` calls `Shortcuts::ran` after each answer runs. `callback` and `catch_up` return only what the tap reads. Tests use `Rec`.
+- `src-tauri/src/session.rs`: tests build the module with `Rec`; `drive` runs what the module sent.
+- `src/lib/Permissions.svelte`: while the Input Monitoring warning shows (Listen, Meeting notes), the Input Monitoring row has no button. The warning's button is the one (Q41). The warning row is `wide`, so a narrow page puts its button under its text (C231).
+- `src/lib/VoiceShortcut.svelte`: "Pick which side's key counts." shows on the first side row of each key only (C230).
+- Tests: `tests/voice.spec.ts` (AC81 per Q41, C230, C231, and the C201 `toBeDisabled()` check in the C151 test; `open` can set `key2`), `tests/meeting.spec.ts` (AC81 per Q41), `tests/onboarding.spec.ts` (onboarding's row keeps its button).
+- `spec.md`: AC81 per Q41. `design.md`: the module's `event` signature, the Starts count and `ran`. Wiki `04-dictation.md`: the Input Monitoring row has no button while the warning shows.
+- Exhibits retaken: `settings-listen-input-warning-*` (880 and 640), `settings-meeting-input-warning-640-*`, `settings-meeting-ax-row-*`, `settings-voice-sides-hyper-{880,640}-*`, `settings-voice-sides-hyper-second-key-880-*`, `settings-voice-modifier-key-*` (AC82).
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** Before, `fnkey::env(app)` read the session's `live` flag, then the static `STARTING` in fnkey, before `Shortcuts::event` took its lock; `stream` incremented `STARTING` on send and decremented it after `crate::act`. Methods returned a `Vec<Do>` that only tests read. Now `Shortcuts` owns `starting: AtomicUsize`. `Shortcuts::put` increments it for each `Do::Start` before calling `send`. `fnkey::stream`'s thread calls `Shortcuts::ran(d)` after `crate::act(&app, d)`, which decrements for a Start. `Shortcuts::event(e, now, Env { live, input })` takes the lock, loads `starting`, then calls `live()` (`fnkey::live`: `Session::recording`), and passes `recording(live, starting)` to `decide`. The tap callback (`fnkey::run`) and `catch_up_app` (from `run` and `check`) both go through `event`. `event` returns `bool`, `sync_voice` and `pause` return `()`. In the UI, `Permissions.svelte` drops the row's button for `input` when `shortcut` is set and it isn't allowed. The warning row has class `wide`. `VoiceShortcut.svelte`'s `sides` snippet renders the description for index 0 only.
+2. **Why this approach:** The ruling allowed swapping the loads in `env`. That fixes the tap's order but leaves `catch_up_app` reading before the lock, and it keeps `STARTING` untestable (C221). Reading both inside `event`, under the lock, closes both gaps in one place, and the `live` closure is the seam the ruling asked for. I kept the reader per call rather than a constructor argument, so tests still pick the session's state per event (`ENV`, `REC`). For C220, tests record through `send` (`Rec`) instead of keeping a second output. For C231, I reused the token's `.row.wide` rule rather than adding CSS.
+3. **Assumptions:** That `Session::start` sets `live` before it returns (session.rs:266), so the stream's `ran` comes after `live` is true. If `start` set `live` later on another thread, a lock could look stale between `ran` and that store. That every Start reaches `ran` exactly once: a Start sent and never run (app quit) needs no fix, but a `ran` without its `put` would wrap the count to `usize::MAX` and keep every lock forever. Only the stream calls `ran`, once per answer it got from `put`. That `try_state::<Shortcuts>()` in the stream thread always finds the module: answers only exist once it's managed.
+4. **Races & failure:** The tap thread, the check thread (`catch_up_app`) and command threads take the Shortcuts lock. The stream thread doesn't, but it changes `live` and `starting`. With `starting` loaded first: if it reads more than 0, recording is true. If it reads 0, every Start sent has run, and `live` was stored before `ran` (SeqCst), so `live` is current. A Start whose `start` returned early leaves `live` false and the count at 0, so its lock is stale and dropped, as C110 wants. The `live` closure calls `Session::recording`, an atomic load, so no lock is taken while the Shortcuts lock is held. Nothing stored changes this round.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml`: 685 passed, 12 ignored. Red first: `a_lock_whose_start_runs_while_the_module_reads_stays` failed with `left: ([Start { clean: false }], false) right: ([Stop], false)` while `event` read `live` before `starting`, and passed after the swap. Mutation: `live || starting > 0` cut down to `live` fails that test and `a_dictation_counts_as_recording_while_the_session_records_or_a_start_is_on_its_way` (C221's experiment, 683 passed before). Mutation: `send` removed from `sync_voice` fails `a_hold_or_a_lock_stops_once_when_the_recorder_opens_voice_goes_off_or_a_key_or_mode_changes` and the session test (C220's experiment). UI: the Q41, C230 and C231 tests were red (4 failed) before the Svelte changes. The C201 assertion passes and fails under U30 (`disabled` removed): `Expected: disabled Received: enabled`. UI 491 passed.
+6. **Blast radius:** `Shortcuts::event`, `sync_voice` and `pause` are called by `fnkey` (`callback`, `catch_up`) and `lib.rs` (`voice_set`, `voice_pause`, `meeting_set`, `sync_shortcut`, setup), which read no return value but `consumed`. `Permissions.svelte` serves Listen, Write, Meeting notes and onboarding: only Listen and Meeting notes pass `shortcut`, so only they lose the row's button. Onboarding keeps it (test). The `.row.wide` class applies only the narrow-page stacking and the `> .end` rule, which the warning row doesn't have.
+7. **Not tested:** The race itself on a real tap: the test runs the Start inside the `live` read, and the real interleaving needs the app. `fnkey::stream`'s `ran` call and `fnkey::live` run only in the app. C231 is tested on Listen; Meeting notes uses the same component (exhibit `settings-meeting-input-warning-640-*`). The real keyboard rows (AC84 to AC86) wait on the owner. UI tests ran on port 1438 with a config in `.scratch/` (`pw1438.config.ts`), because port 1430 is held by job 506's dev server (pid 42790, not this job's).
+
+### Gate
+
+- app builds: pass (33s)
+- Rust tests: pass (37s)
+- clippy: pass (16s), no warning in this job's files (the warnings are on `main`, such as `markdown.rs` and `lib.rs:1201`)
+- frontend types: pass (5s)
+- unit tests: pass (33s)
+- extension tests: pass (0s)
+- UI tests: pass (97s), run as `playwright test` on port 1438 (1430 held by another job's dev server)
+
+Tests: Rust 683 → 685 passed (12 ignored), UI 489 → 491, unit 66, extension 30. The first gate run this round failed UI tests: 5 older tests in `tests/voice.spec.ts` saw `key2: null`, which the fixture had started to send. The fixture now sends `key2` only when a test sets it, and the whole gate ran again.
+
+<details><summary>build output</summary>
+
+```
+   Compiling objc2-osa-kit v0.3.2
+   Compiling global-hotkey v0.8.0
+   Compiling osakit v0.3.1
+   Compiling tauri-runtime v2.12.2
+   Compiling tray-icon v0.25.1
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.28 (src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 27.90s
+       Built application at: src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>rust output</summary>
+
+```
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-c449a72c0afb524f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+```
+
+</details>
+
+<details><summary>clippy output</summary>
+
+```
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib) generated 9 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 15.54s
+```
+
+</details>
+
+<details><summary>check output</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+vite.config.ts (3:24) [UNRESOLVED_IMPORT] Could not resolve '@tailwindcss/vite' in vite.config.ts
+   ╭─[ vite.config.ts:3:25 ]
+   │
+ 3 │ import tailwindcss from "@tailwindcss/vite";
+   │                         ─────────┬─────────  
+   │                                  ╰─────────── Module not found, treating it as an external dependency
+───╯
+
+failed to load config from factory/dashboard/vite.config.ts
+1796802440987 START "/Users/dhruv@shurutech.com/Dev/dhruvsaxena1998/myna.factory-505-modifier-only-shortcuts-for-voice"
+1796802440988 COMPLETED 302 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>unit tests output</summary>
+
+```
+✔ trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header (1226.747041ms)
+✔ 437 AC20: setup installs an untracked shared pre-push hook that runs main's committed .githooks/pre-push, and no hooks path (1581.41575ms)
+✔ 437 AC20, trial-2 C53, trial-3 C61: another core.hooksPath, or a global .githooks, fails setup naming scope and value, and stays set (1508.599042ms)
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (804.07875ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 32927.403167
+```
+
+</details>
+
+<details><summary>extension tests output</summary>
+
+```
+✔ a selector the page can't compile is refused when the caller can check (0.083958ms)
+✔ unreachable, failing or invalid remote falls back to the bundled copy (0.159ms)
+✔ a miss with a remote table is still unknown and unavailable, never a guess (0.098ms)
+✔ the tap worklet mixes to mono and posts 4096-sample batches (2.409125ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 196.205875
+```
+
+</details>
+
+<details><summary>ui tests output</summary>
+
+```
+  ✓  486 tests/pill.spec.ts:171:1 › hold mode never counts down (9.6s)
+  ✓  487 tests/pill.spec.ts:187:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (288ms)
+  ✓  488 tests/pill.spec.ts:199:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (266ms)
+  ✓  489 tests/pill.spec.ts:212:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (369ms)
+  ✓  490 tests/pill.spec.ts:237:1 › a new dictation clears the question (270ms)
+  ✓  491 tests/pill.spec.ts:246:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (455ms)
+
+  491 passed (1.6m)
+```
+
+</details>
+
 ## Round 3
 
 ### What changed

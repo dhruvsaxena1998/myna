@@ -87,3 +87,5 @@
 2026-12-09 13:06 [build] builder: tests red (1 failing): C200 seam
 2026-12-09 13:09 [build] builder: tests red (4 failing): Q41, C230, C231
 2026-12-09 13:15 [build] builder: gate fail: UI tests (key2 in the test fixture), fixed
+2026-12-09 13:20 [build] builder: tests green
+2026-12-09 13:20 [build] builder: gate pass
