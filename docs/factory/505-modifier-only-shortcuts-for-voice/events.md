@@ -106,3 +106,11 @@
 2026-12-09 14:23 [build] builder: gate pass
 2026-12-09 14:24 [trial] foreman: trial 5 started (Q43-Q45, C300, C320)
 2026-12-09 15:02 [trial] evidence: 84/88 proved, AC62 failing; Q43-Q45 pass; C300 C320 fixed; filed C400-C403
+2026-12-09 15:04 [trial] trial: ui and ux filed C430-C434 (quality)
+2026-12-09 15:04 [trial] trial: security, compatibility, standards filed no charges (round 5); leads sent on
+2026-12-09 15:04 [trial] trial: architecture filed C420-C423 (quality)
+2026-12-09 15:04 [trial] trial: architecture filed C424 (quality) on the idle-tick lead
+2026-12-09 15:05 [trial] trial: correctness filed C410 (spec-change), C411; phase two started
+2026-12-09 15:07 [trial] evidence: C410 C411 C420 C421 C430 proved, C424 in a harness, C450 filed
+2026-12-09 15:09 [trial] trial: round 5 verdict high, blocking C401 C402 C411; 7 escalated (Q47-Q49)
+2026-12-09 15:09 [trial] foreman: waiting on spec-change: Q47-Q50
