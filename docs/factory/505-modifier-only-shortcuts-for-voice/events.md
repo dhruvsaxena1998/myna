@@ -104,3 +104,5 @@
 2026-12-09 14:10 [build] builder: tests green (Rust)
 2026-12-09 14:23 [build] builder: tests green
 2026-12-09 14:23 [build] builder: gate pass
+2026-12-09 14:24 [trial] foreman: trial 5 started (Q43-Q45, C300, C320)
+2026-12-09 15:02 [trial] evidence: 84/88 proved, AC62 failing; Q43-Q45 pass; C300 C320 fixed; filed C400-C403
