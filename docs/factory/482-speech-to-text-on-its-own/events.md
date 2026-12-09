@@ -2,3 +2,4 @@
 2026-12-09 13:01 [spec] router: spec fable, enrich fable, research sonnet
 2026-12-09 13:05 [spec] foreman: interview: asked Q1 (blocking), Q2
 2026-12-09 13:03 [spec] foreman: Q1 answered (a, Hex's own thread), Q2 answered (a)
+2026-12-09 13:08 [spec] spec: pack written (29 criteria)
