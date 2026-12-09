@@ -1834,12 +1834,27 @@ pub(crate) mod tests {
         }
     }
 
+    /// A call that keeps the ear it's given, so a test can hand it sound at a moment on the meeting's own clock.
+    #[derive(Clone, Default)]
+    struct Kept(Arc<Mutex<Option<Ear>>>);
+    impl Them for Kept {
+        fn open(&self, on: Ear) -> Result<Stop, String> {
+            *self.0.lock().unwrap() = Some(on);
+            Ok(Box::new(|| {}))
+        }
+    }
+
     fn meetings(dir: &std::path::Path, mic: impl Mic + 'static) -> Meetings {
         meetings_with(dir, mic, Call(vec![]))
     }
 
     fn meetings_with(dir: &std::path::Path, mic: impl Mic + 'static, them: impl Them + 'static) -> Meetings {
         Meetings::new(Arc::new(Mutex::new(crate::storage::open(dir).unwrap())), dir.into(), Box::new(mic), Box::new(them))
+    }
+
+    /// The running meeting's clock start: when the mic's first sample was heard.
+    fn origin(m: &Meetings) -> Instant {
+        *m.active.lock().unwrap().as_ref().unwrap().origin.get().expect("the mic's first sample starts the clock")
     }
 
     fn samples(path: std::path::PathBuf) -> Vec<i16> {
@@ -1955,10 +1970,17 @@ pub(crate) mod tests {
     #[test]
     fn them_wav_lines_up_with_mic_wav_and_the_first_app_is_the_source() {
         let tmp = tempfile::tempdir().unwrap();
-        // The mic has heard 4 s by the time the call opens; Zoom's half second of sound ended 1 s before that.
-        let call = Call(vec![(0.0, Event::Apps("Zoom")), (-1.0, Event::Audio(0.5, RATE as usize / 2)), (0.0, Event::Apps("Google Chrome"))]);
-        let m = meetings_with(tmp.path(), Fake(RATE as usize * 4), call);
+        let kept = Kept::default();
+        let m = meetings_with(tmp.path(), Fake(RATE as usize * 4), kept.clone());
         let id = m.start(1_000).unwrap();
+        // Zoom's half second of sound ends 3 s into the meeting clock, so it starts at 2.5 s.
+        let o = origin(&m);
+        let mut g = kept.0.lock().unwrap();
+        let ear = g.as_mut().unwrap();
+        ear(Heard::Apps(vec!["Zoom".into()]));
+        ear(Heard::Audio(o + Duration::from_secs(3), &vec![0.5; RATE as usize / 2], None));
+        ear(Heard::Apps(vec!["Google Chrome".into()]));
+        drop(g);
         assert!(!m.deaf());
         m.stop().unwrap();
         let (mic, them) = (samples(tmp.path().join(format!("meetings/{id}/mic.wav"))), samples(tmp.path().join(format!("meetings/{id}/them.wav"))));
@@ -1969,10 +1991,8 @@ pub(crate) mod tests {
         assert_eq!(src.as_deref(), Some("Zoom"));
     }
 
-    /// #509 loop: the same check with the mic's first write made slow (200 ms), as a loaded machine does. Red every
-    /// run while the fake Call reads its clock after the mic's write instead of with the mic's first sample.
+    /// The mic's first write takes 200 ms, as on a loaded machine, and the call's sound still lands at 2.5 s.
     #[test]
-    #[ignore = "#509 diagnosis loop: red until the test's Call fake is fixed"]
     fn them_wav_lines_up_with_mic_wav_when_the_mic_is_slow_to_write() {
         struct Slow(Fake);
         impl Mic for Slow {
@@ -1983,9 +2003,15 @@ pub(crate) mod tests {
             }
         }
         let tmp = tempfile::tempdir().unwrap();
-        let call = Call(vec![(0.0, Event::Apps("Zoom")), (-1.0, Event::Audio(0.5, RATE as usize / 2))]);
-        let m = meetings_with(tmp.path(), Slow(Fake(RATE as usize * 4)), call);
+        let kept = Kept::default();
+        let m = meetings_with(tmp.path(), Slow(Fake(RATE as usize * 4)), kept.clone());
         let id = m.start(1_000).unwrap();
+        let o = origin(&m);
+        let mut g = kept.0.lock().unwrap();
+        let ear = g.as_mut().unwrap();
+        ear(Heard::Apps(vec!["Zoom".into()]));
+        ear(Heard::Audio(o + Duration::from_secs(3), &vec![0.5; RATE as usize / 2], None));
+        drop(g);
         m.stop().unwrap();
         let them = samples(tmp.path().join(format!("meetings/{id}/them.wav")));
         let first = them.iter().position(|v| *v != 0).unwrap() as i64;
