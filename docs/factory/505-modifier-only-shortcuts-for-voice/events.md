@@ -64,3 +64,5 @@
 2026-12-09 10:35 [trial] evidence: 11 proved, C112 by reading, C132 disproved
 2026-12-09 10:36 [trial] trial: round 2 verdict high, blocking C101 C102 C110 C111 C112; C160 C161 C162 escalated
 2026-12-09 10:37 [trial] foreman: waiting on spec-change: Q38 (C160), Q39 (C161), Q40 (C162)
+2026-12-09 11:43 [trial] foreman: Q39 answered (a)
+2026-12-09 11:43 [build] foreman: Q38, Q40 answered (a); build round 3 started

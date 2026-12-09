@@ -1,7 +1,20 @@
 ## Open
 
+## Answered
+
+### Q40: Where Accessibility shows, now that every shortcut needs it (trial 2 C162)
+**Answer:** (a) As Hex does: Listen shows Accessibility next to Input Monitoring. On Listen and Meeting notes its reason is "So Myna can hear your shortcut". Write keeps the paste reason. (user)
+
+Every shortcut now needs Accessibility, but Settings › Listen, where the shortcuts are set, shows only Microphone and Input Monitoring. Meeting notes shows the Accessibility row with the paste reason ("So Myna can put your words into your app.").
+
+Options:
+- (a) As Hex does (`PermissionsSectionView.swift`, the "Accessibility + Keyboard" card): Listen shows Accessibility next to Input Monitoring. On Listen and Meeting notes its reason is "So Myna can hear your shortcut". Write keeps the paste reason.
+- (b) Keep *Out of scope*: the Accessibility row stays as it is today.
+
+Recommended: (a), because it is Hex's answer.
+
 ### Q38: How Myna tells a user that Input Monitoring is missing (trial 2 C160)
-**Blocking:** yes — a spec-change charge from trial 2
+**Answer:** (a) As Hex does: Myna checks the permissions at start and whenever a window comes to the front. While Input Monitoring isn't allowed, Settings shows a warning, "Input Monitoring is required so Myna can hear your shortcut", with a button that opens System Settings. The pill hint stays for the keys it can catch. (user)
 
 Without Input Monitoring, a Dictate key with no modifier (F5, End) and meeting notes' key send Myna no event at all, so the pill's once-per-run hint (item 12) can never fire for them. Evidence proved both cases.
 
@@ -12,7 +25,7 @@ Options:
 Recommended: (a), because it is Hex's answer and it needs no key event.
 
 ### Q39: Show "Ignore presses shorter than" in Tap mode (trial 2 C161)
-**Blocking:** yes — a spec-change charge from trial 2
+**Answer:** (a) Show "Ignore presses shorter than" in Hold and in Tap. The two double-tap switches stay Hold-only. (user)
 
 Q29 applies the minimum press time in Tap mode, but AC62 hides the setting there, so a Tap user whose quick taps are ignored has no way to change it.
 
@@ -21,19 +34,6 @@ Options:
 - (b) Keep AC62: Hold only.
 
 Recommended: (a), because it is Hex's rule and it fixes Q29's named cost.
-
-### Q40: Where Accessibility shows, now that every shortcut needs it (trial 2 C162)
-**Blocking:** yes — a spec-change charge from trial 2
-
-Every shortcut now needs Accessibility, but Settings › Listen, where the shortcuts are set, shows only Microphone and Input Monitoring. Meeting notes shows the Accessibility row with the paste reason ("So Myna can put your words into your app.").
-
-Options:
-- (a) As Hex does (`PermissionsSectionView.swift`, the "Accessibility + Keyboard" card): Listen shows Accessibility next to Input Monitoring. On Listen and Meeting notes its reason is "So Myna can hear your shortcut". Write keeps the paste reason.
-- (b) Keep *Out of scope*: the Accessibility row stays as it is today.
-
-Recommended: (a), because it is Hex's answer.
-
-## Answered
 
 ### Q31: What "double-tap only" does
 
