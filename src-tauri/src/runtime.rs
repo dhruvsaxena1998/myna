@@ -739,7 +739,7 @@ mod tests {
             let mut t = None;
             let load = timed(&mut || t = Some(transcriber(&m, &models_dir()).unwrap()));
             let mut t = t.unwrap();
-            let warm_up = if warm { timed(&mut || drop(t.transcribe(&[0.0; 24_000]).unwrap())) } else { 0 };
+            let warm_up = if warm { timed(&mut || drop(t.transcribe(&[0.0; crate::session::WARM_UP]).unwrap())) } else { 0 };
             let first = timed(&mut || drop(t.transcribe(&audio).unwrap()));
             eprintln!("warm-up {warm}: load {load} ms, warm-up {warm_up} ms, first run {first} ms");
         }

@@ -520,7 +520,7 @@ impl MeetingSession {
                 Err(e) => Err(this.meetings.fail(id, &e).err().unwrap_or(e)),
             };
             this.notes.lock().unwrap().remove(&id); // before the page hears it ended, so a page that loads later has no note
-            w.idle(); // the model idles out like after a dictation
+            w.idle(); // frees the meeting slot: this transcript is done (#482)
             match done {
                 Ok(()) => {
                     w.notes(id, "done", 1.0, None);
