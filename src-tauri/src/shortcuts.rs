@@ -639,7 +639,7 @@ pub mod tests {
     fn a_lock_whose_start_runs_while_the_module_reads_stays() {
         use std::sync::atomic::AtomicBool;
         let alt = m(&[ALT]);
-        let lock = |s: &Rec| [(0.0, alt), (0.1, N), (0.2, alt), (0.3, N)].into_iter().for_each(|(t, mods)| drop(s.event(Input::Flags { mods }, t, ENV)));
+        let lock = |s: &Rec| [(0.0, alt), (0.1, N), (0.2, alt), (0.3, N)].into_iter().for_each(|(t, mods)| assert!(!s.event(Input::Flags { mods }, t, ENV)));
         let s = of(&voice(true, "Alt", None, None, None));
         lock(&s); // its Starts are on their way: the stream hasn't run them
         let session = AtomicBool::new(false);
