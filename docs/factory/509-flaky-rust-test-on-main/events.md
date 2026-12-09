@@ -4,3 +4,4 @@
 2026-12-09 17:59 [spec] user: Q1 and Q2 answered, recommendations taken
 2026-12-09 18:16 [spec] research: diagnosis, cause in the test: the Call fake reads its clock after the mic's 4 s write, so under load them.wav's sound lands late; Myna's placement is right
 2026-12-09 18:18 [spec] foreman: diagnosis back (cause in the test: fake call reads the time after the mic's write); asked Q3
+2026-12-09 19:57 [spec] user: Q3 answered, recommendation taken

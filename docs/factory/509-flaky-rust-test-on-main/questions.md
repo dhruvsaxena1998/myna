@@ -1,6 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q3: Diagnosis: how does the test place the call's sound?
+
+**Answer:** (a) A fake call that keeps the ear it is given, and the test places the sound at the meeting's own start plus 3 s. The slow-mic loop test is switched on with the same fake. (user)
 
 **Blocking:** yes
 
@@ -10,8 +14,6 @@ The diagnosis ([research/diagnosis.md](research/diagnosis.md)) confirmed the cau
 - (b) Move the fake call's time read earlier, before the mic writes. Smaller change, still racy: 95 of 96.
 
 Recommended: (a), the only one that passed every run.
-
-## Answered
 
 ### Q1: Where the fix goes
 
