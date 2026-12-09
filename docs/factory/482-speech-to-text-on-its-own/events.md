@@ -5,3 +5,5 @@
 2026-12-09 13:08 [spec] spec: pack written (29 criteria)
 2026-12-09 13:08 [enrich] foreman: spec passed (29 criteria, tier high), enrich cycle 1
 2026-12-09 13:13 [enrich] enrich: pass (4 non-blocking open)
+2026-12-09 13:20 [enrich] router: builder opus, prosecutor opus, judge opus
+2026-12-09 13:13 [enrich] foreman: waiting on high-risk-start
