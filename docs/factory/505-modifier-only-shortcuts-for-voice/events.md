@@ -115,3 +115,7 @@
 2026-12-09 15:09 [trial] trial: round 5 verdict high, blocking C401 C402 C411; 7 escalated (Q47-Q49)
 2026-12-09 15:09 [trial] foreman: waiting on spec-change: Q47-Q50
 2026-12-09 15:39 [build] foreman: Q47-Q50 answered (a); build round 6 started
+2026-12-09 15:40 [build] builder: round 6 started (C401 C402 C411, Q47-Q49, quality charges)
+2026-12-09 15:43 [build] builder: tests red (10 failing): Q47 lock at the second release
+2026-12-09 16:01 [build] builder: tests green (Rust 691, voice and onboarding UI)
+2026-12-09 16:20 [build] builder: gate pass

@@ -1,5 +1,200 @@
 # Build
 
+## Round 6
+
+### What changed
+
+- `spec.md`, `design.md`, `context.md`: the owner's rulings Q47 to Q49. *What changes* items 4, 5, 7, 11 and 14, *Must never happen* item 7, criteria AC29 to AC31, AC46, AC50, AC62, AC68, AC82, and a new AC90 (a key during the second press of a double tap): 89 criteria. design.md now matches the code where trial 5 C422 found it didn't: the states and outputs, where the tick lives, a click in `Tapped`, the loop's wait, the one mode, the lock's description.
+- `src-tauri/src/hotkey.rs`: a new state `Second`, the second press of a double tap, still recording (Q47). Its release answers `Lock`, however long it was held. Another key, another modifier or a click during it answers `Discard`, dirty. Tests for AC29 to AC32 move the lock to the release; a new test for AC90.
+- `src-tauri/src/shortcuts.rs`: `end` and `held_key` know `Second`. `Shortcuts::wait` gives the loop's timeout: none while idle or locked, 50 ms while a press is held, and until the window ends while a quick tap waits (C424). Tests: ⌥ then ⌥D starts cleanup and ⌥ then ⌥M starts meeting notes with no lock left (AC90, C410, C450); the kept C401 assertion; a second press at a change answers Discard (AC46); the loop tests run on a thread with a 5 s limit and at most 10 turns (C400); a test of `wait` (C424).
+- `src-tauri/src/fnkey.rs`, `src-tauri/src/lib.rs`: `stream()` returns the sender and the receiver, and `answer` starts the loop after `lib.rs` manages the module, so the 10 ms poll goes (C423).
+- `src-tauri/src/voice.rs`: the minimum key time takes 100 to 500 ms; a save outside is refused with "Pick a time from 0.1 to 0.5 seconds.", and a stored value outside reads as the nearest bound without rewriting the row (Q48). The doc comment on `mode` says what's true (C411).
+- `src-tauri/src/session.rs`: the test helpers lose the stored mode nothing read; the loops say "menu" for the menu bar item (C420).
+- `src/lib/VoiceShortcut.svelte`: "Count as a tap under", 0.1 s to 0.5 s, described "A shorter press is a tap: tap twice to lock.", or "A shorter press adds nothing." with the lock off (Q48).
+- `src/lib/ShortcutButton.svelte`: a sided keycap shows a small L or R, and the button's `title` is the spoken name, so hovering shows "Right Option" (Q49). This is the recorder button on Listen, onboarding and Meeting notes. The Listen header's summary keycaps (StagePath) and onboarding's last step don't show the mark.
+- `src/routes/onboarding/+page.svelte`: always the Hold wording (C411). `src/lib/recorder.svelte.ts` uses `modsOnly` in place of the inline check (C421).
+- Tests: `tests/voice.spec.ts` (AC50 with the mark and the title, AC51, AC55, AC58, AC62 starting with double-tap only on, C402), `tests/onboarding.spec.ts` (AC60, a new C411 test with `mode: "tap"`).
+- `README.md` and the Dictation wiki page: the L or R mark, the lock at the second release with a key starting its own shortcut, "Count as a tap under" and its range, two new decisions (Q47, Q48), and "ends the dictation silently and hides the pill" for a discard (C434). The Meeting notes and onboarding pages don't describe any of this. `GLOSSARY.md` doesn't either.
+- Exhibits retaken: every `settings-listen-*` and `settings-voice-*` shot, and `onboarding-key-modifier-only-*` (now `LCtrl+RAlt`, with its marks).
+
+The ruling says the lock takes hold when the second press is let go. A second press held long still locks at its release (round 5 kept it locked too), where Hex treats it as a hold. AC31 says so.
+
+### Defaults taken
+
+None.
+
+### Oath
+
+1. **Architecture:** Before, `hotkey::Processor` answered `Lock` at the second press (`Tapped` → `Locked`). Now `Tapped` → `Second` at the second press (no answer), and `Second` → `Locked` with `Lock` at its release (`nonmatching`); in `Second` any other key, modifier (`nonmatching`) or click (`click`) resets dirty and answers `Discard`. In `shortcuts::decide` the active slot's `Discard` already hands the same event to the other slots (`feed_all`), which is how ⌥D's cleanup slot starts; the meeting key is checked apart, so ⌥M answers `[Discard, ToggleMeeting]`. Before, `fnkey::stream(app)` spawned a thread that sleep-polled for the managed `Shortcuts` and then looped on `step`, which woke every 50 ms. Now `fnkey::stream()` returns `(send, rx)`, `lib.rs` manages `Shortcuts` with `send` and then calls `fnkey::answer(app, rx)`, whose thread loops on `step`; `step` asks `wait(now)` under the Shortcuts lock and blocks on `rx.recv()` or calls `recv_timeout`. `voice::get` clamps `voice_min_key_ms`; `voice::set` refuses outside 100..=500. In the UI, `ShortcutButton` renders each `+` token as a `kbd` with `keycaps(k)[0]` and a `small.side`, and sets `title={spoken(key)}`.
+2. **Why this approach:** For Q47 the other option was a flag on `Tapped`; a separate state keeps each answer in one match arm and lets `end` and `held_key` name it. For C424 the judge suggested blocking unless `Tapped`; I found that a quick release enters `Tapped` without sending anything, so a loop blocked in `recv()` would never wake to drop it. Polling only while a press is held (`Hold`) covers that without a new wake message in `Do`. For Q48 I clamp on read rather than rewrite, as the ruling says, and parse as `i64` so a negative stored value clamps to 100 too. For C401/C402 I kept the trial's exact assertions. For C400 I ran each loop scenario in `within`, a thread with a 5 s limit, plus at most 10 turns, because a mutation that makes `wait` block forever couldn't be bounded by a turn count alone.
+3. **Assumptions:** That every silent transition into `Tapped` starts from `Hold`; if another path entered `Tapped` while the loop blocks, its drop would wait for the next answer. That a 50 ms wake while a key is held is fine: it lasts only as long as a press. That WebKit keeps the `kbd` with `grid-auto-flow: column` on one line; the screenshots show it does. That nobody outside this branch stored a minimum key time outside 0.1 to 0.5 s; if they did, it reads as the nearest bound.
+4. **Races & failure:** `wait` and `tick` take the Shortcuts lock beside the tap thread and the commands; neither calls anything that waits while holding it. Between `wait` returning `None` and `recv()` blocking, a press can start: its `Start` is sent and wakes `recv()`. A press that starts and ends in that gap enters `Tapped` after a `Start` was sent, so the loop wakes, ticks, and then sees `Tapped`. If the loop's thread died, no answer would run, as before. An older build doesn't read `voice_min_key_ms`, and this build never rewrites it on reading.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml --lib`: 691 passed, 12 ignored. Red first: 10 failing after the new Q47 tests (6 in `hotkey`, 4 in `shortcuts`), 1 for Q48 (`the_three_hold_settings…`), 9 UI tests for Q48, Q49, C402 and C411. Mutation S8 (`Out::Drop` out of the discard check): `the_tick_drops_a_quick_tap…` fails with `([Drop], false)` against `([Drop, Start { clean: true }], true)`. Mutation S6 (no `self.tick(now())` in `step`): `the_streams_loop…` fails in 0.01 s with `[Start]` against `[Start, Drop]`, no hang. Mutation U5: AC62 fails with `double_tap_only: true` against `false`. UI tests on port 1438.
+6. **Blast radius:** `State` gained `Second`: `shortcuts::State::end`, `held_key` and the property test's `busy` (any non-idle) read it. `fnkey::stream`'s one caller is `lib.rs`. `ShortcutButton` serves Listen's four keys, onboarding's key and Meeting notes' key; meeting keys have no side, so they only gain the hover title. `voice::MAX_MIN_KEY_MS` is gone; nothing else used it.
+7. **Not tested:** The real loop thread's wakeups in the app (no `sample` run), and the second-release lock, ⌥ then ⌥D and the mark on a real keyboard: the checklist below. The hover tooltip is pinned by its `title` attribute only; a headless screenshot doesn't show tooltips.
+
+Keyboard checklist for the owner (Q43 to Q45, Q47 to Q49):
+- [ ] Settings › Listen shows no Activation setting and no side choices.
+- [ ] Record Dictate by pressing right ⌥ alone: it saves, the keycap shows ⌥ with a small R, and hovering it shows "Right Option". Left ⌥ then starts nothing.
+- [ ] Tap ⌥ twice quickly: one start sound, it keeps recording after you let go, and a third press stops and pastes.
+- [ ] Tap ⌥ once quickly: no second sound, nothing pastes, and the pill says "Didn’t hear anything".
+- [ ] With cleanup on ⌥D: tap ⌥, then press ⌥D at once: cleanup starts, no ∂ is typed, and nothing stays locked. The same with meeting notes on ⌥M starts meeting notes.
+- [ ] "Count as a tap under" offers 0.1 s to 0.5 s only, and its description changes when Double-tap to lock is turned off.
+
+### Gate
+
+- app builds: pass (176s)
+- Rust tests: pass (202s)
+- clippy: pass (116s), no warning in this job's files (13 warnings, the same count as round 5, in `agent.rs`, `ai.rs`, `echo.rs`, `markdown.rs` and others on `main`)
+- frontend types: pass (30s)
+- unit tests: pass (77s)
+- extension tests: pass (1s)
+- UI tests: fail on the first run (279s), pass on the rerun (122s). Run as `playwright test` on port 1438 with `.scratch/pw1438.config.ts`, because port 1430 is held by job 506's dev server. The first run failed three tests this round doesn't touch: `calls.spec.ts:14` and `coverage.spec.ts:5`, each the first test of a worker while the dev server warmed up, and `meeting.spec.ts:238`, a clock test (timer read 1:13 against 1:05). All three passed alone, and the whole check then passed: 489 passed.
+
+Tests: Rust 688 → 691 passed (12 ignored), UI 488 → 489, unit 66, extension 30.
+
+<details><summary>build output</summary>
+
+```
+   Compiling objc2-osa-kit v0.3.2
+   Compiling global-hotkey v0.8.0
+   Compiling osakit v0.3.1
+   Compiling tauri-runtime v2.12.2
+   Compiling tray-icon v0.25.1
+   Compiling tauri-runtime-wry v2.12.3
+   Compiling tauri v2.12.5
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.28 (src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 34s
+       Built application at: src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>rust output</summary>
+
+```
+test voice::tests::the_three_hold_settings_default_and_are_stored_under_their_own_keys ... ok
+test vad::tests::the_model_and_its_licence_are_bundled ... ok
+test vad::tests::the_ranges_are_the_ones_the_whisper_rs_build_gave ... ok
+test voice::tests::every_set_of_modifiers_and_each_new_form_saves_in_each_of_the_four_slots ... ok
+test meeting_session::tests::transcribe_again_on_local_then_try_again_sends_nothing_to_the_endpoint_whatever_fails ... ok
+
+test result: ok. 691 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 37.56s
+
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-c449a72c0afb524f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests myna_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+```
+
+</details>
+
+<details><summary>clippy output</summary>
+
+```
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:426:9
+    |
+426 |         assert_eq!(files(&vault.join("Clients Acme")), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 54s
+```
+
+</details>
+
+<details><summary>frontend types output</summary>
+
+```
+
+failed to load config from factory/dashboard/vite.config.ts
+1796812900175 START "."
+1796812900176 COMPLETED 302 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+```
+
+</details>
+
+<details><summary>unit tests output</summary>
+
+```
+✔ 437 AC20, trial-2 C53: a .githooks core.hooksPath at worktree scope is removed and the hook is installed (2015.163166ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 76643.467042
+```
+
+</details>
+
+<details><summary>extension tests output</summary>
+
+```
+✔ the tap worklet mixes to mono and posts 4096-sample batches (4.871875ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 350.313459
+```
+
+</details>
+
+<details><summary>UI tests output (first run, then the rerun)</summary>
+
+```
+
+    Error Context: test-results/meeting-the-recording-pill-7d8cc-live-and-goes-when-it-stops/error-context.md
+
+  3 failed
+    tests/calls.spec.ts:14:1 › a detected call offers Start notes, which starts it ─────────────────
+    tests/coverage.spec.ts:5:1 › a normal UI test run loads code that is not instrumented ──────────
+    tests/meeting.spec.ts:238:1 › the recording pill shows Recording, the timer and Mic live, and goes when it stops 
+  486 passed (4.6m)
+---
+  ✓  486 tests/pill.spec.ts:199:1 › Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away (270ms)
+  ✓  487 tests/pill.spec.ts:212:1 › Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse (379ms)
+  ✓  488 tests/pill.spec.ts:237:1 › a new dictation clears the question (281ms)
+  ✓  489 tests/pill.spec.ts:246:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (474ms)
+
+  489 passed (2.0m)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 5
 
 ### What changed
