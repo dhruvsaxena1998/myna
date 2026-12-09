@@ -1,12 +1,83 @@
 ---
-proved: 86/89
+proved: 87/90
 failing: []
 ---
 
-86/89 proved.
+87/90 proved.
 
 - No criterion fails.
-- AC84, AC85 and AC86 wait on the owner's keyboard recheck: Q47 to Q49 changed when the lock takes hold, the tap time's range and the keycap. The checklist is under *Round 6*.
+- AC84, AC85 and AC86 wait on the owner's keyboard recheck. Round 7 changes no key handling, so the *Round 6* checklist still holds, plus one step for Q51 (under *Round 7*).
+
+## Round 7
+
+Run in the trial worktree `myna.trial-505`, reset to the job branch at `40dd411`. The round 7 code diff is `e67d7e0..40dd411`: the new `Keys.svelte`, its use in `ShortcutButton.svelte`, `StagePath.svelte`, `Pill.svelte` and the onboarding page, three AC91 UI tests, and test-only changes in `hotkey.rs`, `fnkey.rs` and `shortcuts.rs`. AC91 is new, so the job has 90 criteria (AC40 stays removed).
+
+Done-checks: Rust 691 passed, 0 failed, 12 ignored, in 12.5 s. Playwright 492 passed (the full suite, port 1461). `pnpm check` 0 errors, 0 warnings. Clippy: the same 13 warnings as round 6, none in this diff (`agent.rs`, `ai.rs`, `echo.rs`, `folders.rs`, `markdown.rs`, `rules.rs`, `download.rs`, `lib.rs:1201`).
+
+Mutations, Rust:
+- Q5 (a click during the second press resets clean, not dirty) → 1 red, `hotkey::…a_key_a_modifier_or_a_click_during_the_second_press_discards` at the new `p.dirty` assertion (round 6: 0 red).
+- E2 (`held_key` ignores `Second`) → `fnkey::…a_keyed_shortcut_still_held_keeps_recording_and_one_let_go_stops` red at `fnkey.rs:403` (round 6: 0 red). `meeting_session::…a_stopped_meetings_clock_does_not_refresh_the_next_meeting` failed in the same run; it is a load-sensitive clock test this round doesn't touch and passed in the full run.
+- W0 (no `Tapped` arm in `wait`) → 2 red: the property test ("run 6: a tick took something while the loop would block") and `the_streams_loop_wakes_only_for_a_press_held_or_a_quick_taps_window`.
+- W0 with the property test's generator put back as in round 6 → only the loop test red: the property test needs the widened generator to bite, as `build.md` says.
+
+Mutations, frontend (voice, meeting, onboarding, pill, stage-path and dictation specs, 154 tests):
+- K1 (`Keys.svelte` draws no mark) → 10 red: the three AC91 tests, AC50 ×4, AC51, AC55, AC60.
+- K2 (the mark is always L) → 7 red: the three AC91 tests, AC50 ×4.
+- K3 (no `aria-label` on `Keys`) → 3 red: AC91 onboarding, AC91 header, stage-path "Listen's value follows the shortcut". No pill test goes red (C602).
+- P1 (the pill draws bare keycaps again, as in round 6) → 1 red, "AC91: right ⌥ shows its R on the pill".
+- SP1 (the Listen header draws bare keycaps again) → 1 red, "AC91: the Listen header shows right ⌥ with its R".
+- OB1 (onboarding's last step draws bare keycaps again) → 1 red, "AC91: the last step shows right ⌥ with its R".
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1 to AC28 | the round 6 proofs | key handling unchanged; green at `40dd411` | pass |
+| AC29 to AC32 | the round 6 proofs | unchanged; green | pass |
+| AC33 to AC39 | the round 5 proofs | unchanged; green | pass |
+| AC40 | removed (Q45) | | n/a |
+| AC41 | the round 6 proof | unchanged; green | pass |
+| AC90 | `hotkey::tests::a_key_a_modifier_or_a_click_during_the_second_press_discards`; `shortcuts::tests::a_key_during_the_second_press_of_a_double_tap_discards_it_and_starts_that_shortcut` | Q5 → the hotkey test red now (C502) | pass |
+| AC42 to AC49 | the round 6 proofs | unchanged; green | pass |
+| AC50 | `tests/voice.spec.ts` "AC50" ×4 | K1, K2 → all four red | pass |
+| AC91 | `tests/voice.spec.ts`, `tests/onboarding.spec.ts`, `tests/pill.spec.ts` "AC91" | K1, K2 → all three red; SP1, OB1, P1 → each its own test red; the header test compares the header's and the button's `kbd` markup | pass |
+| AC51 | `tests/voice.spec.ts` "AC51" | K1 → red | pass |
+| AC52 to AC54 | `tests/voice.spec.ts` | unchanged; green | pass |
+| AC55 | `tests/voice.spec.ts` "AC55" | K1 → red | pass |
+| AC56 to AC59 | the round 6 proofs | green | pass |
+| AC60 | `tests/onboarding.spec.ts` "AC60" | K1 → red | pass |
+| AC61 to AC68 | the round 6 proofs | unchanged; green | pass |
+| AC69 | reading: `git diff e67d7e0..40dd411 -- src-tauri` | test code only; no migration, no setting key | pass |
+| AC70, AC71 | the round 6 proofs | AC71's property test now also lets go of everything at once and asserts no tick work while `wait` is none; green | pass |
+| AC72 | reading: the added lines of `git diff e67d7e0..40dd411 -- src-tauri/src` | all in `mod tests`; no `log::`, `println`, `eprintln` or `emit(` | pass |
+| AC73 to AC81 | the round 6 proofs | unchanged; AC74's test extended (C503); green | pass |
+| AC88, AC89 | the round 6 proofs | unchanged; green | pass |
+| AC82 | `exhibits/settings-voice-modifier-key-{light,dark}.png` | made by `tests/voice.spec.ts` "AC82" in the full run at `40dd411`; byte-identical to the committed files; ⌃ with a small L and ⌥ with a small R in the shortcut button and in the Listen header, the three settings, no Activation, no side choices, the Input Monitoring row | pass |
+| AC83 | `exhibits/pill-needs-input-{light,dark}.png` | made by `tests/pill.spec.ts` "AC83" in the full run; byte-identical | pass |
+| AC84 | manual: needs a real keyboard, Accessibility, sound and the paste | round 6 checklist, plus step 8 below | waiting |
+| AC85 | manual: needs a real keyboard and another app | round 6 checklist | waiting |
+| AC86 | manual: needs Input Monitoring switched off and a password field | round 2's checklist; recheck it | waiting |
+| AC87 | reading: `git diff e67d7e0..40dd411 -- README.md docs/wiki` | README line 9 says the L or R shows "wherever the key shows"; `04-dictation.md` line 21 names the shortcut button, the Listen header, onboarding's last step and the pill, links Q51, and keeps the hover name on the button only | pass |
+
+Trial 6's charges, rerun against `40dd411`:
+
+- C502: fixed. Q5 now fails `a_key_a_modifier_or_a_click_during_the_second_press_discards`: "⌥ is still held after the click, so it must be let go before it starts anything (trial 6 C502)", 690 passed, 1 failed (round 6: 691 passed).
+- C503: fixed. E2 now fails `a_keyed_shortcut_still_held_keeps_recording_and_one_let_go_stops` at `fnkey.rs:403`, the 4.5 s catch-up (round 6: 0 red).
+- C521: fixed. With no `Tapped` arm in `wait`, the property test fails: "run 6: a tick took something while the loop would block". With the round 6 generator it doesn't, so the generator change is what makes it bite.
+- C520: fixed. `git grep -n "keycaps(" -- src` finds `Keys.svelte:9` and `shortcut.ts:26` (inside `spoken`) only. The other `<kbd>` in `src` are fixed text (`/`, `fn`, `⌘,`), not a stored key.
+- C530: fixed where the ruling looked. In Settings (header and button) and onboarding, measured in WebKit: the mark is 11px (`--fs-caption`) beside a 12px symbol, and its bottom sits 2.0px above the keycap's bottom. On the pill it doesn't hold (C601).
+- C500: fixed by reading. design.md:75 names `Shortcuts::wait(now)`, the window end while `Tapped`, 50 ms while a press is held, and none otherwise; design.md:103 says `step` ticks at the end of every turn. This matches `shortcuts.rs:380-402`.
+
+Exhibits checked against the code (Keys.svelte, Pill.svelte, StagePath.svelte):
+- `onboarding-done-right-option-{light,dark}`: "hold ⌥R and talk", the R smaller and low in the keycap; meeting notes' ⌃⌥M with no mark. Matches.
+- `pill-listening-right-option-{light,dark}`: "Release ⌥R to paste". The mark is in the words' colour: measured `rgba(245,245,247,.72)` for the mark, the `kbd` and the words, so `.hud :global(kbd .side)` wins. The mark sits on the text baseline, not 2px up (C601).
+- `settings-voice-*` and `settings-listen-no-ax`: the Listen header and the button show the same marks. The header's mark is `rgb(179,179,185)` in dark against words at `rgb(148,148,153)`: `--text-2`, as DESIGN.md says.
+- `settings-voice-hyper-key-{light,dark}` (640px wide): the header's fourth keycap, ⇧, is cut in half and its L doesn't show (C600). Round 6's shot of the same state showed all four whole.
+- `onboarding-key-modifier-only-{light,dark}`: ⌃L ⌥R in the button. Matches.
+
+Enlarged crops (4×) are in the trial worktree, `.scratch/t7/ex/`.
+
+Keyboard checklist for the owner, round 7: the round 6 checklist above, and:
+
+8. With Dictate on right ⌥: Settings › Listen's header reads "Hold ⌥R", onboarding's last step "hold ⌥R and talk", and holding right ⌥ shows the pill with "Release ⌥R to paste". The R is smaller than the ⌥ in each.
 
 ## Round 6
 
