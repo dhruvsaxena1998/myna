@@ -29,3 +29,6 @@
 2026-12-09 20:26 [pr] gate: pass (7 checks; UI tests 462 passed)
 2026-12-09 20:26 [pr] foreman: PR #511 opened
 2026-12-09 20:30 [pr] gate: pre-merge pass (7 checks)
+2026-12-09 20:39 [pr] foreman: PR #511 merged (dc7190b)
+2026-12-09 20:39 [pr] gate: main pass (7 checks); main no longer broken
+2026-12-09 20:39 [pr] foreman: worktree gone after merge; job done
