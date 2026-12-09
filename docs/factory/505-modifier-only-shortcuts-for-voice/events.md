@@ -135,3 +135,6 @@
 2026-12-09 18:08 [build] foreman: round 7 pass (gate pass, UI 489→492)
 2026-12-09 18:08 [trial] foreman: trial 7 started
 2026-12-09 18:28 [trial] evidence: 87/90 proved, 0 failing; C500 C502 C503 C520 C521 C530 fixed; filed C600-C602
+2026-12-09 18:32 [trial] trial: phase one filed C610 (ui), C611 (architecture), C612 (standards, R8 should); others none; judge ruling
+2026-12-09 18:33 [trial] trial: round 7 verdict high, no blocking charges; C600 escalated (Q53)
+2026-12-09 18:33 [trial] foreman: waiting on spec-change: Q53, Q54

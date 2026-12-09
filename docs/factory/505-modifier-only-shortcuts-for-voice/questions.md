@@ -1,5 +1,28 @@
 ## Open
 
+### Q53: The Listen header at the narrowest window (trial 7 C600)
+**Blocking:** yes — a spec-change charge from trial 7
+
+With Hyper (⌃⌥⌘⇧ on the left) as the shortcut and Settings at its minimum width (640px), the Listen header reads "Hold ⌃L ⌥L ⌘L ⇧" and cuts the last keycap in half. The L/R marks from Q51 made the keys about 15px too wide. At 700px or wider it fits.
+
+Options:
+- (a) The header's value wraps to a second line when it doesn't fit, so every key and mark still shows.
+- (b) The header drops the L/R marks only when they don't fit; the shortcut button below always shows them.
+- (c) The header never shows the marks; the button and the pill do.
+
+Recommended: (a). Every place still shows the mark, as Q51 asks, and nothing is hidden.
+
+### Q54: How to go on after trial 7
+**Blocking:** yes
+
+Trial 7 left no blocking charges. Five small charges stand: the pill's mark sits on the baseline (C601), the pill's screen-reader name has no test (C602), the pill and onboarding may read the key as an image mid-sentence (C610), DESIGN.md's keycap wording (C611), and Keys.svelte's comment doesn't name #505 (C612).
+
+Options:
+- (a) Round 8: Q53, and those five charges, then a short trial 8 on that diff.
+- (b) Round 8 with Q53 only; the five stay in the record.
+
+Recommended: (a). They're each a few lines, and C610 changes what a screen reader hears.
+
 ## Answered
 
 ### Q52: How to go on after round 6
