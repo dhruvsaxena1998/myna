@@ -39,15 +39,13 @@ test("names the three stages and marks the page you are on", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
 });
 
-test("Listen's value follows the shortcut and Hold or Tap", async ({ page }) => {
+test("Listen's value follows the shortcut, always Hold (Q45)", async ({ page }) => {
   await open(page);
   await expect(stage(page, /^Listen/)).toContainText("Hold ⌥Space");
   await expect(stage(page, /^Listen/).getByRole("img", { name: "Option Space" })).toBeVisible();
-  await page.getByRole("radio", { name: "Tap" }).check({ force: true });
-  await expect(stage(page, /^Listen/)).toContainText("Tap ⌥Space");
   await page.getByRole("button", { name: "Dictate shortcut: Option Space" }).click();
   await page.keyboard.press("Control+Shift+KeyD");
-  await expect(stage(page, /^Listen/)).toContainText("Tap ⌃⇧D");
+  await expect(stage(page, /^Listen/)).toContainText("Hold ⌃⇧D");
 });
 
 test("no key set reads as words", async ({ page }) => {
@@ -144,7 +142,7 @@ test("the header is the same height in every state, and long IDs end in an ellip
   await page.getByRole("radio", { name: "Type" }).check({ force: true });
   expect(await header(page)).toBe(h);
   await page.getByRole("option", { name: "Listen" }).click();
-  await page.getByRole("radio", { name: "Tap" }).check({ force: true });
+  await page.getByRole("switch", { name: "Double-tap to lock" }).uncheck({ force: true });
   expect(await header(page)).toBe(h);
   await page.getByLabel("Use voice typing").uncheck({ force: true });
   await expect(stage(page, /^Write/)).toContainText("Off");

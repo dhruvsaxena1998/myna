@@ -1,7 +1,7 @@
 <!-- Listen's rows: the switch, Microphone, and Shortcuts (docs/settings.html, VIEWS.listen). -->
 <script lang="ts" module>
   /** `key2` and `clean2`: an optional second key for each action, e.g. one on another keyboard. */
-  /** `min_key_ms`, `double_tap_lock` and `double_tap_only`: Hold mode's settings (#505). */
+  /** `min_key_ms`, `double_tap_lock` and `double_tap_only`: how a press counts (#505). `mode` is kept as stored for older builds; nothing here shows it (Q45). */
   export type Voice = {
     on: boolean; key: string; clean: string | null; key2?: string | null; clean2?: string | null; rate?: boolean; sounds?: boolean; mode: "hold" | "tap"; paste: "clipboard" | "type";
     min_key_ms?: number; double_tap_lock?: boolean; double_tap_only?: boolean;
@@ -18,7 +18,6 @@
   import type { Ai } from "./AiProviders.svelte";
   import { PRESS, Recorder } from "./recorder.svelte";
   import ShortcutButton from "./ShortcutButton.svelte";
-  import { modsOnly, sided, spoken } from "./shortcut";
 
   // `globe`: the 🌐 key is set to Do Nothing, so fn only starts voice typing.
   // `ai`: the Fast model, which Dictate with cleanup needs; `setup` opens the AI providers page.
@@ -56,13 +55,6 @@
   // The × removes the last key, so the first is always the one set.
   const remove = (which: Which) => save({ ...voice, [which]: null });
 
-  /** The kinds of a modifier-only key that take a side (fn has none), or none for a keyed shortcut. */
-  const sideKinds = (key: string | null | undefined) => (key && modsOnly(key) ? key.split("+").map((k) => sided(k)[1]).filter((k) => k !== "Fn") : []);
-  const SIDE_NAMES = [["", "Either"], ["L", "Left"], ["R", "Right"]] as const;
-  /** Rewrites `kind`'s name in `which`'s key for the side picked: "" either, "L" left, "R" right. */
-  const setSide = (which: Which, kind: string, side: string) =>
-    save({ ...voice, [which]: voice[which]!.split("+").map((k) => (sided(k)[1] === kind ? side + kind : k)).join("+") });
-  const sideOf = (which: Which, kind: string) => voice[which]!.split("+").find((k) => sided(k)[1] === kind)!.slice(0, -kind.length);
   const SECONDS = Array.from({ length: 21 }, (_, i) => i * 100);
   const lock = $derived(voice.double_tap_lock ?? true);
 </script>
@@ -90,7 +82,6 @@
         <span><span class="name">Dictate</span>{@render desc(recording === "key" || recording === "key2" ? PRESS : "Adds what you said. Works in any app.")}</span>
         <span class="end">{@render keys("key", "key2")}</span>
       </li>
-      {@render sides("key")}{@render sides("key2")}
       <li class="row" class:wide={fast}>
         <span><span class="name">Dictate with cleanup</span>
           {@render desc(recording === "clean" || recording === "clean2" ? PRESS : fast ? "Fixes punctuation, grammar slips and self-corrections." : "Fixes punctuation, grammar slips and self-corrections. Needs a Fast model.")}</span>
@@ -98,7 +89,6 @@
           <span class="end">{@render keys("clean", "clean2")}</span>
         {:else}<span class="end"><button class="btn" onclick={setup}>Set up</button></span>{/if}
       </li>
-      {#if fast}{@render sides("clean")}{@render sides("clean2")}{/if}
       {#if WHICH.some((w) => voice[w] === "Fn") && !globe}
         <li class="row">
           <span><span class="name">Set <kbd>fn</kbd> to Do Nothing</span>{@render desc("In Keyboard settings, set Press 🌐 key to Do Nothing.")}</span>
@@ -106,32 +96,22 @@
         </li>
       {/if}
       <li class="row">
-        <span><span class="name" id="mode-l">Activation</span>{@render desc(voice.mode === "hold" ? "Hold while you talk, let go to add. Esc cancels." : "Press to start, again to stop. Stops after 5 minutes. Esc cancels.")}</span>
-        <fieldset class="seg" aria-labelledby="mode-l">
-          {#each [["hold", "Hold"], ["tap", "Tap"]] as [v, label]}
-            <label><input type="radio" name="mode" value={v} checked={voice.mode === v} onchange={() => save({ ...voice, mode: v as Voice["mode"] })} /><span>{label}</span></label>
-          {/each}
-        </fieldset>
+        <span><label class="name" for="voice-lock">Double-tap to lock</label>{@render desc("Tap twice to keep recording, tap again to stop. Esc cancels.")}</span>
+        <input id="voice-lock" type="checkbox" role="switch" class="switch" checked={lock}
+          onchange={(e) => save({ ...voice, double_tap_lock: e.currentTarget.checked, double_tap_only: e.currentTarget.checked && !!voice.double_tap_only })} />
       </li>
-      {#if voice.mode === "hold"}
-        <li class="row">
-          <span><label class="name" for="voice-lock">Double-tap to lock</label>{@render desc("Tap twice to keep recording, tap again to stop.")}</span>
-          <input id="voice-lock" type="checkbox" role="switch" class="switch" checked={lock}
-            onchange={(e) => save({ ...voice, double_tap_lock: e.currentTarget.checked, double_tap_only: e.currentTarget.checked && !!voice.double_tap_only })} />
-        </li>
-        <li class="row">
-          <span><label class="name" for="voice-only">Double-tap only</label>{@render desc("For shortcuts with a key: hold does nothing, two taps start.")}</span>
-          <input id="voice-only" type="checkbox" role="switch" class="switch" disabled={!lock} checked={lock && !!voice.double_tap_only}
-            onchange={(e) => save({ ...voice, double_tap_only: e.currentTarget.checked })} />
-        </li>
-      {/if}
-      <!-- In both modes: Tap mode ignores a quicker press too (Q29, Q39). -->
       <li class="row">
-          <span><label class="name" for="voice-min">Ignore presses shorter than</label>{@render desc("A quicker press does nothing, so a slip doesn’t start voice typing.")}</span>
-          <select id="voice-min" class="select" value={voice.min_key_ms ?? 200} onchange={(e) => save({ ...voice, min_key_ms: Number(e.currentTarget.value) })}>
-            {#each SECONDS as ms}<option value={ms}>{(ms / 1000).toFixed(1)} s</option>{/each}
-          </select>
-        </li>
+        <span><label class="name" for="voice-only">Double-tap only</label>{@render desc("For shortcuts with a key: hold does nothing, two taps start.")}</span>
+        <input id="voice-only" type="checkbox" role="switch" class="switch" disabled={!lock} checked={lock && !!voice.double_tap_only}
+          onchange={(e) => save({ ...voice, double_tap_only: e.currentTarget.checked })} />
+      </li>
+      <!-- The quick tap: let go sooner and the dictation is dropped, unless a second tap locks it (Q44). -->
+      <li class="row">
+        <span><label class="name" for="voice-min">Ignore presses shorter than</label>{@render desc("A quicker tap adds nothing, unless you tap again to lock.")}</span>
+        <select id="voice-min" class="select" value={voice.min_key_ms ?? 200} onchange={(e) => save({ ...voice, min_key_ms: Number(e.currentTarget.value) })}>
+          {#each SECONDS as ms}<option value={ms}>{(ms / 1000).toFixed(1)} s</option>{/each}
+        </select>
+      </li>
       <li class="row">
         <span><label class="name" for="voice-sounds">Start and stop sounds</label>{@render desc("Plays a sound when Myna starts and stops listening.")}</span>
         <input id="voice-sounds" type="checkbox" role="switch" class="switch" checked={voice.sounds ?? true} onchange={(e) => save({ ...voice, sounds: e.currentTarget.checked })} />
@@ -140,22 +120,6 @@
     <p class="err" role="status">{rec.error}</p>
   </section>
 {/if}
-
-<!-- Under a modifier-only key: Either, Left or Right for each of its ⌃ ⌥ ⌘ ⇧, as Hex's ModifierSideControls. One row
-     each, so four fit the window (trial 2 C150). They stay while the recorder listens, so the rows below don't jump (C151). -->
-{#snippet sides(which: Which)}
-  {#each sideKinds(voice[which]) as kind, i (kind)}
-    <li class="row">
-      <!-- The description once per key: it says the same for each modifier (trial 3 C230). -->
-      <span><span class="name">{which.endsWith("2") ? "Second key’s " : ""}{spoken(kind)} side</span>{#if i === 0}{@render desc("Pick which side’s key counts.")}{/if}</span>
-      <fieldset class="seg" disabled={recording !== null} aria-label="{spoken(kind)} side for the {which.endsWith("2") ? "second " : ""}{LABEL[which]} shortcut">
-        {#each SIDE_NAMES as [side, label]}
-          <label><input type="radio" name="side-{which}-{kind}" checked={sideOf(which, kind) === side} onchange={() => setSide(which, kind, side)} /><span>{label}</span></label>
-        {/each}
-      </fieldset>
-    </li>
-  {/each}
-{/snippet}
 
 {#snippet desc(text: string)}<span class="desc" title={text}>{text}</span>{/snippet}
 {#snippet x()}<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>{/snippet}

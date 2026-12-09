@@ -237,7 +237,7 @@
       {#if stage && voice}
         <h1 class="sr-only">{title}</h1>
         <StagePath
-          page={stage} on={voice.on} mode={voice.mode} accel={voice.key || null} paste={voice.paste} {go}
+          page={stage} on={voice.on} accel={voice.key || null} paste={voice.paste} {go}
           model={sttPick?.name ?? null} installed={!!sttPick && installed(sttPick)} pct={sttPick ? dl.pct[sttPick.id] : undefined}
           fast={fastRoute ? { model: fastRoute.model, off: !!ai?.providers.find((p) => p.id === fastRoute.provider)?.off_device } : null} />
       {:else}
@@ -283,7 +283,7 @@
             {:else}
               <VoiceShortcut bind:voice globe={data.globe} {ai} perms={data.perms} setup={() => go("ai")} />
               {#if voice.on}
-                {#if data.look?.ok}<PillLook initial={data.look.look} listening={{ state: "listening", hold: voice.mode === "hold", key: voice.key }} />
+                {#if data.look?.ok}<PillLook initial={data.look.look} listening={{ state: "listening", hold: true, key: voice.key }} />
                 {:else}<ErrorState title="Myna couldn't read the pill's look" message={data.look?.error ?? ""} />{/if}
               {/if}
             {/if}

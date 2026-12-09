@@ -31,8 +31,8 @@ test("AC60: a modifier-only pick saves and clears the error a refused pick left 
   await page.keyboard.down("Alt");
   await page.keyboard.up("Alt");
   await page.keyboard.up("Control");
-  await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option" })).toHaveText("⌃⌥");
+  await expect(page.getByRole("button", { name: "Dictate shortcut: Left Control Left Option" })).toHaveText("⌃⌥");
   await expect(page.getByText("Add ⌘, ⌥ or ⌃, so the key still types normally.")).toHaveCount(0);
   const sets = await page.evaluate(() => (window as any).__calls.filter((x: any) => x[0] === "voice_set").map((x: any) => x[1].voice.key));
-  expect(sets.at(-1)).toBe("Ctrl+Alt");
+  expect(sets.at(-1)).toBe("LCtrl+LAlt");
 });
