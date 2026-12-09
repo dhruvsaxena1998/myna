@@ -3,10 +3,10 @@ proved: 89/89
 failing: []
 ---
 
-86/89 proved.
+89/89 proved.
 
 - No criterion fails.
-- AC84, AC85 and AC86 wait for the owner on a real keyboard (round 2's and round 3's checklists).
+- The owner passed AC84, AC85 and AC86 on a real keyboard on 2026-12-09.
 
 ## Round 4
 
