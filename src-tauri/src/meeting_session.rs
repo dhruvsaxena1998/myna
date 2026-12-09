@@ -40,7 +40,7 @@ pub trait World: Stt + Voices + 'static {
     fn stop_tab(&self);
     /// Refreshes "Recent" in the menu.
     fn recent(&self);
-    /// The speech model is idle now: it may be freed after the idle time.
+    /// The transcript is done: meeting notes' own model is freed, and voice typing's may be after the idle time.
     fn idle(&self);
     /// Meeting `id` is transcribed: its follow-up (cleanup, title, Summary) runs now, in the background.
     fn follow_up(&self, id: i64);
@@ -693,7 +693,9 @@ impl World for Mac {
         crate::sync_recent(&self.0)
     }
     fn idle(&self) {
-        self.0.state::<Arc<crate::session::Session>>().schedule_unload()
+        let s = self.0.state::<Arc<crate::session::Session>>();
+        s.free_meeting();
+        s.schedule_unload()
     }
     fn follow_up(&self, id: i64) {
         let app = self.0.clone();

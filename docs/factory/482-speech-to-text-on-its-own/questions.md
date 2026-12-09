@@ -4,6 +4,8 @@
 
 **Blocking:** no — it keeps today's behaviour for that slot, and moving it later is one call site.
 
+**Taken for the build:** (a) No. Only the dictation slot's work runs on the speech thread; a different meeting model stays on the meeting's own thread.
+
 The issue says the thread does "voice typing's" model work, and that a different meeting model "loads in the meeting slot, as today". Q1's option (a) says "meeting chunks all go through it".
 
 - (a) No. Only the dictation slot's work (dictations, and meeting chunks on the dictation model) runs on the speech thread. A different meeting model stays on the meeting's own thread, as today, so a dictation never waits for its chunk.
@@ -14,6 +16,8 @@ Recommendation: (a). It is what the issue's text says, and (b) can make a dictat
 ### Q4: How long after launch does the load start?
 
 **Blocking:** no — a default, and a later change is one number.
+
+**Taken for the build:** (a) 3 s.
 
 The issue says "a few seconds after launch".
 
@@ -26,6 +30,8 @@ Recommendation: (a). The load is off the main thread, so it only needs to stay c
 
 **Blocking:** no — the user sees the same result either way in the cases the issue lists, and a later change is a few lines.
 
+**Taken for the build:** (a) Log it, make the model once more without a second warm-up, and keep that one.
+
 The issue says a failed warm-up is logged and the dictation still gives its text. Job 490 (Q28) found that a failed run can leave a Metal model broken until it is made again.
 
 - (a) Log it, make the model once more without a second warm-up, and keep that one.
@@ -36,6 +42,8 @@ Recommendation: (a). The dictation that follows gets a model that has not failed
 ### Q6: What does the text under "Unload model when idle" say?
 
 **Blocking:** no — wording only, and a later change is one string.
+
+**Taken for the build:** (a) "Never keeps it ready, so your words appear sooner. A time frees memory and saves battery; loading it again takes a few seconds."
 
 Today: "Loading it again takes a few seconds." The issue asks that the text says what Never costs: memory and battery.
 

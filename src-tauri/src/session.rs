@@ -6,12 +6,12 @@ use crate::models::{self, System};
 use crate::permissions::Mic;
 use crate::runtime::{self, Transcriber};
 use crate::trace::{self, Step, Trace};
-use crate::{cleanup, dictation, pill, rules, voice};
+use crate::{cleanup, dictation, pill, rules, storage, voice};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 use crate::shortcuts::Do;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex, TryLockError, Weak};
 use std::time::{Duration, Instant, SystemTime};
 use tauri::AppHandle;
 
@@ -77,7 +77,26 @@ pub trait World: Send + Sync + 'static {
     fn model_event(&self, id: &str, state: &str, extra: serde_json::Value);
 }
 
-type Loaded = Option<(String, Box<dyn Transcriber>)>;
+/// A loaded model: its id, the model, and the end of its last run (#482).
+type Loaded = Option<(String, Box<dyn Transcriber>, Instant)>;
+
+/// Work for the speech thread.
+type Job = Box<dyn FnOnce() + Send>;
+
+/// Why a dictation fails once the speech thread is gone (a model panicked): every later one fails the same way.
+const STOPPED: &str = "Speech-to-text stopped. Restart Myna.";
+
+/// Runs the model in `slot` and notes when it ended. A failed run frees it: it may be left broken (a Metal error
+/// persists), so the next use loads it again (#490, Q28).
+fn run<T>(slot: &mut Loaded, f: impl FnOnce(&mut dyn Transcriber) -> Result<T, String>) -> Result<T, String> {
+    let Some((_, model, last)) = slot.as_mut() else { return Err("No speech model loaded.".into()) };
+    let result = f(model.as_mut());
+    *last = Instant::now();
+    if result.is_err() {
+        *slot = None;
+    }
+    result
+}
 
 /// The recording in progress, and the token its level loop holds: the loop runs while the token is
 /// still the one in the slot, so it stops when this recording ends, even if a new one starts at once.
@@ -113,12 +132,68 @@ pub struct Session {
     tap_limit: Duration,
     /// How long one second of the "unload after" setting lasts: a second in the app, a millisecond in tests.
     second: Duration,
+    /// The speech thread: every load, warm-up and run in `transcriber` happens on it, one at a time (#482).
+    speech: mpsc::Sender<Job>,
+    /// This session, for the jobs a meeting chunk sends to the speech thread.
+    me: Weak<Session>,
 }
 
 impl Session {
     pub fn new(world: Box<dyn World>, db: Arc<Mutex<Connection>>, keys: Arc<dyn ai::Keys>, models_dir: PathBuf, macos: u32, tap_limit: Duration, second: Duration) -> Arc<Self> {
         let (recording, live, transcriber, meeting_transcriber, unload_gen) = Default::default();
-        Arc::new(Session { world, db, keys, models_dir, macos, recording, live, transcriber, meeting_transcriber, unload_gen, tap_limit, second })
+        let (speech, jobs) = mpsc::channel::<Job>();
+        // One long-lived thread on the fast cores, as Hex does. It holds no session between jobs, so it ends with it.
+        std::thread::Builder::new()
+            .name("speech".into())
+            .spawn(move || {
+                #[cfg(target_os = "macos")]
+                // SAFETY: sets the calling thread's own QoS class; no pointers.
+                if unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0) } != 0 {
+                    eprintln!("speech-to-text: couldn't raise the speech thread's priority");
+                }
+                for job in jobs {
+                    job();
+                }
+            })
+            .expect("the speech thread starts: macOS refuses a thread only when out of memory");
+        Arc::new_cyclic(|me| Session { world, db, keys, models_dir, macos, recording, live, transcriber, meeting_transcriber, unload_gen, tap_limit, second, speech, me: me.clone() })
+    }
+
+    /// Sends `job` to the speech thread and doesn't wait.
+    fn on_speech_later(&self, job: impl FnOnce() + Send + 'static) {
+        let _ = self.speech.send(Box::new(job)); // gone only after a panic: the next dictation says so
+    }
+
+    /// Runs `job` on the speech thread and waits for its result. Never call it from a job: it would wait on itself.
+    fn on_speech<T: Send + 'static>(&self, job: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        let (tx, rx) = mpsc::channel();
+        self.speech.send(Box::new(move || drop(tx.send(job())))).map_err(|_| STOPPED.to_string())?;
+        rx.recv().map_err(|_| STOPPED.to_string()) // a job that panicked drops `tx`
+    }
+
+    /// Loads and warms the dictation model now, on the speech thread, showing nothing: at launch, and when it's picked
+    /// or downloaded. A failure is logged; the next dictation loads it again and shows its own error (#482).
+    pub fn preload(self: &Arc<Self>) {
+        let s = self.clone();
+        self.on_speech_later(move || {
+            let Ok(id) = s.active_stt() else { return }; // not on disk: nothing to load
+            if let Err(e) = s.ready(&mut s.transcriber.lock().unwrap(), &id, false) {
+                eprintln!("speech-to-text: couldn't load {id}: {e}");
+            }
+            s.schedule_unload();
+        });
+    }
+
+    /// The load a few seconds after launch, once setup is done (#482).
+    pub fn launch_load(self: &Arc<Self>) {
+        if storage::read_switch(&self.db.lock().unwrap(), storage::ONBOARDED, false).unwrap_or(false) {
+            self.preload();
+        }
+    }
+
+    /// Frees meeting notes' own model: its meeting is written up. The unload timer frees only voice typing's (#482).
+    pub fn free_meeting(&self) {
+        *self.meeting_transcriber.lock().unwrap() = None;
     }
 
     /// Runs what the Shortcuts module answered for voice typing; it decided the mode (#505).
@@ -174,11 +249,12 @@ impl Session {
 
     /// Recording, or still turning the last recording into text.
     pub fn busy(&self) -> bool {
-        // The transcriber stays locked after the key is let go, until the words are pasted.
-        self.recording.lock().unwrap().is_some() || self.transcriber.try_lock().is_err()
+        // The transcriber stays locked after the key is let go, until the words are pasted; and during a load or a
+        // warm-up. A slot poisoned by a panic is not a dictation in progress.
+        self.recording.lock().unwrap().is_some() || matches!(self.transcriber.try_lock(), Err(TryLockError::WouldBlock))
     }
 
-    /// Frees the speech-to-text models (voice typing's and meeting notes') once they have sat unused for the chosen time.
+    /// Frees voice typing's speech-to-text model once it has sat unused for the chosen time.
     pub fn schedule_unload(self: &Arc<Self>) {
         let mine = self.unload_gen.fetch_add(1, Ordering::SeqCst) + 1;
         let secs = models::unload_after(&self.db.lock().unwrap()).unwrap_or(-1);
@@ -187,11 +263,15 @@ impl Session {
         }
         let s = self.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(s.second * secs as u32);
+            let idle = s.second * secs as u32;
+            std::thread::sleep(idle);
             // Never mid-dictation: a recording bumps the generation, and a timer set during one finds it here.
             if s.unload_gen.load(Ordering::SeqCst) == mine && s.recording.lock().unwrap().is_none() {
-                *s.transcriber.lock().unwrap() = None;
-                *s.meeting_transcriber.lock().unwrap() = None;
+                let mut slot = s.transcriber.lock().unwrap();
+                // Nor right after a warm-up or a meeting chunk that ran while it waited.
+                if slot.as_ref().is_some_and(|(.., last)| last.elapsed() >= idle) {
+                    *slot = None;
+                }
             }
         });
     }
@@ -215,9 +295,9 @@ impl Session {
         }
     }
 
-    /// Loads model `id` into `slot` unless it's already there.
-    fn load(&self, slot: &mut Loaded, id: &str) -> Result<(), String> {
-        if slot.as_ref().is_none_or(|(loaded, _)| loaded != id) {
+    /// Loads model `id` into `slot` unless it's already there. `true`: it made a new one.
+    fn load(&self, slot: &mut Loaded, id: &str) -> Result<bool, String> {
+        if slot.as_ref().is_none_or(|(loaded, ..)| loaded != id) {
             *slot = None; // free the old model before loading the new one
             let m = models::get(&self.db.lock().unwrap(), id)?;
             let t = self.world.transcriber(&m, &self.models_dir);
@@ -228,7 +308,23 @@ impl Session {
             }
             // Dictation and meeting notes both load here, so the cut is in front of every model that needs it (#490).
             let t = runtime::with_cut(&m, t?, self.world.speech_check());
-            *slot = Some((id.into(), t));
+            *slot = Some((id.into(), t, Instant::now()));
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    /// Loads the dictation model into the dictation slot and warms it on 1.5 s of silence: after each load, and with
+    /// `rewarm` when its last run is over a minute old (Metal lets go of idle weights). The first words then don't
+    /// pay for it (#482).
+    fn ready(&self, slot: &mut Loaded, id: &str, rewarm: bool) -> Result<(), String> {
+        let made = self.load(slot, id)?;
+        let cold = rewarm && slot.as_ref().is_some_and(|(.., last)| last.elapsed() > self.second * 60);
+        if (made || cold)
+            && let Err(e) = run(slot, |m| m.transcribe(&[0.0; 24_000]))
+        {
+            eprintln!("speech-to-text: the warm-up of {id} failed: {e}");
+            self.load(slot, id)?; // made once more, not warmed again (Q5)
         }
         Ok(())
     }
@@ -272,10 +368,8 @@ impl Session {
         self.unload_gen.fetch_add(1, Ordering::SeqCst); // a pending unload must not fire mid-dictation
         self.world.show(Pill::Listening { hold, key: v.key, limit: self.tap_limit.as_secs() });
         let s = self.clone();
-        std::thread::spawn(move || {
-            // Load the model while the user talks; a failure shows when they let go.
-            let _ = s.active_stt().and_then(|id| s.load(&mut s.transcriber.lock().unwrap(), &id));
-        });
+        // Load the model, or warm it again, while the user talks; a failure shows when they let go.
+        self.on_speech_later(move || drop(s.active_stt().and_then(|id| s.ready(&mut s.transcriber.lock().unwrap(), &id, true))));
         let s = self.clone();
         std::thread::spawn(move || {
             let started = Instant::now();
@@ -323,23 +417,21 @@ impl Session {
                 s.world.show(Pill::Writing);
                 let id = s.active_stt()?;
                 t.model = Some(id.clone());
-                let wait = Instant::now();
-                let mut slot = s.transcriber.lock().unwrap(); // held by the load started on press, if still loading
-                let loaded = s.load(&mut slot, &id);
-                t.load_ms = Some(ms(wait.elapsed()));
-                loaded?;
                 let voice = voice::get(&s.db.lock().unwrap())?;
                 let words = rules::load(&s.db.lock().unwrap())?;
-                let model = slot.as_mut().unwrap().1.as_mut();
-                model.bias(&rules::prompt(&words));
-                let at = Instant::now();
-                let heard = dictation::text(model, &audio);
-                if heard.is_err() {
-                    *slot = None; // a failed run may leave the model broken (a Metal error persists): the next one loads it again (#490, Q28)
-                }
+                let prompt = rules::prompt(&words);
+                let wait = Instant::now();
+                let sp = s.clone();
+                // Queued behind the press's load or warm-up, so letting go during one waits for it, with Writing showing.
+                let (ready, heard) = s.on_speech(move || {
+                    let mut slot = sp.transcriber.lock().unwrap();
+                    let loaded = sp.ready(&mut slot, &id, false);
+                    let ready = Instant::now();
+                    (ready, loaded.and_then(|()| run(&mut slot, |m| { m.bias(&prompt); dictation::text(m, &audio) })))
+                })?;
+                t.load_ms = Some(ms(ready - wait));
                 let heard = heard?;
-                drop(slot);
-                t.steps.push(Step { kind: "speech-to-text", text: heard.clone(), ms: ms(at.elapsed()), settings: None, edits: None });
+                t.steps.push(Step { kind: "speech-to-text", text: heard.clone(), ms: ms(ready.elapsed()), settings: None, edits: None });
                 let at = Instant::now();
                 let (mut text, edits) = rules::edits(&heard, &words);
                 let settings = serde_json::json!({ "language": words.language, "tidy": words.tidy }).to_string();
@@ -393,8 +485,8 @@ impl Session {
 }
 
 /// A meeting's audio goes through meeting notes' model, one chunk at a time. When that's voice typing's model too, it
-/// shares the dictation's slot: the lock is let go between chunks, so a dictation waits for at most the chunk in
-/// progress. A different model has its own slot, so neither swaps the other out.
+/// shares the dictation's slot, on the speech thread: a dictation waits for at most the chunk in progress. A different
+/// model has its own slot, on the meeting's thread, so neither swaps the other out (#482, Q3).
 impl crate::meeting::Stt for Session {
     fn transcribe(&self, audio: &[f32], model: Option<&str>) -> Result<Vec<runtime::Segment>, String> {
         self.unload_gen.fetch_add(1, Ordering::SeqCst); // a pending unload must not fire between chunks
@@ -402,21 +494,23 @@ impl crate::meeting::Stt for Session {
             Some(m) => m.to_string(),
             None => self.active_for(models::MEETING_STT)?,
         };
-        let shared = self.active_stt().is_ok_and(|v| v == id);
-        let mut slot = if shared {
-            *self.meeting_transcriber.lock().unwrap() = None; // the picks became the same: one copy is enough
-            self.transcriber.lock().unwrap()
-        } else {
-            self.meeting_transcriber.lock().unwrap()
+        // The last dictation's words are not this meeting's.
+        let chunk = |m: &mut dyn Transcriber, audio: &[f32]| {
+            m.bias("");
+            m.transcribe(audio)
         };
-        self.load(&mut slot, &id)?;
-        let model = slot.as_mut().unwrap().1.as_mut();
-        model.bias(""); // the last dictation's words are not this meeting's
-        let segments = model.transcribe(audio);
-        if segments.is_err() {
-            *slot = None; // as in a dictation: the next chunk loads it again (#490, Q28)
+        if self.active_stt().is_ok_and(|v| v == id) {
+            *self.meeting_transcriber.lock().unwrap() = None; // the picks became the same: one copy is enough
+            let (s, audio) = (self.me.upgrade().ok_or(STOPPED)?, audio.to_vec());
+            return self.on_speech(move || {
+                let mut slot = s.transcriber.lock().unwrap();
+                s.ready(&mut slot, &id, false)?;
+                run(&mut slot, |m| chunk(m, &audio))
+            })?;
         }
-        segments
+        let mut slot = self.meeting_transcriber.lock().unwrap();
+        self.load(&mut slot, &id)?;
+        run(&mut slot, |m| chunk(m, audio))
     }
     /// The bundled model's path comes from the app (`Mac` in `meeting_session.rs`): without it everything is
     /// transcribed, with the silence note (Q3).
@@ -568,6 +662,17 @@ mod tests {
         mic_fails: Option<&'static str>,
         load_fails: Option<&'static str>,
         transcribe_fails: Option<&'static str>,
+        /// Job 482: fails the warm-up (1.5 s of silence) only.
+        warm_fails: Option<&'static str>,
+        /// Job 482: a load, or a warm-up, waits while this is set, so a test can press and let go during it.
+        hold_load: bool,
+        hold_warm: bool,
+        /// Job 482: a run that isn't a warm-up panics, after the log's lock is let go (AC32).
+        panics: bool,
+        /// Job 482: the thread of each load and each run, the runs in progress, and whether two ever overlapped.
+        threads: Vec<std::thread::ThreadId>,
+        running: usize,
+        overlapped: bool,
         asked_mic: usize,
         recorded: usize,
         loaded: Vec<String>,
@@ -591,14 +696,34 @@ mod tests {
     /// A model that hears the log's words, or fails as scripted, and notes when it's freed.
     struct FakeModel(String, FakeMac);
 
+    /// The warm-up's audio: 1.5 s of silence.
+    fn silent(audio: &[f32]) -> bool {
+        audio.len() == 24_000 && audio.iter().all(|x| *x == 0.0)
+    }
+
     impl Transcriber for FakeModel {
         fn transcribe(&mut self, audio: &[f32]) -> Result<Vec<Segment>, String> {
+            let warm = silent(audio);
             let mut l = self.1.0.lock().unwrap();
             l.heard.push(audio.len());
-            if let Some(e) = l.transcribe_fails {
-                return Err(e.into());
+            l.threads.push(std::thread::current().id());
+            l.running += 1;
+            l.overlapped |= l.running > 1;
+            drop(l);
+            while warm && self.1.0.lock().unwrap().hold_warm {
+                std::thread::sleep(Duration::from_millis(1));
             }
-            Ok(l.words.iter().map(|t| Segment { start: 0.0, end: 1.0, text: t.to_string() }).collect())
+            std::thread::sleep(Duration::from_millis(1)); // long enough for a second run to overlap, if one could
+            let mut l = self.1.0.lock().unwrap();
+            l.running -= 1;
+            if l.panics && !warm {
+                drop(l);
+                panic!("scripted panic in the model");
+            }
+            match if warm { l.warm_fails } else { l.transcribe_fails } {
+                Some(e) => Err(e.into()),
+                None => Ok(l.words.iter().map(|t| Segment { start: 0.0, end: 1.0, text: t.to_string() }).collect()),
+            }
         }
     }
 
@@ -660,6 +785,10 @@ mod tests {
             (Some("Notes".into()), Some("com.apple.Notes".into()))
         }
         fn transcriber(&self, m: &models::Model, _: &Path) -> Result<Box<dyn Transcriber>, String> {
+            self.0.lock().unwrap().threads.push(std::thread::current().id());
+            while self.0.lock().unwrap().hold_load {
+                std::thread::sleep(Duration::from_millis(1));
+            }
             let mut l = self.0.lock().unwrap();
             if let Some(e) = l.load_fails {
                 return Err(e.into());
@@ -1408,13 +1537,14 @@ mod tests {
         let pieces = [30, 30, 15].map(|secs| secs * runtime::RATE as usize);
         mac.0.lock().unwrap().audio = Some(vec![0.1; len]);
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
-        assert_eq!(std::mem::take(&mut mac.0.lock().unwrap().heard), pieces, "dictation");
+        let warmed = |pieces: &[usize]| [&[24_000], pieces].concat(); // job 482: the warm-up after each load
+        assert_eq!(std::mem::take(&mut mac.0.lock().unwrap().heard), warmed(&pieces), "dictation");
         crate::meeting::Stt::transcribe(&*s, &vec![0.1; len], None).unwrap();
         assert_eq!(std::mem::take(&mut mac.0.lock().unwrap().heard), pieces, "a meeting chunk");
         whisper(&tmp);
         models::select(&s.db.lock().unwrap(), "stt", "whisper-large-v3-turbo", 26, &System { language: None, installed: false }).unwrap();
         crate::meeting::Stt::transcribe(&*s, &vec![0.1; len], None).unwrap();
-        assert_eq!(mac.0.lock().unwrap().heard, [len], "Whisper reads short windows itself");
+        assert_eq!(mac.0.lock().unwrap().heard, warmed(&[len]), "Whisper reads short windows itself");
     }
 
     #[test]
@@ -1424,21 +1554,52 @@ mod tests {
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
         assert_eq!(mac.0.lock().unwrap().loaded, ["apple-speech"], "loaded once, for both");
+        assert!(s.meeting_transcriber.lock().unwrap().is_none(), "job 482, AC20: the meeting slot stays empty");
     }
 
-    #[test]
-    fn meetings_load_their_own_model_and_dictation_keeps_its_own_then_both_idle_out() {
-        let (s, mac, tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(1));
+    /// A session whose meeting notes use Whisper and voice typing Apple Speech, each loaded once in its own slot.
+    fn two_slots(second: Duration) -> (Arc<Session>, FakeMac, tempfile::TempDir) {
+        let (s, mac, tmp) = session_timed(Duration::from_secs(300), second);
         whisper(&tmp);
         models::select(&s.db.lock().unwrap(), models::MEETING_STT, "whisper-large-v3-turbo", 26, &mac.speech()).unwrap();
-        unload_after(&s, 60);
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
+        (s, mac, tmp)
+    }
+
+    // Job 482, AC21.
+    #[test]
+    fn meetings_load_their_own_model_and_dictation_keeps_its_own() {
+        let (_s, mac, _tmp) = two_slots(Duration::from_secs(1));
         assert_eq!(mac.0.lock().unwrap().loaded, ["whisper-large-v3-turbo", "apple-speech"], "each loaded once, neither swapped out");
         assert_eq!(freed(&mac), 0);
-        s.schedule_unload(); // as after a meeting is written up
-        mac.wait(|l| l.freed.len() == 2);
+    }
+
+    // Job 482, AC22: as `meeting_session::Mac::idle` does when a transcript is done, with a result or an error.
+    #[test]
+    fn a_written_up_meeting_frees_its_own_model_and_keeps_dictations() {
+        for secs in [-1, 3600] {
+            let (s, mac, _tmp) = two_slots(Duration::from_millis(1));
+            unload_after(&s, secs);
+            s.free_meeting();
+            s.schedule_unload();
+            std::thread::sleep(Duration::from_millis(50));
+            assert_eq!(mac.0.lock().unwrap().freed, ["whisper-large-v3-turbo"], "unload after {secs}");
+            assert!(s.transcriber.lock().unwrap().is_some(), "unload after {secs}");
+        }
+    }
+
+    // Job 482, AC23.
+    #[test]
+    fn the_unload_timer_frees_dictations_model_only() {
+        let (s, mac, _tmp) = two_slots(Duration::from_millis(1));
+        unload_after(&s, 60);
+        s.schedule_unload();
+        mac.wait(|l| l.freed == ["apple-speech"]);
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(mac.0.lock().unwrap().freed, ["apple-speech"]);
+        assert!(s.meeting_transcriber.lock().unwrap().is_some());
     }
 
     #[test]
@@ -1508,5 +1669,400 @@ mod tests {
             assert_eq!(mac.0.lock().unwrap().loaded, [id, id], "own slot: {own}");
             assert_eq!(mac.0.lock().unwrap().freed, [id, id], "own slot: {own}");
         }
+    }
+
+    // Job 482: the speech thread, the launch load and the warm-up.
+
+    fn onboarded(s: &Session) {
+        crate::storage::write_switch(&s.db.lock().unwrap(), crate::storage::ONBOARDED, true).unwrap();
+    }
+
+    /// Waits for every job sent to the speech thread so far.
+    fn drained(s: &Session) {
+        s.on_speech(|| ()).unwrap();
+    }
+
+    fn warm_ups(mac: &FakeMac) -> usize {
+        mac.0.lock().unwrap().heard.iter().filter(|n| **n == 24_000).count()
+    }
+
+    fn loaded_event() -> (String, String, serde_json::Value) {
+        ("apple-speech".into(), "loaded".into(), serde_json::json!({}))
+    }
+
+    // AC1
+    #[test]
+    fn one_speech_thread_does_every_load_and_run_of_the_dictation_slot() {
+        let (s, mac, _tmp) = session();
+        onboarded(&s);
+        s.launch_load();
+        drained(&s);
+        dictate(&s, &mac, false);
+        dictate(&s, &mac, false);
+        crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
+        let mut threads = mac.0.lock().unwrap().threads.clone();
+        assert_eq!(threads.len(), 5, "a load, a warm-up, two dictations and a chunk");
+        threads.dedup();
+        assert_eq!(threads.len(), 1);
+        assert_ne!(threads[0], std::thread::current().id());
+        assert_eq!(s.on_speech(|| std::thread::current().name().map(String::from)).unwrap().as_deref(), Some("speech"));
+    }
+
+    // AC2
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_speech_thread_runs_at_the_user_interactive_priority() {
+        // libc doesn't bind it; a u32, since an enum from C may hold a value Rust doesn't know.
+        unsafe extern "C" {
+            fn qos_class_self() -> u32;
+        }
+        let (s, _mac, _tmp) = session();
+        // SAFETY: reads the calling thread's QoS class; no arguments.
+        let qos = s.on_speech(|| unsafe { qos_class_self() }).unwrap();
+        assert_eq!(qos, libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE as u32);
+    }
+
+    // AC4
+    #[test]
+    fn two_dictations_in_a_row_paste_in_order_and_never_run_at_once() {
+        let (s, mac, _tmp) = session();
+        for secs in [1, 2] {
+            mac.0.lock().unwrap().audio = Some(vec![0.1; secs * runtime::RATE as usize]);
+            s.run(Do::Start { clean: false });
+            s.run(Do::Stop);
+        }
+        mac.wait(|l| l.pasted.len() == 2);
+        let l = mac.0.lock().unwrap();
+        assert_eq!(l.heard, [24_000, 16_000, 32_000]);
+        assert!(!l.overlapped);
+    }
+
+    // AC6, AC13
+    #[test]
+    fn the_launch_load_loads_and_warms_the_model_with_no_key_press_and_nothing_shown() {
+        let (s, mac, _tmp) = session();
+        onboarded(&s);
+        s.launch_load();
+        drained(&s);
+        let l = mac.0.lock().unwrap();
+        assert_eq!((l.loaded.as_slice(), l.heard.as_slice()), (&["apple-speech".to_string()][..], &[24_000][..]));
+        assert_eq!(l.events, [loaded_event()]);
+        assert!(l.shown.is_empty() && l.pasted.is_empty(), "the warm-up's words go nowhere");
+        drop(l);
+        assert!(traces(&s).is_empty());
+    }
+
+    // AC7
+    #[test]
+    fn by_default_a_model_loaded_at_launch_stays_loaded() {
+        let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_micros(10));
+        onboarded(&s);
+        s.launch_load();
+        drained(&s);
+        std::thread::sleep(Duration::from_millis(100)); // 3600 test seconds is 36 ms
+        let l = mac.0.lock().unwrap();
+        assert_eq!((l.loaded.len(), l.freed.len()), (1, 0));
+    }
+
+    // AC8
+    #[test]
+    fn the_launch_load_loads_nothing_before_onboarding_or_without_a_model_on_disk() {
+        for done in [false, true] {
+            let (s, mac, _tmp) = session();
+            if done {
+                onboarded(&s);
+                mac.0.lock().unwrap().speech = System::default(); // Apple Speech's language not downloaded
+            }
+            s.launch_load();
+            drained(&s);
+            let l = mac.0.lock().unwrap();
+            assert!(l.loaded.is_empty() && l.shown.is_empty() && l.events.is_empty(), "onboarded: {done}");
+        }
+    }
+
+    // AC9
+    #[test]
+    fn a_failed_launch_load_shows_nothing_and_the_next_dictation_loads_again() {
+        let broken = "Couldn't load Apple Speech: broken";
+        for works in [true, false] {
+            let (s, mac, _tmp) = session();
+            onboarded(&s);
+            mac.0.lock().unwrap().load_fails = Some(broken);
+            s.launch_load();
+            drained(&s);
+            let failed = ("apple-speech".to_string(), "failed".to_string(), serde_json::json!({ "error": broken }));
+            assert_eq!(mac.0.lock().unwrap().events, [failed]);
+            assert!(mac.shown().is_empty());
+            if works {
+                mac.0.lock().unwrap().load_fails = None;
+                assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
+                assert_eq!(mac.0.lock().unwrap().loaded, ["apple-speech"]);
+            } else {
+                assert_eq!(dictate(&s, &mac, false), [Pill::Writing, error("Couldn’t add your words", broken)]);
+            }
+        }
+    }
+
+    /// Presses the shortcut, lets go once Listening shows, and waits for Writing.
+    fn press_and_let_go(s: &Arc<Session>, mac: &FakeMac) {
+        s.run(Do::Start { clean: false });
+        s.run(Do::Stop);
+        mac.wait(|l| l.shown.contains(&Pill::Writing));
+    }
+
+    // AC10
+    #[test]
+    fn a_dictation_during_the_launch_load_waits_for_it_and_pastes_once() {
+        let (s, mac, _tmp) = session();
+        onboarded(&s);
+        mac.0.lock().unwrap().hold_load = true;
+        s.launch_load();
+        mac.wait(|l| l.threads.len() == 1); // loading
+        press_and_let_go(&s, &mac);
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(mac.0.lock().unwrap().pasted.is_empty(), "not before the load ends");
+        mac.0.lock().unwrap().hold_load = false;
+        mac.wait(|l| l.pasted.len() == 1);
+        mac.wait(|l| l.shown.len() == 3);
+        let l = mac.0.lock().unwrap();
+        assert_eq!(l.shown, [listening(true), Pill::Writing, Pill::Added]);
+        assert_eq!((l.loaded.len(), l.pasted.len()), (1, 1));
+    }
+
+    // AC11
+    #[test]
+    fn a_picked_or_downloaded_dictation_model_loads_and_warms_at_once() {
+        let (s, mac, tmp) = session();
+        onboarded(&s);
+        s.launch_load();
+        drained(&s);
+        whisper(&tmp);
+        models::select(&s.db.lock().unwrap(), "stt", "whisper-large-v3-turbo", 26, &mac.speech()).unwrap();
+        s.preload(); // as `model_select` does
+        drained(&s);
+        let l = mac.0.lock().unwrap();
+        assert_eq!(l.loaded, ["apple-speech", "whisper-large-v3-turbo"]);
+        assert_eq!((l.freed.as_slice(), l.heard.as_slice()), (&["apple-speech".to_string()][..], &[24_000, 24_000][..]));
+        drop(l);
+        s.preload(); // as a download of a model that isn't the dictation model does
+        drained(&s);
+        let loads = mac.0.lock().unwrap().loaded.len();
+        assert_eq!((loads, warm_ups(&mac)), (2, 2), "nothing new loaded");
+
+        // Whisper picked before it's on disk: its download ending loads it.
+        let (s, mac, tmp) = session();
+        models::select(&s.db.lock().unwrap(), "stt", "whisper-large-v3-turbo", 26, &mac.speech()).unwrap();
+        s.preload();
+        drained(&s);
+        assert!(mac.0.lock().unwrap().loaded.is_empty());
+        whisper(&tmp);
+        s.preload(); // as the download thread does
+        drained(&s);
+        assert_eq!(mac.0.lock().unwrap().loaded, ["whisper-large-v3-turbo"]);
+        assert_eq!(warm_ups(&mac), 1);
+    }
+
+    // AC12
+    #[test]
+    fn each_load_is_followed_by_one_warm_up_before_any_other_run() {
+        let (s, mac, _tmp) = session();
+        dictate(&s, &mac, false);
+        dictate(&s, &mac, false);
+        assert_eq!(mac.0.lock().unwrap().heard, [24_000, 16_000, 16_000]);
+        let (s, mac, _tmp) = session();
+        crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
+        assert_eq!(mac.0.lock().unwrap().heard, [24_000, 16_000], "a meeting chunk that loads the dictation slot");
+    }
+
+    // AC15
+    #[test]
+    fn a_key_press_warms_the_model_again_after_a_minute_without_a_run() {
+        // A minute is 300 ms here.
+        let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(5));
+        dictate(&s, &mac, false);
+        std::thread::sleep(Duration::from_millis(350));
+        dictate(&s, &mac, false);
+        dictate(&s, &mac, false);
+        assert_eq!(mac.0.lock().unwrap().heard, [24_000, 16_000, 24_000, 16_000, 16_000]);
+    }
+
+    // AC16
+    #[test]
+    fn a_dictation_a_meeting_chunk_and_a_warm_up_each_count_as_the_last_run() {
+        let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(5));
+        onboarded(&s);
+        s.launch_load();
+        drained(&s);
+        std::thread::sleep(Duration::from_millis(200));
+        dictate(&s, &mac, false); // 200 ms after the warm-up
+        std::thread::sleep(Duration::from_millis(200));
+        crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap(); // 200 ms after the dictation
+        std::thread::sleep(Duration::from_millis(200));
+        dictate(&s, &mac, false); // 200 ms after the chunk, 400 ms after the last dictation
+        assert_eq!(warm_ups(&mac), 1);
+    }
+
+    // AC17
+    #[test]
+    fn letting_go_during_the_load_or_the_warm_up_waits_with_writing_and_pastes_once() {
+        for warm in [false, true] {
+            let (s, mac, _tmp) = session();
+            let hold = |on: bool| {
+                let mut l = mac.0.lock().unwrap();
+                if warm { l.hold_warm = on } else { l.hold_load = on }
+            };
+            hold(true);
+            s.run(Do::Start { clean: false });
+            mac.wait(|l| if warm { l.heard == [24_000] } else { l.threads.len() == 1 });
+            s.run(Do::Stop);
+            mac.wait(|l| l.shown.contains(&Pill::Writing));
+            std::thread::sleep(Duration::from_millis(20));
+            assert!(mac.0.lock().unwrap().pasted.is_empty(), "warm: {warm}");
+            hold(false);
+            mac.wait(|l| l.shown.len() == 3);
+            let l = mac.0.lock().unwrap();
+            assert_eq!(l.shown, [listening(true), Pill::Writing, Pill::Added], "warm: {warm}");
+            assert_eq!((l.pasted.len(), l.heard.as_slice()), (1, &[24_000, 16_000][..]), "warm: {warm}");
+        }
+    }
+
+    // AC18
+    #[test]
+    fn a_failed_warm_up_shows_nothing_and_the_dictation_still_pastes() {
+        let fails = |mac: &FakeMac| mac.0.lock().unwrap().warm_fails = Some("Metal failed.");
+        // After a launch load.
+        let (s, mac, _tmp) = session();
+        onboarded(&s);
+        fails(&mac);
+        s.launch_load();
+        drained(&s);
+        assert!(mac.shown().is_empty());
+        assert_eq!(mac.0.lock().unwrap().loaded, ["apple-speech", "apple-speech"], "made once more, not warmed again (Q5)");
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
+        // After a press-time load.
+        let (s, mac, _tmp) = session();
+        fails(&mac);
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
+        assert_eq!(mac.0.lock().unwrap().heard, [24_000, 16_000]);
+        // On a re-warm.
+        let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(1));
+        dictate(&s, &mac, false);
+        std::thread::sleep(Duration::from_millis(80));
+        fails(&mac);
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
+        assert_eq!(warm_ups(&mac), 2);
+    }
+
+    // AC19: Must never happen 1 and 2, row by row.
+    #[test]
+    fn every_failure_of_a_load_or_a_warm_up_ends_the_dictation_once() {
+        let x = "broken";
+        type Setup<'a> = &'a dyn Fn(&Arc<Session>, &FakeMac);
+        let rows: [(&str, Setup, Option<&str>); 8] = [
+            ("launch load fails", &|s, mac| {
+                mac.0.lock().unwrap().load_fails = Some(x);
+                s.launch_load();
+                drained(s);
+                mac.0.lock().unwrap().load_fails = None;
+                press_and_let_go(s, mac);
+            }, None),
+            ("launch warm-up fails", &|s, mac| {
+                mac.0.lock().unwrap().warm_fails = Some(x);
+                s.launch_load();
+                drained(s);
+                press_and_let_go(s, mac);
+            }, None),
+            ("press-time load fails", &|s, mac| {
+                mac.0.lock().unwrap().load_fails = Some(x);
+                press_and_let_go(s, mac);
+            }, Some(x)),
+            ("press-time warm-up fails", &|s, mac| {
+                mac.0.lock().unwrap().warm_fails = Some(x);
+                press_and_let_go(s, mac);
+            }, None),
+            ("re-warm fails", &|s, mac| {
+                s.launch_load();
+                drained(s);
+                std::thread::sleep(Duration::from_millis(350));
+                mac.0.lock().unwrap().warm_fails = Some(x);
+                press_and_let_go(s, mac);
+            }, None),
+            ("dictation starts during the launch load", &|s, mac| {
+                mac.0.lock().unwrap().hold_load = true;
+                s.launch_load();
+                mac.wait(|l| l.threads.len() == 1);
+                press_and_let_go(s, mac);
+                mac.0.lock().unwrap().hold_load = false;
+            }, None),
+            ("release during a warm-up", &|s, mac| {
+                mac.0.lock().unwrap().hold_warm = true;
+                s.run(Do::Start { clean: false });
+                mac.wait(|l| l.heard == [24_000]);
+                s.run(Do::Stop);
+                mac.wait(|l| l.shown.contains(&Pill::Writing));
+                mac.0.lock().unwrap().hold_warm = false;
+            }, None),
+            ("speech-to-text of the dictation fails", &|s, mac| {
+                mac.0.lock().unwrap().transcribe_fails = Some(x);
+                press_and_let_go(s, mac);
+            }, Some(x)),
+        ];
+        for (row, run, fails) in rows {
+            let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(5));
+            onboarded(&s);
+            run(&s, &mac);
+            mac.wait(|l| l.shown.last().is_some_and(|p| !matches!(p, Pill::Listening { .. } | Pill::Writing)));
+            let ended = mac.shown().last().cloned().unwrap();
+            let pasted = mac.0.lock().unwrap().pasted.len();
+            match fails {
+                None => assert_eq!((ended, pasted), (Pill::Added, 1), "{row}"),
+                Some(e) => assert_eq!((ended, pasted), (error("Couldn’t add your words", e), 0), "{row}"),
+            }
+            assert_eq!(traces(&s).len(), 1, "{row}: the dictation's trace only, none for a warm-up");
+        }
+    }
+
+    // AC24
+    #[test]
+    fn a_saved_time_frees_the_model_after_its_last_use_and_the_next_press_loads_and_warms_it() {
+        for secs in [0, 60, 300, 900, 3600] {
+            let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_micros(10));
+            unload_after(&s, secs);
+            onboarded(&s);
+            s.launch_load();
+            mac.wait(|l| l.freed.len() == 1);
+            assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added], "{secs}");
+            mac.wait(|l| l.freed.len() == 2);
+            let loads = mac.0.lock().unwrap().loaded.len();
+            assert_eq!((loads, warm_ups(&mac)), (2, 2), "{secs}");
+        }
+    }
+
+    // AC24: never during a warm-up.
+    #[test]
+    fn the_model_is_never_freed_during_a_warm_up() {
+        let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(1));
+        unload_after(&s, 60);
+        mac.0.lock().unwrap().hold_warm = true;
+        onboarded(&s);
+        s.launch_load();
+        mac.wait(|l| l.heard == [24_000]);
+        s.schedule_unload(); // runs out mid warm-up
+        std::thread::sleep(Duration::from_millis(100));
+        mac.0.lock().unwrap().hold_warm = false;
+        drained(&s);
+        assert_eq!(freed(&mac), 0, "not right after the warm-up either");
+        mac.wait(|l| l.freed.len() == 1); // the time counts from the warm-up
+    }
+
+    // AC32
+    #[test]
+    fn a_panic_in_the_model_ends_this_dictation_and_the_next_on_an_error() {
+        let (s, mac, _tmp) = session();
+        mac.0.lock().unwrap().panics = true;
+        let stopped = error("Couldn’t add your words", "Speech-to-text stopped. Restart Myna.");
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, stopped.clone()]);
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, stopped]);
+        assert!(!s.busy(), "a poisoned slot is not a dictation in progress");
     }
 }

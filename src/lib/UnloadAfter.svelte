@@ -25,7 +25,7 @@
 
 <li class="row">
   <span><label class="name" for="unload">Unload model when idle</label>
-    <span class="desc" id="unload-h">Loading it again takes a few seconds.</span></span>
+    <span class="desc" id="unload-h">Never keeps it ready, so your words appear sooner. A time frees memory and saves battery; loading it again takes a few seconds.</span></span>
   <select id="unload" class="select" aria-describedby="unload-h" value={secs} onchange={save}>
     {#each CHOICES as [v, label]}<option value={v}>{label}</option>{/each}
   </select>
