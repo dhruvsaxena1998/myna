@@ -1,5 +1,16 @@
 ## Open
 
+### Q41: One button or two for Input Monitoring while the warning shows (trial 3 C232)
+**Blocking:** yes — a spec-change charge from trial 3
+
+While Input Monitoring is off, the Input Monitoring row ("Open System Settings") and the warning under it ("Open Input Monitoring Settings") both open the same System Settings page.
+
+Options:
+- (a) As Hex does: Hex has no separate Input Monitoring row, only the warning with its button (`PermissionsSectionView.swift`). So while the warning shows, the row drops its button. AC81 changes.
+- (b) Keep both buttons, as AC81 and AC88 say.
+
+Recommended: (a), because it is Hex's answer and the page offers one action once.
+
 ## Answered
 
 ### Q40: Where Accessibility shows, now that every shortcut needs it (trial 2 C162)

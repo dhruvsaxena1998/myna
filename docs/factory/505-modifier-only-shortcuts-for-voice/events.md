@@ -72,3 +72,13 @@
 2026-12-09 12:08 [build] builder: gate pass
 2026-12-09 12:09 [trial] foreman: trial 3 started (retrial of C101 C102 C110 C111 C112 and Q38-Q40)
 2026-12-09 12:28 [trial] evidence: 86/89 proved, 0 failing; C101 C102 C110 C111 C112 fixed; filed C200, C201
+2026-12-09 12:29 [trial] trial: compatibility filed no charges (round 3)
+2026-12-09 12:29 [trial] trial: standards filed no charges (round 3)
+2026-12-09 12:29 [trial] trial: security filed no charges (round 3); locked-screen and user-switch leads still need a real Mac
+2026-12-09 12:30 [trial] trial: ux filed no charges (round 3); Q38-Q40, C160, C163 resolved
+2026-12-09 12:30 [trial] trial: architecture filed C220, C221 (quality)
+2026-12-09 12:30 [trial] trial: ui filed C230, C231, C232 (quality); C150 C151 C163 fixed
+2026-12-09 12:32 [trial] trial: correctness filed no charges (round 3); phase two started
+2026-12-09 12:36 [trial] evidence: C201 C220 C221 C230 C231 C232 proved, C200 by reading
+2026-12-09 12:36 [trial] trial: round 3 verdict high, blocking C200 C201; C232 escalated (Q41)
+2026-12-09 12:36 [trial] foreman: waiting on rounds-exhausted: 2 blocking charges after 3 rounds
