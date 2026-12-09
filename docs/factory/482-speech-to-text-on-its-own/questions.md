@@ -109,3 +109,13 @@ With a fixed 1 ms test second, AC7 would sleep 3.6 s and AC15's 60 ms window wou
 - (b) You, in the running app, from the trace's step times.
 
 Recommendation: (a). It needs no manual step, and the same `Transcriber` code runs.
+
+### Q13: Preload when "Unload model when idle" is "Right after each use" (trial 1, C11)
+**Answer:** (a) No preload when the saved time is 0: the launch load, the pick and the download skip it, and AC6 gets that exception (user)
+
+With the saved time at 0, a preload loads and warms the model and then frees it at once. That is a few seconds of CPU at every launch, pick and download, for a user who asked not to keep the model in memory.
+
+### Q14: Restart to update while the model loads (trial 1, C12)
+**Answer:** (a) Only a recording, or a dictation already let go and still being turned into text, blocks the restart; a load or warm-up does not (user)
+
+Before this answer, `busy()` read the slot lock, so a launch load showed "Finish recording first" with nothing recording. This answer replaces design.md item 5's choice that the update counts a load as a dictation.

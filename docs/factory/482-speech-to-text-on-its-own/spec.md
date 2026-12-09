@@ -24,7 +24,7 @@ Hex has none of these waits: it loads at launch, warms the model on silence, kee
 
 How it is built: [design.md](design.md).
 
-- **Load at launch.** A few seconds after launch, when onboarding is done and the dictation model is on disk, Myna loads it. No key press is needed and the windows stay responsive.
+- **Load at launch.** A few seconds after launch, when onboarding is done and the dictation model is on disk, Myna loads it, unless "Unload model when idle" is set to right after each use (Q13). No key press is needed and the windows stay responsive.
 - **Load on pick and on download.** When a model is picked as the dictation model, or a download ends and that model is the dictation model, Myna loads it at once.
 - **Warm-up.** Right after each load into the dictation slot, Myna transcribes 1.5 s of silence through the model and drops the text. On a key press more than 60 s after the model's [last run](context.md#glossary), Myna runs the warm-up again while the user talks.
 - **Release waits.** A dictation started during a load or a warm-up records as usual. On release the pill says "Writing…" until the load or warm-up ends, then the words go in.
@@ -60,7 +60,7 @@ All tests use the fake Mac and [fake transcriber](context.md#glossary) of `sessi
 | AC | Check | Criterion |
 |---|---|---|
 | AC5 | [reading] | The launch load is started from `setup` in `lib.rs` after a delay of 3 s ([Q4](questions.md)), off the main thread, and its model work runs on the speech thread. |
-| AC6 | [test] | Given onboarding done and the dictation model on disk, the launch load loads the model with no key press, shows no pill, and sends the model's "loaded" event. |
+| AC6 | [test] | Given onboarding done and the dictation model on disk, the launch load loads the model with no key press, shows no pill, and sends the model's "loaded" event. With the unload time saved as 0, the launch load, a pick and a download load nothing (Q13). |
 | AC7 | [test] | Given the default "unload after" value (nothing saved), a model loaded at launch is still loaded, and not freed, after 3600 test seconds with no dictation. |
 | AC8 | [test] | Given onboarding not done, or the dictation model not on disk, the launch load (`Session::launch_load`) loads nothing, shows no pill and sends no model event. |
 | AC9 | [test] | Given a launch load that fails, no pill shows and the model's "failed" event is sent. The next dictation loads the model again: it pastes its words when that load works, and shows "Couldn’t add your words" with the load's reason when it fails. |
