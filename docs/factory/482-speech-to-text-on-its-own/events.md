@@ -11,3 +11,4 @@
 2026-12-09 14:02 [build] builder: tests red (22 failing)
 2026-12-09 14:14 [build] builder: tests green
 2026-12-09 14:29 [build] builder: gate pass
+2026-12-09 14:30 [trial] foreman: build round 1 passed; trial round 1 started
