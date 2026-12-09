@@ -2,7 +2,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import HostPill from "./HostPill.svelte";
-  import { keycaps, spoken } from "./shortcut";
+  import Keys from "./Keys.svelte";
 
   type Stage = "listen" | "understand" | "write";
   let { page, on, accel, model, installed, pct, paste, fast, go }: {
@@ -37,7 +37,7 @@
         <span class="sv" class:fresh={settled}>
           {#if !on}Off
           {:else if id === "listen"}Hold
-            {#if accel}<span class="keys" role="img" aria-label={spoken(accel)}>{#each keycaps(accel) as k}<kbd>{k}</kbd>{/each}</span>{:else}no key set{/if}
+            {#if accel}<Keys {accel} />{:else}no key set{/if}
           {:else if id === "understand"}
             {#if installed}<span class="ok" title={model}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><span class="clip">{model}</span></span>
             {:else if pct != null}Downloading {pct}%

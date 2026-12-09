@@ -575,6 +575,16 @@ for (const [k, key, cap, word] of [["Control", "Ctrl", "⌃", "Control"], ["Alt"
   });
 }
 
+test("AC91: the Listen header shows right ⌥ with its R, drawn by the same keycap as the button (Q51)", async ({ page }) => {
+  await open(page, "RAlt");
+  const header = page.getByRole("navigation", { name: "Where your voice goes" }).getByRole("img", { name: "Right Option" });
+  await expect(header).toHaveText("⌥R");
+  await expect(dictateKey(page)).toHaveText("⌥R");
+  // One component: the header's keycap and the button's have the same markup.
+  const html = (l: import("@playwright/test").Locator) => l.locator("kbd").first().evaluate((k) => k.innerHTML.replace(/ class="[^"]*"/g, ""));
+  expect(await html(header)).toBe(await html(dictateKey(page)));
+});
+
 test("AC51: Hyper is saved as LCtrl+LAlt+LSuper+LShift, in whatever order the keys go down", async ({ page }) => {
   await open(page);
   for (const order of [["Control", "Alt", "Meta", "Shift"], ["Shift", "Meta", "Alt", "Control"]]) {

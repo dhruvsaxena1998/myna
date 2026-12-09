@@ -29,7 +29,7 @@
 
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { keycaps } from "./shortcut";
+  import Keys from "./Keys.svelte";
   // `wave` is the recent mic levels, 0 to 1, oldest first; its last one drives the bars and the ring.
   // `left`: seconds until tap mode stops by itself, during the last 30; otherwise null.
   // `actions`: buttons at the end of the capsule (the meeting notes' Open, Try again and dismiss).
@@ -44,7 +44,6 @@
   const quiet = $derived(style === "orb" && !note);
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   const clock = $derived(fmt(secs));
-  const keys = $derived(pill.state === "listening" ? keycaps(pill.key) : []);
   // What ends it: letting go, or pressing again; near the limit, how long until it adds your words anyway.
   const hint = $derived(pill.state !== "listening" ? "" : left !== null ? `Adding in ${left} s` : pill.hold ? "Release to paste" : "Press again to paste");
 </script>
@@ -58,7 +57,7 @@
   </svg>
 {/snippet}
 <!-- What ends it, with the shortcut's keycaps: the same words on every style that has words. -->
-{#snippet ends(hold: boolean)}{hold ? "Release" : "Press"} {#each keys as k}<kbd>{k}</kbd>{/each} {hold ? "to paste" : "again to paste"}{/snippet}
+{#snippet ends(hold: boolean)}{hold ? "Release" : "Press"} {#if pill.state === "listening"}<Keys accel={pill.key} />{/if} {hold ? "to paste" : "again to paste"}{/snippet}
 {#snippet bars()}
   <span class="lvl" aria-hidden="true">{#each WEIGHTS as w}<i style:transform="scaleY({0.2 + 0.8 * level * w})"></i>{/each}</span>
 {/snippet}
@@ -161,5 +160,6 @@
   .lines { display: grid; }
   .t { font-weight: var(--fw-semibold); }
   .lines .sub { font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
-  kbd { font: inherit; padding: 0 4px; border-radius: var(--r-xs); background: var(--hud-fill); }
+  .hud :global(kbd) { font: inherit; padding: 0 4px; border-radius: var(--r-xs); background: var(--hud-fill); }
+  .hud :global(kbd .side) { color: inherit; } /* the mark takes the words' colour on the dark HUD */
 </style>

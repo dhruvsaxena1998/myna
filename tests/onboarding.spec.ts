@@ -37,6 +37,14 @@ test("AC60: a modifier-only pick saves and clears the error a refused pick left 
   expect(sets.at(-1)).toBe("LCtrl+LAlt");
 });
 
+test("AC91: the last step shows right ⌥ with its R (Q51)", async ({ page }) => {
+  await toKey(page, `voice_get: () => ({ on: true, key: "RAlt", clean: null, mode: "hold", paste: "clipboard" })`);
+  const done = page.getByRole("heading", { name: "You’re set" });
+  for (let i = 0; i < 6 && !(await done.isVisible()); i++) await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Click into any text field, hold ⌥R and talk.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Right Option" })).toHaveText("⌥R");
+});
+
 test("Trial 5 C411: a stored Tap mode gets the Hold wording, since every key is held now (Q45)", async ({ page }) => {
   await toKey(page, `voice_get: () => ({ on: true, key: "Alt", clean: null, mode: "tap", paste: "clipboard" })`);
   await page.getByRole("button", { name: "Continue" }).click();

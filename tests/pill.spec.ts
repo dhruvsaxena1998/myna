@@ -31,6 +31,14 @@ test("Listening: level bars follow the mic, with Release to paste", async ({ pag
   await expect(middle).toHaveAttribute("style", /scaleY\(1\)/);
 });
 
+test("AC91: right ⌥ shows its R on the pill, and a key with no side none (Q51)", async ({ page }) => {
+  await open(page);
+  await emit(page, "dictation", { state: "listening", hold: true, key: "RAlt", limit: 300 });
+  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥R to paste");
+  await say(page, "listening");
+  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥Space to paste");
+});
+
 test("Writing, then Added where you were typing, then it goes away", async ({ page }) => {
   await open(page);
   const pill = page.getByRole("status");

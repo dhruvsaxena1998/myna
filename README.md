@@ -6,7 +6,7 @@ The app is in beta. Voice typing works today. Meeting notes are planned and not 
 
 ## What works today
 
-- Voice typing with a global hotkey: hold it while you talk and let go to add your words, or tap it twice to keep recording hands-free and press it again to stop. The hotkey can be a key with modifiers, fn, or any of fn ⌃ ⌥ ⇧ ⌘ held alone (one modifier, a set, or Hyper). A modifier keeps the side you pressed when you set it, shown as a small L or R, so right ⌥ alone leaves left ⌥ free. A press starts listening at once; a quick tap with no second tap adds nothing. A shortcut with a key in it needs Input Monitoring, and Settings warns while it's missing.
+- Voice typing with a global hotkey: hold it while you talk and let go to add your words, or tap it twice to keep recording hands-free and press it again to stop. The hotkey can be a key with modifiers, fn, or any of fn ⌃ ⌥ ⇧ ⌘ held alone (one modifier, a set, or Hyper). A modifier keeps the side you pressed when you set it, shown as a small L or R wherever the key shows, so right ⌥ alone leaves left ⌥ free. A press starts listening at once; a quick tap with no second tap adds nothing. A shortcut with a key in it needs Input Monitoring, and Settings warns while it's missing.
 - A floating pill that shows when Myna is listening, working, done or has failed.
 - Paste or type: Myna pastes the text and restores your clipboard, or types it letter by letter for apps that block pasting.
 - Cleanup by rules: removes um, uh and repeated words, writes numbers as digits, and spells your "Words to remember" the way you want.
