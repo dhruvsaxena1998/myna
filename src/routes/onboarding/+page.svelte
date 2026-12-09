@@ -146,7 +146,7 @@
         <p class="err" role="status">{rec.error}</p>
         <section aria-labelledby="try-h">
           <h2 id="try-h">Try it</h2>
-          <p class="help">Click the box, {voice.mode === "hold" ? "hold" : "press"} your key, say “{PHRASE}”, then {voice.mode === "hold" ? "let go" : "press it again"}.</p>
+          <p class="help">Click the box, hold your key, say “{PHRASE}”, then let go.</p>
           <textarea class="input try" rows="2" bind:value={tried} placeholder="Your words appear here" aria-label="Try voice typing here"></textarea>
           <ul class="list">
             <li class="row"><span><span class="name">Key</span><span class="desc">{heard ? "Myna heard your key." : "Waiting for your key…"}</span></span>{@render mark(heard)}</li>
@@ -164,7 +164,7 @@
         <header><h1 id="ob-h">You’re set</h1><p class="lead">Try it now.</p></header>
         <ul class="list">
           {#if useVoice}
-            <li class="row"><span><span class="name">Voice typing</span><span class="desc">Click into any text field, {voice.mode === "hold" ? "hold" : "press"} <span class="keys">{#each keycaps(voice.key) as k}<kbd>{k}</kbd>{/each}</span> and talk.</span></span></li>
+            <li class="row"><span><span class="name">Voice typing</span><span class="desc">Click into any text field, hold <span class="keys">{#each keycaps(voice.key) as k}<kbd>{k}</kbd>{/each}</span> and talk.</span></span></li>
           {/if}
           {#if useMeet}
             <li class="row"><span><span class="name">Meeting notes</span><span class="desc">Start from the Myna icon in the menu bar{#if notes.key}, or press <span class="keys">{#each keycaps(notes.key) as k}<kbd>{k}</kbd>{/each}</span>{/if}. Myna also offers to record when a call starts.</span></span></li>

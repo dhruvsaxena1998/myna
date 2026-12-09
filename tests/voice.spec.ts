@@ -9,11 +9,11 @@ const STYLES = [style("default", "Default", []), style("code", "Code", ["Xcode",
 // `voice_set` answers like the backend: a key another action has is refused naming it (the fake's Recording shortcut
 // is Ctrl+Alt+KeyM), and Ctrl+Alt+KeyK fails like a save that couldn't be written.
 // `__globe` stands for the 🌐 key's setting being Do Nothing.
-async function open(page: Page, key = "Alt+Space", globe = false, extra: { clean?: string | null; key2?: string; ai?: object; at?: string; on?: boolean } = {}) {
+async function open(page: Page, key = "Alt+Space", globe = false, extra: { clean?: string | null; key2?: string; ai?: object; at?: string; on?: boolean; voice?: object } = {}) {
   await page.addInitScript((g) => ((window as any).__globe = g), globe);
   await fakeTauri(page, `{
     storage_status: () => "/tmp/Myna", models_list: () => ${MODELS},
-    voice_get: () => ({ on: ${extra.on ?? true}, key: "${key}", ${extra.key2 ? `key2: "${extra.key2}", ` : ""}clean: ${JSON.stringify(extra.clean ?? null)}, mode: "hold", paste: "clipboard" }),
+    voice_get: () => ({ on: ${extra.on ?? true}, key: "${key}", ${extra.key2 ? `key2: "${extra.key2}", ` : ""}clean: ${JSON.stringify(extra.clean ?? null)}, mode: "hold", paste: "clipboard", ...${JSON.stringify(extra.voice ?? {})} }),
     cleanup_get: () => ({ styles: window.__styles ??= ${JSON.stringify(STYLES)}, apps: ["Cursor", "Mail", "Notes", "Slack", "Xcode"] }),
     cleanup_spell: () => "Postgres, Myna",
     cleanup_set: ({ styles }) => {
@@ -562,13 +562,14 @@ async function hold(page: Page, down: string[], up = [...down].reverse()) {
 }
 const picked = async (page: Page) => (await calls(page, "voice_set")).map((c: any) => c.voice);
 
-for (const [k, key, cap] of [["Control", "Ctrl", "⌃"], ["Alt", "Alt", "⌥"], ["Shift", "Shift", "⇧"], ["Meta", "Super", "⌘"]]) {
-  test(`AC50: ${k} pressed and let go is saved alone, with the side pressed (Q43)`, async ({ page }) => {
+for (const [k, key, cap, word] of [["Control", "Ctrl", "⌃", "Control"], ["Alt", "Alt", "⌥", "Option"], ["Shift", "Shift", "⇧", "Shift"], ["Meta", "Super", "⌘", "Command"]]) {
+  test(`AC50: ${k} pressed and let go is saved alone, with the side pressed and shown (Q43, Q49)`, async ({ page }) => {
     await open(page);
     for (const side of ["Left", "Right"]) {
       await dictateKey(page).click();
       await page.keyboard.press(`${k}${side}`);
-      await expect(dictateKey(page)).toHaveText(cap);
+      await expect(dictateKey(page)).toHaveText(cap + side[0]); // the keycap and its small L or R
+      await expect(dictateKey(page)).toHaveAttribute("title", `${side} ${word}`);
     }
     expect((await picked(page)).map((v: any) => v.key)).toEqual([`L${key}`, `R${key}`]);
   });
@@ -579,7 +580,7 @@ test("AC51: Hyper is saved as LCtrl+LAlt+LSuper+LShift, in whatever order the ke
   for (const order of [["Control", "Alt", "Meta", "Shift"], ["Shift", "Meta", "Alt", "Control"]]) {
     await dictateKey(page).click();
     await hold(page, order);
-    await expect(page.getByRole("button", { name: "Dictate shortcut: Left Control Left Option Left Command Left Shift" })).toHaveText("⌃⌥⌘⇧");
+    await expect(page.getByRole("button", { name: "Dictate shortcut: Left Control Left Option Left Command Left Shift" })).toHaveText("⌃L⌥L⌘L⇧L");
   }
   expect((await picked(page)).map((v: any) => v.key)).toEqual(["LCtrl+LAlt+LSuper+LShift", "LCtrl+LAlt+LSuper+LShift"]);
 });
@@ -637,7 +638,7 @@ test("AC55: fn from the backend joins the modifiers held, alone or with a key", 
   await page.keyboard.press("Control");
   expect(await picked(page)).toEqual([]);
   await fn(false);
-  await expect(page.getByRole("button", { name: "Dictate shortcut: fn Left Control" })).toHaveText("fn⌃");
+  await expect(page.getByRole("button", { name: "Dictate shortcut: fn Left Control" })).toHaveText("fn⌃L");
   await dictateKey(page).click();
   await fn(true);
   await fn(false);
@@ -670,7 +671,8 @@ test("AC58: no side choice shows, and a key stored with no side keeps its keycap
     await expect(page.getByRole("radio", { name: /Either|Left|Right/ })).toHaveCount(0);
   }
   await open(page, "Ctrl+Alt");
-  await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option" })).toHaveText("⌃⌥");
+  await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option" })).toHaveText("⌃⌥"); // no side, no mark
+  await expect(page.getByRole("button", { name: "Dictate shortcut: Control Option" })).toHaveAttribute("title", "Control Option");
   expect(await picked(page)).toEqual([]);
 });
 
@@ -681,17 +683,22 @@ test("AC59: a screen reader hears a key by its names, sides and fn included", as
   }
 });
 
-test("AC62: the lock, double-tap only and the minimum key time show; turning the lock off turns double-tap only off", async ({ page }) => {
-  await open(page);
+test("AC62: the lock, double-tap only and the tap time show; turning the lock off saves double-tap only off (Q48, trial 5 C402)", async ({ page }) => {
+  await open(page, "Alt+Space", false, { voice: { double_tap_only: true } });
   const lock = page.getByRole("switch", { name: "Double-tap to lock" });
   const only = page.getByRole("switch", { name: "Double-tap only" });
+  const tap = page.getByRole("combobox", { name: "Count as a tap under" });
+  const row = page.getByRole("listitem").filter({ has: tap });
   await expect(lock).toBeChecked();
-  await expect(only).not.toBeChecked();
-  await expect(page.getByRole("combobox", { name: "Ignore presses shorter than" })).toHaveValue("200");
+  await expect(only).toBeChecked();
+  await expect(tap).toHaveValue("200");
+  await expect(tap.locator("option")).toHaveText(["0.1 s", "0.2 s", "0.3 s", "0.4 s", "0.5 s"]);
+  await expect(row).toContainText("A shorter press is a tap: tap twice to lock.");
   await lock.click();
   expect((await picked(page)).at(-1)).toMatchObject({ double_tap_lock: false, double_tap_only: false });
   await expect(only).toBeDisabled();
-  await expect(page.getByRole("combobox", { name: "Ignore presses shorter than" })).toBeVisible();
+  await expect(row).toContainText("A shorter press adds nothing.");
+  await expect(row).not.toContainText("tap twice");
 });
 
 test("AC81: Input Monitoring has a row under voice typing; while the warning shows, only the warning has a button (Q41)", async ({ page }) => {

@@ -84,8 +84,9 @@ fn key_code(code: Code) -> Option<u16> {
     })
 }
 
-/// The longest minimum key time, in milliseconds.
-pub const MAX_MIN_KEY_MS: u32 = 2000;
+/// The minimum key times Settings offers, in milliseconds: from 0.1 s, so a quick tap and the lock always exist, to
+/// 0.5 s, so a press where the user talked is never dropped (Q48).
+pub const MIN_KEY_MS: std::ops::RangeInclusive<u32> = 100..=500;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 pub struct Voice {
@@ -100,7 +101,8 @@ pub struct Voice {
     /// A second key for Dictate with cleanup.
     #[serde(default)]
     pub clean2: Option<String>,
-    /// `voice_mode`, read and written back as stored for older builds; nothing in this build reads it (Q45).
+    /// `voice_mode`, read and written back as stored, so an older build finds it as it left it. It changes nothing in this
+    /// build: every key is held, with the double-tap lock (Q45).
     pub mode: String,
     pub paste: String,
     /// "Ask how it went": 👍/👎 on the pill after each dictation. Off unless turned on.
@@ -141,7 +143,9 @@ pub fn get(conn: &Connection) -> Result<Voice, String> {
         paste: read_choice(conn, "voice_paste", &PASTES, PASTES[0]).map_err(err)?,
         rate: read_switch(conn, "voice_rate", false).map_err(err)?,
         sounds: read_switch(conn, "voice_sounds", true).map_err(err)?,
-        min_key_ms: read_text(conn, "voice_min_key_ms").map_err(err)?.and_then(|t| t.parse().ok()).filter(|ms| *ms <= MAX_MIN_KEY_MS).unwrap_or(200),
+        // Outside the range (stored by an earlier build of this job) reads as the nearest bound; the row stays (Q48).
+        min_key_ms: read_text(conn, "voice_min_key_ms").map_err(err)?.and_then(|t| t.parse::<i64>().ok())
+            .map_or(200, |ms| ms.clamp(i64::from(*MIN_KEY_MS.start()), i64::from(*MIN_KEY_MS.end())) as u32),
         double_tap_lock: read_choice(conn, "voice_double_tap_lock", &["0", "1"], "1").map_err(err)? == "1",
         double_tap_only: read_switch(conn, "voice_double_tap_only", false).map_err(err)?,
     })
@@ -176,8 +180,8 @@ pub fn set(conn: &Connection, v: &Voice) -> Result<(), String> {
     if v.clean2.is_some() && v.clean.is_none() {
         return Err("Set the first Dictate with cleanup key before a second one.".into());
     }
-    if v.min_key_ms > MAX_MIN_KEY_MS {
-        return Err("Pick a time up to 2 seconds.".into());
+    if !MIN_KEY_MS.contains(&v.min_key_ms) {
+        return Err("Pick a time from 0.1 to 0.5 seconds.".into());
     }
     // An older build keeps a second cleanup key only beside a first it can read (Q21): store the readable one first.
     let swap = v.clean.as_deref().is_some_and(|c| !old(c)) && v.clean2.as_deref().is_some_and(old);
@@ -429,15 +433,26 @@ mod tests {
         assert_eq!((row("voice_min_key_ms"), row("voice_double_tap_lock"), row("voice_double_tap_only")), ("500".into(), "1".into(), "1".into()));
         set(&conn, &Voice { double_tap_lock: false, double_tap_only: true, ..v.clone() }).unwrap();
         assert_eq!(row("voice_double_tap_only"), "0", "double-tap only needs the lock");
-        assert!(set(&conn, &Voice { min_key_ms: 2001, ..v.clone() }).is_err());
+        // Q48: 0.1 s to 0.5 s only.
+        for ms in [0, 99, 501, 2000] {
+            assert!(set(&conn, &Voice { min_key_ms: ms, ..v.clone() }).is_err(), "{ms}");
+        }
         assert_eq!(row("voice_min_key_ms"), "200");
+        for ms in [100, 500] {
+            set(&conn, &Voice { min_key_ms: ms, ..v.clone() }).unwrap();
+        }
         for (k, val) in [("voice_min_key_ms", "soon"), ("voice_double_tap_lock", "maybe"), ("voice_double_tap_only", "maybe")] {
             write_text(&conn, k, val).unwrap();
         }
         let v = get(&conn).unwrap();
         assert_eq!((v.min_key_ms, v.double_tap_lock, v.double_tap_only), (200, true, false));
-        write_text(&conn, "voice_min_key_ms", "3000").unwrap();
-        assert_eq!(get(&conn).unwrap().min_key_ms, 200);
+        // Q48: a value stored outside 0.1 s to 0.5 s (by this job's earlier rounds) reads as the nearest bound, and
+        // reading leaves the row as it was.
+        for (stored, reads) in [("3000", 500), ("501", 500), ("0", 100), ("-5", 100), ("99", 100), ("300", 300)] {
+            write_text(&conn, "voice_min_key_ms", stored).unwrap();
+            assert_eq!(get(&conn).unwrap().min_key_ms, reads, "{stored}");
+            assert_eq!(row("voice_min_key_ms"), stored, "not rewritten");
+        }
     }
 
     #[test]

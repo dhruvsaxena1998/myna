@@ -6,7 +6,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { onMount, tick } from "svelte";
-import { fromKey, sided } from "./shortcut";
+import { fromKey, modsOnly, sided } from "./shortcut";
 
 export const PRESS = "Press the key or keys you want to use. Esc cancels.";
 
@@ -107,7 +107,7 @@ export class Recorder<W extends string> {
   #pick(key: string) {
     const which = this.recording!;
     this.recording = null;
-    const alone = key.split("+").every((k) => ORDER.includes(sided(k)[1]));
+    const alone = modsOnly(key);
     const no = key === "Fn" ? !this.#o.fn && "fn alone can’t start meeting notes. Add another key with it."
       : alone && !this.#o.mods && "Modifiers alone can’t start meeting notes. Add another key with them.";
     if (no) {

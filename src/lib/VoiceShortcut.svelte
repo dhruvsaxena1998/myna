@@ -55,7 +55,8 @@
   // The × removes the last key, so the first is always the one set.
   const remove = (which: Which) => save({ ...voice, [which]: null });
 
-  const SECONDS = Array.from({ length: 21 }, (_, i) => i * 100);
+  // 0.1 s to 0.5 s: under 0.1 s no tap would lock, and over 0.5 s a press where you talked would be dropped (Q48).
+  const SECONDS = [100, 200, 300, 400, 500];
   const lock = $derived(voice.double_tap_lock ?? true);
 </script>
 
@@ -105,9 +106,9 @@
         <input id="voice-only" type="checkbox" role="switch" class="switch" disabled={!lock} checked={lock && !!voice.double_tap_only}
           onchange={(e) => save({ ...voice, double_tap_only: e.currentTarget.checked })} />
       </li>
-      <!-- The quick tap: let go sooner and the dictation is dropped, unless a second tap locks it (Q44). -->
+      <!-- The quick tap: let go sooner and the dictation is dropped, unless a second tap locks it (Q44, Q48). -->
       <li class="row">
-        <span><label class="name" for="voice-min">Ignore presses shorter than</label>{@render desc("A quicker tap adds nothing, unless you tap again to lock.")}</span>
+        <span><label class="name" for="voice-min">Count as a tap under</label>{@render desc(lock ? "A shorter press is a tap: tap twice to lock." : "A shorter press adds nothing.")}</span>
         <select id="voice-min" class="select" value={voice.min_key_ms ?? 200} onchange={(e) => save({ ...voice, min_key_ms: Number(e.currentTarget.value) })}>
           {#each SECONDS as ms}<option value={ms}>{(ms / 1000).toFixed(1)} s</option>{/each}
         </select>

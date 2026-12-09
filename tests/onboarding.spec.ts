@@ -2,9 +2,9 @@ import { expect, test } from "./coverage";
 import { fakeTauri, MODELS } from "./tauri";
 
 // Setup (story 02) up to the voice typing key step: the recorder there is built as Listen's is (#505).
-async function toKey(page: import("@playwright/test").Page) {
+async function toKey(page: import("@playwright/test").Page, more = "") {
   await page.addInitScript(() => ((window as any).__perms = { mic: "allowed", ax: false, audio: "allowed", input: false }));
-  await fakeTauri(page, `{ models_list: () => ${MODELS}, voice_set: () => {}, meeting_set: () => {}, voice_pause: () => {} }`);
+  await fakeTauri(page, `{ models_list: () => ${MODELS}, voice_set: () => {}, meeting_set: () => {}, voice_pause: () => {}, ${more} }`);
   await page.goto("/onboarding");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Allow access" })).toBeVisible();
@@ -31,8 +31,20 @@ test("AC60: a modifier-only pick saves and clears the error a refused pick left 
   await page.keyboard.down("Alt");
   await page.keyboard.up("Alt");
   await page.keyboard.up("Control");
-  await expect(page.getByRole("button", { name: "Dictate shortcut: Left Control Left Option" })).toHaveText("⌃⌥");
+  await expect(page.getByRole("button", { name: "Dictate shortcut: Left Control Left Option" })).toHaveText("⌃L⌥L");
   await expect(page.getByText("Add ⌘, ⌥ or ⌃, so the key still types normally.")).toHaveCount(0);
   const sets = await page.evaluate(() => (window as any).__calls.filter((x: any) => x[0] === "voice_set").map((x: any) => x[1].voice.key));
   expect(sets.at(-1)).toBe("LCtrl+LAlt");
+});
+
+test("Trial 5 C411: a stored Tap mode gets the Hold wording, since every key is held now (Q45)", async ({ page }) => {
+  await toKey(page, `voice_get: () => ({ on: true, key: "Alt", clean: null, mode: "tap", paste: "clipboard" })`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Your voice typing key" })).toBeVisible();
+  await expect(page.getByText(/^Click the box, hold your key, say “.+”, then let go\.$/)).toBeVisible();
+  await expect(page.getByText(/press it again/)).toHaveCount(0);
+  const done = page.getByRole("heading", { name: "You’re set" });
+  for (let i = 0; i < 3 && !(await done.isVisible()); i++) await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText(/^Click into any text field, hold .+ and talk\.$/)).toBeVisible();
 });
