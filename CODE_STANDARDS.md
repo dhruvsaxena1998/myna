@@ -67,6 +67,11 @@ These are the coding rules of this repo: how code is written here, where no form
 - paths: `src-tauri/src/**/*.rs`
 - why: a failed assert that held the lock poisons it, and an `unwrap()` in `Drop` then panics during the unwind, which aborts the whole test binary and hides every result.
 
+### R12: A CSS value written in more than one rule of a file is set once as a custom property and read with `var()`
+- severity: should
+- paths: `src/**/*.svelte`, `design/**/*.css`
+- why: a tuned value copied into two rules drifts when one copy is changed.
+
 ## Retired
 
 None.

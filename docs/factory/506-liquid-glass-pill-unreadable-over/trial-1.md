@@ -109,4 +109,4 @@ Architecture debt: none filed. Precedents: none applied by a guilty charge, none
 - paths: `src/**/*.svelte`, `design/**/*.css`
 - why: a tuned value copied into two rules drifts when one copy is changed
 - from: C1
-- decision: pending
+- decision: kept

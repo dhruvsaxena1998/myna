@@ -29,3 +29,4 @@
 2026-12-09 17:40 [pr] foreman: PR #508 merged 2026-12-08 18:54 (recorded late); gate running on main 8af03ec
 2026-12-09 17:49 [pr] foreman: main gate fail: Rust tests (flaky meeting test, not this change); filed #509
 2026-12-09 17:49 [pr] foreman: worktree removed; job done
+2026-12-09 17:53 [pr] foreman: rule R12 kept
