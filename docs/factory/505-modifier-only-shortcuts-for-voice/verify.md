@@ -6,7 +6,125 @@ failing: []
 86/89 proved.
 
 - No criterion fails.
-- AC84, AC85 and AC86 wait for the owner on a real keyboard (checklist below).
+- AC84, AC85 and AC86 wait for the owner on a real keyboard (round 2's and round 3's checklists).
+
+## Round 4
+
+Run in the trial worktree `myna.trial-505`, reset to the job branch at `3374462`. The round 4 code diff is `8366527..3374462`: `shortcuts.rs`, `fnkey.rs`, `session.rs` (tests), `Permissions.svelte`, `VoiceShortcut.svelte`. "Bite" means a one-line mutation turned the named test red, and restoring the file turned it green again; each mutation was applied by a script, the suite run, and the file restored, and `git status` was clean afterwards. Playwright ran on port 1441 and 1442 through throwaway configs, because job 506's vite server holds 1430.
+
+Done-checks: Rust 685 passed, 0 failed, 12 ignored. Playwright 491 passed (the full suite). `pnpm check` 0 errors, 0 warnings. Clippy: no warning in `shortcuts.rs`, `fnkey.rs` or `session.rs` (the warnings are in files this diff doesn't touch, and `lib.rs:1201`, which predates it).
+
+Code unchanged in `8366527..3374462`: `hotkey.rs`, `voice.rs`, `meeting.rs`, `storage.rs`, `lib.rs`, `shortcut.ts`, `recorder.svelte.ts`, the onboarding page. `decide`'s body changed only by taking `recording` and `input` as values instead of `env`. For rows proved only by that code, round 3's bites stand and their tests pass at `3374462`.
+
+Mutations this round: Rust R1 to R11 on `shortcuts.rs`, F1, F2 and M2 on `fnkey.rs`; frontend U21, U30 to U34. F1 (the stream's `sh.ran(d)` call removed) turned no test red: 685 passed (charge C300). M2's run also failed `meeting_session::…a_stopped_meetings_clock_does_not_refresh_the_next_meeting`, the flake named in round 3; it is not counted.
+
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1 | `shortcuts::tests::a_modifier_only_key_starts_dictate_or_cleanup` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC2 | `hotkey::tests::a_modifier_only_press_starts_and_its_release_discards_under_the_minimum_and_stops_after` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC3 | `hotkey::tests::the_modifier_only_minimum_is_the_larger_of_0_3_s_and_the_minimum_key_time` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC4 | `hotkey::tests::a_key_in_the_first_moments_discards_and_stays_dirty` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC5 | `hotkey::tests::dirty_blocks_everything_until_a_full_release` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC6 | `hotkey::tests::a_click_discards_only_in_the_first_moments` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC7 | `hotkey::tests::after_the_minimum_other_modifiers_and_keys_are_ignored_and_the_full_release_stops`; not consumed: AC71's property test | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC8 | `hotkey::tests::letting_go_of_one_modifier_of_the_key_lets_go_of_the_key` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC9 | `hotkey::tests::an_extra_modifier_discards_early_and_is_ignored_late` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC10 | `hotkey::tests::no_backslide_into_a_modifier_only_key` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC11 | same test | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC12 | `hotkey::tests::fn_with_a_key_waits_for_a_full_release` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC13 | same test | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC14 | `hotkey::tests::a_side_matches_only_that_side_and_either_matches_both` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC15 | `hotkey::tests::the_other_side_held_too_makes_the_press_dirty` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC16 | `hotkey::tests::a_keyed_press_starts_and_its_release_discards_under_the_minimum_key_time`; `shortcuts::tests::a_keyed_shortcuts_repeats_and_its_lock_stopping_press_are_consumed` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC17 | `hotkey::tests::a_keyed_press_starts_and_its_release_discards_under_the_minimum_key_time` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC18 | `hotkey::tests::letting_go_of_the_modifier_before_the_key_still_stops` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC19 | `hotkey::tests::another_key_or_modifier_in_the_first_second_ends_a_keyed_press`; not consumed: AC71's property test | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC20 | same test | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC21 | `hotkey::tests::after_a_second_other_keys_are_ignored_and_the_full_release_stops` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC22 | `hotkey::tests::no_backslide_into_a_keyed_shortcut_and_clicks_are_ignored`; `shortcuts::tests::a_backslide_key_press_answers_nothing_and_is_consumed` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC23 | `shortcuts::tests::esc_cancels_a_hold_press_before_the_session_records_and_the_held_keys_start_nothing`; `hotkey::tests::esc_cancels_a_press_or_a_lock_and_leaves_it_dirty` | `decide`'s Esc block only renames `env.recording` to `recording`; round 3's S2, S4 stand; green | pass |
+| AC24 | `shortcuts::tests::esc_cancels_a_hold_press_before_the_session_records_and_the_held_keys_start_nothing` | as AC23; round 3's S4 stands; green | pass |
+| AC25 | `shortcuts::tests::esc_cancels_a_locked_dictation` (now with the session recording) | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC26 | `session::tests::in_tap_mode_esc_with_the_set_held_cancels_and_letting_go_starts_nothing` | R10 (`recording \|\| !s.tap` → `!s.tap`) → red | pass |
+| AC27 | `shortcuts::tests::esc_with_nothing_recording_and_nothing_held_is_left_alone`; `shortcuts::tests::a_lock_the_session_isnt_recording_is_dropped`; `shortcuts::tests::a_lock_whose_start_runs_while_the_module_reads_stays`; `shortcuts::tests::a_dictation_counts_as_recording_while_the_session_records_or_a_start_is_on_its_way` | R9 (`busy \|\| recording` → `busy`) → `esc_with_nothing…` red; R10 → red; R8 (stale-lock block never fires) → `a_lock_the_session_isnt_recording_is_dropped` and `session::…after_the_session_ends_a_locked_dictation…` red; R1 (C200: `live` read before `starting`) → `a_lock_whose_start_runs_while_the_module_reads_stays` red; R2 (`live \|\| starting > 0` → `live`) → that test and `a_dictation_counts_as_recording…` red; R4 (`put` doesn't count) → 4 red; R5 (`ran` doesn't count down) → 3 red | pass |
+| AC28 | reading: `grep -rn "global_shortcut\|esc_keys\|catch_esc" src-tauri/src` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC29 | `hotkey::tests::two_quick_taps_lock_at_the_second_release`; `shortcuts::tests::esc_cancels_a_locked_dictation` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC30 | `hotkey::tests::two_quick_taps_of_a_keyed_shortcut_or_a_set_lock` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC31 | `hotkey::tests::a_slow_second_tap_or_a_long_second_hold_does_not_lock` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC32 | `hotkey::tests::a_locked_dictation_stops_at_the_next_press_and_ignores_the_rest`; `shortcuts::tests::a_keyed_shortcuts_repeats_and_its_lock_stopping_press_are_consumed` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC33 | `shortcuts::tests::a_locked_dictation_ignores_the_other_keys` (now with the session recording) | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC34 | `hotkey::tests::with_the_lock_off_two_taps_are_two_presses` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC35 | `hotkey::tests::double_tap_only_starts_locked_at_a_quick_second_press`; `shortcuts::tests::double_tap_only_consumes_the_first_press` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC36 | `hotkey::tests::double_tap_only_needs_the_lock_and_a_key` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC37 | `session::tests::a_locked_dictation_keeps_the_hold_pill_and_no_time_limit` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC38 | `shortcuts::tests::a_key_in_the_first_moments_of_a_set_hands_over_to_the_keyed_cleanup_shortcut`; `session::tests::a_key_in_the_first_moments_of_the_set_runs_one_dictation_with_cleanup` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC39 | `shortcuts::tests::after_the_first_moments_the_key_is_ignored_and_dictate_stops_at_the_full_release` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC40 | `session::tests::in_tap_mode_a_key_in_the_first_moments_of_the_set_toggles_cleanup_on` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC41 | `shortcuts::tests::the_meeting_key_inside_a_set_discards_early_and_leaves_a_late_dictation_recording` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC42 | `shortcuts::tests::another_voice_key_during_a_late_hold_does_nothing_until_everything_is_let_go`; `shortcuts::tests::a_press_ended_by_another_voice_key_leaves_that_key_dirty_until_everything_is_let_go` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC43 | `shortcuts::tests::off_features_answer_nothing_and_consume_nothing` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC44 | `shortcuts::tests::while_paused_nothing_fires_fn_tells_settings_and_after_it_held_keys_wait_for_a_full_release` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC45 | same test | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC46 | `shortcuts::tests::a_hold_or_a_lock_stops_once_when_the_recorder_opens_voice_goes_off_or_a_key_or_mode_changes`; `session::tests::a_commands_stop_never_overtakes_the_taps_start` | R3 (no `put` in `sync_voice`) → both red; R6 (no `put` in `pause`) → both red; R7 (no `put` in `event`) → 30 red, the session test among them | pass |
+| AC47 | `shortcuts::tests::tap_mode_toggles_at_the_release_of_a_long_enough_press` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC48 | `shortcuts::tests::tap_mode_with_a_modifier_only_key_needs_0_3_s` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC49 | `shortcuts::tests::the_meeting_key_toggles_once_per_press_and_only_exactly`; `meeting::tests::settings_default_off_and_save_only_real_shortcuts` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC50 | `tests/voice.spec.ts` "AC50" ×4 | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC51 | `tests/voice.spec.ts` "AC51" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC52 | `tests/voice.spec.ts` "AC52" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC53 | `tests/voice.spec.ts` "AC53" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC54 | `tests/voice.spec.ts` "AC54" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC55 | `tests/voice.spec.ts` "AC55" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC56 | `tests/voice.spec.ts` "AC56" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC57 | `tests/meeting.spec.ts` "AC57" ×2 | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC58 | `tests/voice.spec.ts` "AC58" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC59 | `tests/voice.spec.ts` "AC59" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC60 | `tests/onboarding.spec.ts` "AC60" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC61 | reading: `src/routes/onboarding/+page.svelte` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC62 | `tests/voice.spec.ts` "AC62" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC63 | `voice::tests::every_set_of_modifiers_and_each_new_form_saves_in_each_of_the_four_slots` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC64 | `voice::tests::every_key_an_older_build_could_store_still_saves_and_loads` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC65 | `voice::tests::each_new_form_fails_the_older_builds_check` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC66 | the two tests of round 2 | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC67 | `voice::tests::a_readable_cleanup_key_is_stored_first` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC68 | `voice::tests::the_three_hold_settings_default_and_are_stored_under_their_own_keys` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC69 | reading: `git diff 0a8ba64..bb27d44 -- src-tauri/src/storage.rs src-tauri/src/voice.rs` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC70 | `shortcuts::tests::one_press_that_matches_two_keys_is_a_clash`; `a_save_is_refused_only_for_a_clash_it_brings_in` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC71 | `shortcuts::tests::over_random_events_only_a_shortcuts_own_key_press_or_a_cancelling_esc_is_consumed` | R4 → red; R5 → red; round 3's S16, S3, S8, S10 stand | pass |
+| AC72 | reading: `fnkey.rs`, `shortcuts.rs` at `3374462` | no `log::`, `println`, `eprintln` or `emit` among the added lines of `git diff 8366527..3374462 -- src-tauri`; `put` passes `Do` values only | pass |
+| AC73 | `fnkey::tests::myna_s_own_events_give_nothing_and_pass_on`; `fnkey::tests::an_arrow_or_function_key_without_fn_has_no_fn_and_caps_lock_is_never_a_modifier` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC74 | `fnkey::tests::a_missed_release_is_caught_up_when_the_tap_comes_back`; `fnkey::tests::a_keyed_shortcut_still_held_keeps_recording_and_one_let_go_stops` | F2 (`catch_up` sends no event) → both red | pass |
+| AC75 | reading: `fnkey.rs` `check` (from line 243), `run` (from line 203), `observe_wake` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC76 | reading: `grep -n "CGEventTap::new" src-tauri/src/fnkey.rs` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC77 | `lib::tests::small_choices` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC78 | `shortcuts::tests::fn_and_a_set_work_without_input_monitoring` | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+| AC79 | `permissions::tests::input_monitoring_is_allowed_when_macos_says_so_or_a_key_press_reached_the_tap`; `fnkey::tests::after_a_key_press_reached_the_tap_no_input_monitoring_hint_shows` | M2 (`callback` decides with `env.input` alone) → the fnkey test red | pass |
+| AC80 | `shortcuts::tests::a_keyed_shortcuts_modifiers_let_go_with_no_key_seen_ask_for_input_monitoring_once`; `session::tests::needs_input_shows_the_pill_error` | R11 (`if !input` → `if false`) → both the shortcuts AC80 test and the fnkey test red; round 3's S17 stands | pass |
+| AC81 | `tests/voice.spec.ts` "AC81" ×2, `tests/meeting.spec.ts` "AC81", `tests/onboarding.spec.ts` "AC81" | U31 (the Input Monitoring row keeps its button while the warning shows) → voice "AC81" and meeting "AC81" red (`Expected: 0 Received: 1`); U32 (no button on any Input Monitoring row) → onboarding "AC81" red; round 3's U24, U28, U29 stand | pass |
+| AC82 | `exhibits/settings-voice-modifier-key-{light,dark}.png` | made by `tests/voice.spec.ts` "AC82" in the full run at `3374462`; byte-identical to the committed file | pass |
+| AC83 | `exhibits/pill-needs-input-{light,dark}.png` | made by `tests/pill.spec.ts` "AC83" in the full run; byte-identical | pass |
+| AC84 | manual: needs a real keyboard, Accessibility and the paste | round 2's checklist, plus step 10 below | waiting |
+| AC85 | manual: needs a real keyboard and another app | round 2's checklist | waiting |
+| AC86 | manual: needs Input Monitoring switched off and a password field | round 2's checklist, plus steps 8 and 9 below | waiting |
+| AC87 | reading: `git diff 8366527..3374462 -- docs/wiki` | `git diff 8366527..3374462 -- docs/wiki`: `04-dictation.md` adds that the Input Monitoring row has no button while the warning shows; the rest as round 3 | pass |
+| AC88 | `tests/voice.spec.ts` "AC88"; `tests/meeting.spec.ts` "AC81" (the Q38 line); `tests/voice.spec.ts` "AC81" (no warning with `input: true`) | U21 (no warning row) → voice "AC88", both "AC81" and the C231 test red | pass |
+| AC89 | `tests/voice.spec.ts` "AC89"; `tests/meeting.spec.ts` "AC89"; `tests/dictation.spec.ts` "Listen shows Accessibility" | code unchanged this round, or changed only by the `Env`/`Rec` plumbing; round 3's proof stands; green at `3374462` | pass |
+
+Trial 3's charges, rerun against `3374462`:
+
+- C200: fixed. R1 (the module reads `live` before `starting`) → `a_lock_whose_start_runs_while_the_module_reads_stays` red: `the lock held, left: ([Start { clean: false }], false), right: ([Stop], false)`. `catch_up_app` now goes through `event` too, which reads both under the lock.
+- C201: fixed. U30 (`disabled` removed from the side groups) → the C151 test red: `Expected: disabled Received: enabled`.
+- C220: fixed. R3 (no `put` in `sync_voice`) → 2 red, the shortcuts AC46 test among them (round 3: only the session test).
+- C221: fixed in part. R2 (`live || starting > 0` → `live`) → 2 red (round 3: 0). F1 (the stream's `ran` call removed) → 0 red, so the decrement that production depends on is still untested (C300).
+- C230: fixed. ⌃⌥⌘⇧ with a second key ⌃⌥ at 880 px: the sentence shows 2 times (round 3: 6). U34 → the C230 test red, `Expected: 2 Received: 6`.
+- C231: fixed. At 640 px the warning text is 352 px wide on 2 lines (round 3: 122 px on 5), the row is 98 px tall, and the button sits under the text (button top 376, text bottom 368), its right edge at 465 inside the list's 616. Meeting notes at 640 px is the same (button top 2630, text bottom 2622). U33 (`wide` removed) → the C231 test red.
+- Q41: done. With `input: false`, the Input Monitoring row on Listen and Meeting notes has 0 buttons and the page has 1 button naming Input Monitoring, at 880 and 640 px. Onboarding's row keeps "Open System Settings for Input Monitoring" (U32 → red). With `input: true` the row says "So Myna can hear a shortcut that has a key in it." and Allowed, and no warning shows.
+
+Exhibits: the builder's round 4 exhibits were retaken from a throwaway spec with the same states (the builder's `.scratch/ex/exhibits.spec.ts`), and every file came out byte-identical to the committed one, so none was replaced: `settings-listen-input-warning-{light,dark}`, `settings-listen-input-warning-640-{light,dark}`, `settings-meeting-ax-row-{light,dark}`, `settings-meeting-input-warning-640-{light,dark}`, `settings-voice-sides-hyper-{880,640}-{light,dark}`, `settings-voice-sides-hyper-second-key-880-{light,dark}`. `settings-voice-modifier-key-*` (AC82) came out byte-identical from the full run too.
+
+No manual checklist was added this round. Round 2's and round 3's checklists still apply.
+
 
 ## Round 3
 

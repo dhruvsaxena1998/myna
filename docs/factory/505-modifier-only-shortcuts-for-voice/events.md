@@ -89,3 +89,5 @@
 2026-12-09 13:15 [build] builder: gate fail: UI tests (key2 in the test fixture), fixed
 2026-12-09 13:20 [build] builder: tests green
 2026-12-09 13:20 [build] builder: gate pass
+2026-12-09 13:20 [trial] foreman: trial 4 started (retrial of C200 C201, Q41)
+2026-12-09 13:37 [trial] evidence: 86/89 proved, 0 failing; C200 C201 C220 C230 C231 Q41 fixed, C221 in part; filed C300 (quality)
