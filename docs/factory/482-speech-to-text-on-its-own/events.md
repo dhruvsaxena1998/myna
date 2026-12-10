@@ -39,3 +39,4 @@
 2026-12-10 08:45 [trial] foreman: trial 3 started on C20, C21, C22, C40 and the round 3 diff
 2026-12-10 08:51 [trial] trial: trial 3: C20, C21, C22, C40 fixed; no new charges
 2026-12-10 08:51 [trial] trial: verdict: no blocking charges
+2026-12-10 08:52 [pr] foreman: rebase on main conflicts in session.rs with #505; builder resolving
