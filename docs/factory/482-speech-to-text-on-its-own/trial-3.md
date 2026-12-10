@@ -83,6 +83,24 @@ No charges, so there was nothing to rebut.
 
 No new charges to rule on. The trial 2 rulings stand, and their fixes are proved above.
 
+## Review after the rebase on main
+
+Scope: the conflict resolution of 96d15209 onto origin/main (#505, 35e2d2f4), now 771a5860.
+
+### Charges
+
+None.
+
+### Checked, no charge
+
+- `stop()` (src-tauri/src/session.rs:438-446) is the union of both sides: #505's `live.store(false)` before `slot.take()`, #482's `writing.fetch_add(1)` after a successful take and before `drop(slot)`. #505's `esc`/`catch_esc` removal is the only #482 line dropped, and #505 removed that API.
+- `writing` balance: incremented only after `slot.take()` returns `Some`, under the recording lock; decremented once, unconditionally, after `run()` in the spawned thread (session.rs:513). Two stops for one recording (lock-tap `Do::Stop` vs a release, or the menu's `toggle` vs the tap-limit `stop(Some(token))`) serialize on the recording mutex; the loser sees `None` and returns before `fetch_add`. No double add, no missing sub.
+- `end()`/`take()` (session.rs:275-295) unchanged from #505: they clear `live` and empty the slot without touching `writing`, correct since they queue no speech job. `busy()` stays false-gap-free: slot non-empty or `writing > 0`.
+- `run(Do)`, `recording()` (reads `live`) and double tap to lock (`Do::Lock` a no-op, later `Do::Stop` -> `stop(None)`) are byte-identical to main. Callers fnkey.rs:157, lib.rs:1052/1053/1322 unchanged.
+- Release order (AC4): the speech job is still queued by `on_speech_queued` in `stop()` on the releasing thread; `MIC_WAIT` 10 s `recv_timeout` intact (session.rs:99, 454). Preload, `deleted`, `downloaded` untouched by the resolution (range-diff commits 3 and 4 are `=`).
+- Test port (fee6cdc7): `key(true,false)` -> `run(Do::Start{clean:false})` = `start(true,false)`, the old hold-mode path; `key(false,false)` -> `run(Do::Stop)` = `stop(None)`. `session("hold")`/`session_timed("hold",..)` -> mode-less helpers. No assertion changed. tests/tauri.ts keeps #505's `permissions_state`/`permission_ask` and #482's `stt_unload_get` -1.
+- Run: `cargo test --manifest-path src-tauri/Cargo.toml --lib session::` -> 146 passed, 0 failed, 11.98 s. Nothing left running.
+
 ## Retro
 
 None.

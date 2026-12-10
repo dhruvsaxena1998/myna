@@ -42,3 +42,4 @@
 2026-12-10 08:52 [pr] foreman: rebase on main conflicts in session.rs with #505; builder resolving
 2026-12-10 08:58 [pr] builder: rebased on main, session.rs and tauri.ts conflicts with #505 resolved
 2026-12-10 08:58 [pr] builder: gate pass
+2026-12-10 09:00 [pr] trial: rebase review: no charges
