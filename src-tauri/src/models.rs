@@ -443,7 +443,7 @@ fn pick(engine: &str, label: &str, repo: &str, list: &[HfFile], at: &str) -> Res
 
 /// Seconds the speech-to-text model stays loaded after its last use; 0 unloads right away, -1 never.
 pub const UNLOAD_CHOICES: [i64; 6] = [0, 60, 300, 900, 3600, -1];
-const UNLOAD_DEFAULT: i64 = 300;
+const UNLOAD_DEFAULT: i64 = -1; // Never: the first words never wait for a load (#482)
 
 pub fn unload_after(conn: &Connection) -> Result<i64, String> {
     let saved = storage::read_text(conn, "stt_unload_secs").map_err(|e| format!("Couldn't read when to unload the model: {e}"))?;
@@ -521,10 +521,11 @@ mod tests {
         assert_eq!(both(&conn, tmp.path()).1.as_deref(), Some("parakeet-tdt-v3-gguf"));
     }
 
+    // Job 482, AC25: nothing saved reads as Never.
     #[test]
-    fn unload_time_defaults_to_5_minutes_and_saves_only_listed_choices() {
+    fn unload_time_defaults_to_never_and_saves_only_listed_choices() {
         let (_tmp, conn) = db();
-        assert_eq!(unload_after(&conn), Ok(300));
+        assert_eq!(unload_after(&conn), Ok(-1));
         set_unload_after(&conn, -1).unwrap();
         assert_eq!(unload_after(&conn), Ok(-1));
         assert!(set_unload_after(&conn, 7).is_err());
@@ -651,13 +652,27 @@ mod tests {
         assert!(installed(&conn));
     }
 
+    // Job 482, AC25.
     #[test]
-    fn an_unknown_or_non_numeric_unload_time_reads_5_minutes() {
+    fn an_unknown_or_non_numeric_unload_time_reads_never() {
         let (_tmp, conn) = db();
         conn.execute("INSERT INTO setting VALUES ('stt_unload_secs', '7')", []).unwrap();
-        assert_eq!(unload_after(&conn), Ok(300));
+        assert_eq!(unload_after(&conn), Ok(-1));
         conn.execute("UPDATE setting SET value = 'never' WHERE key = 'stt_unload_secs'", []).unwrap();
+        assert_eq!(unload_after(&conn), Ok(-1));
+    }
+
+    // Job 482, AC26: a user's saved time is kept, and reading the setting writes nothing.
+    #[test]
+    fn a_saved_unload_time_is_kept_and_reading_writes_nothing() {
+        let (_tmp, conn) = db();
+        let rows = |conn: &Connection| conn.query_row("SELECT count(*) FROM setting", [], |r| r.get::<_, i64>(0)).unwrap();
+        let before = rows(&conn);
+        unload_after(&conn).unwrap();
+        assert_eq!(rows(&conn), before, "the default is not written");
+        conn.execute("INSERT INTO setting VALUES ('stt_unload_secs', '300')", []).unwrap();
         assert_eq!(unload_after(&conn), Ok(300));
+        assert_eq!(UNLOAD_CHOICES, [0, 60, 300, 900, 3600, -1]);
     }
 
     // Advanced: custom models.

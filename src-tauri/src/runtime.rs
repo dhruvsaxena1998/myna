@@ -723,6 +723,28 @@ mod tests {
         transcribes_the_fixture("parakeet-tdt-v3-gguf");
     }
 
+    // Job 482, AC28: the first run of the clip after a fresh load, without and with a warm-up on 1.5 s of silence
+    // first. The last load runs without a warm-up again, so the in-process order can't favour the warm-up.
+    #[test]
+    #[ignore = "slow: needs the downloaded GGUF Parakeet model"]
+    fn a_warm_up_speeds_up_the_first_run_after_a_load() {
+        let m = models::find("parakeet-tdt-v3-gguf").unwrap();
+        let audio = fixture();
+        let timed = |f: &mut dyn FnMut()| {
+            let at = std::time::Instant::now();
+            f();
+            at.elapsed().as_millis()
+        };
+        for warm in [false, true, false] {
+            let mut t = None;
+            let load = timed(&mut || t = Some(transcriber(&m, &models_dir()).unwrap()));
+            let mut t = t.unwrap();
+            let warm_up = if warm { timed(&mut || drop(t.transcribe(&[0.0; crate::session::WARM_UP]).unwrap())) } else { 0 };
+            let first = timed(&mut || drop(t.transcribe(&audio).unwrap()));
+            eprintln!("warm-up {warm}: load {load} ms, warm-up {warm_up} ms, first run {first} ms");
+        }
+    }
+
     #[test]
     #[ignore = "slow: needs the downloaded ONNX Parakeet models"]
     fn onnx_parakeet_transcribes() {

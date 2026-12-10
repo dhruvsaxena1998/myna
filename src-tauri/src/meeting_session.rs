@@ -40,7 +40,7 @@ pub trait World: Stt + Voices + 'static {
     fn stop_tab(&self);
     /// Refreshes "Recent" in the menu.
     fn recent(&self);
-    /// The speech model is idle now: it may be freed after the idle time.
+    /// The transcript is done: meeting notes' own model is freed, and voice typing's may be after the idle time.
     fn idle(&self);
     /// Meeting `id` is transcribed: its follow-up (cleanup, title, Summary) runs now, in the background.
     fn follow_up(&self, id: i64);
@@ -520,7 +520,7 @@ impl MeetingSession {
                 Err(e) => Err(this.meetings.fail(id, &e).err().unwrap_or(e)),
             };
             this.notes.lock().unwrap().remove(&id); // before the page hears it ended, so a page that loads later has no note
-            w.idle(); // the model idles out like after a dictation
+            w.idle(); // frees the meeting slot: this transcript is done (#482)
             match done {
                 Ok(()) => {
                     w.notes(id, "done", 1.0, None);
@@ -693,7 +693,9 @@ impl World for Mac {
         crate::sync_recent(&self.0)
     }
     fn idle(&self) {
-        self.0.state::<Arc<crate::session::Session>>().schedule_unload()
+        let s = self.0.state::<Arc<crate::session::Session>>();
+        s.free_meeting();
+        s.schedule_unload()
     }
     fn follow_up(&self, id: i64) {
         let app = self.0.clone();

@@ -127,8 +127,12 @@ async fn models_list(d: tauri::State<'_, Data>) -> Result<Vec<models::Task>, Str
 }
 
 #[tauri::command]
-async fn model_select(d: tauri::State<'_, Data>, task: String, id: String) -> Result<(), String> {
-    models::select(&d.db.lock().unwrap(), &task, &id, d.macos, &apple::status())
+async fn model_select(d: tauri::State<'_, Data>, s: tauri::State<'_, Arc<Session>>, task: String, id: String) -> Result<(), String> {
+    models::select(&d.db.lock().unwrap(), &task, &id, d.macos, &apple::status())?;
+    if task == "stt" {
+        s.preload(); // the new pick loads now, not on the next key press (#482)
+    }
+    Ok(())
 }
 
 /// What the Settings window hears about a model: `{ id, state: "progress" | "done" | "canceled" | "failed" | "loaded", ... }`.
@@ -217,7 +221,10 @@ fn model_download(app: AppHandle, d: tauri::State<Data>, id: String) -> Result<(
         }
         app.state::<Data>().downloads.lock().unwrap().remove(&m.id); // before the event, so Try again works at once
         match result {
-            Ok(true) => model_event(&app, &m.id, "done", serde_json::json!({})),
+            Ok(true) => {
+                model_event(&app, &m.id, "done", serde_json::json!({}));
+                app.state::<Arc<Session>>().downloaded(&m.id); // loads it if it's the dictation model (#482)
+            }
             Ok(false) => model_event(&app, &m.id, "canceled", serde_json::json!({})),
             Err(error) => model_event(&app, &m.id, "failed", serde_json::json!({ "error": error })),
         }
@@ -237,13 +244,14 @@ fn model_cancel(app: AppHandle, d: tauri::State<Data>, id: String) {
 /// Returns `task`'s active model afterwards (the first task with the model when there's none): deleting the chosen one
 /// falls back to the default, and for meeting notes to voice typing's pick.
 #[tauri::command]
-async fn model_delete(d: tauri::State<'_, Data>, id: String, task: Option<String>) -> Result<Option<String>, String> {
+async fn model_delete(d: tauri::State<'_, Data>, s: tauri::State<'_, Arc<Session>>, id: String, task: Option<String>) -> Result<Option<String>, String> {
     let all = models::everything(&d.db.lock().unwrap())?;
     let m = deletable(&all, &id, &d.downloads.lock().unwrap())?;
     let downloading: Vec<String> = d.downloads.lock().unwrap().keys().cloned().collect();
     download::remove(m, &d.models_dir, &all, &downloading)?;
     let db = d.db.lock().unwrap();
     forget_model(&db, m)?;
+    s.deleted(&m.id); // frees it if it was the loaded dictation model, and loads the one that takes over (#482)
     let tasks = models::list(&db, &d.models_dir, d.macos, &apple::status())?;
     Ok(active_after(tasks, &id, task.as_deref()))
 }
@@ -1688,6 +1696,12 @@ pub fn run() {
                         eprintln!("{e}");
                     }
                     app.manage(Session::new(world, db.clone(), keys.clone(), models.clone(), models::macos_major(), tap_limit, second));
+                    let s = app.state::<Arc<Session>>().inner().clone();
+                    // A few seconds after launch, off the main thread: the first key press finds the model loaded and warm (#482, Q4).
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_secs(3));
+                        s.launch_load();
+                    });
                     let meetings = meeting::Meetings::new(db.clone(), dir.clone(), Box::new(meeting::Cpal), Box::new(meeting::Tap));
                     app.manage(follow_up::FollowUp::new(db.clone(), keys.clone(), Box::new(Tauri(app.handle().clone()))));
                     app.manage(MeetingSession::new(Box::new(meeting_session::Mac(app.handle().clone())), db.clone(), meetings, second, std::time::Duration::from_secs(10)));
