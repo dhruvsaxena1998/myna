@@ -3,7 +3,61 @@ proved: 31/32
 failing: []
 ---
 
-31/32 proved. None failing. AC28 waits on the PR body, as in round 1. Round 2 changed AC6 (Q13), and its new and changed tests go red under a mutation of the lines they cover, with one gap: the last part of the delete test, "a delete of a model that isn't loaded loads nothing", passes even when `deleted` preloads on every delete (charge C40). In 50 stress runs of `session::` no test of this job failed.
+31/32 proved. None failing. AC28 waits on the PR body, as in rounds 1 and 2. Round 3's fixes for C20, C21 and C40 each hold: trial 2's experiments now show the bugs gone, and each fix's new test goes red when its lines are reverted. In 20 stress runs of `session::`, no test of this job failed.
+
+## Round 3
+
+Ran in the courtroom worktree `trial-482-speech-to-text` at `fe0cb5b`, against round 2's `4614138`. Round 3 changed only `session.rs` (`stop`, `deleted`, `preload` and their tests) and two wiki pages.
+
+Done-checks:
+
+- Trial 2's experiments, run again as scratch tests and removed after:
+  - C20, fixed: with `finish_gate` held, a meeting chunk after 2 s still gives `Err(Timeout)`, then runs `Ok` at 10.006 s; a second press and release pastes at 10.011 s. Once the gate drops, `busy()` goes false, and the stuck dictation shows "Speech-to-text stopped. Restart Myna."
+  - C21, fixed: slot `None` under Never, then whisper deleted → `C21 slot=Some("apple-speech") loaded=["whisper-large-v3-turbo", "apple-speech"]`.
+  - C40, fixed: R3c (`deleted` with `if true {`) now turns two tests red (`172 passed; 2 failed`), against `172 passed` in round 2.
+- 20 runs of the `session::` filter (139 tests, `meeting_session::` included), two workers in parallel, each run limited to 240 s: no hang, runs took 12 to 16 s, load average 8 to 12. 2 runs failed, both on `meeting_session::tests::a_stopped_meetings_clock_does_not_refresh_the_next_meeting` (`meeting_session.rs:1047`, `left: 4, right: 3`), the flake older than this job. No test this job added or changed failed.
+- clippy and `pnpm check` weren't run again: the builder's gate at `fe0cb5b` passed both.
+
+Mutations used `.scratch/mutate.sh` (a `perl` substitution, then `git checkout`), run against `session::tests` and `models::tests`. The tree was clean afterwards. Rows marked "stands" cite round 2's proof, which round 3 didn't touch.
+
+| AC | Proof | How it was checked | Result |
+|---|---|---|---|
+| AC1 | `session::tests::one_speech_thread_does_every_load_and_run_of_the_dictation_slot` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC2 | `session::tests::the_speech_thread_runs_at_the_user_interactive_priority` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC3 | reading: `session.rs:205`, `232`, `410`, `445–447`, `lib.rs:1718–1721` | `preload`, `deleted` and the press send their work with `on_speech_later`. `stop` sends its job with `on_speech_queued`; inside it, the speech thread waits at most `MIC_WAIT` for the audio, then calls `ready` and `run`. `stop`'s own thread only calls `rec.finish()` and sends the audio on a channel. Nothing calls `load`, `transcriber` or `transcribe` off the speech thread | pass |
+| AC4 | `session::tests::two_dictations_in_a_row_paste_in_order_and_never_run_at_once`, `session::tests::dictations_paste_in_the_order_they_were_let_go`, `session::tests::a_mic_that_never_stops_holds_the_speech_thread_only_up_to_its_limit` | round 2's R7 stands for the order tests. `recv_timeout(MIC_WAIT)` back to `recv()` (R8) → the new C20 test red at `session.rs:1903`. Restored → green. 0 failures of all three in 20 stress runs | pass |
+| AC5 | reading: `lib.rs:1718–1721` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC6 | `session::tests::the_launch_load_loads_and_warms_the_model_with_no_key_press_and_nothing_shown`, `session::tests::with_unload_right_after_each_use_the_launch_a_pick_and_a_download_load_nothing` | the saved-0 check in `preload`, now `.unwrap_or(0) == 0` (C22), made `&& false` (R1) → the Q13 test red at `session.rs:1928`, and AC24's test red at `session.rs:2135`. Restored → green | pass |
+| AC7 | `session::tests::by_default_a_model_loaded_at_launch_stays_loaded` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC8 | `session::tests::the_launch_load_loads_nothing_before_onboarding_or_without_a_model_on_disk` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC9 | `session::tests::a_failed_launch_load_shows_nothing_and_the_next_dictation_loads_again` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC10 | `session::tests::a_dictation_during_the_launch_load_waits_for_it_and_pastes_once` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC11 | `session::tests::a_picked_or_downloaded_dictation_model_loads_and_warms_at_once`, `session::tests::a_download_of_another_model_loads_nothing_into_an_empty_slot` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC12 | `session::tests::each_load_is_followed_by_one_warm_up_before_any_other_run` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC13 | `session::tests::the_launch_load_loads_and_warms_the_model_with_no_key_press_and_nothing_shown` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC14 | reading: `session.rs:357–363` | `ready` calls `run(slot, \|m\| m.transcribe(&[0.0; WARM_UP]))`; no model or engine is named. Round 3 didn't change it | pass |
+| AC15 | `session::tests::a_key_press_warms_the_model_again_after_a_minute_without_a_run` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC16 | `session::tests::a_dictation_a_meeting_chunk_and_a_warm_up_each_count_as_the_last_run` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC17 | `session::tests::letting_go_during_the_load_or_the_warm_up_waits_with_writing_and_pastes_once` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC18 | `session::tests::a_failed_warm_up_shows_nothing_and_the_dictation_still_pastes` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC19 | `session::tests::every_failure_of_a_load_or_a_warm_up_ends_the_dictation_once`, `session::tests::a_mic_that_never_stops_holds_the_speech_thread_only_up_to_its_limit` | round 2's proof stands. A dictation whose mic never stops now ends on one Error pill (`STOPPED`) and doesn't stay on Writing: the C20 test checks the pill, and R8 turns it red | pass |
+| AC20 | `session::tests::meetings_and_dictation_share_one_loaded_model_while_they_pick_the_same` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC21 | `session::tests::meetings_load_their_own_model_and_dictation_keeps_its_own` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC22 | `session::tests::a_written_up_meeting_frees_its_own_model_and_keeps_dictations` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC23 | `session::tests::the_unload_timer_frees_dictations_model_only` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC24 | `session::tests::a_saved_time_frees_the_model_after_its_last_use_and_the_next_press_loads_and_warms_it`, `session::tests::the_model_is_never_freed_during_a_warm_up` | R1 → the first red at `session.rs:2135`. Round 2's R6 stands for the second. Restored → green | pass |
+| AC25 | `models::tests::unload_time_defaults_to_never_and_saves_only_listed_choices`, `models::tests::an_unknown_or_non_numeric_unload_time_reads_never` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC26 | `models::tests::a_saved_unload_time_is_kept_and_reading_writes_nothing` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC27 | `exhibits/settings-understand-unload-880x520-dark.png`, `-light.png` | round 2's exhibits stand: round 3 changed no UI file | pass |
+| AC28 | reading: `build.md`, *Measurement* | unchanged: `build.md` gives the numbers; the PR body doesn't exist yet | waiting |
+| AC29 | reading: the three wiki pages and `README.md` | as in round 2, plus round 3's lines: `03-models.md` says a delete under Never also loads the voice typing model when it isn't loaded; `04-dictation.md` says a mic that hasn't stopped 10 s after you let go fails its own dictation, and later ones don't wait on it. Both match the code | pass |
+| AC30 | reading: `session.rs:214`, `363` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+| AC31 | reading: `lib.rs:133`, `226`, `254`, `meeting_session.rs:697–698`, `session.rs:230–237` | as in round 2. `deleted` now also preloads under Never (`Ok(-1)`), whatever the slot holds (C21). `a_delete_leaves_the_pick_loaded_under_never_and_the_slot_as_it_was_under_a_time` covers the 12 cells: `if held {` (R9) → red at `session.rs:1881`, `if true {` (R3c) → red there and at `session.rs:1835`. Restored → green | pass |
+| AC32 | `session::tests::a_panic_in_the_model_ends_this_dictation_and_the_next_on_an_error` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
+
+Beyond the criteria: C22's path (an `Err` from `unload_after` in `preload`) has no test, as the ruling allowed.
+
+No manual checklist this round. The real app wasn't run: no real mic was made to hang.
 
 ## Round 2
 
