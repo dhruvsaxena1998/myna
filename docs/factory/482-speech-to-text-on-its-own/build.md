@@ -1,5 +1,15 @@
 # Build
 
+## Rebase on main
+
+`src-tauri/src/session.rs` conflicted with #505 (modifier-only shortcuts, double tap to lock) in two of this job's commits, and `tests/tauri.ts` in one. Both sides are kept:
+
+- `session.rs`, the session: #505's `live` flag, `run(Do)`, `recording()`, `take()` and `end()` stay as they are. #482's speech thread, `writing` count, `busy()` (recording or `writing` above 0) and release-order queueing in `stop()` stay as well. `stop()` clears `live`, takes the recording, then counts it in `writing` before it lets go of the slot. #505 removed the Esc shortcuts, so `stop()` no longer has an `esc` to give back.
+- `session.rs`, the tests: #482's tests use #505's helpers: `session()` and `session_timed(..)` with no mode, and `run(Do::Start { clean: false })` and `run(Do::Stop)` in place of `key(true, false)` and `key(false, false)`. They test the same things.
+- `tests/tauri.ts`: #505's `permissions_state` (with `input`) and `permission_ask` lines, and #482's `stt_unload_get` of `-1`.
+
+Gate: pass. Rust 720 passed, 13 ignored (655 before, on the old main); unit 66; extension 30; UI 493 (462 before). Clippy: 9 warnings on the lib, 13 on the lib tests, none in the lines this job changed.
+
 ## Round 3
 
 ### What changed
