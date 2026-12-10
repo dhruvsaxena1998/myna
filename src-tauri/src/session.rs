@@ -1799,7 +1799,7 @@ mod tests {
     // AC4 (trial 1, C1): in the order they were let go, however long the first one's mic takes to stop.
     #[test]
     fn dictations_paste_in_the_order_they_were_let_go() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         let gate = Arc::new(Mutex::new(()));
         let held = gate.lock().unwrap();
         for secs in [1, 2] {
@@ -1808,8 +1808,8 @@ mod tests {
                 l.audio = Some(vec![0.1; secs * runtime::RATE as usize]);
                 l.finish_gate = (secs == 1).then(|| gate.clone());
             }
-            s.key(true, false);
-            s.key(false, false);
+            s.run(Do::Start { clean: false });
+            s.run(Do::Stop);
         }
         std::thread::sleep(Duration::from_millis(20)); // the second one's mic has stopped by now
         drop(held);
@@ -1945,7 +1945,7 @@ mod tests {
     // AC11 (trial 1, C3, C5): with the dictation slot empty too, after a saved time ran out or a failed run.
     #[test]
     fn a_download_of_another_model_loads_nothing_into_an_empty_slot() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         unload_after(&s, 60);
         onboarded(&s);
         s.downloaded("sortformer"); // nothing loaded yet
@@ -1964,7 +1964,7 @@ mod tests {
     #[test]
     fn deleting_the_loaded_dictation_model_frees_it_and_loads_the_one_that_takes_over() {
         for apple in [true, false] {
-            let (s, mac, tmp) = session("hold");
+            let (s, mac, tmp) = session();
             onboarded(&s);
             whisper(&tmp);
             models::select(&s.db.lock().unwrap(), "stt", "whisper-large-v3-turbo", 26, &mac.speech()).unwrap();
@@ -1986,7 +1986,7 @@ mod tests {
         }
         // Under a saved time (not Never), a delete of a model that isn't loaded loads nothing, even with the
         // dictation model freed by that time (trial 2, C40). Never is in the matrix below.
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         unload_after(&s, 60);
         s.deleted("sortformer");
         drained(&s);
@@ -2005,7 +2005,7 @@ mod tests {
         for held in [None, Some(WHISPER), Some(APPLE)] {
             for was_pick in [true, false] {
                 for secs in [-1, 60] {
-                    let (s, mac, tmp) = session("hold");
+                    let (s, mac, tmp) = session();
                     let pick = |id: &str| {
                         let sys = mac.speech(); // not under the db lock: one lock at a time
                         models::select(&s.db.lock().unwrap(), "stt", id, 26, &sys).unwrap();
@@ -2045,19 +2045,19 @@ mod tests {
     // lets go. About 10 s: the limit is the app's own.
     #[test]
     fn a_mic_that_never_stops_holds_the_speech_thread_only_up_to_its_limit() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         let gate = Arc::new(Mutex::new(()));
         let held = gate.lock().unwrap();
         mac.0.lock().unwrap().finish_gate = Some(gate.clone());
-        s.key(true, false);
-        s.key(false, false);
+        s.run(Do::Start { clean: false });
+        s.run(Do::Stop);
         let t = Instant::now();
         let (tx, rx) = mpsc::channel();
         let sc = s.clone();
         std::thread::spawn(move || tx.send(crate::meeting::Stt::transcribe(&*sc, &[0.1; 16_000], None)));
         std::thread::sleep(Duration::from_millis(20)); // the chunk's job is queued first
-        s.key(true, false);
-        s.key(false, false);
+        s.run(Do::Start { clean: false });
+        s.run(Do::Stop);
         let deadline = MIC_WAIT + Duration::from_secs(5);
         assert!(rx.recv_timeout(deadline).expect("the chunk ran").is_ok());
         assert!(t.elapsed() >= MIC_WAIT - Duration::from_millis(100), "the chunk ran before the limit");
@@ -2076,7 +2076,7 @@ mod tests {
     // AC6 (Q13): with "Right after each use" saved, nothing loads with no key press.
     #[test]
     fn with_unload_right_after_each_use_the_launch_a_pick_and_a_download_load_nothing() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         unload_after(&s, 0);
         onboarded(&s);
         s.launch_load();
@@ -2090,7 +2090,7 @@ mod tests {
     // Q14: a launch load, a preload or a warm-up never refuses the update or holds back the call offer.
     #[test]
     fn only_a_recording_or_a_dictation_let_go_is_busy() {
-        let (s, mac, _tmp) = session("hold");
+        let (s, mac, _tmp) = session();
         let done = crate::update::State::Downloaded { version: "0.0.2".into(), notes: "".into() };
         onboarded(&s);
         mac.0.lock().unwrap().hold_load = true;
@@ -2098,9 +2098,9 @@ mod tests {
         mac.wait(|l| l.threads.len() == 1); // loading
         assert!(!s.busy());
         assert_eq!(crate::update::can_install(s.busy(), &done), Ok(()));
-        s.key(true, false);
+        s.run(Do::Start { clean: false });
         assert!(s.busy(), "recording");
-        s.key(false, false);
+        s.run(Do::Stop);
         assert!(s.busy(), "let go, waiting for the load");
         mac.0.lock().unwrap().hold_load = false;
         mac.wait(|l| l.pasted.len() == 1);
