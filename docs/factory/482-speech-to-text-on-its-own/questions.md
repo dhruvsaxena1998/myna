@@ -119,3 +119,8 @@ With the saved time at 0, a preload loads and warms the model and then frees it 
 **Answer:** (a) Only a recording, or a dictation already let go and still being turned into text, blocks the restart; a load or warm-up does not (user)
 
 Before this answer, `busy()` read the slot lock, so a launch load showed "Finish recording first" with nothing recording. This answer replaces design.md item 5's choice that the update counts a load as a dictation.
+
+### Q15: The recurring C4/C21 charge: diagnose first, or take the judge's fix? (trial 2)
+**Answer:** Skip the diagnosis and build round 3 with the judge's fix (user, `/factory approve 482` after being offered "skip it")
+
+C21 is the half of C4 that round 2 didn't fix, so the factory started a fault-matrix diagnosis. Its `cargo test` run hung for almost 14 hours with no result, and was stopped. The judge's fix for C21 is one line: `deleted` also preloads when the unload time is Never. Round 3 also has to find out whether that hang came from a mistake in the test or from a real stall in the product.

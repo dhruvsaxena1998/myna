@@ -31,3 +31,5 @@
 2026-12-09 18:40 [trial] trial: trial 2: C3, C4, C5 fixed; C20, C21, C22, C40 guilty; no rebuttal
 2026-12-09 18:40 [trial] trial: verdict: blocking C20, C21, C40 (correctness)
 2026-12-09 18:40 [trial] foreman: C21 recurs C4 (the model that takes over is preloaded after a delete): diagnosis started
+2026-12-10 08:34 [trial] foreman: diagnosis stopped: its fault-matrix test hung ~14 h; owner chose the judge's fix (Q15)
+2026-12-10 08:34 [build] foreman: build round 3 started: C20, C21, C40 blocking, C22
