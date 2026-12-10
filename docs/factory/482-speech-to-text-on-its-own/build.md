@@ -1,5 +1,98 @@
 # Build
 
+## Round 3
+
+### What changed
+
+- `src-tauri/src/session.rs`, `stop` (C20): the speech thread waits at most `MIC_WAIT` (10 s, counted from when the job starts) for a let-go dictation's audio. After that the job ends with nothing, that dictation fails on the `STOPPED` path, and the next job runs. `STOPPED`'s comment says so.
+- `src-tauri/src/session.rs`, `deleted` (C21): it also preloads when the saved unload time is Never (`Ok(-1)`), whatever the slot holds. The judge's fix, as Q15 chose.
+- `src-tauri/src/session.rs`, `preload` (C22): a failed read of the unload time loads nothing (`unwrap_or(0) == 0`). A key press loads the model when it's needed.
+- `src-tauri/src/session.rs` tests: new `a_mic_that_never_stops_holds_the_speech_thread_only_up_to_its_limit` (C20; about 10 s, since the limit is the app's own). New `a_delete_leaves_the_pick_loaded_under_never_and_the_slot_as_it_was_under_a_time`: the bounded delete matrix (C21, C40), 12 cells. The last block of `deleting_the_loaded_dictation_model_frees_it_and_loads_the_one_that_takes_over` saves 60 s first and drains twice (C40).
+- `docs/wiki/product/stories/03-models.md`: under Never, deleting any model also loads the voice typing model when it isn't loaded. `04-dictation.md`: a mic that hasn't stopped 10 s after you let go fails its own dictation, and later ones don't wait on it.
+
+### The diagnosis's hang
+
+The fault-matrix test (`/tmp/482-fault-matrix.diff`) hung because of a mistake in the test, not a stall in `Session`. The line `let before = (mac.0.lock().unwrap().loaded.len(), freed(&mac));` keeps the guard of the fake Mac's log alive to the end of the `let` statement, and `freed` locks the same log on the same thread, so the thread waits on itself. The first cell (an empty slot) reaches that line, so no cell ever printed. Checked by running it again with the diff applied: no cell printed in 60 s, and `sample` showed the test thread at session.rs:1855 (that line), inside `freed`, in `__psynch_mutexwait`. The speech thread was idle, waiting on its channel for the next job. The run was then stopped and the diff reverted. The bounded matrix below takes each lock in its own statement and runs in well under a second.
+
+### Defaults taken
+
+- Q3: Does a meeting on a different local model run on the speech thread too?: (a) No, only the dictation slot's work runs on the speech thread.
+- Q4: How long after launch does the load start?: (a) 3 s.
+- Q5: What happens to the model after a warm-up fails?: (a) Log it, make the model once more without a second warm-up, and keep that one.
+- Q6: What does the text under "Unload model when idle" say?: (a) "Never keeps it ready, so your words appear sooner. A time frees memory and saves battery; loading it again takes a few seconds."
+
+### Oath
+
+1. **Architecture:** Changed: `Session::stop`'s queued job, `Session::deleted` and `Session::preload` in `session.rs`. Before, a dictation's job on the speech thread waited on `inputs.recv()` with no limit for `stop`'s thread to send the audio, model id and prompt. After, it waits with `recv_timeout(MIC_WAIT)` and returns `None` on a timeout, so `heard.recv()` on `stop`'s thread gives `STOPPED` and the speech thread takes the next job. `deleted` runs on the speech thread: it reads whether the slot held the deleted id (one lock), then reads the unload time (another lock), and sends `preload` when either says so. `preload` returns early on a saved 0 or a read error. State is where it was: the pick and the unload time in the database, the model in the dictation slot.
+2. **Why this approach:** C20: the ruling's `recv_timeout` on the speech thread, not a limit on `Recording::finish` itself, which would need a thread or a channel in `dictation.rs` for the same result on the speech thread. I first scaled the limit with the test `second` so the test would be short; many tests use a 1 ms or 10 µs second, which would have made the limit 10 ms or less and failed dictations under load. So the limit is a fixed 10 s and its test takes 10 s. C21: the judge's fix (Q15), not a narrower "the slot doesn't hold the pick" check: under Never a reload goes against no one's choice, and `preload` doesn't load again when the pick is already in the slot. C40: a saved 60 s in the old test's last block, so that block still checks "a delete of a model that isn't loaded loads nothing"; Never is in the matrix.
+3. **Assumptions:** (a) A real mic stops well within 10 s; a Bluetooth mic takes 0.5 to 2 s (trial 2). If one takes longer, that dictation fails with "Speech-to-text stopped. Restart Myna.", whose words are wrong for that case (it isn't stopped). (b) `models::unload_after` returns `Ok(-1)` only for Never; a read error isn't Never, so `deleted` doesn't preload on it, and `preload` wouldn't load on it anyway.
+4. **Races & failure:** A dictation whose `finish` never returns: its job ends after 10 s and the speech thread runs the rest. Its own `stop` thread stays in `finish`, so `writing` stays up and `busy()` stays true until the mic lets go (the ruling's remark; the test checks `busy()` goes false once it does). If the audio arrives after the timeout, `give.send` fails silently, the dictation shows `STOPPED`, and nothing pastes. A delete under Never while a dictation is queued: the preload is queued after it and finds the model already in the slot. Nothing stored changed in this round, so an older Myna reads the same data.
+5. **Proof:** `cargo test --manifest-path src-tauri/Cargo.toml --lib -- session::tests::a_delete_leaves session::tests::a_mic_that_never session::tests::deleting_the_loaded` before the code: 2 failed (the matrix: "2 of 12 cells fail: slot None, Whisper the pick true/false, unload -1: want Some(\"apple-speech\"), got None"; C20: "the chunk ran: Timeout"), 1 passed. After: all pass. Mutation R3c (`deleted` with `if true {`): both delete tests fail ("slot None ..., unload 60: want None, got Some(\"apple-speech\")"). `session::` tests: 138 passed, and `a_stopped_meetings_clock_does_not_refresh_the_next_meeting` failed once and passed alone (the flaky meeting clock test round 2 and trial 2 name). The gate below.
+6. **Blast radius:** Every dictation's speech job now has a 10 s limit on its wait for the mic. A delete under Never now loads the pick into an empty slot or one holding another model, so it uses memory the same as Never always does. A failed read of the unload time no longer preloads at launch, on a pick, a download or a delete. `lib.rs` calls `deleted` and `downloaded` as before; no caller changed.
+7. **Not tested:** The real app was not run: no real mic was made to hang, and no model was deleted by hand. The `Err` path of C22 has no test (the ruling left it to the builder: one token on an existing guard). A delete with Right after each use saved while the slot still holds the deleted model (from before the setting changed) keeps that model in the slot until the next dictation loads the pick. That's not a charge, and the matrix leaves 0 out.
+
+### Gate
+
+- app builds: pass (17 s)
+- Rust tests: pass (48 s)
+- clippy: pass (15 s), no new warnings: 10 on the lib and 13 on the lib tests, as in rounds 1 and 2
+- frontend types: pass (5 s)
+- unit tests: pass (31 s)
+- extension tests: pass (0 s)
+- UI tests: pass (104 s), on port 1430, which was free
+
+Tests before (round 2): Rust 653 passed, 13 ignored; unit 66; extension 30; UI 462. After: Rust 655 passed, 13 ignored; unit 66; extension 30; UI 462.
+
+<details><summary>Rust tests</summary>
+
+```
+test result: ok. 655 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 15.39s
+     Running unittests src/main.rs
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests myna_lib
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Rust tests: pass (48s)
+```
+
+</details>
+
+<details><summary>clippy</summary>
+
+```
+warning: `myna` (lib) generated 10 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.59s
+clippy: pass (15s)
+```
+
+</details>
+
+<details><summary>app builds, frontend types, unit, extension, UI</summary>
+
+```
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.96s
+app builds: pass (17s)
+COMPLETED 301 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (5s)
+ℹ pass 66
+ℹ fail 0
+unit tests: pass (31s)
+ℹ pass 30
+ℹ fail 0
+extension tests: pass (0s)
+  462 passed (1.7m)
+UI tests: pass (104s)
+gate passed
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 2
 
 ### What changed
