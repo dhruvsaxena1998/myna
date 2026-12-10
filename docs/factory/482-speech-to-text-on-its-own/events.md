@@ -36,3 +36,6 @@
 2026-12-10 08:38 [build] builder: tests red (2 failing)
 2026-12-10 08:40 [build] builder: tests green
 2026-12-10 08:44 [build] builder: gate pass
+2026-12-10 08:45 [trial] foreman: trial 3 started on C20, C21, C22, C40 and the round 3 diff
+2026-12-10 08:51 [trial] trial: trial 3: C20, C21, C22, C40 fixed; no new charges
+2026-12-10 08:51 [trial] trial: verdict: no blocking charges
