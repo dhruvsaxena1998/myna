@@ -168,6 +168,33 @@ pub fn is_installed(m: &Model, models_dir: &Path) -> bool {
         })
 }
 
+/// Each SDK model folder's last `installed` answer, with its manifest's modified time then.
+static SEEN: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, (std::time::SystemTime, bool)>>> = std::sync::Mutex::new(None);
+
+/// An SDK model's `check` (it hashes every file, ~300 ms for Voz), redone only when the SDK's manifest in `dir`
+/// changes: a download rewrites it last, a delete removes it. Voice typing asks on every press, before the start sound.
+fn sdk_installed(dir: &Path, check: impl Fn(&Path) -> bool) -> bool {
+    let Ok(stamp) = std::fs::metadata(dir.join(".dal-meta/manifest")).and_then(|m| m.modified()) else {
+        return check(dir); // no manifest: mid-download or files placed by hand, which the SDK checks without hashing
+    };
+    if let Some(&(at, ok)) = SEEN.lock().unwrap().get_or_insert_default().get(dir)
+        && at == stamp
+    {
+        return ok;
+    }
+    let ok = check(dir);
+    SEEN.lock().unwrap().get_or_insert_default().insert(dir.to_path_buf(), (stamp, ok));
+    ok
+}
+
+/// An SDK model in `dir` failed to load: its files may have changed with the manifest left as it was, so the next
+/// `installed` checks them again instead of answering from memory.
+pub fn forget_installed(dir: &Path) {
+    if let Some(seen) = SEEN.lock().unwrap().as_mut() {
+        seen.remove(dir);
+    }
+}
+
 /// A catalog speech-to-text model on ONNX Runtime: Parakeet TDT v3 (ONNX) and Parakeet Unified (English) (ONNX). The
 /// GGUF Parakeet v3 replaced them, so they're listed only while their files are on disk (#490).
 fn legacy(m: &Model) -> bool {
@@ -190,7 +217,7 @@ pub fn list(conn: &Connection, models_dir: &Path, macos: u32, sys: &System) -> R
                     sys.installed
                 } else if m.sdk {
                     let dir = models_dir.join(&m.id);
-                    if m.id == "who" { crate::who::installed(&dir) } else { crate::voz::installed(&dir) }
+                    sdk_installed(&dir, |d| if m.id == "who" { crate::who::installed(d) } else { crate::voz::installed(d) })
                 } else { is_installed(m, models_dir) && (rt_there || !m.runtime) && (m.engine.is_empty() || m.checked) };
                 if m.runtime && !rt_there {
                     m.size += rt.size; // one combined size
@@ -530,6 +557,44 @@ mod tests {
         assert_eq!(unload_after(&conn), Ok(-1));
         assert!(set_unload_after(&conn, 7).is_err());
         assert_eq!(unload_after(&conn), Ok(-1));
+    }
+
+    #[test]
+    fn an_sdk_models_check_runs_again_only_when_its_manifest_changes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let manifest = tmp.path().join(".dal-meta/manifest");
+        let runs = std::cell::Cell::new(0);
+        let check = |_: &Path| {
+            runs.set(runs.get() + 1);
+            true
+        };
+        assert!(sdk_installed(tmp.path(), check), "no manifest: asks the SDK");
+        std::fs::create_dir_all(manifest.parent().unwrap()).unwrap();
+        std::fs::write(&manifest, "a").unwrap();
+        assert!(sdk_installed(tmp.path(), check) && sdk_installed(tmp.path(), check));
+        assert_eq!(runs.get(), 2, "the second ask is remembered");
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+        std::fs::File::options().write(true).open(&manifest).unwrap().set_modified(later).unwrap(); // a new download
+        assert!(sdk_installed(tmp.path(), check));
+        assert_eq!(runs.get(), 3);
+        forget_installed(tmp.path()); // a failed load
+        assert!(sdk_installed(tmp.path(), check));
+        assert_eq!(runs.get(), 4, "checked again after a failed load");
+    }
+
+    #[test]
+    fn a_failed_voz_or_who_load_forgets_that_it_was_downloaded() {
+        let tmp = tempfile::tempdir().unwrap();
+        for id in ["voz", "who"] {
+            let dir = tmp.path().join(id);
+            std::fs::create_dir_all(dir.join(".dal-meta")).unwrap();
+            std::fs::write(dir.join(".dal-meta/manifest"), "x").unwrap(); // files gone, manifest left
+            assert!(sdk_installed(&dir, |_| true), "{id}: remembered as downloaded");
+            let m = find(id).unwrap();
+            let failed = if id == "voz" { crate::runtime::transcriber(&m, tmp.path()).err() } else { crate::runtime::diarizer(&m, tmp.path()).err() };
+            assert!(failed.is_some(), "{id}: the load fails");
+            assert!(!sdk_installed(&dir, |_| false), "{id}: checked again after the failed load");
+        }
     }
 
     #[test]

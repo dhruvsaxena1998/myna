@@ -68,7 +68,7 @@ pub fn transcriber(m: &models::Model, models_dir: &Path) -> Result<Box<dyn Trans
             Ok(Box::new(Ggml { session, whisper: e == "whisper", language, prompt: String::new() }))
         }
         "apple-speech" => Ok(Box::new(AppleSpeech)),
-        "voz" => Ok(Box::new(crate::voz::Voz::load(&dir).map_err(err)?)),
+        "voz" => Ok(Box::new(crate::voz::Voz::load(&dir).inspect_err(|_| models::forget_installed(&dir)).map_err(err)?)),
         _ => Err(format!("{} can't run in Myna yet", m.name)),
     }
 }
@@ -172,7 +172,10 @@ pub fn diarizer(m: &models::Model, models_dir: &Path) -> Result<Box<dyn Diarizer
             let model = Sortformer::with_config(first_file(m, models_dir), Some(cfg), DiarizationConfig::default());
             Ok(Box::new(Sort(model.map_err(|e| err(e.to_string()))?)))
         }
-        "who" => Ok(Box::new(crate::who::Who::load(&models_dir.join(&m.id)).map_err(err)?)),
+        "who" => {
+            let dir = models_dir.join(&m.id);
+            Ok(Box::new(crate::who::Who::load(&dir).inspect_err(|_| models::forget_installed(&dir)).map_err(err)?))
+        }
         _ => Err(format!("{} can't run in Myna yet", m.name)),
     }
 }
