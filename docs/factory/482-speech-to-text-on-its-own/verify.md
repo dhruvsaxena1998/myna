@@ -1,9 +1,9 @@
 ---
-proved: 31/32
+proved: 32/32
 failing: []
 ---
 
-31/32 proved. None failing. AC28 waits on the PR body, as in rounds 1 and 2. Round 3's fixes for C20, C21 and C40 each hold: trial 2's experiments now show the bugs gone, and each fix's new test goes red when its lines are reverted. In 20 stress runs of `session::`, no test of this job failed.
+32/32 proved. None failing. AC28 passed once PR #512 published the measurement. Round 3's fixes for C20, C21 and C40 each hold: trial 2's experiments now show the bugs gone, and each fix's new test goes red when its lines are reverted. In 20 stress runs of `session::`, no test of this job failed.
 
 ## Round 3
 
@@ -49,7 +49,7 @@ Mutations used `.scratch/mutate.sh` (a `perl` substitution, then `git checkout`)
 | AC25 | `models::tests::unload_time_defaults_to_never_and_saves_only_listed_choices`, `models::tests::an_unknown_or_non_numeric_unload_time_reads_never` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
 | AC26 | `models::tests::a_saved_unload_time_is_kept_and_reading_writes_nothing` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
 | AC27 | `exhibits/settings-understand-unload-880x520-dark.png`, `-light.png` | round 2's exhibits stand: round 3 changed no UI file | pass |
-| AC28 | reading: `build.md`, *Measurement* | unchanged: `build.md` gives the numbers; the PR body doesn't exist yet | waiting |
+| AC28 | reading: PR #512 body, *Measurement* | the PR body gives the with and without warm-up numbers from `build.md` | pass |
 | AC29 | reading: the three wiki pages and `README.md` | as in round 2, plus round 3's lines: `03-models.md` says a delete under Never also loads the voice typing model when it isn't loaded; `04-dictation.md` says a mic that hasn't stopped 10 s after you let go fails its own dictation, and later ones don't wait on it. Both match the code | pass |
 | AC30 | reading: `session.rs:214`, `363` | round 2's proof stands; passes at `fe0cb5b` in all 20 stress runs | pass |
 | AC31 | reading: `lib.rs:133`, `226`, `254`, `meeting_session.rs:697–698`, `session.rs:230–237` | as in round 2. `deleted` now also preloads under Never (`Ok(-1)`), whatever the slot holds (C21). `a_delete_leaves_the_pick_loaded_under_never_and_the_slot_as_it_was_under_a_time` covers the 12 cells: `if held {` (R9) → red at `session.rs:1881`, `if true {` (R3c) → red there and at `session.rs:1835`. Restored → green | pass |

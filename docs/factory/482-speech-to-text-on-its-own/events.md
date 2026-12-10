@@ -43,3 +43,5 @@
 2026-12-10 08:58 [pr] builder: rebased on main, session.rs and tauri.ts conflicts with #505 resolved
 2026-12-10 08:58 [pr] builder: gate pass
 2026-12-10 09:00 [pr] trial: rebase review: no charges
+2026-12-10 09:05 [pr] foreman: gate pass on 4d5b19d2 after rebase on main
+2026-12-10 09:05 [pr] foreman: PR #512 opened; AC28 pass; waiting on approve (high, defaults taken)
