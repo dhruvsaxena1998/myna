@@ -33,3 +33,5 @@
 2026-12-09 18:40 [trial] foreman: C21 recurs C4 (the model that takes over is preloaded after a delete): diagnosis started
 2026-12-10 08:34 [trial] foreman: diagnosis stopped: its fault-matrix test hung ~14 h; owner chose the judge's fix (Q15)
 2026-12-10 08:34 [build] foreman: build round 3 started: C20, C21, C40 blocking, C22
+2026-12-10 08:38 [build] builder: tests red (2 failing)
+2026-12-10 08:40 [build] builder: tests green

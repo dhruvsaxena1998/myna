@@ -84,7 +84,8 @@ type Loaded = Option<(String, Box<dyn Transcriber>, Instant)>;
 type Job = Box<dyn FnOnce() + Send>;
 
 /// Why a dictation fails once the speech thread is gone (a model panicked): every later one fails the same way.
-/// Release builds abort on a panic (`panic = "abort"`), so this path is for dev builds and tests.
+/// Release builds abort on a panic (`panic = "abort"`), so this path is for dev builds and tests. A dictation whose
+/// mic didn't stop within `MIC_WAIT` fails with it too.
 const STOPPED: &str = "Speech-to-text stopped. Restart Myna.";
 
 /// The warm-up's length: 1.5 s of silence (#482).
@@ -92,6 +93,10 @@ pub(crate) const WARM_UP: usize = 3 * runtime::RATE as usize / 2;
 
 /// A key press warms the model again when its last run is older than this many seconds (Metal lets go of idle weights).
 const REWARM_AFTER: u32 = 60;
+
+/// The speech thread waits this long for a let-go dictation's audio, then moves on: a mic that never stops
+/// must not hold back every later dictation and meeting chunk (trial 2, C20).
+const MIC_WAIT: Duration = Duration::from_secs(10);
 
 /// Runs the model in `slot` and notes when it ended. A failed run frees it: it may be left broken (a Metal error
 /// persists), so the next use loads it again (#490, Q28).
@@ -195,8 +200,8 @@ impl Session {
                 *s.transcriber.lock().unwrap() = None; // nothing on disk to load (it was deleted): free what's there
                 return;
             };
-            if models::unload_after(&s.db.lock().unwrap()) == Ok(0) {
-                return;
+            if models::unload_after(&s.db.lock().unwrap()).unwrap_or(0) == 0 {
+                return; // a read error too: a key press loads it when it's needed (C22)
             }
             if let Err(e) = s.ready(&mut s.transcriber.lock().unwrap(), &id, false) {
                 eprintln!("speech-to-text: couldn't load {id}: {e}");
@@ -213,10 +218,13 @@ impl Session {
     }
 
     /// Model `id` was deleted: when it's the loaded dictation model, frees it and loads the one that takes over (C4).
+    /// Under Never, loads the pick whatever the slot held: no saved time freed it, so the reload goes against no
+    /// one's choice (C21).
     pub fn deleted(self: &Arc<Self>, id: &str) {
         let (s, id) = (self.clone(), id.to_string());
         self.on_speech_later(move || {
-            if s.transcriber.lock().unwrap().as_ref().is_some_and(|(loaded, ..)| *loaded == id) {
+            let held = s.transcriber.lock().unwrap().as_ref().is_some_and(|(loaded, ..)| *loaded == id);
+            if held || models::unload_after(&s.db.lock().unwrap()) == Ok(-1) {
                 s.preload(); // queued next: a job never waits on another
             }
         });
@@ -442,7 +450,8 @@ impl Session {
         let (give, inputs) = mpsc::channel::<(String, String, Vec<f32>)>();
         let sp = self.clone();
         let heard = self.on_speech_queued(move || {
-            let (id, prompt, audio) = inputs.recv().ok()?; // gone: a tap, or a failure before speech-to-text
+            // Gone: a tap, or a failure before speech-to-text. Timed out: the mic never stopped (C20).
+            let (id, prompt, audio) = inputs.recv_timeout(MIC_WAIT).ok()?;
             let mut slot = sp.transcriber.lock().unwrap();
             let loaded = sp.ready(&mut slot, &id, false);
             let ready = Instant::now();
@@ -1975,11 +1984,93 @@ mod tests {
             assert_eq!(l.freed, ["whisper-large-v3-turbo"], "apple: {apple}");
             assert_eq!(slot.as_deref(), apple.then_some("apple-speech"));
         }
-        // A delete of a model that isn't loaded loads nothing, even with the dictation model freed by a saved time.
+        // Under a saved time (not Never), a delete of a model that isn't loaded loads nothing, even with the
+        // dictation model freed by that time (trial 2, C40). Never is in the matrix below.
         let (s, mac, _tmp) = session("hold");
+        unload_after(&s, 60);
         s.deleted("sortformer");
         drained(&s);
+        drained(&s); // a preload it sent
         assert!(mac.0.lock().unwrap().loaded.is_empty());
+    }
+
+    // Trial 2, C21 and C40: a delete of Whisper in each state of the slot and the pick, under Never and a saved
+    // time. After it, the slot holds the pick when the slot held Whisper, and under Never always; a saved time
+    // leaves any other slot as it was. Only the pick ever loads.
+    #[test]
+    fn a_delete_leaves_the_pick_loaded_under_never_and_the_slot_as_it_was_under_a_time() {
+        const WHISPER: &str = "whisper-large-v3-turbo";
+        const APPLE: &str = "apple-speech";
+        let mut failed = vec![];
+        for held in [None, Some(WHISPER), Some(APPLE)] {
+            for was_pick in [true, false] {
+                for secs in [-1, 60] {
+                    let (s, mac, tmp) = session("hold");
+                    let pick = |id: &str| {
+                        let sys = mac.speech(); // not under the db lock: one lock at a time
+                        models::select(&s.db.lock().unwrap(), "stt", id, 26, &sys).unwrap();
+                    };
+                    onboarded(&s);
+                    whisper(&tmp);
+                    if let Some(id) = held {
+                        pick(id);
+                        s.preload(); // under Never, the default, so it loads and stays
+                        drained(&s);
+                    }
+                    pick(if was_pick { WHISPER } else { APPLE });
+                    unload_after(&s, secs);
+                    // One lock per statement: a second lock of the log in the same statement waits on itself, which
+                    // is what hung the diagnosis's matrix (build.md Round 3).
+                    let before = mac.0.lock().unwrap().loaded.len();
+                    // As `model_delete` does.
+                    std::fs::remove_dir_all(tmp.path().join("models").join(WHISPER)).unwrap();
+                    models::forget(&s.db.lock().unwrap(), WHISPER).unwrap();
+                    s.deleted(WHISPER);
+                    drained(&s);
+                    drained(&s); // the preload it sent
+                    let slot = s.transcriber.lock().unwrap().as_ref().map(|(id, ..)| id.to_string());
+                    let new_loads = mac.0.lock().unwrap().loaded[before..].to_vec();
+                    let want = if secs == -1 || held == Some(WHISPER) { Some(APPLE) } else { held };
+                    if slot.as_deref() != want || new_loads.iter().any(|id| id != APPLE) {
+                        failed.push(format!("slot {held:?}, Whisper the pick {was_pick}, unload {secs}: want {want:?}, got {slot:?}, loaded {new_loads:?}"));
+                    }
+                }
+            }
+        }
+        assert!(failed.is_empty(), "{} of 12 cells fail:\n{}", failed.len(), failed.join("\n"));
+    }
+
+    // Trial 2, C20: a recording whose `finish` never returns holds the speech thread only up to `MIC_WAIT`. A meeting
+    // chunk and the next dictation, queued behind it in that order, then run, and the stuck one fails once its mic
+    // lets go. About 10 s: the limit is the app's own.
+    #[test]
+    fn a_mic_that_never_stops_holds_the_speech_thread_only_up_to_its_limit() {
+        let (s, mac, _tmp) = session("hold");
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        mac.0.lock().unwrap().finish_gate = Some(gate.clone());
+        s.key(true, false);
+        s.key(false, false);
+        let t = Instant::now();
+        let (tx, rx) = mpsc::channel();
+        let sc = s.clone();
+        std::thread::spawn(move || tx.send(crate::meeting::Stt::transcribe(&*sc, &[0.1; 16_000], None)));
+        std::thread::sleep(Duration::from_millis(20)); // the chunk's job is queued first
+        s.key(true, false);
+        s.key(false, false);
+        let deadline = MIC_WAIT + Duration::from_secs(5);
+        assert!(rx.recv_timeout(deadline).expect("the chunk ran").is_ok());
+        assert!(t.elapsed() >= MIC_WAIT - Duration::from_millis(100), "the chunk ran before the limit");
+        while mac.0.lock().unwrap().pasted.is_empty() {
+            assert!(t.elapsed() < deadline, "the next dictation never pasted");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop(held);
+        while s.busy() {
+            assert!(t.elapsed() < deadline, "busy after the mic let go");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(mac.shown().contains(&error("Couldn’t add your words", STOPPED)), "{:?}", mac.shown());
     }
 
     // AC6 (Q13): with "Right after each use" saved, nothing loads with no key press.
