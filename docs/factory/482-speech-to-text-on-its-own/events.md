@@ -45,3 +45,5 @@
 2026-12-10 09:00 [pr] trial: rebase review: no charges
 2026-12-10 09:05 [pr] foreman: gate pass on 4d5b19d2 after rebase on main
 2026-12-10 09:05 [pr] foreman: PR #512 opened; AC28 pass; waiting on approve (high, defaults taken)
+2026-12-10 09:09 [pr] foreman: approved by owner; final gate running
+2026-12-10 09:13 [pr] foreman: final gate pass (7/7); merging
