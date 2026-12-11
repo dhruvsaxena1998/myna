@@ -242,11 +242,12 @@
     <Pill style="capsule" pill={shown} wave={[meetLevel]} secs={meetSecs}>
       {#snippet actions()}
         <span class="acts" class:call={shown.state === "detected" || shown.state === "ending" || shown.state === "stt-ask"}>
-          {#if shown.state === "recording"}<button class="act x" aria-label={paused ? "Resume recording" : "Pause recording"} title={paused ? "Resume" : "Pause"} onclick={pause}>
+          <!-- Hide, Pause, then Stop last: its "Stop?" grows at the end, so nothing else moves under the pointer. -->
+          {#if shown.state === "recording"}<button class="act x" aria-label="Hide recording pill" title="Hide (click it to bring it back)" onclick={() => (mini = true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg></button>
+            <button class="act x" aria-label={paused ? "Resume recording" : "Pause recording"} title={paused ? "Resume" : "Pause"} onclick={pause}>
               <svg viewBox="0 0 24 24" aria-hidden="true">{#if paused}<path class="fill" d="M8 5.5v13l10.5-6.5z" />{:else}<path d="M9 6v12M15 6v12" />{/if}</svg></button>
             {#if stopAsk}<button class="act stop" aria-label="Stop recording now" onclick={stop}>Stop?</button>
             {:else}<button class="act x" aria-label="Stop recording" title="Stop" onclick={stop}><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="fill" x="7" y="7" width="10" height="10" rx="1.5" /></svg></button>{/if}
-            <button class="act x" aria-label="Hide recording pill" title="Hide (click it to bring it back)" onclick={() => (mini = true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg></button>
           {:else if shown.state === "detected"}<button class="act primary" onclick={() => callDo("call_start")}>Start notes</button>
           {:else if shown.state === "ending"}<button class="act primary" onclick={() => callDo("call_keep")}>Keep recording</button><button class="act quiet" onclick={() => callDo("call_stop")}>Stop now</button>
           {:else if shown.state === "stt-ask" && choice}

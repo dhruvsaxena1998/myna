@@ -14,7 +14,7 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 - Settings opens in its own window. ([PR #38](https://github.com/dhruvsaxena1998/myna/pull/38))
 - The pill has a flat dark tint with Liquid Glass on or off, set by the See-through panels opacity. With Liquid Glass off it has no blur and no drop shadow. ([PR #513](https://github.com/dhruvsaxena1998/myna/pull/513))
 - A pill that isn't showing hides its Liquid Glass. Fading the glass to nothing left it drawn, so the dictation pill's glass showed around the meeting pill. ([PR #513](https://github.com/dhruvsaxena1998/myna/pull/513))
-- While a meeting records, the pill has Pause, Stop and Hide. It has no × button: one there did nothing. ([PR #513](https://github.com/dhruvsaxena1998/myna/pull/513))
+- While a meeting records, the pill has Hide, Pause and Stop, in that order: Stop's "Stop?" grows at the end, so the other buttons don't move. It has no × button: one there did nothing. ([PR #513](https://github.com/dhruvsaxena1998/myna/pull/513))
 - When you close the main window or Settings, the window hides and Myna stays in the menu bar. ([commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))
 - At first launch, Myna makes its data folder, `~/Library/Application Support/Myna`, with its database in it. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d494b002f1c4f5979d2f979b88725a248ae34df8))
 - Settings › General › Your data shows the data folder's path, with a Show in Finder button. ([commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))
