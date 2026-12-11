@@ -132,7 +132,7 @@
   let pos = $state({ x: 0, y: 0 }); // the pill's offset from its home
   let vel = { x: 0, y: 0 }; // px/s
   let goal: { side: "left" | "right" | "home"; y: number } | null = null;
-  const lift = new Spring(0, { stiffness: 0.25, damping: 0.7 });
+  const lift = new Spring(0, { stiffness: 0.4, damping: 0.75 });
   let held: { x: number; y: number; ox: number; oy: number; moved: boolean; samples: [number, number, number][] } | null = null;
   let dragging = $state(false);
 
@@ -184,13 +184,13 @@
     goal = { side: pos.x + project(vel.x) < mid ? "left" : "right", y: Math.max(b.y0, Math.min(b.y1, pos.y + project(vel.y))) };
     lift.set(0, { instant: reduced });
   }
-  // One step of a critically-damped-ish spring toward the goal, carrying velocity (response 0.4 s, damping ratio 0.82).
+  // One step of a critically-damped-ish spring toward the goal, carrying velocity (response 0.26 s, damping ratio 0.86).
   function physics(dt: number) {
     if (!goal || held) return;
     const b = bounds();
     const tx = goal.side === "left" ? b.x0 : goal.side === "right" ? b.x1 : 0, ty = goal.side === "home" ? 0 : Math.max(b.y0, Math.min(b.y1, goal.y));
     if (reduced) return void ((pos = { x: tx, y: ty }), (vel = { x: 0, y: 0 }));
-    const w = (2 * Math.PI) / (0.4 * (slow ? 6 : 1)), k = w * w, c = 2 * 0.82 * w, h = Math.min(dt, 1 / 30);
+    const w = (2 * Math.PI) / (0.26 * (slow ? 6 : 1)), k = w * w, c = 2 * 0.86 * w, h = Math.min(dt, 1 / 30);
     for (const [a, t] of [["x", tx], ["y", ty]] as const) {
       vel[a] += (-k * (pos[a] - t) - c * vel[a]) * h;
     }
