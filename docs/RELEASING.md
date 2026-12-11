@@ -15,7 +15,7 @@ A release is built, signed and published from the developer's Mac with `scripts/
 
    The notes become the release description and the "What's new" in the app. A build takes about 10 minutes the first time and 4 to 6 after.
 
-It needs the `Myna Self-Signed` certificate in your login keychain, the updater key at `~/.tauri/myna.key` (the script asks for its password, or reads `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), and `gh auth login`.
+It needs the `Myna Self-Signed` certificate in your login keychain, the updater key at `~/.tauri/myna.key` (the script reads its password from `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, in the environment or in the gitignored `.env.local`, and asks for it when neither has it), and `gh auth login`.
 
 If the run fails, fix the problem, then delete the tag (`git push --delete origin vX` and `git tag -d vX`) and the release if one was made, and push the tag again.
 
