@@ -182,15 +182,24 @@
     vel = dt > 8 && e.timeStamp - h.samples.at(-1)![0] < 60 ? { x: ((e.clientX - x0) / dt) * 1000, y: ((e.clientY - y0) / dt) * 1000 } : { x: 0, y: 0 };
     const b = bounds(), mid = (b.x0 + b.x1) / 2;
     goal = { side: pos.x + project(vel.x) < mid ? "left" : "right", y: Math.max(b.y0, Math.min(b.y1, pos.y + project(vel.y))) };
+    // A spring from rest starts slowly, which reads as a pause after letting go. So it starts at full speed toward
+    // the dock: with velocity ω·distance a critically damped spring is a pure ease-out, moving from the first frame.
+    const [tx, ty] = target();
+    for (const [a, d] of [["x", tx - pos.x], ["y", ty - pos.y]] as const) if (vel[a] * Math.sign(d) < W * Math.abs(d)) vel[a] = W * d;
     lift.set(0, { instant: reduced });
   }
-  // One step of a critically-damped-ish spring toward the goal, carrying velocity (response 0.26 s, damping ratio 0.86).
+  const W = 22; // the dock spring's ω, 1/s: about 0.25 s from anywhere to the dock
+  function target(): [number, number] {
+    const b = bounds();
+    if (!goal || goal.side === "home") return [0, 0];
+    return [goal.side === "left" ? b.x0 : b.x1, Math.max(b.y0, Math.min(b.y1, goal.y))];
+  }
+  // One step of a critically-damped-ish spring toward the goal, carrying velocity (critically damped, so no overshoot).
   function physics(dt: number) {
     if (!goal || held) return;
-    const b = bounds();
-    const tx = goal.side === "left" ? b.x0 : goal.side === "right" ? b.x1 : 0, ty = goal.side === "home" ? 0 : Math.max(b.y0, Math.min(b.y1, goal.y));
+    const [tx, ty] = target();
     if (reduced) return void ((pos = { x: tx, y: ty }), (vel = { x: 0, y: 0 }));
-    const w = (2 * Math.PI) / (0.26 * (slow ? 6 : 1)), k = w * w, c = 2 * 0.86 * w, h = Math.min(dt, 1 / 30);
+    const w = W / (slow ? 6 : 1), k = w * w, c = 2 * w, h = Math.min(dt, 1 / 30);
     for (const [a, t] of [["x", tx], ["y", ty]] as const) {
       vel[a] += (-k * (pos[a] - t) - c * vel[a]) * h;
     }
@@ -198,7 +207,7 @@
   }
 
   function go(next: Id) {
-    if (!MEETING.has(next) && next !== "idle" && (pos.x || pos.y)) goal = { side: "home", y: 0 };
+    if (!MEETING.has(next) && next !== "idle" && (pos.x || pos.y)) ((goal = { side: "home", y: 0 }), (vel = { x: -W * pos.x, y: -W * pos.y }));
     if (next === id) return;
     const [a, b] = [T[id] as S, T[next] as S];
     const keepClock = a.time === b.time && ["clock", "meet"].includes(b.time ?? "");
