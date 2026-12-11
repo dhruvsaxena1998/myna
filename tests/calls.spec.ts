@@ -2,8 +2,8 @@ import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
 
 // The pill's side of call detection (#214): the backend's watcher sends `call`; the buttons answer with commands.
-async function open(page: Page) {
-  await fakeTauri(page, `{ pill_look_get: () => ({ style: "capsule", place: "bottom" }) }`);
+async function open(page: Page, more = "") {
+  await fakeTauri(page, `{ pill_look_get: () => ({ style: "capsule", place: "bottom" }), meeting_stt_skip: () => null, ${more} }`);
   await page.clock.install();
   await page.goto("/pill");
   await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
@@ -120,6 +120,17 @@ test("Ask before writing up: with no Endpoint the pill offers Now and Skip, with
   await expect(page.getByRole("button", { name: "Whisper", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Skip" }).click();
   expect(await args(page, "meeting_stt_skip")).toEqual([{ id: 12 }, { id: 14 }]);
+});
+
+test("a Skip the backend couldn't save brings the question back; one the countdown beat stays gone", async ({ page }) => {
+  await open(page, `meeting_stt_skip: ({ id }) => { if (id === 12) throw "Couldn't save the meeting: disk full"; throw "That meeting is already being written up."; },`);
+  const now = await page.evaluate(() => Date.now());
+  await ask(page, now + 10_000, { skip: true });
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByRole("button", { name: "Skip" })).toBeVisible();
+  await ask(page, now + 10_000, { id: 13, skip: true });
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByRole("button", { name: "Skip" })).toBeHidden();
 });
 
 test("the recording pill has Pause, Stop and Hide, and no Dismiss that would do nothing", async ({ page }) => {

@@ -90,9 +90,11 @@
   // Skip: the meeting is kept, not written up; its page offers Write up.
   function skip() {
     if (!choice) return;
-    const id = choice.id;
+    const asked = choice;
     choice = null;
-    invoke("meeting_stt_skip", { id }).catch(() => {}); // refused: the countdown already started the write-up, which "meeting-notes" shows
+    // Refused because the countdown already started the write-up: "meeting-notes" shows that. Any other refusal (the
+    // Skip couldn't be saved) leaves the question up in the backend, so it comes back here to try again.
+    invoke("meeting_stt_skip", { id: asked.id }).catch((e) => void (!String(e).includes("already being written up") && choice === null && (choice = asked)));
   }
   function openNotes() {
     if (notes) invoke("meeting_open", { id: notes.id }); // the main window shows it (05.4)
