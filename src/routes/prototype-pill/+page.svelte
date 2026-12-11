@@ -120,28 +120,20 @@
   const total = $derived(h.current + lh.current);
   const radius = $derived(Math.min(r.current, h.current / 2));
 
-  // Dragging a meeting pill: Apple's picture-in-picture model (docs/wiki/research/pill-drag/research.md).
-  // - Held, the pill tracks the pointer 1:1, with rubber-band resistance past the screen's edges.
-  // - Let go, it docks to the left or right edge. The side comes from where its release velocity would carry it
-  //   (UIScrollView's normal deceleration, 0.998); the height from a shorter projection (Android PiP's friction, v·0.125 s).
-  // - It travels there on a critically damped spring (response 0.4 s) that starts with the measured release velocity.
-  //   The spring is evaluated in closed form at each frame's time, so it is exact at any frame rate.
-  // - Grabbed mid-flight, it stops where it is. A tap mid-flight restarts the dock from rest.
-  // A click without a drag on the hidden pill opens it. A dictation sends a docked pill home on the same spring.
+  // Dragging a meeting pill: held, it tracks the pointer 1:1 and lifts; let go, it stays where it was dropped.
+  // Dropped partly off screen (the rubber band past an edge), it springs back inside.
+  // A click without a drag on the hidden pill opens it. A dictation sends a dragged pill home on the same spring.
   const MEETING = new Set<Id>(STATES[1][1].map(([sid]) => sid));
-  const EDGE = 16; // the gap to the screen's edges when docked
-  const OMEGA = (2 * Math.PI) / 0.4; // the dock spring: response 0.4 s, damping ratio 1
-  const projectX = (v: number) => ((v / 1000) * 0.998) / (1 - 0.998); // ≈ v · 0.5 s
-  const projectY = (v: number) => v * 0.125;
-  const VEL_WINDOW = 100, STILL = 40; // ms: the velocity window, and a pause that means the pointer stopped
+  const EDGE = 16; // the least gap to the screen's edges
+  const OMEGA = (2 * Math.PI) / 0.3; // the spring back inside, and home: response 0.3 s, damping ratio 1
 
   let pos = $state({ x: 0, y: 0 }); // the pill's offset from its home
-  let dock: { side: "left" | "right" | "home"; y: number } | null = null; // where it rests while not held
+  let dock: { x: number; y: number } | null = null; // where it rests while not held: its offset from home
   // One spring per axis, from (x0, v0) at t0 toward T: x(t) = T + (a + b·t)·e^(−ωt), a = x0 − T, b = v0 + ω·a.
   type Axis = { T: number; a: number; b: number; t0: number; done: boolean };
   let sx: Axis | null = null, sy: Axis | null = null;
   const lift = new Spring(0, { stiffness: 0.3, damping: 0.85 });
-  let held: { x: number; y: number; ox: number; oy: number; moved: boolean; samples: [number, number, number][]; wasMoving: boolean } | null = null;
+  let held: { x: number; y: number; ox: number; oy: number; moved: boolean; wasMoving: boolean } | null = null;
   let dragging = $state(false);
 
   function startAxis(x0: number, v0: number, T: number, t0: number): Axis {
@@ -164,10 +156,11 @@
     const h = document.querySelector(".anchor")!.getBoundingClientRect(), sc = screen();
     return { x0: sc.l + EDGE - h.left, x1: sc.r - EDGE - h.right, y0: sc.t + EDGE - h.top, y1: sc.b - EDGE - h.bottom };
   }
+  // Where it was dropped, kept on screen (the pill can change width while it rests).
   function target(): [number, number] {
-    if (!dock || dock.side === "home") return [0, 0];
+    if (!dock) return [0, 0];
     const b = bounds();
-    return [dock.side === "left" ? b.x0 : b.x1, Math.max(b.y0, Math.min(b.y1, dock.y))];
+    return [Math.max(b.x0, Math.min(b.x1, dock.x)), Math.max(b.y0, Math.min(b.y1, dock.y))];
   }
   const band = (v: number, lo: number, hi: number) => {
     const rb = (d: number) => (1 - 1 / ((d * 0.55) / 120 + 1)) * 120;
@@ -179,7 +172,7 @@
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     const wasMoving = !!(sx && !sx.done) || !!(sy && !sy.done);
     sx = sy = null; // grabbed: stop where it is
-    held = { x: e.clientX, y: e.clientY, ox: pos.x, oy: pos.y, moved: false, samples: [], wasMoving };
+    held = { x: e.clientX, y: e.clientY, ox: pos.x, oy: pos.y, moved: false, wasMoving };
   }
   function move(e: PointerEvent) {
     if (!held) return;
@@ -191,20 +184,9 @@
       if (!h.moved) ((h.moved = true), (dragging = true), lift.set(reduced ? 0 : 1, { instant: reduced }));
       const b = bounds();
       pos = { x: band(h.ox + mx, b.x0, b.x1), y: band(h.oy + my, b.y0, b.y1) };
-      // The pill's own positions, not the pointer's, so the rubber band adds no speed the pill never had.
-      h.samples.push([p.timeStamp, pos.x, pos.y]);
     }
-    h.samples = h.samples.filter(([t]) => e.timeStamp - t < 400);
   }
-  // motion's method: the newest sample against the first one at least 100 ms older; zero if the pointer had stopped.
-  function releaseVelocity(samples: [number, number, number][], now: number): [number, number] {
-    const last = samples.at(-1);
-    if (!last || now - last[0] > STILL) return [0, 0];
-    const old = samples.find(([t]) => last[0] - t <= VEL_WINDOW) ?? samples[0];
-    const dt = (last[0] - old[0]) / 1000;
-    return dt > 0 ? [(last[1] - old[1]) / dt, (last[2] - old[2]) / dt] : [0, 0];
-  }
-  function up(e: PointerEvent) {
+  function up() {
     if (!held) return;
     const h = held;
     held = null;
@@ -212,13 +194,11 @@
     lift.set(0, { instant: reduced });
     if (!h.moved) {
       if (id === "mini") go("recording");
-      else if (h.wasMoving) launch(0, 0); // a tap mid-flight: finish the dock from rest
+      else if (h.wasMoving) launch(0, 0); // a tap mid-flight: finish the move from rest
       return;
     }
-    const [vx, vy] = releaseVelocity(h.samples, e.timeStamp);
-    const b = bounds();
-    dock = { side: pos.x + projectX(vx) < (b.x0 + b.x1) / 2 ? "left" : "right", y: pos.y + projectY(vy) };
-    launch(vx, vy);
+    dock = { x: pos.x, y: pos.y };
+    launch(0, 0);
   }
   function launch(vx: number, vy: number) {
     const [tx, ty] = target();
@@ -253,7 +233,7 @@
   }
 
   function go(next: Id) {
-    if (!MEETING.has(next) && next !== "idle" && dock && dock.side !== "home") ((dock = { side: "home", y: 0 }), launch(0, 0));
+    if (!MEETING.has(next) && next !== "idle" && dock) ((dock = { x: 0, y: 0 }), launch(0, 0));
     if (next === id) return;
     const [a, b] = [T[id] as S, T[next] as S];
     const keepClock = a.time === b.time && ["clock", "meet"].includes(b.time ?? "");
