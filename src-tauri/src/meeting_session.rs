@@ -201,8 +201,8 @@ impl MeetingSession {
         }
     }
 
-    /// With a saved Endpoint, or Settings' Ask before writing up on, the pill asks how to write up meeting `id`
-    /// (started at `started`), with Skip when that setting is on, and the setting for new meetings writes it up when
+    /// With a saved Endpoint, or Settings' Ask before writing up on with the Local setting, the pill asks how to write
+    /// up meeting `id` (started at `started`), with Skip when that setting is on, and the setting for new meetings writes it up when
     /// the countdown ends; else it is written up at once. An earlier meeting still being asked about is written up
     /// with the setting now.
     fn ask(self: &Arc<Self>, id: i64, started: i64) {
@@ -214,8 +214,10 @@ impl MeetingSession {
                 Ok(stt::Pick::NotSet) | Err(_) => None,
                 Ok(_) => stt::offer(&db).ok().flatten(),
             };
-            let default = if matches!(saved, Ok(stt::Pick::Endpoint { .. })) && endpoint.is_some() { "endpoint" } else { "local" };
-            (endpoint.is_some() || skip).then_some((default, endpoint, skip))
+            let default = if matches!(saved, Ok(stt::Pick::Endpoint { .. })) { "endpoint" } else { "local" };
+            // Without an Endpoint to offer, only a Local setting is asked about, so Now is what the countdown runs.
+            let local = matches!(saved, Ok(stt::Pick::Local { .. }));
+            (endpoint.is_some() || (skip && local)).then_some((default, endpoint, skip))
         };
         let at = now_ms() + self.countdown.as_millis() as i64;
         let earlier = {
@@ -282,17 +284,18 @@ impl MeetingSession {
     }
 
     /// Skip on the pill: meeting `id` keeps its recording and isn't written up; its page offers Write up (Try again).
+    /// Saved under the question's lock, so the countdown can't write it up meanwhile; a save that fails leaves the
+    /// question up, since a meeting left `recorded` is written up at the next launch (P5). The 48 kHz copy stays as it
+    /// is: the write-up compacts it, and a second compaction here could run beside that one.
     pub fn skip(self: &Arc<Self>, id: i64) -> Result<(), String> {
-        self.take(id).ok_or("That meeting is already being written up.")?;
+        let mut pending = self.pending.lock().unwrap();
+        if pending.as_ref().is_none_or(|p| p.id != id) {
+            return Err("That meeting is already being written up.".into());
+        }
         self.meetings.fail(id, meeting::SKIPPED)?;
+        self.end(&mut pending);
+        drop(pending);
         self.world.recent();
-        let this = self.clone();
-        // As after a write-up: Play made from the 48 kHz copy, then the copy kept as AAC.
-        std::thread::spawn(move || {
-            if let Err(e) = this.meetings.audio(id).and_then(|_| this.meetings.compact(id)) {
-                eprintln!("meeting {id}: {e}");
-            }
-        });
         Ok(())
     }
 
@@ -1648,12 +1651,28 @@ mod tests {
         // Write up, later, from its page.
         s.retry(id).unwrap();
         assert!(done(&saw_, id).contains(&Saw::Notes(id, "done".into(), 1.0, None)));
+        // A Skip that can't be saved leaves the question up, and the meeting is still waiting for it (P5).
+        let id = stopped(&s);
+        s.db.lock().unwrap().execute_batch("CREATE TRIGGER no_skip BEFORE UPDATE OF state ON meeting BEGIN SELECT RAISE(ABORT, 'disk full'); END;").unwrap();
+        assert!(s.skip(id).unwrap_err().contains("disk full"));
+        assert_eq!((asks(&saw(&saw_)).last().unwrap().as_ref().map(|a| a["id"].as_i64()), state_of(&s, id)), (Some(Some(id)), "recorded".into()));
+        s.db.lock().unwrap().execute_batch("DROP TRIGGER no_skip;").unwrap();
+        s.skip(id).unwrap();
+        assert_eq!(state_of(&s, id), "failed");
         // With a saved Endpoint the same question gets Skip.
         let ((s, saw_, _, _tmp), _, _) = offering(false, LONG, heard);
         ask_first(&s);
         stopped(&s);
         let ask = asks(&saw(&saw_)).pop().unwrap().unwrap();
         assert_eq!((ask["name"].as_str(), ask["skip"].as_bool()), (Some("Cloud"), Some(true)));
+        // The setting is an Endpoint whose provider is gone: Now (Local) would not be what the countdown runs, so
+        // nothing is asked and it is written up as before.
+        let ((s, saw_, _, _tmp), p, _) = offering(true, LONG, heard);
+        ask_first(&s);
+        crate::ai::remove(&mut s.db.lock().unwrap(), &crate::ai::tests::Memory::default(), p).unwrap();
+        let id = stopped(&s);
+        done(&saw_, id);
+        assert_eq!(asks(&saw(&saw_)), Vec::<Option<serde_json::Value>>::new());
     }
 
     #[test]

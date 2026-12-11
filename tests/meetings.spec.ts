@@ -971,3 +971,23 @@ for (const theme of ["light", "dark"]) {
     await page.screenshot({ path: `test-results/meeting-stt-sent-720-${theme}.png` });
   });
 }
+
+test("after Skip on the pill, the open meeting and the list say it was skipped and offer Write up, with no reload", async ({ page }) => {
+  await page.clock.install();
+  const fresh = `{ id: 6, title: "Untitled meeting", started: Date.now(), duration_ms: 60000, source_app: null, state: "recorded", failure: null, note: null }`;
+  await open(page, `meetings_list: () => ${MEETINGS}.concat(window.__fresh ? [window.__fresh] : []).sort((a, b) => b.started - a.started),
+    meeting_page: ({ id }) => ({ ...(id === 6 ? window.__fresh : ${MEETINGS}.find((m) => m.id === id)), segments: [], stt: null, cleanup: null }),`);
+  await page.evaluate((f) => ((window as any).__fresh = new Function(`return (${f})`)()), fresh);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  const now = await page.evaluate(() => Date.now());
+  await emit(page, "meeting-stt-ask", { id: 6, at: now + 10_000, default: "local", name: "Whisper", off: true, skip: true });
+  await emit(page, "meeting-open", 6);
+  await expect(page.getByText("Waiting for your pick on the pill")).toBeVisible();
+  // Skip: the backend marks it failed with the skip text and ends the question; no "meeting-notes" follows.
+  await page.evaluate(() => Object.assign((window as any).__fresh, { state: "failed", failure: "You skipped the write-up.", skipped: true }));
+  await emit(page, "meeting-stt-ask", null);
+  await expect(page.getByText("You skipped the write-up.")).toBeVisible();
+  await expect(page.getByText(/Writing up your notes/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Write up" })).toBeVisible();
+  await expect(page.getByText("You skipped the write-up.")).not.toHaveClass(/fail/);
+});

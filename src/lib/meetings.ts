@@ -139,7 +139,7 @@ export type Cost = { kind: "usd"; usd: number } | { kind: "free" } | { kind: "un
 /** Meeting speech-to-text (stt.rs): a local model (none: meeting notes' own), an Endpoint's model, or Not set (its provider was removed). */
 /** `meeting-stt-ask`: after a stop, the pill asks Local or the saved Endpoint `name` for meeting `id`; `at` (unix ms) is when the default starts. */
 /** `name` and `off` are null when no Endpoint is saved (only Write up and Skip); `skip`: Settings' Ask before writing up. */
-export type SttAsk = { id: number; at: number; default: "local" | "endpoint"; name: string | null; off: boolean | null; skip?: boolean };
+export type SttAsk = { id: number; at: number; default: "local" | "endpoint"; name: string | null; off: boolean | null; skip: boolean };
 /** Whole seconds from `now` until `at` (unix ms), never below 0: the countdown of the pill's question. */
 export const left = (at: number, now: number) => Math.max(0, Math.ceil((at - now) / 1000));
 export type SttPick = { kind: "local"; model?: string | null } | { kind: "endpoint"; provider: number; model: string } | { kind: "not_set" };

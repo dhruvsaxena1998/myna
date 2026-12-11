@@ -255,7 +255,7 @@
               <button class="act name" class:primary={!local} aria-label={local ? undefined : `${choice.name}, default`} title={choice.name} onclick={() => choose(true)}>{choice.name}</button>
               <span class="host"><HostPill off={!!choice.off} what="audio" /></span>
             {/if}
-            {#if choice.skip}<button class="act quiet" onclick={skip}>Skip</button>{/if}
+            {#if choice.skip}<button class="act" onclick={skip}>Skip</button>{/if}
           {:else if notes?.state === "failed" && !notes.unread_pick}<button class="act" onclick={retry}>Try again</button>
           {:else}<button class="act" onclick={openNotes}>Open</button>{/if}
           {#if shown.state !== "ending" && shown.state !== "stt-ask" && shown.state !== "recording"}

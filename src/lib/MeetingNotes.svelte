@@ -1,7 +1,7 @@
 <!-- The Meeting notes page (docs/settings.html, VIEWS.meetings): the switch and its shortcut, the Summary and transcript cleanup, the muted-voice switch, the browser add-on, models and permissions. -->
 <script lang="ts" module>
   /** `key` is an accelerator, or "" for no shortcut. */
-  export type Notes = { on: boolean; key: string; keep_teams: boolean; keep_meet: boolean; offer_calls: boolean; stop_on_end: boolean; show_pill: boolean; ask_write_up?: boolean };
+  export type Notes = { on: boolean; key: string; keep_teams: boolean; keep_meet: boolean; offer_calls: boolean; stop_on_end: boolean; show_pill: boolean; ask_write_up: boolean };
 </script>
 
 <script lang="ts">
@@ -81,7 +81,7 @@
       </li>
       <li class="row">
         <span><label class="name" for="ask-write-up">Ask before writing up</label><span class="desc">When a meeting stops, the pill waits 10 seconds with Skip, so you can keep the recording without writing it up. Write it up later from the meeting. Off, it’s written up at once unless you’ve saved an Endpoint.</span></span>
-        <input id="ask-write-up" type="checkbox" role="switch" class="switch" checked={!!notes.ask_write_up} onchange={(e) => save({ ...notes, ask_write_up: e.currentTarget.checked })} />
+        <input id="ask-write-up" type="checkbox" role="switch" class="switch" checked={notes.ask_write_up} onchange={(e) => save({ ...notes, ask_write_up: e.currentTarget.checked })} />
       </li>
     {/if}
   </ul>

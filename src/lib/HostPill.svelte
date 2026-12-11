@@ -14,5 +14,5 @@
 <style>
   /* Beats the chip's padding in Settings and on the HUD: a round chip just big enough for the icon. */
   span.pill.only { width: 20px; padding: 0; justify-content: center; flex: none; }
-  svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 </style>
