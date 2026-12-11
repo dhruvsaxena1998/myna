@@ -120,94 +120,140 @@
   const total = $derived(h.current + lh.current);
   const radius = $derived(Math.min(r.current, h.current / 2));
 
-  // Dragging a meeting pill, the way a picture-in-picture window moves:
-  // - it lifts (a little larger, a deeper shadow) and stays under the finger, with rubber-band resistance past the edges;
-  // - on release it docks to the left or right edge, at the height where it would land. The side comes from where the
-  //   release velocity would carry it (projected with the deceleration of a flick): a flick crosses the screen, a slow
-  //   drag that hasn't passed the middle goes back to its side;
-  // - it travels there on a spring that starts with the release's velocity, so a throw flows into the dock without a jump.
-  // A click without a drag on the hidden pill opens it. A dictation glides it back home.
+  // Dragging a meeting pill: Apple's picture-in-picture model (docs/wiki/research/pill-drag/research.md).
+  // - Held, the pill tracks the pointer 1:1, with rubber-band resistance past the screen's edges.
+  // - Let go, it docks to the left or right edge. The side comes from where its release velocity would carry it
+  //   (UIScrollView's normal deceleration, 0.998); the height from a shorter projection (Android PiP's friction, v·0.125 s).
+  // - It travels there on a critically damped spring (response 0.4 s) that starts with the measured release velocity.
+  //   The spring is evaluated in closed form at each frame's time, so it is exact at any frame rate.
+  // - Grabbed mid-flight, it stops where it is. A tap mid-flight restarts the dock from rest.
+  // A click without a drag on the hidden pill opens it. A dictation sends a docked pill home on the same spring.
   const MEETING = new Set<Id>(STATES[1][1].map(([sid]) => sid));
-  const M = 16; // the gap to the screen's edges when docked
+  const EDGE = 16; // the gap to the screen's edges when docked
+  const OMEGA = (2 * Math.PI) / 0.4; // the dock spring: response 0.4 s, damping ratio 1
+  const projectX = (v: number) => ((v / 1000) * 0.998) / (1 - 0.998); // ≈ v · 0.5 s
+  const projectY = (v: number) => v * 0.125;
+  const VEL_WINDOW = 100, STILL = 40; // ms: the velocity window, and a pause that means the pointer stopped
+
   let pos = $state({ x: 0, y: 0 }); // the pill's offset from its home
-  let vel = { x: 0, y: 0 }; // px/s
-  let goal: { side: "left" | "right" | "home"; y: number } | null = null;
-  const lift = new Spring(0, { stiffness: 0.4, damping: 0.75 });
-  let held: { x: number; y: number; ox: number; oy: number; moved: boolean; samples: [number, number, number][] } | null = null;
+  let dock: { side: "left" | "right" | "home"; y: number } | null = null; // where it rests while not held
+  // One spring per axis, from (x0, v0) at t0 toward T: x(t) = T + (a + b·t)·e^(−ωt), a = x0 − T, b = v0 + ω·a.
+  type Axis = { T: number; a: number; b: number; t0: number; done: boolean };
+  let sx: Axis | null = null, sy: Axis | null = null;
+  const lift = new Spring(0, { stiffness: 0.3, damping: 0.85 });
+  let held: { x: number; y: number; ox: number; oy: number; moved: boolean; samples: [number, number, number][]; wasMoving: boolean } | null = null;
   let dragging = $state(false);
+
+  function startAxis(x0: number, v0: number, T: number, t0: number): Axis {
+    const a = x0 - T;
+    return { T, a, b: v0 + OMEGA * a, t0, done: false };
+  }
+  function at(s: Axis, now: number): [number, number] {
+    const t = Math.max(0, (now - s.t0) / 1000), e = Math.exp(-OMEGA * t);
+    return [s.T + (s.a + s.b * t) * e, (s.b - OMEGA * (s.a + s.b * t)) * e];
+  }
 
   // The screen the pill lives on: the page, minus the controls panel.
   function screen() {
     const panel = document.querySelector(".panel")?.getBoundingClientRect();
     return { l: 0, t: 0, r: panel ? panel.left - 12 : innerWidth, b: innerHeight };
   }
-  // The pill's rect at home (pos removed), so targets stay right while its width animates.
-  function homeRect() {
-    const r = document.querySelector(".shell")!.getBoundingClientRect();
-    const k = 1 + 0.04 * lift.current;
-    const w = r.width / k, h = r.height / k, cx = r.left + r.width / 2 - pos.x, cy = r.top + r.height / 2 - pos.y;
-    return { l: cx - w / 2, r: cx + w / 2, t: cy - h / 2, b: cy + h / 2, w, h };
-  }
-  // The offset range that keeps the whole pill M from the screen's edges.
+  // The offset range that keeps the pill EDGE from the screen's edges. The anchor is the pill at home, unscaled
+  // (the drag's translate and the lift's scale sit on elements inside it), so the bounds ignore both.
   function bounds() {
-    const h = homeRect(), sc = screen();
-    return { x0: sc.l + M - h.l, x1: sc.r - M - h.r, y0: sc.t + M - h.t, y1: sc.b - M - h.b };
+    const h = document.querySelector(".anchor")!.getBoundingClientRect(), sc = screen();
+    return { x0: sc.l + EDGE - h.left, x1: sc.r - EDGE - h.right, y0: sc.t + EDGE - h.top, y1: sc.b - EDGE - h.bottom };
   }
-  const band = (v: number, lo: number, hi: number) => (v < lo ? lo - (1 - 1 / ((lo - v) * 0.55 / 120 + 1)) * 120 : v > hi ? hi + (1 - 1 / ((v - hi) * 0.55 / 120 + 1)) * 120 : v);
-  // UIScrollView's normal deceleration: how far a flick would coast.
-  const project = (v: number) => ((v / 1000) * 0.998) / (1 - 0.998);
+  function target(): [number, number] {
+    if (!dock || dock.side === "home") return [0, 0];
+    const b = bounds();
+    return [dock.side === "left" ? b.x0 : b.x1, Math.max(b.y0, Math.min(b.y1, dock.y))];
+  }
+  const band = (v: number, lo: number, hi: number) => {
+    const rb = (d: number) => (1 - 1 / ((d * 0.55) / 120 + 1)) * 120;
+    return v < lo ? lo - rb(lo - v) : v > hi ? hi + rb(v - hi) : v;
+  };
 
   function down(e: PointerEvent) {
     if (!MEETING.has(id) || (e.target as Element).closest("button")) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    held = { x: e.clientX, y: e.clientY, ox: pos.x, oy: pos.y, moved: false, samples: [[e.timeStamp, e.clientX, e.clientY]] };
+    const wasMoving = !!(sx && !sx.done) || !!(sy && !sy.done);
+    sx = sy = null; // grabbed: stop where it is
+    held = { x: e.clientX, y: e.clientY, ox: pos.x, oy: pos.y, moved: false, samples: [], wasMoving };
   }
   function move(e: PointerEvent) {
     if (!held) return;
-    const [mx, my] = [e.clientX - held.x, e.clientY - held.y];
-    if (!held.moved && Math.hypot(mx, my) < 4) return; // a click, not yet a drag
-    if (!held.moved) ((held.moved = true), (dragging = true), (goal = null), lift.set(1, { instant: reduced }));
-    held.samples = [...held.samples.filter(([t]) => e.timeStamp - t < 80), [e.timeStamp, e.clientX, e.clientY]];
-    const b = bounds();
-    pos = { x: band(held.ox + mx, b.x0, b.x1), y: band(held.oy + my, b.y0, b.y1) };
+    const h = held;
+    const pts = e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e];
+    for (const p of pts) {
+      const [mx, my] = [p.clientX - h.x, p.clientY - h.y];
+      if (!h.moved && Math.hypot(mx, my) < 4) continue; // a click, not yet a drag
+      if (!h.moved) ((h.moved = true), (dragging = true), lift.set(reduced ? 0 : 1, { instant: reduced }));
+      const b = bounds();
+      pos = { x: band(h.ox + mx, b.x0, b.x1), y: band(h.oy + my, b.y0, b.y1) };
+      // The pill's own positions, not the pointer's, so the rubber band adds no speed the pill never had.
+      h.samples.push([p.timeStamp, pos.x, pos.y]);
+    }
+    h.samples = h.samples.filter(([t]) => e.timeStamp - t < 400);
+  }
+  // motion's method: the newest sample against the first one at least 100 ms older; zero if the pointer had stopped.
+  function releaseVelocity(samples: [number, number, number][], now: number): [number, number] {
+    const last = samples.at(-1);
+    if (!last || now - last[0] > STILL) return [0, 0];
+    const old = samples.find(([t]) => last[0] - t <= VEL_WINDOW) ?? samples[0];
+    const dt = (last[0] - old[0]) / 1000;
+    return dt > 0 ? [(last[1] - old[1]) / dt, (last[2] - old[2]) / dt] : [0, 0];
   }
   function up(e: PointerEvent) {
     if (!held) return;
     const h = held;
     held = null;
     dragging = false;
-    if (!h.moved) return void (id === "mini" && go("recording"));
-    // The release velocity: over the last 80 ms, or zero if the pointer stopped before letting go.
-    const [t0, x0, y0] = h.samples[0], dt = e.timeStamp - t0;
-    vel = dt > 8 && e.timeStamp - h.samples.at(-1)![0] < 60 ? { x: ((e.clientX - x0) / dt) * 1000, y: ((e.clientY - y0) / dt) * 1000 } : { x: 0, y: 0 };
-    const b = bounds(), mid = (b.x0 + b.x1) / 2;
-    goal = { side: pos.x + project(vel.x) < mid ? "left" : "right", y: Math.max(b.y0, Math.min(b.y1, pos.y + project(vel.y))) };
-    // A spring from rest starts slowly, which reads as a pause after letting go. So it starts at full speed toward
-    // the dock: with velocity ω·distance a critically damped spring is a pure ease-out, moving from the first frame.
-    const [tx, ty] = target();
-    for (const [a, d] of [["x", tx - pos.x], ["y", ty - pos.y]] as const) if (vel[a] * Math.sign(d) < DOCK * Math.abs(d)) vel[a] = DOCK * d;
     lift.set(0, { instant: reduced });
-  }
-  const DOCK = 22; // the dock spring's ω, 1/s: about 0.25 s from anywhere to the dock
-  function target(): [number, number] {
-    const b = bounds();
-    if (!goal || goal.side === "home") return [0, 0];
-    return [goal.side === "left" ? b.x0 : b.x1, Math.max(b.y0, Math.min(b.y1, goal.y))];
-  }
-  // One step of a critically-damped-ish spring toward the goal, carrying velocity (critically damped, so no overshoot).
-  function physics(dt: number) {
-    if (!goal || held) return;
-    const [tx, ty] = target();
-    if (reduced) return void ((pos = { x: tx, y: ty }), (vel = { x: 0, y: 0 }));
-    const w = DOCK / (slow ? 6 : 1), k = w * w, c = 2 * w, h = Math.min(dt, 1 / 30);
-    for (const [a, t] of [["x", tx], ["y", ty]] as const) {
-      vel[a] += (-k * (pos[a] - t) - c * vel[a]) * h;
+    if (!h.moved) {
+      if (id === "mini") go("recording");
+      else if (h.wasMoving) launch(0, 0); // a tap mid-flight: finish the dock from rest
+      return;
     }
-    pos = { x: pos.x + vel.x * h, y: pos.y + vel.y * h };
+    const [vx, vy] = releaseVelocity(h.samples, e.timeStamp);
+    const b = bounds();
+    dock = { side: pos.x + projectX(vx) < (b.x0 + b.x1) / 2 ? "left" : "right", y: pos.y + projectY(vy) };
+    launch(vx, vy);
+  }
+  function launch(vx: number, vy: number) {
+    const [tx, ty] = target();
+    if (reduced) return void ((pos = { x: tx, y: ty }), (sx = sy = null));
+    const now = performance.now();
+    sx = startAxis(pos.x, vx, tx, now);
+    sy = startAxis(pos.y, vy, ty, now);
+  }
+  // Each frame: evaluate the springs at this frame's time. If the target moved (the pill changed width while
+  // docked), restart from the current position and velocity, so the motion stays continuous.
+  function physics(now: number) {
+    if (held || !dock) return;
+    const [tx, ty] = target();
+    if (reduced) return void (pos.x !== tx || pos.y !== ty ? (pos = { x: tx, y: ty }) : 0);
+    const out = { x: pos.x, y: pos.y };
+    for (const [k, T] of [["x", tx], ["y", ty]] as const) {
+      let s = k === "x" ? sx : sy;
+      if (!s) {
+        if (Math.abs(out[k] - T) < 0.5) continue;
+        s = startAxis(out[k], 0, T, now);
+      } else if (Math.abs(s.T - T) > 0.5) {
+        const [x, v] = at(s, now);
+        s = startAxis(x, v, T, now);
+      }
+      const [x, v] = at(s, now);
+      s.done = Math.abs(x - T) < 0.5 && Math.abs(v) < 10;
+      out[k] = s.done ? T : x;
+      if (k === "x") sx = s.done ? null : s;
+      else sy = s.done ? null : s;
+    }
+    if (out.x !== pos.x || out.y !== pos.y) pos = out;
   }
 
   function go(next: Id) {
-    if (!MEETING.has(next) && next !== "idle" && (pos.x || pos.y)) ((goal = { side: "home", y: 0 }), (vel = { x: -DOCK * pos.x, y: -DOCK * pos.y }));
+    if (!MEETING.has(next) && next !== "idle" && dock && dock.side !== "home") ((dock = { side: "home", y: 0 }), launch(0, 0));
     if (next === id) return;
     const [a, b] = [T[id] as S, T[next] as S];
     const keepClock = a.time === b.time && ["clock", "meet"].includes(b.time ?? "");
@@ -252,7 +298,7 @@
       worstNow = Math.max(worstNow, dt);
       if (ts - mark >= 1000) ((fps = Math.round((frames * 1000) / (ts - mark))), (worst = Math.round(worstNow)), (frames = 0), (mark = ts), (worstNow = 0));
       now = ts;
-      physics(dt / 1000);
+      physics(ts);
       t += dt / 1000;
       const talk = Math.sin(t * 0.9) > -0.3 ? 1 : 0.15;
       level += ((0.25 + 0.6 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 2.1))) * talk - level) * 0.25;
@@ -344,8 +390,10 @@
 
   <div class="anchor {place}" style:--show={show.current}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="lift" class:can={MEETING.has(id)} class:held={dragging} style:--lift={lift.current} style:transform="translate({pos.x}px, {pos.y}px) scale({1 + 0.04 * lift.current})"
+    <div class="lift" class:can={MEETING.has(id)} class:held={dragging} style:transform="translate3d({pos.x}px, {pos.y}px, 0)"
       onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+    <!-- The lift: a scale, and a deep shadow drawn once and faded in, so no blur is repainted while it animates. -->
+    <div class="grab" style:scale={1 + 0.04 * lift.current} style:--lift={lift.current} style:--r="{radius}px">
     <div class="shell {style}" class:mini={id === "mini"} style:height="{total}px" style:border-radius="{radius}px" role="status">
       <div class="card" style:width="{lw.current}px" style:height="{lh.current}px">
         <div class="lines" bind:this={linesEl}>
@@ -366,6 +414,7 @@
         <Morph k={kActs} {motion} pad={10}>{#snippet children(k)}{@render acts(k)}{/snippet}</Morph>
         <Morph k={kActs ? "" : "end"} {motion}>{#snippet children()}<span class="end"></span>{/snippet}</Morph>
       </div>
+    </div>
     </div>
     </div>
   </div>
@@ -397,8 +446,9 @@
   .anchor.bottom { bottom: 64px; transform-origin: 50% 100%; }
   .lift { touch-action: none; user-select: none; -webkit-user-select: none; }
   .lift.can { cursor: grab; } .lift.held { cursor: grabbing; }
-  /* Lifted, the shadow grows deeper and softer. */
-  .lift .shell { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2), 0 calc(10px + 14px * var(--lift)) calc(30px + 30px * var(--lift)) rgba(0,0,0,calc(.45 + .1 * var(--lift))); }
+  .lift { will-change: transform; }
+  .grab { position: relative; }
+  .grab::before { content: ""; position: absolute; inset: 0; border-radius: var(--r); box-shadow: 0 24px 60px rgba(0,0,0,.55); opacity: var(--lift); pointer-events: none; }
   .anchor.top { top: 40px; transform-origin: 50% 0; translate: -50% calc((1 - var(--show)) * -8px); }
 
   /* One shell: material, corners, and a column of the card and the row. Its width is the sum of its slots. */
