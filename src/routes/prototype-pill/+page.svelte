@@ -9,14 +9,15 @@
   import Morph, { type Motion } from "./Morph.svelte";
 
   type Style = "capsule" | "wave";
-  type Lead = "bars" | "spin" | "check" | "warn" | "rec" | "still" | "live" | "glyph";
+  type Lead = "bars" | "spin" | "check" | "warn" | "rec" | "still" | "live" | "glyph" | "glyphStill";
   type Time = "" | "clock" | "meet" | "left30" | "left10" | "pct";
-  type Acts = "" | "rate" | "fix" | "rec" | "stop" | "paused" | "call" | "ending" | "stt" | "open" | "retry";
-  type S = { lead: Lead; label?: string; short?: string; sub?: string; time?: Time; acts?: Acts; lines?: number; quiet?: boolean };
+  type Acts = "" | "rate" | "up" | "fix" | "rec" | "stop" | "paused" | "call" | "ending" | "stt" | "sttProvider" | "sttNow" | "open" | "retry" | "openFailed";
+  type S = { lead: Lead; label?: string; short?: string; sub?: string; waveSub?: string; time?: Time; acts?: Acts; lines?: number; quiet?: boolean; muted?: boolean };
 
   // Every state in one table: what each slot shows. `quiet`: the waveform needs no words here, its trace says it.
   const T = {
     listening: { lead: "bars", label: "Listening", sub: "keys", time: "clock", quiet: true },
+    tap: { lead: "bars", label: "Listening", sub: "keysTap", time: "clock", quiet: true },
     locked: { lead: "bars", label: "Listening", sub: "Adding in", time: "left30", quiet: true },
     lines1: { lead: "bars", label: "Listening", sub: "keys", time: "clock", lines: 1, quiet: true },
     lines2: { lead: "bars", label: "Listening", sub: "keys", time: "clock", lines: 2, quiet: true },
@@ -27,25 +28,31 @@
     fallback: { lead: "warn", label: "Added without cleanup", sub: "Timed out" },
     error: { lead: "warn", label: "Didn’t hear anything", sub: "Hold the keys while you talk" },
     ask: { lead: "check", label: "Added", acts: "rate" },
+    askUp: { lead: "check", label: "Added", acts: "up" },
     askFix: { lead: "check", label: "Added", acts: "fix" },
     detected: { lead: "live", label: "Meeting detected", sub: "Chrome", acts: "call" },
     recording: { lead: "rec", label: "Recording", time: "meet", acts: "rec", quiet: true },
+    muted: { lead: "rec", label: "Recording", sub: "Muted · mirrored from Google Meet", waveSub: "Muted", time: "meet", acts: "rec", quiet: true, muted: true },
     stopAsk: { lead: "rec", label: "Recording", time: "meet", acts: "stop", quiet: true },
     paused: { lead: "still", label: "Paused", time: "meet", acts: "paused", quiet: true },
     mini: { lead: "glyph", quiet: true },
+    miniPaused: { lead: "glyphStill", quiet: true },
     ending: { lead: "rec", label: "Call ended", sub: "Stopping in", time: "left10", acts: "ending" },
-    sttAsk: { lead: "live", label: "Transcribe with", short: "Transcribe", time: "left10", acts: "stt" },
+    sttAsk: { lead: "live", label: "Transcribe", time: "left10", acts: "stt" },
+    sttProvider: { lead: "live", label: "Transcribe", time: "left10", acts: "sttProvider" },
+    sttNow: { lead: "live", label: "Transcribe", time: "left10", acts: "sttNow" },
     notes: { lead: "spin", label: "Writing up notes", time: "pct" },
     saved: { lead: "check", label: "Notes saved", acts: "open" },
     failed: { lead: "warn", label: "Couldn’t write up notes", sub: "Model stopped", acts: "retry" },
+    failedOpen: { lead: "warn", label: "Couldn’t write up notes", sub: "Pick a model", acts: "openFailed" },
     idle: { lead: "check" },
   } satisfies Record<string, S>;
   type Id = keyof typeof T;
   const STATES: [string, [Id, string][]][] = [
-    ["Dictation", [["listening", "Listening"], ["locked", "Locked, last 30 s"], ["lines1", "Live text, 1 line"], ["lines2", "Live text, 2 lines"], ["lines3", "Live text, 3 lines"],
-      ["writing", "Writing"], ["cleaning", "Cleaning up"], ["added", "Added"], ["fallback", "Without cleanup"], ["error", "Error"], ["ask", "Ask how it went"], ["askFix", "After 👎"]]],
-    ["Meeting", [["detected", "Call detected"], ["recording", "Recording"], ["stopAsk", "Stop?"], ["paused", "Paused"], ["mini", "Hidden"], ["ending", "Call ended"],
-      ["sttAsk", "Transcribe with"], ["notes", "Writing up notes"], ["saved", "Notes saved"], ["failed", "Notes failed"]]],
+    ["Dictation", [["listening", "Listening"], ["tap", "Listening, tap"], ["locked", "Locked, last 30 s"], ["lines1", "Live text, 1 line"], ["lines2", "Live text, 2 lines"], ["lines3", "Live text, 3 lines"],
+      ["writing", "Writing"], ["cleaning", "Cleaning up"], ["added", "Added"], ["fallback", "Without cleanup"], ["error", "Error"], ["ask", "Ask how it went"], ["askUp", "After 👍"], ["askFix", "After 👎"]]],
+    ["Meeting", [["detected", "Call detected"], ["recording", "Recording"], ["muted", "Recording, muted"], ["stopAsk", "Stop?"], ["paused", "Paused"], ["mini", "Hidden"], ["miniPaused", "Hidden, paused"], ["ending", "Call ended"],
+      ["sttAsk", "Transcribe with"], ["sttProvider", "Transcribe, provider first"], ["sttNow", "Transcribe now"], ["notes", "Writing up notes"], ["saved", "Notes saved"], ["failed", "Notes failed"], ["failedOpen", "Notes failed, pick"]]],
   ];
   const ORDER = STATES.flatMap(([, s]) => s.map(([id]) => id));
   const LINES = [
@@ -82,8 +89,8 @@
   // Waveform: the trace is the indicator, so listening and recording need no words.
   const TRACE: Record<string, string> = { bars: "listen", rec: "rec", still: "paused", spin: "think" };
   // Only the states about the voice get the trace; a question or a result keeps the small indicator, so it stays narrow.
-  const traceMode = $derived(style === "wave" && s.quiet ? (TRACE[s.lead] ?? "") : "");
-  const quiet = $derived(style === "wave" && !!s.quiet && ["listen", "rec", "paused"].includes(traceMode));
+  const traceMode = $derived(style === "wave" && s.quiet ? (s.muted ? "muted" : (TRACE[s.lead] ?? "")) : "");
+  const quiet = $derived(style === "wave" && !!s.quiet && ["listen", "rec", "paused", "muted"].includes(traceMode));
   const secs = $derived(Math.floor((now - since) / 1000));
   const clock = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
   const pct = $derived(Math.min(1, (now - since) / 2400));
@@ -94,7 +101,7 @@
   // One key for every trace mode, so Listening → Writing → Recording keeps the same trace and only changes how it moves.
   const kLead = $derived(traceMode ? "trace" : s.lead);
   const kLabel = $derived(quiet ? "" : (s.label ?? ""));
-  const kSub = $derived(quiet ? "" : (s.sub ?? ""));
+  const kSub = $derived(quiet ? (s.waveSub ?? "") : (s.sub ?? ""));
   const kTime = $derived(s.time ?? "");
   const kActs = $derived(s.acts ?? "");
 
@@ -327,6 +334,7 @@
           {#if traceMode === "listen"}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
           {:else if traceMode === "rec"}<i class="recmark"></i>
           {:else if traceMode === "paused"}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7v10M15 7v10" /></svg>
+          {:else if traceMode === "muted"}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 4l16 16" /></svg>
           {:else}<i class="ring"></i>{/if}
         </span>{/key}
       </span>
@@ -339,12 +347,12 @@
     {:else if k === "warn"}<span class="warn">{@render icon("warn")}</span>
     {:else if k === "rec" || k === "still"}<span class="dot rec" class:still={k === "still"}></span>
     {:else if k === "live"}<span class="dot live"></span>
-    {:else if k === "glyph"}<svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><path class="wv" d="M3 5q1.5-{3.7 * level} 3 0t3 0 3 0 3 0" /><path d="M3 9.5h12M3 14h5.5M11.5 12.25v3.5" /></svg>{/if}
+    {:else if k === "glyph" || k === "glyphStill"}<svg class="glyph" class:still={k === "glyphStill"} viewBox="0 0 18 18" aria-hidden="true"><path class="wv" d="M3 5q1.5-{3.7 * level} 3 0t3 0 3 0 3 0" /><path d="M3 9.5h12M3 14h5.5M11.5 12.25v3.5" /></svg>{/if}
   </span>
   {/if}
 {/snippet}
 {#snippet label(k: string)}<span class="label">{k}</span>{/snippet}
-{#snippet sub(k: string)}<span class="sub">{#if k === "keys"}Release <kbd>⌥</kbd><kbd>Space</kbd> to paste{:else}{k}{/if}</span>{/snippet}
+{#snippet sub(k: string)}<span class="sub">{#if k === "keys"}Release <kbd>⌥</kbd><kbd>Space</kbd> to paste{:else if k === "keysTap"}Press <kbd>⌥</kbd><kbd>Space</kbd> again to paste{:else if k === "provider"}<span class="prov">OpenRouter Whisper Large v3</span><span class="chip">Off your Mac</span>{:else}{k}{/if}</span>{/snippet}
 {#snippet time(k: string)}
   <span class="time" class:strong={k === "left30"}>
     {#if k === "clock"}{clock(secs)}{:else if k === "meet"}{clock(secs + 597)}{:else if k === "left30"}{Math.max(0, 30 - secs)} s
@@ -354,14 +362,18 @@
 {#snippet acts(k: string)}
   <span class="acts">
     {#if k === "rate"}{@render btn("", "icon:up", "Good dictation")}{@render btn("", "icon:down", "Bad dictation")}
-    {:else if k === "fix"}{@render btn("Fix it", "primary")}
+    {:else if k === "up"}<button class="b icon on" aria-label="Good dictation" aria-pressed="true">{@render icon("up")}</button>
+    {:else if k === "fix"}<button class="b icon on" aria-label="Bad dictation" aria-pressed="true">{@render icon("down")}</button>{@render btn("Fix it", "primary")}
     {:else if k === "rec" || k === "paused"}{@render btn("", "icon:min", "Hide")}{@render btn("", k === "paused" ? "icon:play" : "icon:pause", "Pause")}{@render btn("", "icon:stop", "Stop")}
     {:else if k === "stop"}{@render btn("", "icon:min", "Hide")}{@render btn("", "icon:pause", "Pause")}{@render btn("Stop?", "danger")}
     {:else if k === "call"}{@render btn("Start notes", "primary")}{@render btn("", "icon:x", "Dismiss")}
     {:else if k === "ending"}{@render btn("Keep recording", "primary")}{@render btn("Stop now")}
-    {:else if k === "stt"}{@render btn("Local", "primary")}{@render btn("OpenRouter")}
-    {:else if k === "open"}{@render btn("Open", "primary")}
-    {:else if k === "retry"}{@render btn("Try again", "primary")}{/if}
+    {:else if k === "stt"}{@render btn("Local", "primary")}{@render btn("OpenRouter")}{@render btn("Skip")}
+    {:else if k === "sttProvider"}<button class="b primary"><span class="prov">OpenRouter Whisper Large v3</span><span class="chip">Off Mac</span></button>{@render btn("Local")}{@render btn("Skip")}
+    {:else if k === "sttNow"}{@render btn("Now", "primary")}
+    {:else if k === "open"}{@render btn("Open", "primary")}{@render btn("", "icon:x", "Dismiss")}
+    {:else if k === "retry"}{@render btn("Try again", "primary")}{@render btn("", "icon:x", "Dismiss")}
+    {:else if k === "openFailed"}{@render btn("Open", "primary")}{@render btn("", "icon:x", "Dismiss")}{/if}
   </span>
 {/snippet}
 
@@ -372,7 +384,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="lift" class:can={MEETING.has(id)} class:held={dragging} style:transform="translate3d({pos.x}px, {pos.y}px, 0)"
       onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
-    <!-- The lift: a scale, and a deep shadow drawn once and faded in, so no blur is repainted while it animates. -->
+    <!-- The lift: a scale only (no shadow: the real window can't draw one without a haze). -->
     <div class="grab" style:scale={1 + 0.04 * lift.current} style:--lift={lift.current} style:--r="{radius}px">
     <div class="shell {style}" class:mini={id === "mini"} style:height="{total}px" style:border-radius="{radius}px" role="status">
       <div class="card" style:width="{lw.current}px" style:height="{lh.current}px">
@@ -388,7 +400,7 @@
              newest on the right, so the bars always run right up to the clock. They follow the voice, rest flat when
              paused, and roll while Myna works. -->
         <span class="grow" class:wavebars={style === "wave"} class:shown={!!traceMode}>
-          {#if style === "wave"}<span class="barsin">{#each hist as v, i}<i style:height="{traceMode === "paused" || !traceMode ? 3 : traceMode === "think" ? 4 + 7 * (0.5 + 0.5 * Math.sin(wt * 6 - i * 0.42)) : 3 + 21 * v}px" class:dim={traceMode === "think" || traceMode === "paused"}></i>{/each}</span>{/if}
+          {#if style === "wave"}<span class="barsin">{#each hist as v, i}<i style:height="{traceMode === "paused" || traceMode === "muted" || !traceMode ? 3 : traceMode === "think" ? 4 + 7 * (0.5 + 0.5 * Math.sin(wt * 6 - i * 0.42)) : 3 + 21 * v}px" class:dim={traceMode === "think" || traceMode === "paused" || traceMode === "muted"}></i>{/each}</span>{/if}
         </span>
         <Morph k={kTime} {motion} pad={8}>{#snippet children(k)}{@render time(k)}{/snippet}</Morph>
         <Morph k={kActs} {motion} pad={10}>{#snippet children(k)}{@render acts(k)}{/snippet}</Morph>
@@ -428,16 +440,17 @@
   .lift.can { cursor: grab; } .lift.held { cursor: grabbing; }
   .lift { will-change: transform; }
   .grab { position: relative; }
-  .grab::before { content: ""; position: absolute; inset: 0; border-radius: var(--r); box-shadow: 0 24px 60px rgba(0,0,0,.55); opacity: var(--lift); pointer-events: none; }
   .anchor.top { top: 40px; transform-origin: 50% 0; translate: -50% calc((1 - var(--show)) * -8px); }
 
   /* One shell: material, corners, and a column of the card and the row. Its width is the sum of its slots. */
-  .shell { display: flex; flex-direction: column; align-items: center; overflow: hidden; color: #f5f5f7; background: rgba(28,28,30,.74);
-    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2), 0 10px 30px rgba(0,0,0,.45); }
+  .shell { display: flex; flex-direction: column; align-items: center; overflow: hidden; color: #f5f5f7; background: rgba(28,28,30,.76);
+    /* The real pill's material (#506): a flat tint, no CSS blur or shadow, which drew a haze in the transparent window. */
+    box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }
   .top .shell { flex-direction: column-reverse; }
   /* Right padding: 6 + the end spacer when text ends the pill; 6 alone when a 28px button does, so it sits concentric in the 40px curve. */
   .row { display: flex; align-items: center; padding: 0 6px 0 12px; flex: none; box-sizing: border-box; }
   .grow { flex: 1; }
+  .grow.wavebars.shown { margin-left: 8px; }
   /* The bars sit in an absolute layer, so they add nothing to the pill's width: the space is its min-width, or what the card leaves. */
   .grow.wavebars { position: relative; align-self: stretch; overflow: hidden; min-width: 0; opacity: 0;
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px); mask-image: linear-gradient(90deg, transparent, #000 12px);
@@ -459,8 +472,8 @@
   @keyframes dot { 50% { opacity: .25; } }
 
   /* One type scale: the label medium, everything else regular at the same size. */
-  .label { font-weight: 500; white-space: nowrap; }
-  .sub { color: rgba(245,245,247,.62); white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+  .label { font-weight: 500; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .sub { color: rgba(245,245,247,.62); white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
   .time { color: rgba(245,245,247,.62); font-variant-numeric: tabular-nums; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
   .time.strong { color: #f5f5f7; font-weight: 500; }
   kbd { font: inherit; padding: 0 4px; border-radius: 4px; background: rgba(255,255,255,.12); margin: 0 1px; color: #f5f5f7; }
@@ -480,12 +493,15 @@
   @keyframes pulse { 50% { opacity: .4; } }
   @keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(48,209,88,.55); } 70%, 100% { box-shadow: 0 0 0 6px rgba(48,209,88,0); } }
   .glyph { width: 18px; height: 18px; fill: none; stroke: #f5f5f7; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-  .glyph .wv { stroke: #E8572A; }
+  .glyph .wv { stroke: #E8572A; } .glyph.still .wv { stroke: rgba(245,245,247,.45); }
   .trace { display: inline-flex; align-items: center; gap: 2px; height: 26px; }
   .trace i { flex: none; width: 2.5px; border-radius: 2px; background: #f5f5f7; transition: height 90ms linear, opacity .3s; }
   .trace i.dim { opacity: .55; transition: height 140ms ease, opacity .3s; }
+  .prov { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  .chip { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 400; background: rgba(255,255,255,.18); color: rgba(255,255,255,.85); }
+  .b.icon.on { background: rgba(255,255,255,.22); }
   .badge { flex: none; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; display: grid; place-items: center; background: #ff453a; transition: background .25s ease; }
-  .badge.m-paused, .badge.m-think { background: rgba(255,255,255,.14); }
+  .badge.m-paused, .badge.m-think, .badge.m-muted { background: rgba(255,255,255,.14); }
   .mark { grid-area: 1 / 1; display: grid; place-items: center; }
   .mark svg { width: 13px; height: 13px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .recmark { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: pulse 1.6s ease-in-out infinite; }
