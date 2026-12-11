@@ -1,0 +1,201 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: with "transcribe while you talk" on, how does the pill show the text as each chunk
+     finishes, for dictation (#280) and for a meeting (#515)? Text arrives a chunk at a time, at each pause, never word by word.
+     Open in a browser. ←/→ variant, M dictation or meeting, Space plays (dictation: Space again lets go), T theme, Z zoom. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · live text in the pill</title>
+<style>
+  /* Tokens copied from design/tokens.css so this file works on its own. */
+  :root { --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; --fs-body: 13px; --lh-body: 18px; --fs-footnote: 12px; --lh-footnote: 16px;
+    --dur: 180ms; --ease-out: cubic-bezier(.28,0,.22,1); --accent: #0A84FF; --rec: #FF3B30;
+    --hud-bg: rgba(28,28,30,.74); --hud-fg: #F5F5F7; --hud-2: rgba(245,245,247,.72); --hud-3: rgba(245,245,247,.45); --hud-fill: rgba(255,255,255,.14); --hud-edge: rgba(255,255,255,.20);
+    --shadow-hud: 0 10px 30px rgba(0,0,0,.30); --bg-inset: #FFFFFF; --text: #1D1D1F; color-scheme: light; }
+  :root[data-theme="dark"] { --bg-inset: #2A2A2C; --text: #F5F5F7; --rec: #FF453A; --shadow-hud: 0 10px 30px rgba(0,0,0,.50); color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { font: var(--fs-body)/var(--lh-body) var(--font); -webkit-font-smoothing: antialiased; }
+
+  /* fake desktop */
+  .desk { position: fixed; inset: 0; background: linear-gradient(160deg, #6b8fb8, #c9a27e 55%, #e8c9a0); }
+  [data-theme="dark"] .desk { background: linear-gradient(160deg, #0f1a2e, #2d2440 55%, #4a3550); }
+  .note { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: 640px; height: 300px; overflow: auto; border-radius: 12px; background: var(--bg-inset);
+    box-shadow: 0 20px 60px rgba(0,0,0,.35); color: var(--text); padding: 40px 32px 16px; box-sizing: border-box; font-size: 15px; line-height: 24px; }
+  .note h3 { margin: 0 0 8px; font-size: 18px; }
+  .caret { display: inline-block; width: 2px; height: 19px; background: var(--accent); vertical-align: -4px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .added { background: color-mix(in oklab, var(--accent), transparent 80%); border-radius: 3px; }
+  .anchor { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); }
+  .zoom .anchor { zoom: 1.6; }
+
+  /* shared HUD */
+  .hud { display: inline-flex; align-items: center; gap: 10px; box-sizing: border-box; background: var(--hud-bg); color: var(--hud-fg);
+    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0 0 .5px var(--hud-edge), var(--shadow-hud);
+    transition: width var(--dur) var(--ease-out), height var(--dur) var(--ease-out); }
+  .sub { color: var(--hud-2); white-space: nowrap; }
+  .lvl { display: flex; align-items: center; gap: 2px; height: 16px; flex: none; }
+  .lvl i { width: 3px; height: 16px; border-radius: 2px; background: currentColor; transition: transform 80ms linear; }
+  .recdot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec); flex: none; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .spin { width: 14px; height: 14px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--hud-fill); border-top-color: var(--hud-fg); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ic { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  time { font-variant-numeric: tabular-nums; color: var(--hud-2); }
+  .who { font-weight: 600; color: var(--hud-2); }
+  .fresh { animation: in 400ms var(--ease-out); }
+  @keyframes in { from { opacity: 0; filter: blur(3px); } }
+  /* the chunk still being heard: three dots, not words */
+  .wait { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 4px; }
+  .wait i { width: 4px; height: 4px; border-radius: 50%; background: var(--hud-3); animation: pulse 1s infinite; }
+  .wait i:nth-child(2) { animation-delay: .15s; } .wait i:nth-child(3) { animation-delay: .3s; }
+
+  /* A · Ticker: today's 40px capsule, the newest words slide in on the right, older ones fade out on the left */
+  .A { height: 40px; padding: 0 16px; border-radius: 999px; width: 460px; }
+  .A .tick { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; direction: rtl; text-align: left;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px); mask-image: linear-gradient(90deg, transparent, #000 48px); }
+  .A .tick span { direction: ltr; unicode-bidi: isolate; }
+
+  /* B · Card: the capsule's row stays on top, up to three lines of text grow above it; older lines dim */
+  .B { flex-direction: column; align-items: stretch; gap: 8px; width: 440px; padding: 12px 16px; border-radius: 18px; }
+  .B .row { display: flex; align-items: center; gap: 10px; }
+  .B .row .grow { flex: 1; }
+  .B .body { max-height: 54px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; line-height: 18px; white-space: normal; }
+  .B .body p { margin: 0; color: var(--hud-3); } .B .body p:last-child { color: var(--hud-fg); }
+  .B.empty .body { display: none; }
+
+  /* C · Counter: no words at all; a dot per finished chunk and how many words are ready */
+  .C { height: 40px; padding: 0 16px; border-radius: 999px; }
+  .C .dots { display: flex; gap: 4px; }
+  .C .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--hud-fg); }
+  .C .dots i.open { background: transparent; box-shadow: inset 0 0 0 1.5px var(--hud-3); animation: pulse 1s infinite; }
+
+  /* controls */
+  .bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: 999px;
+    background: rgba(0,0,0,.55); color: #fff; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 12px; }
+  .bar button { font: inherit; color: inherit; background: transparent; border: 0; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+  .bar button.on { background: rgba(255,255,255,.22); }
+  .bar .sep { width: 1px; height: 18px; background: rgba(255,255,255,.25); }
+  .state { position: fixed; top: 12px; right: 12px; width: 280px; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.6); color: #ddd;
+    font: 11px/16px ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="desk"></div>
+<div class="note"><h3>Notes</h3><span id="doc"></span><span class="caret"></span></div>
+<div class="anchor"><div id="pill"></div></div>
+<div class="state" id="state"></div>
+<div class="bar">
+  <button data-v="A">A · Ticker</button><button data-v="B">B · Card</button><button data-v="C">C · Counter</button>
+  <span class="sep"></span>
+  <button data-m="dictation">Dictation</button><button data-m="meeting">Meeting</button>
+  <span class="sep"></span>
+  <button id="play">Space · Play</button>
+</div>
+<script>
+// Chunks end at pauses, so each arrives whole. `gap`: seconds of talking before that pause.
+const DICTATION = [
+  [4.2, "Last Tuesday morning, I walked into the office at around 9:15,"],
+  [5.1, "carrying a cold coffee and a laptop with only twelve percent battery left."],
+  [6.3, "The plan for the day was simple on paper: finish the quarterly report, review three pull requests,"],
+  [3.4, "and join a call with the design team at 2:30 in the afternoon."],
+  [2.2, "Of course, nothing went according to plan."],
+];
+const MEETING = [
+  [5, "Them", "So the staging server has been down since midnight, the migration stalled halfway."],
+  [4, "Me", "Did you check the logs for a timeout?"],
+  [6, "Them", "Yes, it points to a missing index on the orders table."],
+  [3, "Me", "Okay, let's add the index and rerun the migration."],
+  [5, "Them", "Done. Everything is back online in under four minutes."],
+  [4, "Me", "Great. Let's write up what happened for Friday's review."],
+];
+const LAST_CHUNK_MS = 220; // release transcribes only the last chunk: about 15 ms per audio second on Metal
+
+const q = new URLSearchParams(location.search);
+let v = q.get("variant") || "A", mode = q.get("mode") || "dictation";
+let phase = "idle", t0 = 0, done = [], level = 0, timers = [];
+const $ = (id) => document.getElementById(id);
+const words = (list) => list.reduce((n, c) => n + c.at(-1).split(/\s+/).length, 0);
+const clock = () => { const s = Math.floor((performance.now() - t0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+const bars = () => `<span class="lvl">${[.5, .8, 1, .75, .45].map((w) => `<i style="transform:scaleY(${.2 + .8 * level * w})"></i>`).join("")}</span>`;
+const wait = `<span class="wait"><i></i><i></i><i></i></span>`;
+const check = `<svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const line = (c, fresh) => mode === "meeting" ? `<span class="${fresh ? "fresh" : ""}"><span class="who">${c[1]}</span> ${esc(c[2])}</span>` : `<span class="${fresh ? "fresh" : ""}">${esc(c[1])}</span>`;
+const head = () => mode === "meeting" ? `<span class="recdot"></span><span>Recording</span><time>${clock()}</time>` : `${bars()}<span>Listening</span>`;
+
+function render() {
+  const live = phase === "listening";
+  let html = "", cls = v;
+  if (phase === "idle") html = `<span class="sub">Space to start ${mode === "meeting" ? "a meeting" : "dictating"}</span>`;
+  else if (phase === "writing") html = `<span class="spin"></span><span>Writing…</span><span class="sub">last chunk</span>`;
+  else if (phase === "added") html = `${check}<span>Added where you were typing</span>`;
+  else if (v === "A") {
+    const recent = done.slice(-3).map((c, i, a) => line(c, i === a.length - 1)).join(" ");
+    html = `${head()}<span class="tick"><span>${recent}${live ? wait : ""}</span></span>${mode === "dictation" ? `<time>${clock()}</time>` : ""}`;
+  } else if (v === "B") {
+    cls += done.length ? "" : " empty";
+    const body = done.slice(-3).map((c, i, a) => `<p>${line(c, i === a.length - 1)}${i === a.length - 1 && live ? wait : ""}</p>`).join("");
+    html = `<div class="body">${body}</div><div class="row">${head()}<span class="grow"></span><span class="sub">${mode === "dictation" ? "Release to paste" : `${words(done)} words`}</span></div>`;
+  } else {
+    const dots = done.map(() => "<i></i>").join("") + (live ? `<i class="open"></i>` : "");
+    const ready = mode === "meeting"
+      ? `Me ${words(done.filter((c) => c[1] === "Me"))} · Them ${words(done.filter((c) => c[1] === "Them"))} words`
+      : `${words(done)} words ready`;
+    html = `${head()}<span class="dots">${dots}</span><span class="sub">${ready}</span>`;
+  }
+  $("pill").className = `hud ${cls}`;
+  $("pill").innerHTML = html;
+  document.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  document.querySelectorAll("[data-m]").forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
+  $("play").textContent = phase === "listening" ? (mode === "meeting" ? "Space · Stop" : "Space · Let go") : "Space · Play";
+  const script = mode === "meeting" ? MEETING : DICTATION;
+  $("state").textContent = `variant  ${v}\nmode     ${mode}\nphase    ${phase}\nchunks   ${done.length} of ${script.length} done\nwords    ${words(done)}\n` +
+    (mode === "meeting" ? "after Stop: whole meeting again,\ncleanup merges both (#515)" : `release  only the last chunk, ~${LAST_CHUNK_MS} ms`);
+}
+
+function start() {
+  stop(); phase = "listening"; t0 = performance.now(); done = [];
+  const script = mode === "meeting" ? MEETING : DICTATION;
+  let at = 0;
+  script.forEach((c) => { at += c[0] * 1000; timers.push(setTimeout(() => { done.push(c); render(); }, at + 120)); }); // +120 ms: the chunk's transcription
+  if (mode === "dictation") timers.push(setTimeout(release, at + 900));
+  render();
+}
+function release() {
+  if (phase !== "listening") return;
+  timers.forEach(clearTimeout); timers = [];
+  if (mode === "meeting") { phase = "idle"; done = []; return render(); }
+  phase = "writing"; render();
+  timers.push(setTimeout(() => {
+    $("doc").innerHTML += `<span class="added">${esc((done.length ? done : DICTATION).map((c) => c[1]).join(" "))}</span> `;
+    phase = "added"; render();
+    timers.push(setTimeout(() => { phase = "idle"; render(); }, 1400));
+  }, LAST_CHUNK_MS));
+}
+function stop() { timers.forEach(clearTimeout); timers = []; phase = "idle"; done = []; }
+function toggle() { phase === "listening" ? release() : start(); }
+
+// Only the bars and the clock move between chunks: a full render would restart the new chunk's fade-in.
+setInterval(() => {
+  if (phase !== "listening") return;
+  level = Math.max(.1, Math.min(1, level + (Math.random() - .5) * .6));
+  document.querySelectorAll(".lvl i").forEach((i, n) => (i.style.transform = `scaleY(${.2 + .8 * level * [.5, .8, 1, .75, .45][n]})`));
+  document.querySelectorAll("#pill time").forEach((t) => (t.textContent = clock()));
+}, 120);
+const go = (nv, nm) => { if (nv) v = nv; if (nm && nm !== mode) { mode = nm; stop(); } history.replaceState(null, "", `?variant=${v}&mode=${mode}`); render(); };
+document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => go(b.dataset.v)));
+document.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => go(null, b.dataset.m)));
+$("play").onclick = toggle;
+addEventListener("keydown", (e) => {
+  const V = ["A", "B", "C"];
+  if (e.key === "ArrowRight") go(V[(V.indexOf(v) + 1) % 3]);
+  else if (e.key === "ArrowLeft") go(V[(V.indexOf(v) + 2) % 3]);
+  else if (e.key === " ") { e.preventDefault(); toggle(); }
+  else if (e.key === "m" || e.key === "M") go(null, mode === "meeting" ? "dictation" : "meeting");
+  else if (e.key === "t" || e.key === "T") document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  else if (e.key === "z" || e.key === "Z") document.body.classList.toggle("zoom");
+});
+render();
+</script>
+</body>
+</html>
