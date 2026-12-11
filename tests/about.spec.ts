@@ -156,16 +156,17 @@ for (const [width, height] of [[880, 520], [640, 420]]) {
 
 test("Your coding agents sit in General: the switch saves, the command-line tool installs, and the setup steps link to the guide", async ({ page }) => {
   await open(page, `agents_read_get: () => ({ on: false }), agents_read_set: () => {}, open_link: () => {},
-    cli_get: () => ({ installed: false }),
-    cli_install: () => { if (window.__taken) throw "~/.local/bin/myna is already there and isn't Myna's link. Move it, then try again."; },`);
+    cli_get: () => ({ installed: !!window.__linked }),
+    cli_install: () => { if (window.__fail) throw "Couldn't link: a test failure"; window.__linked = true; },`);
   const group = page.getByRole("region", { name: "Your coding agents" });
   await group.getByRole("switch").check();
   expect(await page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "agents_read_set").map((c: any) => c[1]))).toEqual([{ on: true }]);
 
-  await page.evaluate(() => ((window as any).__taken = true));
+  await page.evaluate(() => ((window as any).__fail = true));
   await group.getByRole("button", { name: "Install command-line tool" }).click();
-  await expect(group.getByRole("status")).toHaveText("~/.local/bin/myna is already there and isn't Myna's link. Move it, then try again.");
-  await page.evaluate(() => ((window as any).__taken = false));
+  await expect(group.getByRole("status")).toHaveText("Couldn't link: a test failure");
+  await expect(group.getByRole("button", { name: "Install command-line tool" })).toBeVisible(); // not "Install again": nothing was linked
+  await page.evaluate(() => ((window as any).__fail = false));
   await group.getByRole("button", { name: "Install command-line tool" }).click();
   await expect(group.getByRole("status")).toHaveText("");
   await expect(group.getByRole("button", { name: "Install again" })).toBeVisible();

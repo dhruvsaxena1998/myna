@@ -11,7 +11,8 @@
   let error = $state("");
 
   invoke<{ on: boolean }>("agents_read_get").then((r) => (on = r.on), (e) => (error = String(e)));
-  invoke<{ installed: boolean }>("cli_get").then((r) => (installed = r.installed), (e) => (error = String(e)));
+  const check = () => invoke<{ installed: boolean }>("cli_get").then((r) => (installed = r.installed));
+  check().catch((e) => (error = String(e)));
 
   async function run(f: () => Promise<unknown>) {
     error = "";
@@ -21,7 +22,8 @@
       error = String(e);
     }
   }
-  const install = () => run(async () => (await invoke("cli_install"), (installed = true)));
+  // What's on disk after it, even when it fails: the row never says Installed for a link that isn't there.
+  const install = () => run(() => invoke("cli_install").finally(() => check().catch(() => {})));
   const set = (next: boolean) => run(async () => (await invoke("agents_read_set", { on: next }), (on = next)));
 </script>
 

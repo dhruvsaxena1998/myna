@@ -1535,7 +1535,8 @@ fn agents_read_set(d: tauri::State<Data>, on: bool) -> Result<(), String> {
 /// The `myna` link in `~/.local/bin` and the app's binary, or why they can't be found.
 fn cli_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let home = std::env::var_os("HOME").map(std::path::PathBuf::from).filter(|h| h.is_absolute()).ok_or("Couldn't find your home folder.")?;
-    let bin = std::env::current_exe().map_err(|e| format!("Couldn't find Myna's app file: {e}"))?;
+    // Canonical, as the skill's path is (ability.rs), so both name the same file.
+    let bin = std::env::current_exe().and_then(std::fs::canonicalize).map_err(|e| format!("Couldn't find Myna's app file: {e}"))?;
     Ok((cli_link::link(&home), bin))
 }
 
@@ -1550,6 +1551,9 @@ fn cli_get() -> Result<serde_json::Value, String> {
 #[tauri::command]
 fn cli_install() -> Result<(), String> {
     let (link, bin) = cli_paths()?;
+    if let Some(why) = cli_link::refuse(&bin, cfg!(debug_assertions)) {
+        return Err(why.into());
+    }
     cli_link::install(&link, &bin)
 }
 
