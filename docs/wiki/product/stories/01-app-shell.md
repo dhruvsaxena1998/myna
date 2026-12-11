@@ -13,6 +13,7 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 - A left click or a right click on the menu bar icon opens a native macOS menu, which ends with Open Myna, Settings… ⌘, and Quit Myna ⌘Q. ([commit](https://github.com/dhruvsaxena1998/myna/commit/5b50b1d863dc22cbd732b2c37bcd9f42883bdf91), [commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))
 - Settings opens in its own window. ([PR #38](https://github.com/dhruvsaxena1998/myna/pull/38))
 - The pill has a flat dark tint with Liquid Glass on or off, set by the See-through panels opacity. With Liquid Glass off it has no blur and no drop shadow. ([PR #513](https://github.com/dhruvsaxena1998/myna/pull/513))
+- A pill that isn't showing hides its Liquid Glass. Fading the glass to nothing left it drawn, so the dictation pill's glass showed around the meeting pill. ([PR #513](https://github.com/dhruvsaxena1998/myna/pull/513))
 - While a meeting records, the pill has Pause, Stop and Hide. It has no × button: one there did nothing. ([PR #513](https://github.com/dhruvsaxena1998/myna/pull/513))
 - When you close the main window or Settings, the window hides and Myna stays in the menu bar. ([commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))
 - At first launch, Myna makes its data folder, `~/Library/Application Support/Myna`, with its database in it. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d494b002f1c4f5979d2f979b88725a248ae34df8))

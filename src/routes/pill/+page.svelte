@@ -316,6 +316,8 @@
   .ask svg { width: var(--ic); height: var(--ic); stroke: currentColor; fill: none; stroke-width: var(--ic-stroke); stroke-linecap: round; stroke-linejoin: round; }
   /* Like the pill: a flat tint, with only the native glass (when on) behind it. */
   .ask { background: rgba(28,28,30, calc(.63 + var(--frost, .5) * .27)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  /* A press to drag the pill must not select its words. */
+  .spot { -webkit-user-select: none; user-select: none; }
   .spot { position: fixed; z-index: var(--z-hud); display: flex;
     opacity: 0; visibility: hidden; translate: 0 8px;
     transition: opacity var(--dur-fast) var(--ease-in), translate var(--dur-fast) var(--ease-in), visibility 0s var(--dur-fast); }
