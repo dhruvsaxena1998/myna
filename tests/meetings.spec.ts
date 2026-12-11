@@ -686,7 +686,7 @@ test("Regenerate: template, prompt and model for this run only, the estimate abo
   await expect(pop.getByRole("textbox", { name: "Instructions" })).toHaveValue("Write a Recap.");
   await expect(pop.getByRole("combobox", { name: "Model" })).toHaveValue("1|big");
   await expect(pop.getByText("About $1.40 for this meeting.")).toBeVisible();
-  await expect(pop.getByText("Sends text off this Mac")).toBeVisible();
+  await expect(pop.getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   // A modal: Regenerate has focus, and Cancel or Esc closes it without running.
   await expect(pop.getByRole("button", { name: "Regenerate" })).toBeFocused();
   await pop.getByRole("button", { name: "Cancel" }).click();
@@ -820,7 +820,7 @@ test("Transcribe again: from the saved audio, through the Local model, another d
   await page.getByRole("button", { name: "Transcribe again" }).click();
   await pop.getByRole("combobox", { name: "Model" }).click();
   await page.getByRole("listbox", { name: "Model" }).getByRole("option", { name: "openai/whisper-1" }).click();
-  await expect(pop.getByText("Sends audio off this Mac")).toBeVisible();
+  await expect(pop.getByRole("img", { name: "Sends audio off this Mac" })).toBeVisible();
   await pop.getByRole("button", { name: "Transcribe", exact: true }).click();
   expect((await calls(page, "meeting_again"))[1]).toEqual({ id: 5, stt: { kind: "endpoint", provider: 1, model: "openai/whisper-1" } });
   await expect(pop).toBeHidden();

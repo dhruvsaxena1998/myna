@@ -603,7 +603,7 @@
       {:else if page.state === "failed"}
         <p class="say fail">{page.failure ?? "Myna couldn't write up this meeting."}</p>
         {#if page.unread_pick}<button class="btn" aria-haspopup="dialog" bind:this={redoBtn} onclick={openRedo}>Transcribe again</button>
-        {:else}<button class="btn" onclick={() => onretry(page.id)}>Try again</button>{/if}
+        {:else}<button class="btn" onclick={() => onretry(page.id)}>{page.skipped ? "Write up" : "Try again"}</button>{/if}
         {#if page.incomplete}<button class="btn" onclick={() => onlocal(page.id)}>Transcribe locally</button>{/if}
       {:else if writing(page) && asking?.id === page.id}
         <p class="say" role="status">Waiting for your pick on the pill <span aria-hidden="true">· {left(asking.at, now)} s</span></p>

@@ -69,7 +69,7 @@ test("the question after a stop: Transcribe, Local, the provider and 10 s, the d
   const whisper = page.getByRole("button", { name: "Whisper", exact: true });
   await expect(local).toHaveClass(/primary/);
   await expect(whisper).not.toHaveClass(/primary/);
-  await expect(pill).toContainText("Sends audio off this Mac");
+  await expect(pill.getByRole("img", { name: "Sends audio off this Mac" })).toBeVisible();
   await page.screenshot({ path: "test-results/pill-stt-choice-local-dark.png" });
   // AC5: whole seconds left, never below 0, and nothing starts from the page's own timer.
   await page.clock.runFor(3_000);
@@ -90,7 +90,7 @@ test("the default on the Endpoint highlights the provider, and one on this Mac s
   await expect(page.getByRole("button", { name: "Local", exact: true })).not.toHaveClass(/primary/);
   await page.screenshot({ path: "test-results/pill-stt-choice-endpoint-dark.png" });
   await ask(page, now + 10_000, { off: false });
-  await expect(page.getByRole("status").last()).toContainText("Stays on this Mac");
+  await expect(page.getByRole("status").last().getByRole("img", { name: "Stays on this Mac" })).toBeVisible();
 });
 
 test("a pick calls the backend once with the meeting and the choice, and the question goes at once", async ({ page }) => {
@@ -104,6 +104,29 @@ test("a pick calls the backend once with the meeting and the choice, and the que
   await page.getByRole("button", { name: "Whisper", exact: true }).click();
   await expect(page.getByRole("button", { name: "Whisper", exact: true })).toBeHidden();
   expect(await args(page, "meeting_stt_choose")).toEqual([{ id: 12, endpoint: false }, { id: 13, endpoint: true }]);
+});
+
+test("Ask before writing up: with no Endpoint the pill offers Now and Skip, with one it adds Skip; Skip calls the backend", async ({ page }) => {
+  await open(page);
+  const now = await page.evaluate(() => Date.now());
+  await ask(page, now + 10_000, { name: null, off: null, skip: true });
+  await expect(page.getByRole("button", { name: "Transcribe now, default" })).toHaveClass(/primary/);
+  await expect(page.getByRole("img", { name: /this Mac/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.getByRole("button", { name: "Skip" })).toBeHidden();
+  await ask(page, now + 10_000, { id: 13 });
+  await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
+  await ask(page, now + 10_000, { id: 14, skip: true });
+  await expect(page.getByRole("button", { name: "Whisper", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Skip" }).click();
+  expect(await args(page, "meeting_stt_skip")).toEqual([{ id: 12 }, { id: 14 }]);
+});
+
+test("the recording pill has Pause, Stop and Hide, and no Dismiss that would do nothing", async ({ page }) => {
+  await open(page);
+  await emit(page, "meeting", { started: (await page.evaluate(() => Date.now())) - 60_000, mic: null, words: "Mic live" });
+  await expect(page.getByRole("button", { name: "Hide recording pill" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Dismiss" })).toHaveCount(0);
 });
 
 test("the question shows with Show the recording pill off, and a long name is cut inside the window", async ({ page }) => {
@@ -160,13 +183,12 @@ test("a call detected while the question shows wins: Start notes shows at once",
 });
 
 for (const [off, words] of [[true, "Sends audio off this Mac"], [false, "Stays on this Mac"]] as const)
-test(`the badge "${words}" on the pill is at 600 and reads at 4.5:1 over a white or a black desktop`, async ({ page }) => {
+test(`the badge "${words}" on the pill is an icon named so and reads at 4.5:1 over a white or a black desktop`, async ({ page }) => {
   // C12 of trial 1, C25 of trial 2: the HUD is translucent, so it is lightest over a white desktop.
   await open(page);
   await ask(page, (await page.evaluate(() => Date.now())) + 10_000, { off });
   const badge = page.locator(".host .pill");
-  await expect(badge).toHaveText(words);
-  await expect(badge).toHaveCSS("font-weight", "600");
+  await expect(badge).toHaveAttribute("aria-label", words);
   // C39 of trial 3: the neutral badge has no fill, so it doesn't look like the pill's grey buttons.
   if (!off) await expect(badge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const worst = await badge.evaluate((el) => {

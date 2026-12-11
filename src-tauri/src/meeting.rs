@@ -39,6 +39,9 @@ pub struct Notes {
     /// Show the recording pill while a meeting records; off, only the menu bar says it's recording.
     #[serde(default = "yes")]
     pub show_pill: bool,
+    /// After a stop, the pill waits for a pick with Skip on it, even with no Endpoint saved.
+    #[serde(default)]
+    pub ask_write_up: bool,
 }
 
 fn yes() -> bool {
@@ -55,6 +58,7 @@ pub fn get(conn: &Connection) -> Result<Notes, String> {
         offer_calls: read_switch(conn, "meeting_offer_calls", true).map_err(err)?,
         stop_on_end: read_switch(conn, "meeting_stop_on_end", true).map_err(err)?,
         show_pill: read_switch(conn, "meeting_show_pill", true).map_err(err)?,
+        ask_write_up: read_switch(conn, "meeting_ask_write_up", false).map_err(err)?,
     })
 }
 
@@ -71,6 +75,7 @@ pub fn set(conn: &Connection, n: &Notes) -> Result<(), String> {
     write_switch(conn, "meeting_offer_calls", n.offer_calls).map_err(err)?;
     write_switch(conn, "meeting_stop_on_end", n.stop_on_end).map_err(err)?;
     write_switch(conn, "meeting_show_pill", n.show_pill).map_err(err)?;
+    write_switch(conn, "meeting_ask_write_up", n.ask_write_up).map_err(err)?;
     Ok(())
 }
 
@@ -492,6 +497,8 @@ const PARALLEL: usize = 3;
 const RETRIES: u32 = 3;
 /// How a failed meeting's failure starts when an Endpoint left chunks undone; the meeting offers Transcribe locally.
 pub const INCOMPLETE: &str = "Transcription incomplete";
+/// The failure of a meeting skipped on the pill: its page offers Write up. Never reword it: rows already store it.
+pub const SKIPPED: &str = "You skipped the write-up.";
 /// How a failed meeting's failure starts when its pick beside the recording can't be read: Try again can't help, and
 /// the meeting offers Transcribe again (Q26). Matched as a prefix in rows already stored, so never reword it (C58).
 pub const UNREAD_PICK: &str = "Myna couldn't read your pick for this meeting";
@@ -1532,6 +1539,8 @@ pub struct Row {
     pub incomplete: bool,
     /// Failed because its pick beside the recording can't be read: it offers Transcribe again instead of Try again (Q26).
     pub unread_pick: bool,
+    /// Skipped on the pill (`SKIPPED`): it offers Write up instead of Try again.
+    pub skipped: bool,
     /// The folder it's filed in (`folders.rs`); none is the Inbox.
     pub folder: Option<i64>,
     /// A suggested folder not yet taken or dismissed, `{folder}`, or why suggesting failed, `{error}`.
@@ -1609,12 +1618,13 @@ pub struct Page {
 pub fn list(db: &Connection) -> Result<Vec<Row>, String> {
     let sql = "SELECT m.id, m.title, m.started, m.duration_ms, m.source_app, m.state, m.failure, m.note, f.id, m.folder_hint FROM meeting m LEFT JOIN folder f ON f.id = m.folder WHERE m.state <> 'recording' ORDER BY m.started DESC, m.id DESC";
     let rows = db.prepare(sql).and_then(|mut q| {
-        q.query_map([], |r| Ok(Row { id: r.get(0)?, title: r.get(1)?, started: r.get(2)?, duration_ms: r.get(3)?, source_app: r.get(4)?, state: r.get(5)?, failure: r.get(6)?, note: r.get(7)?, incomplete: false, unread_pick: false, folder: r.get(8)?, hint: r.get::<_, Option<String>>(9)?.and_then(|h| serde_json::from_str(&h).ok()) })).and_then(|r| r.collect())
+        q.query_map([], |r| Ok(Row { id: r.get(0)?, title: r.get(1)?, started: r.get(2)?, duration_ms: r.get(3)?, source_app: r.get(4)?, state: r.get(5)?, failure: r.get(6)?, note: r.get(7)?, incomplete: false, unread_pick: false, skipped: false, folder: r.get(8)?, hint: r.get::<_, Option<String>>(9)?.and_then(|h| serde_json::from_str(&h).ok()) })).and_then(|r| r.collect())
     });
     let mut rows: Vec<Row> = rows.map_err(|e| format!("Couldn't read your meetings: {e}"))?;
     rows.iter_mut().for_each(|r| {
         r.incomplete = r.state == "failed" && r.failure.as_deref().is_some_and(|f| f.starts_with(INCOMPLETE));
         r.unread_pick = r.state == "failed" && r.failure.as_deref().is_some_and(|f| f.starts_with(UNREAD_PICK));
+        r.skipped = r.state == "failed" && r.failure.as_deref() == Some(SKIPPED);
     });
     Ok(rows)
 }
@@ -2530,13 +2540,13 @@ pub(crate) mod tests {
         assert!(out(&db).contains("secret") && page(&db, 1).unwrap().segments[1].included);
         db.execute("UPDATE segment SET included = 0", []).unwrap();
         assert!(!out(&db).contains("secret"));
-        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: true, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true }).unwrap();
+        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: true, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }).unwrap();
         assert!(out(&db).contains("secret"), "the setting keeps muted lines, old meetings too");
         db.execute("INSERT INTO mute_event(meeting, at_ms, state, source) VALUES (1, 0, 'muted', 'meet')", []).unwrap();
         assert!(!out(&db).contains("secret"), "a Meet meeting goes by the Meet switch");
-        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: false, keep_meet: true, offer_calls: true, stop_on_end: true, show_pill: true }).unwrap();
+        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: false, keep_meet: true, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }).unwrap();
         assert!(out(&db).contains("secret"));
-        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: true, keep_meet: true, offer_calls: true, stop_on_end: true, show_pill: true }).unwrap();
+        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: true, keep_meet: true, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }).unwrap();
         db.execute("INSERT INTO mute_event(meeting, at_ms, state, source) VALUES (1, 1, 'muted', 'other')", []).unwrap();
         assert!(!out(&db).contains("secret"), "no switch keeps a page this build doesn't know");
     }
@@ -2585,7 +2595,7 @@ pub(crate) mod tests {
     fn settings_default_off_and_save_only_real_shortcuts() {
         let tmp = tempfile::tempdir().unwrap();
         let conn = crate::storage::open(tmp.path()).unwrap();
-        let n = |on, key: &str| Notes { on, key: key.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true };
+        let n = |on, key: &str| Notes { on, key: key.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false };
         assert_eq!(get(&conn), Ok(n(false, "Ctrl+Alt+KeyM")));
         set(&conn, &n(true, "")).unwrap();
         assert_eq!(get(&conn), Ok(n(true, "")));
@@ -2621,7 +2631,7 @@ pub(crate) mod tests {
         for (k, v) in [("meeting_on", "yes"), ("meeting_keep_teams", "true"), ("meeting_key", "")] {
             conn.execute("INSERT INTO setting(key, value) VALUES (?1, ?2)", [k, v]).unwrap();
         }
-        assert_eq!(get(&conn), Ok(Notes { on: false, key: "".into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true }), "unknown switches are off; \"\" stays no shortcut");
+        assert_eq!(get(&conn), Ok(Notes { on: false, key: "".into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }), "unknown switches are off; \"\" stays no shortcut");
         // Today a stored shortcut is returned as saved, even one this build can't parse.
         conn.execute("UPDATE setting SET value = 'Alt+Nope' WHERE key = 'meeting_key'", []).unwrap();
         assert_eq!(get(&conn).unwrap().key, "Alt+Nope");

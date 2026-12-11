@@ -44,12 +44,12 @@ test("adding an OpenAI-compatible server: placeholders, loopback pill, then the 
   await expect(page.getByText("Give it a name.")).toBeVisible();
   await page.getByLabel("Name").fill("Ollama on this Mac");
   await page.getByLabel("Address").fill("http://localhost:11434/v1");
-  await expect(page.locator("#add-url-h")).toContainText("Stays on this Mac");
+  await expect(page.locator("#add-url-h").getByRole("img", { name: "Stays on this Mac" })).toBeVisible();
   await page.getByRole("button", { name: "Add provider" }).click();
   await expect.poll(() => calls(page, "ai_add")).toEqual([{ kind: "openai", name: "Ollama on this Mac", url: "http://localhost:11434/v1", key: "" }]);
   await expect.poll(() => calls(page, "ai_models")).toEqual([{ id: 1, fresh: true }]);
   const row = page.getByRole("listitem").filter({ hasText: "http://localhost:11434/v1" });
-  await expect(row).toContainText("Stays on this Mac");
+  await expect(row.getByRole("img", { name: "Stays on this Mac" })).toBeVisible();
   await expect(row).toContainText("Not tested yet");
   await expect(page.getByRole("button", { name: "Not set" }).first()).toBeEnabled();
 });
@@ -61,7 +61,7 @@ test("adding OpenRouter needs a key that looks right; it sends text off this Mac
   await expect(page.getByLabel("Name")).toHaveValue("OpenRouter");
   await expect(page.getByLabel("Address")).toHaveValue("https://openrouter.ai/api/v1");
   await expect(page.getByText("Find it at openrouter.ai/keys. Kept in your Mac’s Keychain.")).toBeVisible();
-  await expect(page.locator("#add-url-h")).toContainText("Sends text off this Mac");
+  await expect(page.locator("#add-url-h").getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   await expect(page.getByLabel("Key", { exact: true })).toHaveAttribute("type", "password");
   await page.getByRole("button", { name: "Add provider" }).click();
   await expect(page.getByText("Paste your OpenRouter key.")).toBeVisible();
@@ -73,7 +73,7 @@ test("adding OpenRouter needs a key that looks right; it sends text off this Mac
   await page.getByRole("button", { name: "Add provider" }).click();
   const row = page.getByRole("listitem").filter({ hasText: "https://openrouter.ai/api/v1" });
   await expect(row).toContainText("Key in Keychain");
-  await expect(row).toContainText("Sends text off this Mac");
+  await expect(row.getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
 });
 
 test("a rejected add shows the backend's words", async ({ page }) => {
@@ -89,14 +89,14 @@ test("a LAN address shows the off-device pill as you type", async ({ page }) => 
   await open(page, { providers: [OLLAMA], main: null, fast: null });
   await page.getByRole("button", { name: "Add a provider" }).click();
   await page.getByLabel("Address").fill("http://192.168.1.20:11434/v1");
-  await expect(page.locator("#add-url-h")).toContainText("Sends text off this Mac");
+  await expect(page.locator("#add-url-h").getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   await page.getByLabel("Address").fill("http://[::1]:1234/v1");
-  await expect(page.locator("#add-url-h")).toContainText("Stays on this Mac");
+  await expect(page.locator("#add-url-h").getByRole("img", { name: "Stays on this Mac" })).toBeVisible();
 });
 
 test("existing LAN provider row shows the off-device pill", async ({ page }) => {
   await open(page, { providers: [OLLAMA, LAN], main: null, fast: null });
-  await expect(page.getByRole("listitem").filter({ hasText: "192.168.1.20" })).toContainText("Sends text off this Mac");
+  await expect(page.getByRole("listitem").filter({ hasText: "192.168.1.20" }).getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
 });
 
 test("picking Main by search and Fast by keyboard", async ({ page }) => {
@@ -316,7 +316,7 @@ test("a field's one line holds its help or its error without moving the form", a
   await expect(page.locator("#add-url-h")).toHaveText("Enter the full address, starting with http:// or https://.");
   expect(await boxes()).toEqual(before);
   await page.getByLabel("Address").fill("http://192.168.1.20:1/v1");
-  await expect(page.locator("#add-url-h")).toContainText("Sends text off this Mac");
+  await expect(page.locator("#add-url-h").getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   expect(await boxes()).toEqual(before);
   await page.getByLabel("Kind").selectOption("openrouter");
   expect(await boxes()).toEqual(before);
@@ -337,7 +337,7 @@ test("model rows are 60px, with the host pill of the chosen provider", async ({ 
   await open(page, { providers: [OLLAMA, OR], main: { provider: 2, model: "m", gone: false }, fast: { provider: 1, model: "old", gone: true } });
   const main = prow(page, "Main model"), fast = prow(page, /^Fast model/);
   expect([await h(main), await h(fast)]).toEqual([60, 60]);
-  await expect(main).toContainText("Sends text off this Mac");
+  await expect(main.getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   await expect(fast).toContainText("No longer offered");
   await expect(page.getByText("Features without a model stay off.")).toBeVisible();
 });
@@ -363,7 +363,7 @@ test("with no decision model the same Test runs on the Fast model, without confi
   await open(page, { providers: [OLLAMA, OR], main: null, fast: { provider: 1, model: "qwen2.5:7b", gone: false } },
     `ai_decide: () => ({ choice: "Acme", confidence: null, cost: { kind: "free" }, ms: 1100 })`);
   await expect(decideRow(page).locator(".pk-btn")).toHaveText("Fast model");
-  await expect(decideRow(page)).toContainText("Stays on this Mac");
+  await expect(decideRow(page).getByRole("img", { name: "Stays on this Mac" })).toBeVisible();
   await testRow(page).getByRole("button", { name: "Test" }).click();
   await expect(testRow(page)).toContainText("Picked Acme · 1.1 s · Free");
   expect(await calls(page, "ai_decide")).toEqual([{ question: "Which folder should “Acme pricing follow-up” go in?", options: ["Inbox", "Acme", "Platform team", "1:1s", "None of these"], instructions: "Pick the folder this meeting belongs in." }]);
@@ -383,7 +383,7 @@ test("picking a decision model from the provider's group; Test reports its confi
   await pop.getByRole("menuitemradio", { name: /typesafe\/jev-1.14/ }).click();
   expect(await calls(page, "ai_decide_set")).toEqual([{ value: "2|typesafe/jev-1.14" }]);
   await expect(decideRow(page).locator(".pk-btn")).toHaveText("My router · typesafe/jev-1.14");
-  await expect(decideRow(page)).toContainText("Sends text off this Mac");
+  await expect(decideRow(page).getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   await expect(decideRow(page)).toContainText("Which folder a meeting goes in, which pictures matter. Reads text only.");
   await testRow(page).getByRole("button", { name: "Test" }).click();
   await expect(testRow(page)).toContainText("Picked Acme · 98% sure · 0.6 s · $0.000018");
@@ -467,7 +467,7 @@ test("the host pill is the only amber on the page", async ({ page }) => {
     probe.style.color = "var(--caution-text)";
     document.body.append(probe);
     const c = getComputedStyle(probe).color;
-    return [...document.querySelectorAll("main .page *")].filter((n) => getComputedStyle(n).color === c).map((n) => n.textContent?.trim());
+    return [...document.querySelectorAll("main .page *")].filter((n) => getComputedStyle(n).color === c).map((n) => n.textContent?.trim() || n.closest("[aria-label]")?.getAttribute("aria-label")); // the chip is an icon named by its label
   });
   expect(new Set(amber)).toEqual(new Set(["Sends text off this Mac"]));
 });
@@ -561,7 +561,7 @@ for (const [width, height] of [[880, 520], [640, 420]]) {
       probe.style.color = "var(--caution-text)";
       document.body.append(probe);
       const c = getComputedStyle(probe).color;
-      return [...document.querySelectorAll("main .page *")].filter((n) => getComputedStyle(n).color === c || getComputedStyle(n).backgroundColor === c).map((n) => n.textContent?.trim());
+      return [...document.querySelectorAll("main .page *")].filter((n) => getComputedStyle(n).color === c || getComputedStyle(n).backgroundColor === c).map((n) => n.textContent?.trim() || n.closest("[aria-label]")?.getAttribute("aria-label")); // the chip is an icon named by its label
     });
     expect(new Set(amber)).toEqual(new Set(["Sends text off this Mac"]));
   });
@@ -579,7 +579,7 @@ test("with Agents on, Add offers Claude Code and Codex with no address or key; t
   await expect(page.locator("#add-kind-h")).toHaveText("Runs on your Claude plan; its terms apply. Sends text off your Mac.");
   await page.getByRole("button", { name: "Add provider" }).click();
   await expect.poll(() => calls(page, "ai_add")).toEqual([{ kind: "claude-code", name: "Claude Code", url: "", key: "" }]);
-  await expect(page.getByRole("listitem").filter({ hasText: "Agent · Runs on your Claude plan" })).toContainText("Sends text off this Mac");
+  await expect(page.getByRole("listitem").filter({ hasText: "Agent · Runs on your Claude plan" }).getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
 });
 
 test("with Agents off, Add offers only Endpoints", async ({ page }) => {

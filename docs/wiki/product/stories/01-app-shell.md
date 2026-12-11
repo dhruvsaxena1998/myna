@@ -12,6 +12,8 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 - Myna runs in the menu bar with no Dock icon. It shows in the Dock only while the main window or setup is open. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d494b002f1c4f5979d2f979b88725a248ae34df8), [commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))
 - A left click or a right click on the menu bar icon opens a native macOS menu, which ends with Open Myna, Settings… ⌘, and Quit Myna ⌘Q. ([commit](https://github.com/dhruvsaxena1998/myna/commit/5b50b1d863dc22cbd732b2c37bcd9f42883bdf91), [commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))
 - Settings opens in its own window. ([PR #38](https://github.com/dhruvsaxena1998/myna/pull/38))
+- The pill has a flat dark tint with Liquid Glass on or off, set by the See-through panels opacity. With Liquid Glass off it has no blur and no drop shadow. ([PR](PR_URL))
+- While a meeting records, the pill has Pause, Stop and Hide. It has no × button: one there did nothing. ([PR](PR_URL))
 - When you close the main window or Settings, the window hides and Myna stays in the menu bar. ([commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))
 - At first launch, Myna makes its data folder, `~/Library/Application Support/Myna`, with its database in it. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d494b002f1c4f5979d2f979b88725a248ae34df8))
 - Settings › General › Your data shows the data folder's path, with a Show in Finder button. ([commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))
@@ -30,6 +32,7 @@ The bare app: lives in the menubar with no Dock icon, opens a native-looking pop
 
 ### Decisions
 
+- **With Liquid Glass off, the pill drops its blur and shadow.** Why: in the pill's see-through window, WebKit's blur and 30 px shadow drew a grey haze under it. Why not keep them: the glass look, a flat tint, already read well. ([PR](PR_URL))
 - **Both clicks on the menu bar icon open a native menu.** Why: the native menu matches macOS and gives highlight, keyboard use and accessibility with no extra work. Why not a custom popover panel: the prototype panel looked worse than the native menu. ([commit](https://github.com/dhruvsaxena1998/myna/commit/5b50b1d863dc22cbd732b2c37bcd9f42883bdf91), [PR #38](https://github.com/dhruvsaxena1998/myna/pull/38))
 - **Dev builds use their own data folder, `Myna Dev`, copied once from `Myna`.** Why: dev runs migrated the installed app's database, and older installed builds then refused to open it. ([commit](https://github.com/dhruvsaxena1998/myna/commit/e10cee8fbd3d4f7cc64b1c23dcf1ab12ffd3a71a))
 - **Liquid Glass puts its own `NSGlassEffectView` behind each area a page asks for.** Why: the pill's glass can then fit the pill and not its wider window, so nothing moves when the pill changes. Why not `window-vibrancy`: it keeps one glass view per window and puts it under the window's vibrancy. ([commit](https://github.com/dhruvsaxena1998/myna/commit/91e6878664c2867c17faa430c2010b90ccc39844))

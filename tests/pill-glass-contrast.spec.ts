@@ -67,18 +67,20 @@ for (const [frost, liquid] of [[50, false], [0, true], [50, true], [100, true]] 
       console.log(`[506] ${liquid ? `frost ${frost}` : "off"} ${name}: ${all.map((r) => `${r.what}=${r.ratio}`).join(", ")} (fill ${all[0]?.fill})`);
       expect(all.length).toBeGreaterThan(0);
       expect(all.filter((r) => r.ratio < r.need)).toEqual([]);
-      // AC4, AC8: the fill of every shown pill and ask bar.
+      // AC4, AC8: the fill of every shown pill and ask bar; with Liquid Glass off too, the same flat tint (no blur or shadow).
       const fills = await page.locator(".spot.on .hud, .ask").evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
       expect(fills.length).toBeGreaterThan(0);
       for (const fill of fills) {
-        if (!liquid) { expect(fill).toBe("rgba(28, 28, 30, 0.74)"); continue; }
         const [r, g, b, a] = fill.match(/[\d.]+/g)!.map(Number);
         expect([r, g, b]).toEqual([28, 28, 30]);
         expect(a).toBeCloseTo({ 0: 0.63, 50: 0.765, 100: 0.9 }[frost], 2);
       }
       // AC6: the transcribe question shows both choices and the off-device badge.
       if (name === "transcribe question")
-        for (const words of ["Local", "OpenAI", "Sends audio off this Mac"]) await expect(page.locator(".spot.on .hud").getByText(words)).toBeVisible();
+        {
+          for (const words of ["Local", "OpenAI"]) await expect(page.locator(".spot.on .hud").getByText(words)).toBeVisible();
+          await expect(page.locator(".spot.on .hud").getByRole("img", { name: "Sends audio off this Mac" })).toBeVisible();
+        }
       // AC9: the dictation key's letters are white under Liquid Glass, grey without it.
       if (name === "dictation") await expect(page.locator(".spot.on .hud kbd").first()).toHaveCSS("color", liquid ? "rgb(245, 245, 247)" : "rgba(245, 245, 247, 0.72)");
     });

@@ -87,8 +87,8 @@ struct Pending {
     id: i64,
     /// The meeting's start, which its pick file names (Q34).
     started: i64,
-    provider: i64,
-    model: String,
+    /// The saved Endpoint's provider and model; none when only Write up and Skip were offered.
+    endpoint: Option<(i64, String)>,
 }
 
 impl MeetingSession {
@@ -201,26 +201,31 @@ impl MeetingSession {
         }
     }
 
-    /// With a saved Endpoint, the pill asks Local or it for meeting `id` (started at `started`), and the setting for new meetings writes it up
-    /// when the countdown ends; else it is written up at once. An earlier meeting still being asked about is written up
+    /// With a saved Endpoint, or Settings' Ask before writing up on, the pill asks how to write up meeting `id`
+    /// (started at `started`), with Skip when that setting is on, and the setting for new meetings writes it up when
+    /// the countdown ends; else it is written up at once. An earlier meeting still being asked about is written up
     /// with the setting now.
     fn ask(self: &Arc<Self>, id: i64, started: i64) {
         let offer = {
             let db = self.db.lock().unwrap();
-            match stt::saved(&db) {
+            let skip = meeting::get(&db).is_ok_and(|n| n.ask_write_up);
+            let saved = stt::saved(&db);
+            let endpoint = match saved {
                 Ok(stt::Pick::NotSet) | Err(_) => None,
-                Ok(default) => stt::offer(&db).ok().flatten().map(|o| (default, o)),
-            }
+                Ok(_) => stt::offer(&db).ok().flatten(),
+            };
+            let default = if matches!(saved, Ok(stt::Pick::Endpoint { .. })) && endpoint.is_some() { "endpoint" } else { "local" };
+            (endpoint.is_some() || skip).then_some((default, endpoint, skip))
         };
         let at = now_ms() + self.countdown.as_millis() as i64;
         let earlier = {
             // The pill is told under this lock, so two stops at once can't leave it showing the meeting that lost.
             let mut pending = self.pending.lock().unwrap();
             match &offer {
-                Some((default, (r, model))) => {
-                    let default = if matches!(default, stt::Pick::Local { .. }) { "local" } else { "endpoint" };
-                    self.world.ask(Some(serde_json::json!({ "id": id, "at": at, "default": default, "name": r.name, "off": crate::ai::off_device(&r.url) })));
-                    pending.replace(Pending { id, started, provider: r.id, model: model.clone() })
+                Some((default, endpoint, skip)) => {
+                    let (name, off) = endpoint.as_ref().map(|(r, _)| (r.name.clone(), crate::ai::off_device(&r.url))).unzip();
+                    self.world.ask(Some(serde_json::json!({ "id": id, "at": at, "default": default, "name": name, "off": off, "skip": skip })));
+                    pending.replace(Pending { id, started, endpoint: endpoint.as_ref().map(|(r, model)| (r.id, model.clone())) })
                 }
                 None => self.end(&mut pending),
             }
@@ -267,9 +272,27 @@ impl MeetingSession {
     /// with the meeting, so Try again and a launch use it too. A pick the database refuses still decides this write-up.
     pub fn choose(self: &Arc<Self>, id: i64, endpoint: bool) -> Result<(), String> {
         let p = self.take(id).ok_or("That meeting is already being written up.")?;
-        let pick = if endpoint { stt::Pick::Endpoint { provider: p.provider, model: p.model } } else { stt::Pick::Local { model: None } };
+        let pick = match p.endpoint.filter(|_| endpoint) {
+            Some((provider, model)) => stt::Pick::Endpoint { provider, model },
+            None => stt::Pick::Local { model: None },
+        };
         let _ = self.save_pick(&self.db.lock().unwrap(), id, &pick, p.started, false); // never an error: it goes on
         self.write_up(id, With::Pick(pick), true);
+        Ok(())
+    }
+
+    /// Skip on the pill: meeting `id` keeps its recording and isn't written up; its page offers Write up (Try again).
+    pub fn skip(self: &Arc<Self>, id: i64) -> Result<(), String> {
+        self.take(id).ok_or("That meeting is already being written up.")?;
+        self.meetings.fail(id, meeting::SKIPPED)?;
+        self.world.recent();
+        let this = self.clone();
+        // As after a write-up: Play made from the 48 kHz copy, then the copy kept as AAC.
+        std::thread::spawn(move || {
+            if let Err(e) = this.meetings.audio(id).and_then(|_| this.meetings.compact(id)) {
+                eprintln!("meeting {id}: {e}");
+            }
+        });
         Ok(())
     }
 
@@ -870,7 +893,7 @@ mod tests {
     fn rig_asking(notes_on: bool, mic: Mic, denied: bool, them: impl crate::meeting::Them + 'static, tick: Duration, countdown: Duration) -> Rig {
         let tmp = tempfile::tempdir().unwrap();
         let db = Arc::new(Mutex::new(crate::storage::open(tmp.path()).unwrap()));
-        meeting::set(&db.lock().unwrap(), &meeting::Notes { on: notes_on, key: meeting::KEY.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true }).unwrap();
+        meeting::set(&db.lock().unwrap(), &meeting::Notes { on: notes_on, key: meeting::KEY.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }).unwrap();
         let meetings = Meetings::new(db.clone(), tmp.path().into(), Box::new(Fake(crate::runtime::RATE as usize)), Box::new(them)).without_backoff();
         let saw = Arc::new(Mutex::new(vec![]));
         let fail = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -1286,7 +1309,7 @@ mod tests {
     fn asking(answer: Mic) -> (Arc<MeetingSession>, Arc<Mutex<Vec<Saw>>>, tempfile::TempDir) {
         let tmp = tempfile::tempdir().unwrap();
         let db = Arc::new(Mutex::new(crate::storage::open(tmp.path()).unwrap()));
-        meeting::set(&db.lock().unwrap(), &meeting::Notes { on: true, key: meeting::KEY.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true }).unwrap();
+        meeting::set(&db.lock().unwrap(), &meeting::Notes { on: true, key: meeting::KEY.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }).unwrap();
         let meetings = Meetings::new(db.clone(), tmp.path().into(), Box::new(Fake(crate::runtime::RATE as usize)), Box::new(Call(vec![])));
         let saw = Arc::new(Mutex::new(vec![]));
         let world = Scripted { mic: Mutex::new(Mic::Ask), on_ask: answer, denied: false, fail: Default::default(), saw: saw.clone(), keys: Default::default() };
@@ -1510,6 +1533,7 @@ mod tests {
         assert!(tmp.path().join(format!("meetings/{id}/mic.wav")).exists(), "the recording is saved first");
         let ask = asks(&saw(&saw_)).pop().unwrap().unwrap();
         assert_eq!((ask["id"].as_i64(), ask["default"].as_str(), ask["name"].as_str(), ask["off"].as_bool()), (Some(id), Some("local"), Some("Cloud"), Some(false)));
+        assert_eq!(ask["skip"], false, "Ask before writing up is off");
         assert!((before + 3_600_000..=now_ms() + 3_600_000).contains(&ask["at"].as_i64().unwrap()), "{ask}");
         std::thread::sleep(Duration::from_millis(60));
         assert_eq!((state_of(&s, id), count(&saw(&saw_), |x| matches!(x, Saw::Notes(..)))), ("recorded".into(), 0));
@@ -1600,6 +1624,36 @@ mod tests {
         until(&saw_, |v| v.contains(&Saw::FollowUp(a)));
         assert_eq!(asks(&saw(&saw_)).last().unwrap().as_ref().unwrap()["id"].as_i64(), Some(b));
         assert_eq!((state_of(&s, b), bodies.lock().unwrap().len()), ("recorded".into(), 0), "A with the setting, the Local model");
+    }
+
+    /// Settings › Meeting notes › Ask before writing up.
+    fn ask_first(s: &MeetingSession) {
+        let db = s.db.lock().unwrap();
+        meeting::set(&db, &meeting::Notes { ask_write_up: true, ..meeting::get(&db).unwrap() }).unwrap();
+    }
+
+    #[test]
+    fn ask_before_writing_up_asks_with_skip_even_with_no_endpoint_and_a_skipped_meeting_is_kept_for_later() {
+        let (s, saw_, _, _tmp) = rig_asking(true, Mic::Allowed, false, Call(vec![]), LONG, LONG);
+        ask_first(&s);
+        let id = stopped(&s);
+        let ask = asks(&saw(&saw_)).pop().unwrap().unwrap();
+        assert_eq!((ask["default"].as_str(), &ask["name"], ask["skip"].as_bool()), (Some("local"), &serde_json::Value::Null, Some(true)), "{ask}");
+        s.skip(id).unwrap();
+        assert_eq!(asks(&saw(&saw_)).last(), Some(&None), "the question is over");
+        let row = meeting::page(&s.db.lock().unwrap(), id).unwrap().meeting;
+        assert!(row.state == "failed" && row.skipped && row.failure.as_deref() == Some(meeting::SKIPPED), "{:?}", row.failure);
+        assert_eq!(s.skip(id), Err("That meeting is already being written up.".into()));
+        assert_eq!(count(&saw(&saw_), |x| matches!(x, Saw::Notes(..))), 0, "nothing written up");
+        // Write up, later, from its page.
+        s.retry(id).unwrap();
+        assert!(done(&saw_, id).contains(&Saw::Notes(id, "done".into(), 1.0, None)));
+        // With a saved Endpoint the same question gets Skip.
+        let ((s, saw_, _, _tmp), _, _) = offering(false, LONG, heard);
+        ask_first(&s);
+        stopped(&s);
+        let ask = asks(&saw(&saw_)).pop().unwrap().unwrap();
+        assert_eq!((ask["name"].as_str(), ask["skip"].as_bool()), (Some("Cloud"), Some(true)));
     }
 
     #[test]

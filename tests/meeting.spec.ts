@@ -515,7 +515,7 @@ test("Summary: auto-run is on, the model uses Main with where text goes, and eac
   const auto = group.getByRole("switch", { name: "Summarize when a meeting finishes" });
   await expect(auto).toBeChecked();
   await expect(group.getByText("Uses the Main model: big · OpenRouter")).toBeVisible();
-  await expect(group.getByText("Sends text off this Mac")).toBeVisible();
+  await expect(group.getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   await auto.click();
   await group.getByRole("combobox", { name: "Summary model" }).selectOption("1|small");
   await expect(group.getByText("Uses the Main model")).toHaveCount(0);
@@ -579,7 +579,7 @@ test("Transcript cleanup: off by default; on shows the model, Uses Fast with whe
   await group.getByRole("switch", { name: "Clean up transcripts with AI" }).click();
   await expect(group.getByText("The transcript has Show original.")).toBeVisible();
   await expect(group.getByText("Uses the Fast model: small · OpenRouter")).toBeVisible();
-  await expect(group.getByText("Sends text off this Mac")).toBeVisible();
+  await expect(group.getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   await expect(group.getByText("The default.")).toBeVisible();
   await group.getByRole("combobox", { name: "Cleanup model" }).selectOption("1|big");
   await expect(group.getByText("Uses the Fast model")).toHaveCount(0);

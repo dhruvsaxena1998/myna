@@ -366,7 +366,7 @@
 {:else}
   <section aria-labelledby="prov-h">
     <h2 id="prov-h">Providers</h2>
-    <p class="help">Servers on this Mac keep your words on it. Testing is free. Model lists follow this order; drag a row to change it.<span class="sr-only" id="prov-order">Press the up or down arrow to move it.</span></p>
+    <p class="help">Servers on this Mac keep your words on it: <HostPill off={false} /> stays on this Mac, <HostPill off /> sends it off, wherever a model is picked. Testing is free. Model lists follow this order; drag a row to change it.<span class="sr-only" id="prov-order">Press the up or down arrow to move it.</span></p>
     <ul class="list">
       {#each providers as p, i (p.id)}
         {@const t = tests[p.id]}

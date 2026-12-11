@@ -40,7 +40,7 @@ test("the Local model is the default and says nothing leaves the Mac", async ({ 
   await open(page);
   await expect(via(page)).toHaveValue("local");
   await expect(row(page)).toContainText("Nothing leaves this Mac.");
-  await expect(row(page)).toContainText("Stays on this Mac");
+  await expect(row(page).getByRole("img", { name: "Stays on this Mac" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove the saved Endpoint" })).toHaveCount(0);
   expect(await calls(page, "meeting_stt_test")).toEqual([]);
 });
@@ -58,7 +58,7 @@ test("an OpenRouter model is picked only once it passes Test, and the setting th
   await page.getByRole("button", { name: "Test" }).click();
   await expect(page.getByText("Works · 2 segments · 1.2 s · $0.00020. New meetings use it.")).toBeVisible();
   await expect(row(page)).toContainText("openai/whisper-large-v3 · OpenRouter, after the meeting.");
-  await expect(row(page)).toContainText("Sends audio off this Mac");
+  await expect(row(page).getByRole("img", { name: "Sends audio off this Mac" })).toBeVisible();
   expect(await calls(page, "meeting_stt_test")).toEqual([{ provider: 1, model: "openai/gpt-4o-transcribe", asDefault: true }, { provider: 1, model: "openai/whisper-large-v3", asDefault: true }]);
 });
 
@@ -69,7 +69,7 @@ test("another provider's model id is typed in", async ({ page }) => {
   await page.getByRole("textbox", { name: "Transcription model" }).fill("whisper-1");
   await page.getByRole("button", { name: "Test" }).click();
   await expect(row(page)).toContainText("whisper-1 · Whisper server");
-  await expect(row(page)).toContainText("Stays on this Mac");
+  await expect(row(page).getByRole("img", { name: "Stays on this Mac" })).toBeVisible();
 });
 
 test("back to Local model saves at once and keeps the Endpoint, and back to Endpoint needs no Test", async ({ page }) => {
@@ -126,8 +126,8 @@ test("the Endpoint row carries the HostPill whenever one is saved, also while th
   // C13, C14 of trial 1
   await open(page, { kind: "local" }, [OR, LOCAL], "", { kind: "endpoint", provider: 1, model: "openai/whisper-large-v3" });
   const ep = page.locator(".row.ep");
-  await expect(ep.locator(".pill.caution")).toHaveText("Sends audio off this Mac");
-  await expect(row(page)).toContainText("Stays on this Mac");
+  await expect(ep.getByRole("img", { name: "Sends audio off this Mac" })).toBeVisible();
+  await expect(row(page).getByRole("img", { name: "Stays on this Mac" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove the saved Endpoint" })).toHaveClass(/\bbtn quiet sm\b/);
   await page.getByRole("button", { name: "Test" }).scrollIntoViewIfNeeded();
   for (const theme of ["light", "dark"] as const) {

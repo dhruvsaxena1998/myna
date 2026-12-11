@@ -23,7 +23,7 @@ The app is in beta. Voice typing works today. Meeting notes are planned and not 
 Not built yet. The stories are in [`docs/wiki/product/stories/`](docs/wiki/product/stories/README.md); what's open is in the GitHub milestones and issues.
 
 - Meeting recording and notes, including mute-aware capture. Meeting notes transcribe only the speech, and only speech goes to a speech-to-text Endpoint (Transcribe again with the local model transcribes all audio that isn't silent, to get back speech the check missed)
-- Local or cloud per meeting: when a meeting ends and an Endpoint is saved, the pill asks whether to transcribe it on this Mac or with the Endpoint. With no click in 10 s, the default set in Settings › Meeting notes is used.
+- Local or cloud per meeting: when a meeting ends and an Endpoint is saved, the pill asks whether to transcribe it on this Mac or with the Endpoint. With no click in 10 s, the default set in Settings › Meeting notes is used. Turn on Ask before writing up to get Skip on that pill, even with no Endpoint: a skipped meeting keeps its recording to write up later.
 - Speakers and transcripts
 - Browser extension for Google Meet and Teams
 - Screenshots and window video

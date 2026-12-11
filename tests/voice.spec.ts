@@ -287,14 +287,14 @@ test("the Cleanup model row names the model and provider and offers Change; a go
 test("a Fast model on an off-device provider shows the caution pill", async ({ page }) => {
   await open(page, "Alt+Space", false, { ai: fastOn(OR as any, "vendor/model"), at: "Write" });
   const row = page.getByRole("listitem").filter({ hasText: "Cleanup model (Fast)" });
-  await expect(row.locator(".pill.caution")).toHaveText("Sends text off this Mac");
+  await expect(row.getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   await expect(row.locator(".pill:not(.caution)")).toHaveCount(0);
 });
 
 test("a Fast model on a local provider shows the neutral Stays on this Mac pill", async ({ page }) => {
   await withFast(page);
   const row = page.getByRole("listitem").filter({ hasText: "Cleanup model (Fast)" });
-  await expect(row.locator(".pill")).toHaveText("Stays on this Mac");
+  await expect(row.getByRole("img", { name: "Stays on this Mac" })).toBeVisible();
   await expect(row.locator(".pill.caution")).toHaveCount(0);
 });
 

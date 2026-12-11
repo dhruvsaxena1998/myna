@@ -101,12 +101,12 @@ test("Write's value follows Paste or Type, and shows the Fast model", async ({ p
 test("the caution pill shows for an off-device Fast model, not for a local one", async ({ page, context }) => {
   await open(page, { fast: { provider: 2, model: "remote-model" } });
   await stage(page, /^Write/).click();
-  await expect(stage(page, /^Write/).getByText("Sends text off this Mac")).toBeVisible();
+  await expect(stage(page, /^Write/).getByRole("img", { name: "Sends text off this Mac" })).toBeVisible();
   const local = await context.newPage();
   await open(local);
   await stage(local, /^Write/).click();
   await expect(stage(local, /^Write/)).toContainText("fast-model");
-  await expect(local.getByText("Sends text off this Mac")).toHaveCount(0);
+  await expect(local.getByRole("img", { name: "Sends text off this Mac" })).toHaveCount(0);
   const none = await context.newPage();
   await open(none, { fast: null });
   await stage(none, /^Write/).click();
