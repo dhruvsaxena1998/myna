@@ -2,6 +2,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
+  import AgentsRead from "./AgentsRead.svelte";
   import { saveLook, type Look } from "./look";
   import { upd, watchUpdates, type Prefs, type UpdateState } from "./updates.svelte";
   import icon from "../../src-tauri/icons/icon.svg?url";
@@ -154,6 +155,8 @@
   </ul>
   <p class="err" role="status">{errors.data}</p>
 </section>
+
+<AgentsRead />
 
 <section aria-labelledby="setup-h">
   <h2 id="setup-h">Setup</h2>

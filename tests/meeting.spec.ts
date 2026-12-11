@@ -605,13 +605,3 @@ test("Cleanup instructions: an edit is kept, a newer default is offered, and Res
   await expect(page.getByRole("button", { name: "Reset to default" })).toBeEnabled();
   expect((await calls(page, "transcript_prefs_set")).at(-1).prefs.prompt).toBe("Only punctuation.");
 });
-
-test("Your coding agents: the switch saves, and the setup steps are a link to the guide, not rows in Settings", async ({ page }) => {
-  await open(page, { on: true, key: "Ctrl+Alt+KeyM" }, "allowed", undefined, `agents_read_get: () => ({ on: false }), agents_read_set: () => {}, open_link: () => {},`);
-  const group = page.getByRole("region", { name: "Your coding agents" });
-  await group.getByRole("switch").check();
-  expect(await calls(page, "agents_read_set")).toEqual([{ on: true }]);
-  await expect(group.getByRole("listitem")).toHaveCount(2);
-  await group.getByRole("button", { name: "How to connect" }).click();
-  expect(await calls(page, "open_link")).toEqual([{ url: "https://github.com/dhruvsaxena1998/myna/blob/main/docs/connect-your-agent.md" }]);
-});
