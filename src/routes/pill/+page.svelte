@@ -87,6 +87,15 @@
     choice = null;
     invoke("meeting_stt_choose", { id, endpoint }).catch(() => {}); // refused: the default is writing it up, and "meeting-notes" shows that
   }
+  // Skip: the meeting is kept, not written up; its page offers Write up.
+  function skip() {
+    if (!choice) return;
+    const asked = choice;
+    choice = null;
+    // Refused because the countdown already started the write-up: "meeting-notes" shows that. Any other refusal (the
+    // Skip couldn't be saved) leaves the question up in the backend, so it comes back here to try again.
+    invoke("meeting_stt_skip", { id: asked.id }).catch((e) => void (!String(e).includes("already being written up") && choice === null && (choice = asked)));
+  }
   function openNotes() {
     if (notes) invoke("meeting_open", { id: notes.id }); // the main window shows it (05.4)
     dismiss();
@@ -233,21 +242,26 @@
     <Pill style="capsule" pill={shown} wave={[meetLevel]} secs={meetSecs}>
       {#snippet actions()}
         <span class="acts" class:call={shown.state === "detected" || shown.state === "ending" || shown.state === "stt-ask"}>
-          {#if shown.state === "recording"}<button class="act x" aria-label={paused ? "Resume recording" : "Pause recording"} title={paused ? "Resume" : "Pause"} onclick={pause}>
+          <!-- Hide, Pause, then Stop last: its "Stop?" grows at the end, so nothing else moves under the pointer. -->
+          {#if shown.state === "recording"}<button class="act x" aria-label="Hide recording pill" title="Hide (click it to bring it back)" onclick={() => (mini = true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg></button>
+            <button class="act x" aria-label={paused ? "Resume recording" : "Pause recording"} title={paused ? "Resume" : "Pause"} onclick={pause}>
               <svg viewBox="0 0 24 24" aria-hidden="true">{#if paused}<path class="fill" d="M8 5.5v13l10.5-6.5z" />{:else}<path d="M9 6v12M15 6v12" />{/if}</svg></button>
             {#if stopAsk}<button class="act stop" aria-label="Stop recording now" onclick={stop}>Stop?</button>
             {:else}<button class="act x" aria-label="Stop recording" title="Stop" onclick={stop}><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="fill" x="7" y="7" width="10" height="10" rx="1.5" /></svg></button>{/if}
-            <button class="act x" aria-label="Hide recording pill" title="Hide (click it to bring it back)" onclick={() => (mini = true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg></button>
           {:else if shown.state === "detected"}<button class="act primary" onclick={() => callDo("call_start")}>Start notes</button>
           {:else if shown.state === "ending"}<button class="act primary" onclick={() => callDo("call_keep")}>Keep recording</button><button class="act quiet" onclick={() => callDo("call_stop")}>Stop now</button>
           {:else if shown.state === "stt-ask" && choice}
             {@const local = choice.default === "local"}
-            <button class="act" class:primary={local} aria-label={local ? "Local, default" : undefined} onclick={() => choose(false)}>Local</button>
-            <button class="act name" class:primary={!local} aria-label={local ? undefined : `${choice.name}, default`} title={choice.name} onclick={() => choose(true)}>{choice.name}</button>
-            <span class="host"><HostPill off={choice.off} what="audio" /></span>
+            {#if choice.name === null}<button class="act primary" aria-label="Transcribe now, default" onclick={() => choose(false)}>Now</button>
+            {:else}
+              <button class="act" class:primary={local} aria-label={local ? "Local, default" : undefined} onclick={() => choose(false)}>Local</button>
+              <button class="act name" class:primary={!local} aria-label={local ? undefined : `${choice.name}, default`} title={choice.name} onclick={() => choose(true)}>{choice.name}</button>
+              <span class="host"><HostPill off={!!choice.off} what="audio" /></span>
+            {/if}
+            {#if choice.skip}<button class="act" onclick={skip}>Skip</button>{/if}
           {:else if notes?.state === "failed" && !notes.unread_pick}<button class="act" onclick={retry}>Try again</button>
           {:else}<button class="act" onclick={openNotes}>Open</button>{/if}
-          {#if shown.state !== "ending" && shown.state !== "stt-ask"}
+          {#if shown.state !== "ending" && shown.state !== "stt-ask" && shown.state !== "recording"}
             <button class="act x" aria-label="Dismiss" onclick={() => (shown.state === "detected" ? callDo("call_dismiss") : dismiss())}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           {/if}
         </span>
@@ -301,8 +315,10 @@
   .ask .fix { aspect-ratio: auto; padding: 0 var(--sp-3); background: var(--hud-fill); color: var(--hud-fg); font-weight: var(--fw-medium); }
   .ask .fix:hover { background: color-mix(in srgb, var(--hud-fg) 22%, transparent); }
   .ask svg { width: var(--ic); height: var(--ic); stroke: currentColor; fill: none; stroke-width: var(--ic-stroke); stroke-linecap: round; stroke-linejoin: round; }
-  /* Liquid Glass: like the pill, only the native glass shows behind it. */
-  :global(html[data-liquid]) .ask { background: rgba(28,28,30, calc(.63 + var(--frost, .5) * .27)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  /* Like the pill: a flat tint, with only the native glass (when on) behind it. */
+  .ask { background: rgba(28,28,30, calc(.63 + var(--frost, .5) * .27)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  /* A press to drag the pill must not select its words. */
+  .spot { -webkit-user-select: none; user-select: none; }
   .spot { position: fixed; z-index: var(--z-hud); display: flex;
     opacity: 0; visibility: hidden; translate: 0 8px;
     transition: opacity var(--dur-fast) var(--ease-in), translate var(--dur-fast) var(--ease-in), visibility 0s var(--dur-fast); }
@@ -315,8 +331,9 @@
   /* Liquid Glass: only the native glass shows, and the pill fades in place so the glass stays behind it. */
   :global(html[data-liquid]) .spot { translate: none; }
   /* Opacity slider: a tint floor of .63 at Clear keeps the white words readable over a white window, as the glass alone
-     stays light there (#506); Tinted darkens it to .9. */
-  :global(html[data-liquid]) .spot :global(.hud) { background: rgba(28,28,30, calc(.63 + var(--frost, .5) * .27)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+     stays light there (#506); Tinted darkens it to .9. With Liquid Glass off too: WebKit's blur and drop shadow in this
+     transparent window drew a grey haze under the pill. */
+  .spot :global(.hud) { background: rgba(28,28,30, calc(.63 + var(--frost, .5) * .27)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
   /* The key's grey letters on its own fill are 2.56:1 over white at the floor (#506 Q6); Settings' previews keep them grey. */
   :global(html[data-liquid]) .spot :global(kbd) { color: var(--hud-fg); }
 </style>

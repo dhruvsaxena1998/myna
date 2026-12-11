@@ -491,7 +491,7 @@ pub mod tests {
     }
 
     pub fn notes(on: bool, key: &str) -> Notes {
-        Notes { on, key: key.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true }
+        Notes { on, key: key.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }
     }
 
     fn all() -> Voice {

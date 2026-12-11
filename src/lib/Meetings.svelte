@@ -215,7 +215,7 @@
                     <button class="title" onclick={() => !dragged && onopen(m.id)}>{m.title}</button>
                   {/if}
                   {#if m.state === "failed"}
-                    <span class="meta fail">{m.failure ?? "Myna couldn't write up this meeting."}</span>
+                    <span class="meta" class:fail={!m.skipped}>{m.failure ?? "Myna couldn't write up this meeting."}</span>
                   {:else}
                     <span class="meta">{meta(m)}{folder === null && filed(m) ? ` · ${filed(m)!.name}` : ""}</span>
                   {/if}
@@ -234,7 +234,7 @@
                 </div>
                 {#if m.incomplete}<button class="btn" onclick={() => onlocal(m.id)}>Transcribe locally</button>{/if}
                 {#if m.state === "failed" && m.unread_pick}<button class="btn" aria-haspopup="dialog" onclick={() => onredo(m.id)}>Transcribe again</button>
-                {:else if m.state === "failed"}<button class="btn" onclick={() => onretry(m.id)}>Try again</button>{/if}
+                {:else if m.state === "failed"}<button class="btn" onclick={() => onretry(m.id)}>{m.skipped ? "Write up" : "Try again"}</button>{/if}
                 {#if deleting === m.id}
                   <span class="ask">Delete this meeting and its audio?</span>
                   <!-- Takes focus from the Delete icon it replaced; Esc cancels, like Clear all. -->

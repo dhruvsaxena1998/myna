@@ -173,6 +173,8 @@ pub fn glass(app: &AppHandle, label: &str, rects: Vec<Glass>, tint: Option<Rgba>
             glass.setAutoresizingMask(if pill { M::empty() } else { M::ViewHeightSizable | side });
             glass.setCornerRadius(g.radius);
             glass.setTintColor(tint.as_deref());
+            // An alpha of 0 doesn't hide the glass itself: the hidden dictation pill's glass showed around the meeting pill.
+            glass.setHidden(!g.shown);
             let alpha = if g.shown { 1.0 } else { 0.0 };
             if new || (glass.alphaValue() - alpha).abs() > 0.01 {
                 // Same timing as the page's fade (--dur in, --dur-fast out).

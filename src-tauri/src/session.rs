@@ -360,8 +360,8 @@ impl Session {
     }
 
     /// Loads the dictation model into the dictation slot and warms it on 1.5 s of silence: after each load, and with
-    /// `rewarm` when its last run is over a minute old (Metal lets go of idle weights). The first words then don't
-    /// pay for it (#482).
+    /// `rewarm` when its last run is over a minute old (Metal lets go of idle weights). After a load the speech check
+    /// runs once too, so its model is loaded. The first words then don't pay for either (#482).
     fn ready(&self, slot: &mut Loaded, id: &str, rewarm: bool) -> Result<(), String> {
         let made = self.load(slot, id)?;
         let cold = rewarm && slot.as_ref().is_some_and(|(.., last)| last.elapsed() > self.second * REWARM_AFTER);
@@ -370,6 +370,11 @@ impl Session {
         {
             eprintln!("speech-to-text: the warm-up of {id} failed: {e}");
             self.load(slot, id)?; // made once more, not warmed again (Q5)
+        }
+        if made {
+            // The speech check's own model loads now too, so the first dictation's paste doesn't wait for it; it
+            // stays loaded. A failure here is the dictation's to handle: it transcribes anyway.
+            let _ = self.world.speech_check()(&[0.0; WARM_UP]);
         }
         Ok(())
     }
@@ -476,6 +481,16 @@ impl Session {
                 s.world.show(Pill::Writing);
                 let id = s.active_stt()?;
                 t.model = Some(id.clone());
+                let nothing = |t: &mut Trace| {
+                    t.outcome = "nothing_heard";
+                    let hint = if t.mode == "tap" { "Talk, then stop it from the menu bar" } else { HOLD };
+                    Ok(Pill::Error { title: "Didn’t hear anything".into(), hint: hint.into() })
+                };
+                // A model hears a word in a short clip of room noise or the start sound ("Yeah."); a failed check
+                // transcribes anyway.
+                if s.world.speech_check()(&audio).is_ok_and(|r| r.is_empty()) {
+                    return nothing(t);
+                }
                 let voice = voice::get(&s.db.lock().unwrap())?;
                 let words = rules::load(&s.db.lock().unwrap())?;
                 let prompt = rules::prompt(&words);
@@ -500,9 +515,7 @@ impl Session {
                     (text, fallback) = (done.text, done.fallback.map(|f| f.reason));
                 }
                 if text.is_empty() {
-                    t.outcome = "nothing_heard";
-                    let hint = if t.mode == "tap" { "Talk, then stop it from the menu bar" } else { HOLD };
-                    return Ok(Pill::Error { title: "Didn’t hear anything".into(), hint: hint.into() });
+                    return nothing(t);
                 }
                 t.outcome = "not_pasted";
                 s.world.paste(&text, voice.paste == "type")?;
@@ -716,6 +729,10 @@ mod tests {
         mic_fails: Option<&'static str>,
         load_fails: Option<&'static str>,
         transcribe_fails: Option<&'static str>,
+        /// The speech check finds no speech in the recording.
+        no_speech: bool,
+        /// How many times the speech check ran.
+        checks: usize,
         /// Job 482: fails the warm-up (1.5 s of silence) only.
         warm_fails: Option<&'static str>,
         /// Job 482: a load, or a warm-up, waits while this is set, so a test can press and let go during it.
@@ -856,7 +873,13 @@ mod tests {
             Ok(Box::new(FakeModel(m.id.clone(), self.clone())))
         }
         fn speech_check(&self) -> runtime::SpeechCheck {
-            Box::new(|_| Ok(vec![])) // no pauses: the cut is every 30 s
+            let mac = self.clone();
+            // All speech, no pauses: the cut is every 30 s.
+            Box::new(move |a| {
+                let mut l = mac.0.lock().unwrap();
+                l.checks += 1;
+                Ok(if l.no_speech { vec![] } else { vec![(0, a.len())] })
+            })
         }
         fn model_event(&self, id: &str, state: &str, extra: serde_json::Value) {
             self.0.lock().unwrap().events.push((id.into(), state.into(), extra));
@@ -1088,6 +1111,19 @@ mod tests {
         mac.0.lock().unwrap().words = vec![];
         assert_eq!(dictate(&s, &mac, true), [Pill::Writing, error("Didn’t hear anything", "Talk, then stop it from the menu bar")]);
         assert!(mac.0.lock().unwrap().pasted.is_empty());
+    }
+
+    // Parakeet heard "Yeah." in 0.4 s of a quiet room: a recording with no speech in it never reaches the model.
+    #[test]
+    fn a_recording_with_no_speech_is_nothing_heard_without_the_model() {
+        let (s, mac, _tmp) = session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.no_speech, l.words) = (true, vec!["Yeah."]);
+        }
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, error("Didn’t hear anything", "Hold the keys while you talk")]);
+        assert!(mac.0.lock().unwrap().pasted.is_empty());
+        assert_eq!(traces(&s), [traced("nothing_heard", None, &[])]);
     }
 
     #[test]
@@ -1827,6 +1863,7 @@ mod tests {
         let l = mac.0.lock().unwrap();
         assert_eq!((l.loaded.as_slice(), l.heard.as_slice()), (&["apple-speech".to_string()][..], &[24_000][..]));
         assert_eq!(l.events, [loaded_event()]);
+        assert_eq!(l.checks, 1, "the speech check's own model loads with the warm-up, not on the first dictation");
         assert!(l.shown.is_empty() && l.pasted.is_empty(), "the warm-up's words go nowhere");
         drop(l);
         assert!(traces(&s).is_empty());

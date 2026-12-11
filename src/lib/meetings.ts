@@ -22,6 +22,8 @@ export type Meeting = {
   incomplete: boolean;
   /** Failed because its pick beside the recording can't be read: Transcribe again is offered instead of Try again (#478, Q26). */
   unread_pick: boolean;
+  /** Skipped on the pill after the meeting: it offers Write up. */
+  skipped?: boolean;
 };
 /** `hidden`: said while muted, or `echo` (the call heard back through the speakers), and left out; its `text` is empty. `included`: kept by the user, shown with a marker. */
 export type Line = { id: number; speaker: string; /* "Me", a caption name, "Speaker 2"…, or "Them" when voices weren't told apart */ start_ms: number; end_ms: number; text: string; /* as transcript cleanup wrote it, when it did */ clean: string | null; muted: boolean; included: boolean; echo?: boolean; hidden: boolean };
@@ -136,7 +138,8 @@ export const meta = (m: Meeting) => [hm(m.started), m.duration_ms === null ? "" 
 export type Cost = { kind: "usd"; usd: number } | { kind: "free" } | { kind: "unknown" };
 /** Meeting speech-to-text (stt.rs): a local model (none: meeting notes' own), an Endpoint's model, or Not set (its provider was removed). */
 /** `meeting-stt-ask`: after a stop, the pill asks Local or the saved Endpoint `name` for meeting `id`; `at` (unix ms) is when the default starts. */
-export type SttAsk = { id: number; at: number; default: "local" | "endpoint"; name: string; off: boolean };
+/** `name` and `off` are null when no Endpoint is saved (only Write up and Skip); `skip`: Settings' Ask before writing up. */
+export type SttAsk = { id: number; at: number; default: "local" | "endpoint"; name: string | null; off: boolean | null; skip: boolean };
 /** Whole seconds from `now` until `at` (unix ms), never below 0: the countdown of the pill's question. */
 export const left = (at: number, now: number) => Math.max(0, Math.ceil((at - now) / 1000));
 export type SttPick = { kind: "local"; model?: string | null } | { kind: "endpoint"; provider: number; model: string } | { kind: "not_set" };

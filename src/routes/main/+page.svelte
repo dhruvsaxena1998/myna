@@ -135,8 +135,13 @@
       listen<number>("meeting-folder", ({ payload }) => void refresh().then(() => void (page?.id === payload && openMeeting(payload, false)))),
       // The Title model named a meeting.
       listen<number>("meeting-title", ({ payload }) => void refresh().then(() => void (page?.id === payload && openMeeting(payload, false)))),
-      // A stopped meeting waits for a pick: it shows in the list, saying so, until the write-up's "meeting-notes".
-      listen<SttAsk | null>("meeting-stt-ask", ({ payload }) => ((asking = payload), payload && refresh())),
+      // A stopped meeting waits for a pick: it shows in the list, saying so, until the write-up's "meeting-notes". The
+      // question's end reloads too: a Skip sends no "meeting-notes", and its meeting is now waiting for Write up.
+      listen<SttAsk | null>("meeting-stt-ask", ({ payload }) => {
+        const was = asking?.id;
+        asking = payload;
+        void refresh().then(() => void (payload === null && was !== undefined && page?.id === was && openMeeting(was, false)));
+      }),
       listen<{ id: number; error: string }>("meeting-stt-unsaved", ({ payload }) => void (unsaved[payload.id] = payload.error)),
       listen<SummaryRun>("meeting-summary", ({ payload }) => { summaries[payload.id] = payload; }),
       listen<CleanupRun>("meeting-cleanup", ({ payload }) => {
