@@ -120,7 +120,47 @@
   const total = $derived(h.current + lh.current);
   const radius = $derived(Math.min(r.current, h.current / 2));
 
+  // Dragging a meeting pill: it lifts (a little larger, a deeper shadow), follows the pointer on a quick spring,
+  // glides on with the release's speed and settles. A click without a drag on the hidden pill opens it back up.
+  // A dictation puts a dragged pill back in its place, gliding there.
+  const MEETING = new Set<Id>(STATES[1][1].map(([sid]) => sid));
+  const dx = new Spring(0, { stiffness: 0.3, damping: 0.78 }), dy = new Spring(0, { stiffness: 0.3, damping: 0.78 });
+  const lift = new Spring(0, { stiffness: 0.25, damping: 0.7 });
+  let held: { x: number; y: number; ox: number; oy: number; moved: boolean; v: [number, number]; t: number; px: number; py: number } | null = null;
+  let dragging = $state(false);
+  function down(e: PointerEvent) {
+    if (!MEETING.has(id) || (e.target as Element).closest("button")) return;
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    held = { x: e.clientX, y: e.clientY, ox: dx.target, oy: dy.target, moved: false, v: [0, 0], t: e.timeStamp, px: e.clientX, py: e.clientY };
+  }
+  function move(e: PointerEvent) {
+    if (!held) return;
+    const [mx, my] = [e.clientX - held.x, e.clientY - held.y];
+    if (!held.moved && Math.hypot(mx, my) < 4) return; // a click, not yet a drag
+    if (!held.moved) ((held.moved = true), (dragging = true), lift.set(1, { instant: reduced }));
+    const dt = Math.max(1, e.timeStamp - held.t);
+    held.v = [0.7 * held.v[0] + 0.3 * ((e.clientX - held.px) / dt), 0.7 * held.v[1] + 0.3 * ((e.clientY - held.py) / dt)];
+    [held.t, held.px, held.py] = [e.timeStamp, e.clientX, e.clientY];
+    dx.set(held.ox + mx, { instant: reduced });
+    dy.set(held.oy + my, { instant: reduced });
+  }
+  function up() {
+    if (!held) return;
+    const h = held;
+    held = null;
+    dragging = false;
+    if (!h.moved) return void (id === "mini" && go("recording"));
+    // Glide on with the release's speed (about 120 ms of it), kept on screen.
+    const el = document.querySelector(".shell")!.getBoundingClientRect();
+    const gx = Math.max(-el.left + 12, Math.min(innerWidth - el.right - 12, h.v[0] * 120));
+    const gy = Math.max(-el.top + 12, Math.min(innerHeight - el.bottom - 12, h.v[1] * 120));
+    dx.set(dx.target + gx, { instant: reduced });
+    dy.set(dy.target + gy, { instant: reduced });
+    lift.set(0, { instant: reduced });
+  }
+
   function go(next: Id) {
+    if (!MEETING.has(next) && next !== "idle") (dx.set(0, { instant: reduced }), dy.set(0, { instant: reduced }));
     if (next === id) return;
     const [a, b] = [T[id] as S, T[next] as S];
     const keepClock = a.time === b.time && ["clock", "meet"].includes(b.time ?? "");
@@ -255,6 +295,9 @@
   <div class="note"><h3>Notes</h3><p>Pick a state on the right, or press Space to play a scenario.</p></div>
 
   <div class="anchor {place}" style:--show={show.current}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="lift" class:can={MEETING.has(id)} class:held={dragging} style:--lift={lift.current} style:transform="translate({dx.current}px, {dy.current}px) scale({1 + 0.04 * lift.current})"
+      onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
     <div class="shell {style}" class:mini={id === "mini"} style:height="{total}px" style:border-radius="{radius}px" role="status">
       <div class="card" style:width="{lw.current}px" style:height="{lh.current}px">
         <div class="lines" bind:this={linesEl}>
@@ -275,6 +318,7 @@
         <Morph k={kActs} {motion} pad={10}>{#snippet children(k)}{@render acts(k)}{/snippet}</Morph>
         <Morph k={kActs ? "" : "end"} {motion}>{#snippet children()}<span class="end"></span>{/snippet}</Morph>
       </div>
+    </div>
     </div>
   </div>
 
@@ -303,6 +347,10 @@
 
   .anchor { position: fixed; left: calc(50% - 160px); translate: -50% calc((1 - var(--show)) * 8px); opacity: var(--show); scale: calc(.94 + .06 * var(--show)); }
   .anchor.bottom { bottom: 64px; transform-origin: 50% 100%; }
+  .lift { touch-action: none; user-select: none; -webkit-user-select: none; }
+  .lift.can { cursor: grab; } .lift.held { cursor: grabbing; }
+  /* Lifted, the shadow grows deeper and softer. */
+  .lift .shell { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2), 0 calc(10px + 14px * var(--lift)) calc(30px + 30px * var(--lift)) rgba(0,0,0,calc(.45 + .1 * var(--lift))); }
   .anchor.top { top: 40px; transform-origin: 50% 0; translate: -50% calc((1 - var(--show)) * -8px); }
 
   /* One shell: material, corners, and a column of the card and the row. Its width is the sum of its slots. */
