@@ -185,10 +185,10 @@
     // A spring from rest starts slowly, which reads as a pause after letting go. So it starts at full speed toward
     // the dock: with velocity ω·distance a critically damped spring is a pure ease-out, moving from the first frame.
     const [tx, ty] = target();
-    for (const [a, d] of [["x", tx - pos.x], ["y", ty - pos.y]] as const) if (vel[a] * Math.sign(d) < W * Math.abs(d)) vel[a] = W * d;
+    for (const [a, d] of [["x", tx - pos.x], ["y", ty - pos.y]] as const) if (vel[a] * Math.sign(d) < DOCK * Math.abs(d)) vel[a] = DOCK * d;
     lift.set(0, { instant: reduced });
   }
-  const W = 22; // the dock spring's ω, 1/s: about 0.25 s from anywhere to the dock
+  const DOCK = 22; // the dock spring's ω, 1/s: about 0.25 s from anywhere to the dock
   function target(): [number, number] {
     const b = bounds();
     if (!goal || goal.side === "home") return [0, 0];
@@ -199,7 +199,7 @@
     if (!goal || held) return;
     const [tx, ty] = target();
     if (reduced) return void ((pos = { x: tx, y: ty }), (vel = { x: 0, y: 0 }));
-    const w = W / (slow ? 6 : 1), k = w * w, c = 2 * w, h = Math.min(dt, 1 / 30);
+    const w = DOCK / (slow ? 6 : 1), k = w * w, c = 2 * w, h = Math.min(dt, 1 / 30);
     for (const [a, t] of [["x", tx], ["y", ty]] as const) {
       vel[a] += (-k * (pos[a] - t) - c * vel[a]) * h;
     }
@@ -207,7 +207,7 @@
   }
 
   function go(next: Id) {
-    if (!MEETING.has(next) && next !== "idle" && (pos.x || pos.y)) ((goal = { side: "home", y: 0 }), (vel = { x: -W * pos.x, y: -W * pos.y }));
+    if (!MEETING.has(next) && next !== "idle" && (pos.x || pos.y)) ((goal = { side: "home", y: 0 }), (vel = { x: -DOCK * pos.x, y: -DOCK * pos.y }));
     if (next === id) return;
     const [a, b] = [T[id] as S, T[next] as S];
     const keepClock = a.time === b.time && ["clock", "meet"].includes(b.time ?? "");
