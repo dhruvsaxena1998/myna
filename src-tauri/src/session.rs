@@ -360,8 +360,8 @@ impl Session {
     }
 
     /// Loads the dictation model into the dictation slot and warms it on 1.5 s of silence: after each load, and with
-    /// `rewarm` when its last run is over a minute old (Metal lets go of idle weights). The first words then don't
-    /// pay for it (#482).
+    /// `rewarm` when its last run is over a minute old (Metal lets go of idle weights). After a load the speech check
+    /// runs once too, so its model is loaded. The first words then don't pay for either (#482).
     fn ready(&self, slot: &mut Loaded, id: &str, rewarm: bool) -> Result<(), String> {
         let made = self.load(slot, id)?;
         let cold = rewarm && slot.as_ref().is_some_and(|(.., last)| last.elapsed() > self.second * REWARM_AFTER);
@@ -370,6 +370,11 @@ impl Session {
         {
             eprintln!("speech-to-text: the warm-up of {id} failed: {e}");
             self.load(slot, id)?; // made once more, not warmed again (Q5)
+        }
+        if made {
+            // The speech check's own model loads now too, so the first dictation's paste doesn't wait for it; it
+            // stays loaded. A failure here is the dictation's to handle: it transcribes anyway.
+            let _ = self.world.speech_check()(&[0.0; WARM_UP]);
         }
         Ok(())
     }
@@ -726,6 +731,8 @@ mod tests {
         transcribe_fails: Option<&'static str>,
         /// The speech check finds no speech in the recording.
         no_speech: bool,
+        /// How many times the speech check ran.
+        checks: usize,
         /// Job 482: fails the warm-up (1.5 s of silence) only.
         warm_fails: Option<&'static str>,
         /// Job 482: a load, or a warm-up, waits while this is set, so a test can press and let go during it.
@@ -868,7 +875,11 @@ mod tests {
         fn speech_check(&self) -> runtime::SpeechCheck {
             let mac = self.clone();
             // All speech, no pauses: the cut is every 30 s.
-            Box::new(move |a| Ok(if mac.0.lock().unwrap().no_speech { vec![] } else { vec![(0, a.len())] }))
+            Box::new(move |a| {
+                let mut l = mac.0.lock().unwrap();
+                l.checks += 1;
+                Ok(if l.no_speech { vec![] } else { vec![(0, a.len())] })
+            })
         }
         fn model_event(&self, id: &str, state: &str, extra: serde_json::Value) {
             self.0.lock().unwrap().events.push((id.into(), state.into(), extra));
@@ -1852,6 +1863,7 @@ mod tests {
         let l = mac.0.lock().unwrap();
         assert_eq!((l.loaded.as_slice(), l.heard.as_slice()), (&["apple-speech".to_string()][..], &[24_000][..]));
         assert_eq!(l.events, [loaded_event()]);
+        assert_eq!(l.checks, 1, "the speech check's own model loads with the warm-up, not on the first dictation");
         assert!(l.shown.is_empty() && l.pasted.is_empty(), "the warm-up's words go nowhere");
         drop(l);
         assert!(traces(&s).is_empty());
