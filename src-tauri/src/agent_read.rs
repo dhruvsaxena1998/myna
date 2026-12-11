@@ -17,7 +17,7 @@ pub const CAP: usize = 40_000;
 pub fn allowed(db: &Connection) -> Result<(), String> {
     match crate::storage::read_switch(db, ON, false) {
         Ok(true) => Ok(()),
-        Ok(false) => Err("Reading meetings is turned off in Myna › Settings › Meeting notes.".into()),
+        Ok(false) => Err("Reading meetings is turned off in Myna › Settings › General.".into()),
         Err(e) => Err(format!("Couldn't read Myna's settings: {e}")),
     }
 }

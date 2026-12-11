@@ -7,7 +7,6 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import type { Snippet } from "svelte";
-  import AgentsRead from "$lib/AgentsRead.svelte";
   import BrowserAddon from "$lib/BrowserAddon.svelte";
   import MarkdownFolder from "$lib/MarkdownFolder.svelte";
   import Permissions, { type Perms } from "$lib/Permissions.svelte";
@@ -106,7 +105,6 @@
   </section>
   <MarkdownFolder />
   <BrowserAddon bind:connected bind:code {loadError} />
-  <AgentsRead />
   {@render models()}
   <section aria-labelledby="perm-h">
     <h2 id="perm-h">Permissions</h2>

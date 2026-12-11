@@ -86,7 +86,7 @@ Run the app's binary by its full path, in quotes, with the same command:
 ## Rules
 
 - Never run `myna` with no command: that starts the Myna app. Run `myna help` to see the commands.
-- When the answer is "Reading meetings is turned off in Myna › Settings › Meeting notes.", ask the user to turn on "Let your coding agents read your meetings" in Myna › Settings › Meeting notes, then run the command again.
+- When the answer is "Reading meetings is turned off in Myna › Settings › General.", ask the user to turn on "Let your coding agents read your meetings" in Myna › Settings › General, then run the command again.
 "#,
         bin = bin.display()
     )
@@ -240,7 +240,7 @@ mod tests {
         assert!(t.contains("`myna help`"));
         assert!(t.contains(&format!("\"{BIN}\"")));
         assert!(t.contains("Never run `myna` with no command: that starts the Myna app."));
-        assert!(t.contains("Reading meetings is turned off in Myna › Settings › Meeting notes."));
+        assert!(t.contains("Reading meetings is turned off in Myna › Settings › General."));
         assert!(!t.contains("myna://"));
     }
 

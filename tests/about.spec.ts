@@ -153,3 +153,26 @@ for (const [width, height] of [[880, 520], [640, 420]]) {
     expect(await row.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   });
 }
+
+test("Your coding agents sit in General: the switch saves, the command-line tool installs, and the setup steps link to the guide", async ({ page }) => {
+  await open(page, `agents_read_get: () => ({ on: false }), agents_read_set: () => {}, open_link: () => {},
+    cli_get: () => ({ installed: false }),
+    cli_install: () => { if (window.__taken) throw "~/.local/bin/myna is already there and isn't Myna's link. Move it, then try again."; },`);
+  const group = page.getByRole("region", { name: "Your coding agents" });
+  await group.getByRole("switch").check();
+  expect(await page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "agents_read_set").map((c: any) => c[1]))).toEqual([{ on: true }]);
+
+  await page.evaluate(() => ((window as any).__taken = true));
+  await group.getByRole("button", { name: "Install command-line tool" }).click();
+  await expect(group.getByRole("status")).toHaveText("~/.local/bin/myna is already there and isn't Myna's link. Move it, then try again.");
+  await page.evaluate(() => ((window as any).__taken = false));
+  await group.getByRole("button", { name: "Install command-line tool" }).click();
+  await expect(group.getByRole("status")).toHaveText("");
+  await expect(group.getByRole("button", { name: "Install again" })).toBeVisible();
+  await expect(group).toContainText("myna skill setup");
+
+  await group.getByRole("button", { name: "How to connect" }).click();
+  expect(await page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "open_link").map((c: any) => c[1]))).toEqual([{ url: "https://github.com/dhruvsaxena1998/myna/blob/main/docs/connect-your-agent.md" }]);
+  await page.getByRole("option", { name: "Meeting notes" }).click();
+  await expect(page.getByRole("region", { name: "Your coding agents" })).toHaveCount(0);
+});

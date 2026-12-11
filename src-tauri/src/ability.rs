@@ -205,7 +205,7 @@ fn act(c: Command, args: &[String], env: &Env, out: &mut dyn Write, err: &mut dy
 }
 
 fn help() -> String {
-    let mut h = String::from("myna reads the meetings you recorded with Myna. It changes nothing, and answers only while \"Let your coding agents read your meetings\" is on in Myna › Settings › Meeting notes.\n");
+    let mut h = String::from("myna reads the meetings you recorded with Myna. It changes nothing, and answers only while \"Let your coding agents read your meetings\" is on in Myna › Settings › General.\n");
     for ab in &LIST {
         h += &format!("\n  myna {}", ab.command);
         for a in ab.args {
@@ -438,7 +438,7 @@ pub(crate) mod tests {
     #[test]
     fn with_the_switch_off_no_command_answers() {
         let tmp = fixture(false);
-        let off = "Reading meetings is turned off in Myna › Settings › Meeting notes.";
+        let off = "Reading meetings is turned off in Myna › Settings › General.";
         for line in ["list", "search schema", "transcript 1", "summary 1"] {
             assert_eq!(myna(tmp.path(), line), (1, String::new(), format!("{off}\n")), "{line}");
             let (code, out, err) = myna(tmp.path(), &format!("{line} --json"));
