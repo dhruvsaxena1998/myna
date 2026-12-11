@@ -120,47 +120,85 @@
   const total = $derived(h.current + lh.current);
   const radius = $derived(Math.min(r.current, h.current / 2));
 
-  // Dragging a meeting pill: it lifts (a little larger, a deeper shadow), follows the pointer on a quick spring,
-  // glides on with the release's speed and settles. A click without a drag on the hidden pill opens it back up.
-  // A dictation puts a dragged pill back in its place, gliding there.
+  // Dragging a meeting pill, the way a picture-in-picture window moves:
+  // - it lifts (a little larger, a deeper shadow) and stays under the finger, with rubber-band resistance past the edges;
+  // - on release it docks to the left or right edge, at the height where it would land. The side comes from where the
+  //   release velocity would carry it (projected with the deceleration of a flick): a flick crosses the screen, a slow
+  //   drag that hasn't passed the middle goes back to its side;
+  // - it travels there on a spring that starts with the release's velocity, so a throw flows into the dock without a jump.
+  // A click without a drag on the hidden pill opens it. A dictation glides it back home.
   const MEETING = new Set<Id>(STATES[1][1].map(([sid]) => sid));
-  const dx = new Spring(0, { stiffness: 0.3, damping: 0.78 }), dy = new Spring(0, { stiffness: 0.3, damping: 0.78 });
+  const M = 16; // the gap to the screen's edges when docked
+  let pos = $state({ x: 0, y: 0 }); // the pill's offset from its home
+  let vel = { x: 0, y: 0 }; // px/s
+  let goal: { side: "left" | "right" | "home"; y: number } | null = null;
   const lift = new Spring(0, { stiffness: 0.25, damping: 0.7 });
-  let held: { x: number; y: number; ox: number; oy: number; moved: boolean; v: [number, number]; t: number; px: number; py: number } | null = null;
+  let held: { x: number; y: number; ox: number; oy: number; moved: boolean; samples: [number, number, number][] } | null = null;
   let dragging = $state(false);
+
+  // The screen the pill lives on: the page, minus the controls panel.
+  function screen() {
+    const panel = document.querySelector(".panel")?.getBoundingClientRect();
+    return { l: 0, t: 0, r: panel ? panel.left - 12 : innerWidth, b: innerHeight };
+  }
+  // The pill's rect at home (pos removed), so targets stay right while its width animates.
+  function homeRect() {
+    const r = document.querySelector(".shell")!.getBoundingClientRect();
+    const k = 1 + 0.04 * lift.current;
+    const w = r.width / k, h = r.height / k, cx = r.left + r.width / 2 - pos.x, cy = r.top + r.height / 2 - pos.y;
+    return { l: cx - w / 2, r: cx + w / 2, t: cy - h / 2, b: cy + h / 2, w, h };
+  }
+  // The offset range that keeps the whole pill M from the screen's edges.
+  function bounds() {
+    const h = homeRect(), sc = screen();
+    return { x0: sc.l + M - h.l, x1: sc.r - M - h.r, y0: sc.t + M - h.t, y1: sc.b - M - h.b };
+  }
+  const band = (v: number, lo: number, hi: number) => (v < lo ? lo - (1 - 1 / ((lo - v) * 0.55 / 120 + 1)) * 120 : v > hi ? hi + (1 - 1 / ((v - hi) * 0.55 / 120 + 1)) * 120 : v);
+  // UIScrollView's normal deceleration: how far a flick would coast.
+  const project = (v: number) => ((v / 1000) * 0.998) / (1 - 0.998);
+
   function down(e: PointerEvent) {
     if (!MEETING.has(id) || (e.target as Element).closest("button")) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    held = { x: e.clientX, y: e.clientY, ox: dx.target, oy: dy.target, moved: false, v: [0, 0], t: e.timeStamp, px: e.clientX, py: e.clientY };
+    held = { x: e.clientX, y: e.clientY, ox: pos.x, oy: pos.y, moved: false, samples: [[e.timeStamp, e.clientX, e.clientY]] };
   }
   function move(e: PointerEvent) {
     if (!held) return;
     const [mx, my] = [e.clientX - held.x, e.clientY - held.y];
     if (!held.moved && Math.hypot(mx, my) < 4) return; // a click, not yet a drag
-    if (!held.moved) ((held.moved = true), (dragging = true), lift.set(1, { instant: reduced }));
-    const dt = Math.max(1, e.timeStamp - held.t);
-    held.v = [0.7 * held.v[0] + 0.3 * ((e.clientX - held.px) / dt), 0.7 * held.v[1] + 0.3 * ((e.clientY - held.py) / dt)];
-    [held.t, held.px, held.py] = [e.timeStamp, e.clientX, e.clientY];
-    dx.set(held.ox + mx, { instant: reduced });
-    dy.set(held.oy + my, { instant: reduced });
+    if (!held.moved) ((held.moved = true), (dragging = true), (goal = null), lift.set(1, { instant: reduced }));
+    held.samples = [...held.samples.filter(([t]) => e.timeStamp - t < 80), [e.timeStamp, e.clientX, e.clientY]];
+    const b = bounds();
+    pos = { x: band(held.ox + mx, b.x0, b.x1), y: band(held.oy + my, b.y0, b.y1) };
   }
-  function up() {
+  function up(e: PointerEvent) {
     if (!held) return;
     const h = held;
     held = null;
     dragging = false;
     if (!h.moved) return void (id === "mini" && go("recording"));
-    // Glide on with the release's speed (about 120 ms of it), kept on screen.
-    const el = document.querySelector(".shell")!.getBoundingClientRect();
-    const gx = Math.max(-el.left + 12, Math.min(innerWidth - el.right - 12, h.v[0] * 120));
-    const gy = Math.max(-el.top + 12, Math.min(innerHeight - el.bottom - 12, h.v[1] * 120));
-    dx.set(dx.target + gx, { instant: reduced });
-    dy.set(dy.target + gy, { instant: reduced });
+    // The release velocity: over the last 80 ms, or zero if the pointer stopped before letting go.
+    const [t0, x0, y0] = h.samples[0], dt = e.timeStamp - t0;
+    vel = dt > 8 && e.timeStamp - h.samples.at(-1)![0] < 60 ? { x: ((e.clientX - x0) / dt) * 1000, y: ((e.clientY - y0) / dt) * 1000 } : { x: 0, y: 0 };
+    const b = bounds(), mid = (b.x0 + b.x1) / 2;
+    goal = { side: pos.x + project(vel.x) < mid ? "left" : "right", y: Math.max(b.y0, Math.min(b.y1, pos.y + project(vel.y))) };
     lift.set(0, { instant: reduced });
+  }
+  // One step of a critically-damped-ish spring toward the goal, carrying velocity (response 0.4 s, damping ratio 0.82).
+  function physics(dt: number) {
+    if (!goal || held) return;
+    const b = bounds();
+    const tx = goal.side === "left" ? b.x0 : goal.side === "right" ? b.x1 : 0, ty = goal.side === "home" ? 0 : Math.max(b.y0, Math.min(b.y1, goal.y));
+    if (reduced) return void ((pos = { x: tx, y: ty }), (vel = { x: 0, y: 0 }));
+    const w = (2 * Math.PI) / (0.4 * (slow ? 6 : 1)), k = w * w, c = 2 * 0.82 * w, h = Math.min(dt, 1 / 30);
+    for (const [a, t] of [["x", tx], ["y", ty]] as const) {
+      vel[a] += (-k * (pos[a] - t) - c * vel[a]) * h;
+    }
+    pos = { x: pos.x + vel.x * h, y: pos.y + vel.y * h };
   }
 
   function go(next: Id) {
-    if (!MEETING.has(next) && next !== "idle") (dx.set(0, { instant: reduced }), dy.set(0, { instant: reduced }));
+    if (!MEETING.has(next) && next !== "idle" && (pos.x || pos.y)) goal = { side: "home", y: 0 };
     if (next === id) return;
     const [a, b] = [T[id] as S, T[next] as S];
     const keepClock = a.time === b.time && ["clock", "meet"].includes(b.time ?? "");
@@ -205,6 +243,7 @@
       worstNow = Math.max(worstNow, dt);
       if (ts - mark >= 1000) ((fps = Math.round((frames * 1000) / (ts - mark))), (worst = Math.round(worstNow)), (frames = 0), (mark = ts), (worstNow = 0));
       now = ts;
+      physics(dt / 1000);
       t += dt / 1000;
       const talk = Math.sin(t * 0.9) > -0.3 ? 1 : 0.15;
       level += ((0.25 + 0.6 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 2.1))) * talk - level) * 0.25;
@@ -296,7 +335,7 @@
 
   <div class="anchor {place}" style:--show={show.current}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="lift" class:can={MEETING.has(id)} class:held={dragging} style:--lift={lift.current} style:transform="translate({dx.current}px, {dy.current}px) scale({1 + 0.04 * lift.current})"
+    <div class="lift" class:can={MEETING.has(id)} class:held={dragging} style:--lift={lift.current} style:transform="translate({pos.x}px, {pos.y}px) scale({1 + 0.04 * lift.current})"
       onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
     <div class="shell {style}" class:mini={id === "mini"} style:height="{total}px" style:border-radius="{radius}px" role="status">
       <div class="card" style:width="{lw.current}px" style:height="{lh.current}px">
