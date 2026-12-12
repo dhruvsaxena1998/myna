@@ -24,7 +24,7 @@ Defaults per stage. The router (`factory-router`) may pick another model from th
 3. the router's pick from the *Allowed* column;
 4. the *Default* here.
 
-A row in the local config pins the stage: the router makes no pick for it and writes the row's *Default* with the reason `pinned by config.local.md`. A pin applies when the router runs (at intake for `spec`, `enrich` and `research`, after enrich passes for `prover`, `test-writer`, `builder`, `prosecutor` and `judge`). A model already in a job's `state.md` stays when the local config changes later. A local `router` row sets the model the router itself runs on.
+A row in the local config pins the stage: the router makes no pick for it and writes the row's *Default* with the reason `pinned by config.local.md`. A pin applies when the router runs (at intake for `spec`, `enrich` and `research`, after enrich passes for `prover`, `test-writer`, `builder` and `reviewer`). A model already in a job's `state.md` stays when the local config changes later. A local `router` row sets the model the router itself runs on.
 
 | Stage | Default | Allowed |
 |---|---|---|
@@ -34,8 +34,7 @@ A row in the local config pins the stage: the router makes no pick for it and wr
 | test-writer | opus | opus, sonnet |
 | research | sonnet | sonnet, opus |
 | builder | opus | opus, sonnet (effort high) |
-| prosecutor | sonnet | sonnet, opus |
-| judge | opus | opus |
+| reviewer | sonnet | sonnet, opus |
 | router | haiku | haiku |
 
 The interview runs in the user's own session, on whatever model it uses.
@@ -63,7 +62,7 @@ A job that changes no code (docs, data, issues only) skips the gate and records 
 ```yaml
 auto_merge: [low]       # tiers the foreman merges itself; others wait for /factory approve
 merge: squash
-max_rounds: 3           # build rounds; the spec review (enrich) has no cap
+max_rounds: 2           # build rounds (a build and a fix); the spec review (enrich) has no cap
 stall_minutes: 30
 ```
 

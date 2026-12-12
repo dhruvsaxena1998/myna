@@ -122,6 +122,8 @@ Any agent may report `permission needed: …`. Stop and ask the user for it, say
 
 ## Factory mode
 
+Since #524 the factory runs its own limited review (factory skill, step 5), not this trial. This section stays for the records of earlier jobs.
+
 When `/factory` runs the trial (its brief says *factory mode* and names the job folder), these rules replace the ones above where they differ:
 
 - **Record:** `docs/factory/<id>-<slug>/trial-<n>.md`, one per review round, and exhibits in `docs/factory/<id>-<slug>/exhibits/`. Both are committed with the job. Write the record in the format of `.claude/skills/factory/format.md` (*`trial-<n>.md`*): no `#` heading, each step's section under its own `##`. Once the verdict is known, add the frontmatter `tier`, `blocking` and `charges` (each charge's ruling in the words of [judge.md](judge.md)) and put `## Verdict` first, above the other sections: its first paragraph gives the tier and the blocking charge ids or `No blocking charges`, then one line per blocking charge. The `## Retro` section (step 8) is the record's last `##`.

@@ -79,8 +79,8 @@ export function packLink(href: string, keys: string[]): { tab: string; id: strin
   const m = /^([\w.-]+|research\/[\w.-]+)\.md(?:#(.+))?$/.exec(href);
   if (!m) return null;
   const [, file, frag] = m;
-  const own = /^(trial-\d+|research\/.+)$/.test(file); // files that share a tab get their own id part
-  const tab = /^trial-\d+$/.test(file) ? "trials" : file.startsWith("research/") ? "research" : keys.includes(`${file}.md`) ? `${file}.md` : file;
+  const own = /^((trial|review)-\d+|research\/.+)$/.test(file); // files that share a tab get their own id part
+  const tab = /^(trial|review)-\d+$/.test(file) ? "trials" : file.startsWith("research/") ? "research" : keys.includes(`${file}.md`) ? `${file}.md` : file;
   if (!keys.includes(tab)) return null;
   const prefix = `pv-${tab.toLowerCase().replace(/[^a-z0-9]+/g, "-")}${own ? `-${file.replace(/^research\//, "").toLowerCase()}` : ""}`;
   return { tab, id: frag ? `${prefix}-${decodeURIComponent(frag)}` : null };

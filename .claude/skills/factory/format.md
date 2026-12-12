@@ -34,6 +34,7 @@ Committed. The lasting record of the job.
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
 | `build.md` | factory-builder | One `## Round <n>` per build round: *Rounds* below |
 | `verify.md` | Evidence (`/trial`, phase zero), foreman | The acceptance matrix: *`verify.md`* below |
+| `review-<n>.md` | foreman | The review record for build round `n`: *`review-<n>.md`* below (from #524 on) |
 | `trial-<n>.md` | foreman (`/trial`, factory mode) | The trial record for review round `n`: *`trial-<n>.md`* below |
 | `exhibits/*.png` | Evidence, prototype | Screenshots, `<route>-<state>-<theme>.png` |
 | `events.md` | everyone | Append-only, one line per milestone: *`events.md`* below |
@@ -101,7 +102,7 @@ From #443 on, `context.md` has a `## Wiki pages` section above `## Glossary`: th
 ```
 
 - The section has at least one entry.
-- The builder updates these pages, the trial checks them (`.claude/skills/trial/prosecutors/evidence.md`, *Wiki*), and `/factory status <id>` checks them again later.
+- The builder updates these pages, the review's spec reviewer checks them (factory skill, step 5; before #524 the trial did, `.claude/skills/trial/prosecutors/evidence.md`, *Wiki*), and `/factory status <id>` checks them again later.
 - A pack from before #443 has no `## Wiki pages`.
 
 ### `questions.md`
@@ -200,7 +201,7 @@ A build round has these `###` entries, in this order:
 
 - `### What changed`: one line per file or group.
 - `### Defaults taken` (from #455 to #521 only): one line per open question whose recommended option the builder took, or `None.` A round from #521 on has no such entry.
-- `### Oath`: the answers to `.claude/skills/trial/oath.md`.
+- `### Oath` (before #524 only): the answers to `.claude/skills/trial/oath.md`.
 - `### Gate`: one line per check (pass or fail, duration), the last lines of each check's output, and the test counts before and after.
 - `### Left running`: every process the builder left running, or `None.`
 
@@ -218,9 +219,31 @@ failing: [AC4]     # ids of the criteria whose result is fail as of the newest r
 
 Then, before the first `##`, the lead: the line `<n>/<m> proved`, followed by the failing rows. Then the rounds (*Rounds*), each with its acceptance matrix and, below it, its manual checklists.
 
+### `review-<n>.md`
+
+From #524 on, one per build round. Frontmatter, once the verdict is known, in the shape of `trial-<n>.md`'s, so the dashboard reads both:
+
+```yaml
+tier: medium              # low | medium | high, from .claude/skills/trial/risk.md
+blocking: [F2]            # ids of the blocking findings; [] when none
+charges:                  # one entry per finding: id to ruling
+  F1: follow-up
+  F2: blocking
+  F3: dropped
+```
+
+- A ruling is `blocking`, `spec-change`, `follow-up` or `dropped` (factory skill, step 5).
+
+Then these `##` sections, in this order:
+
+1. `## Verdict`: the tier, then the blocking finding ids or `No blocking findings`, then one line per blocking finding, and the link of the follow-up issue.
+2. `## Frozen tests`: the output of `scripts/frozen-tests.mjs`, or why it was skipped.
+3. `## Spec`, `## Standards`, `## Correctness`: each reviewer's report, its findings as `### F<n>: <claim>` with the lines `- axis:`, `- where:`, `- failure:`, `- source:`, and `- ruling:`. Ids are `F1`, `F2`… across the job, numbered after the highest id of the earlier rounds.
+4. `## Manual checks`: one line per `[screenshot]` criterion, with the owner's sign-off or failure, or `None.`
+
 ### `trial-<n>.md`
 
-Frontmatter, once the verdict is known:
+Before #524. Frontmatter, once the verdict is known:
 
 ```yaml
 tier: medium              # low | medium | high
@@ -279,7 +302,7 @@ models:                 # stage: model, effort, reason
   spec: { model: opus, reason: clear UI change }
   builder: { model: sonnet, effort: high, reason: small, well specified }
 verify: 5/6             # acceptance criteria proved / total, once the matrix exists
-reviews:                # prosecutor: off | running | pass | fail
+reviews:                # prosecutor: off | running | pass | fail (trials before #524 only)
   security: pass
   ui: running
   ux: running

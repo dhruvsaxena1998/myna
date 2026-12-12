@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { packView, trialStatus } from "./pack.mjs";
+import { packLink } from "./src/lib/list.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PACKS = path.resolve(HERE, "../../docs/factory");
@@ -570,4 +571,14 @@ test("#406 AC40: the older lines in their own field", () => {
     { time: "2026-12-01 09:20", actor: "builder", what: "also old" },
   ]);
   assert.equal(tab(packView(fixturePack()), "timeline").older, undefined, "no older lines, no field");
+});
+
+test("#524: review-<n>.md files show in a Reviews tab, and the overview names the latest review", () => {
+  const rev = "---\ntier: medium\nblocking: [F2]\ncharges:\n  F1: follow-up\n  F2: blocking\n---\n\n## Verdict\n\nTier medium. Blocking: F2.\n\n## Spec\n\n### F2: AC4 is not met\n\nx\n";
+  const view = packView(fixturePack({ "trial-1.md": undefined, "trial-2.md": undefined, "review-1.md": rev }));
+  const t = tab(view, "trials");
+  assert.equal(t.label, "Reviews");
+  assert.deepEqual(t.cards.map((c) => [c.n, c.tier, c.blocking]), [[1, "medium", 1]]);
+  assert.deepEqual(stand(view, "trials"), { key: "trials", label: "Latest review", value: "1 blocking", tone: "red", line: "Tier medium. Blocking: F2." });
+  assert.deepEqual(packLink("review-1.md#f2", ["trials"]), { tab: "trials", id: "pv-trials-review-1-f2" });
 });

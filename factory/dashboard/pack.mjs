@@ -226,7 +226,7 @@ const KNOWN = [
   ["spec", "Spec", (f) => f === "spec.md"],
   ["questions", "Questions", (f) => f === "questions.md"],
   ["verify", "Evidence", (f) => f === "verify.md"],
-  ["trials", "Trials", (f) => /^trial-\d+\.md$/.test(f)],
+  ["trials", "Trials", (f) => /^(trial|review)-\d+\.md$/.test(f)], // review-<n>.md from #524 on
   ["build", "Build", (f) => f === "build.md"],
   ["context", "Context", (f) => f === "context.md"],
   ["design", "Design", (f) => f === "design.md"],
@@ -290,6 +290,7 @@ export function packView(pack) {
     const prefix = `pv-${slug(g.key)}`;
     if (g.key === "trials") {
       trialFiles = files;
+      if (files.some((f) => f.startsWith("review-"))) t.label = "Reviews";
       const all = files.map((f) => text[f]);
       t.cards = files
         .map((f) => {
@@ -344,6 +345,7 @@ export function packView(pack) {
   const fails = has("verify.md") ? ids(vf.failing) ?? [] : [];
   const { n, m } = verify ?? {};
   const waiting = verify ? m - n - fails.length : 0;
+  const kind = trialFiles.at(-1)?.startsWith("review-") ? "Latest review" : "Latest trial";
   const latest = trialFiles.length ? trialStatus(text[trialFiles.at(-1)], trialFiles.map((f) => text[f])) : null;
   const asked = rendered.questions ? (({ loose, sections }) => [...loose, ...sections.flatMap((s) => s.items)])(parse(text["questions.md"])).filter((p) => /^Q/.test(p.title)).length : 0;
   const issue = has("spec.md") && packFront(text["spec.md"]).issue; // bad YAML costs only the link (trial 1, C18)
@@ -366,12 +368,12 @@ export function packView(pack) {
         line: fails.length ? fails.join(" · ") + (waiting > 0 ? ` · ${waiting} waiting` : "") : verify && n === m ? "Every criterion proved" : verify ? `${m - n} waiting` : has("verify.md") ? "Count not recorded" : "No matrix yet",
       },
       !latest
-        ? { key: "trials", label: "Latest trial", value: "—", tone: null, line: "Not reviewed yet" }
+        ? { key: "trials", label: kind, value: "—", tone: null, line: "Not reviewed yet" }
         : latest.blocking === null
           ? latest.verdict === null
-            ? { key: "trials", label: "Latest trial", value: "in progress", tone: "amber", line: "No verdict yet" }
-            : { key: "trials", label: "Latest trial", value: "—", tone: null, line: "Verdict not recorded" }
-          : { key: "trials", label: "Latest trial", value: latest.blocking ? `${latest.blocking} blocking` : "clear", tone: latest.blocking ? "red" : "green", line: cut(latest.verdict ?? "", 180) },
+            ? { key: "trials", label: kind, value: "in progress", tone: "amber", line: "No verdict yet" }
+            : { key: "trials", label: kind, value: "—", tone: null, line: "Verdict not recorded" }
+          : { key: "trials", label: kind, value: latest.blocking ? `${latest.blocking} blocking` : "clear", tone: latest.blocking ? "red" : "green", line: cut(latest.verdict ?? "", 180) },
       !rendered.questions
         ? { key: "questions", label: "Questions", value: "—", tone: null, line: "None asked" }
         : { key: "questions", label: "Questions", value: openQs.length ? `${openQs.length} open` : "all answered", tone: openQs.length ? "red" : null, line: `${asked} asked` },

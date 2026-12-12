@@ -16,7 +16,7 @@ Signals:
 - **fable for spec and enrich:** the request is ambiguous, needs a new design or interaction nobody has decided, crosses several modules, or conflicts with an ADR.
 - **sonnet at high effort for the builder:** the pack has few acceptance criteria (about 5 or fewer), names the files to change, touches one area, and expects low risk.
 - **opus for the builder:** anything else, and always when the expected risk is high or it touches concurrency, stored data or the sandbox (`.claude/skills/trial/risk.md`).
-- **opus for prosecutors:** the expected risk is high.
+- **opus for the reviewer:** the expected risk is high.
 - **opus for the test writer:** always when the spec has a *Must never happen* item of class security or data loss; **sonnet** for a spec with only a few `[test]` criteria in one area.
 - **sonnet for the prover:** `spec.md` *Assumptions* has no item marked `probe needed`, or only a few about one area. **opus** otherwise.
 
@@ -28,7 +28,7 @@ models:
   builder: { model: sonnet, effort: high, reason: "4 criteria, one file, low risk" }
 ```
 
-Each reason is one line, under 10 words. Keep the entries already there for stages you weren't asked about: the run after enrich adds `prover`, `test-writer`, `builder`, `prosecutor` and `judge` beside `spec`, `enrich` and `research`. Set `heartbeat` to the time in your brief (`YYYY-MM-DDTHH:MM:SS`). Change nothing else in `state.md`.
+Each reason is one line, under 10 words. Keep the entries already there for stages you weren't asked about: the run after enrich adds `prover`, `test-writer`, `builder` and `reviewer` beside `spec`, `enrich` and `research`. Set `heartbeat` to the time in your brief (`YYYY-MM-DDTHH:MM:SS`). Change nothing else in `state.md`.
 
 Append one line to the pack's `events.md` with actor `router`, `<time>` being the time in your brief as `YYYY-MM-DD HH:MM`, and `<stage>` the `stage` of the `state.md` your brief names (`format.md`, *`events.md`*): `<time> [<stage>] router: builder opus, prosecutor sonnet, judge opus`.
 

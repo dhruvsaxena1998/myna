@@ -1,12 +1,12 @@
 ---
 name: factory
-description: Software factory. Takes a feature request or issue through spec (interviewing the user), a spec review that loops until it finds no gap, a proof that runs the spec's assumptions, failing tests written and frozen first, build, /trial review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
+description: Software factory. Takes a feature request or issue through spec (interviewing the user), a spec review that loops until it finds no gap, a proof that runs the spec's assumptions, failing tests written and frozen first, build, one limited review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
 argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status [<id>] | ask <query>"
 ---
 
 # Factory
 
-You are the **foreman**. You run the job from this session, talk to the user, start every subagent and `/trial`, and keep the job's files true. Subagents can't talk to the user and can't start `/trial`'s agents, so both stay with you.
+You are the **foreman**. You run the job from this session, talk to the user, start every subagent and the review's agents, and keep the job's files true. Subagents can't talk to the user and can't start other agents, so both stay with you.
 
 Read first, every time: [format.md](format.md) (job files, which the dashboard reads), `.claude/factory/config.md` (tracker, models, gate, merge rules), the main checkout's `.claude/factory/config.local.md` on top of it when that file exists (rules: `config.md`, *Local overrides*), and the tracker file the result names under [trackers/](trackers/).
 
@@ -82,7 +82,7 @@ Done when: the answer and its `Sources:` list are shown, or the user is told tha
   - **Moved to blocking.** When the owner moves a question to blocking, rewrite its label to `**Blocking:** yes — <the owner's reason, or "moved by the owner"> (user)` and count the questions again (*State*).
 - **Commit and push** the pack on the job branch after each step (`git -C <worktree> add docs/factory && git commit && git push -u origin <branch>`). The pushed branch is what keeps the pack safe across machines and sessions.
 - **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`. `/factory ask` is the exception: it starts nothing.
-- **Permissions:** when `/trial` reports `permission needed: …`, or a subagent's receipt has `status: blocked` and `needs: permission: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
+- **Permissions:** when a reviewer reports `permission needed: …`, or a subagent's receipt has `status: blocked` and `needs: permission: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
 - **Models:** start each subagent with the `model` (and `effort`, where set) from `state.md` `models`.
 
 ## Receipts
@@ -204,7 +204,7 @@ Start `factory-enrich` with the worktree path, the pack path and the cycle numbe
 
 **Every question gets an answer before the build.** A question's `**Blocking:**` label sets the order in which you ask, not whether the build waits: while any entry is under `## Open`, set `waiting: questions` and start no builder. When the owner says to take the recommendations, record each one as its answer, `**Answer:** <the recommended option>. Recommendation taken. (user)`.
 
-On `pass`: Tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `prover`, `test-writer`, `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them, and go to step 3b.
+On `pass`: Tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `prover`, `test-writer`, `builder` and `reviewer` models into `state.md` `models` itself. Then apply the user's `--model` flags over them, and go to step 3b.
 
 When the owner changes an answer after the spec review passed and before the first build round starts (also during the proof and the tests stage), record it (*Every step*, *Questions*), update the pack, and run the spec review again from the next cycle number.
 
@@ -251,11 +251,11 @@ Done when: `tests.md` has `frozen` and `signed`, and every `[test]` criterion ha
 
 Before you start the builder in any round, count the questions again from `questions.md` (*Every step*, *State*). With `open_questions` above 0, start no builder, set `waiting: questions` and ask as *Every step*, *Questions*, *Asking* says.
 
-Start `factory-builder` with the worktree path, the pack path, the absolute path of the main checkout's `.claude/factory/config.local.md` (whether or not it exists), the round number and, from round 2 on, the blocking charges and spec-change rulings from the last trial, verbatim. It commits on the branch and writes its round to `build.md`, gate results included. It makes the frozen tests of `tests.md` pass and never changes them.
+Start `factory-builder` with the worktree path, the pack path, the absolute path of the main checkout's `.claude/factory/config.local.md` (whether or not it exists), the round number and, from round 2 on, the blocking findings and spec-change rulings from the last review, verbatim. It commits on the branch and writes its round to `build.md`, gate results included. It makes the frozen tests of `tests.md` pass and never changes them.
 
 Then act on its receipt:
 
-- `status: pass`: check the freeze first. For each test in `tests.md`, read `git -C <worktree> diff <frozen>..HEAD -- <its file>`: no hunk may change the lines of a frozen test (its name, setup, action or asserts). A changed frozen test is a blocking charge, `frozen test changed: <test>`, for the next round. Otherwise step 5.
+- `status: pass`: step 5. Its first check is the freeze.
 - `status: blocked` with `needs: user decision (build.md Round <n>)` that says a frozen test is wrong: set `waiting: spec-change` and show the owner the test, the criterion and the builder's reason. When the owner rules the test wrong, start `factory-test-writer` with the ruling, sign off and freeze again (step 3c), then run this round again. When the owner rules the test right, run the round again with the ruling in the brief.
 - `status: fail`: the gate failed after the builder's own attempts, so that round counts as failed. Go to step 4 again with the gate output in its `build.md` round as the blocking charge.
 - `status: blocked` with `needs: user decision (build.md Round <n>)`: a charge's fix would change the spec. Set `waiting: spec-change` and show the user that round's reason.
@@ -265,17 +265,31 @@ Done when: `build.md` has this round with a passing gate (or "gate skipped: no c
 
 ## 5. Review
 
-Run `/trial` (the `trial` skill) in **factory mode**: the target is `$(git -C <worktree> merge-base main HEAD)..HEAD` in the worktree, the spec is the pack's `spec.md`, the record is `trial-<round>.md`, and the author testimony is the oath in `build.md`. Start its prosecutors and judge on the `prosecutor` and `judge` models. Keep `state.md` `reviews` up to date as each prosecutor starts and reports, and `verify` (proved/total) once the acceptance matrix is in.
+One limited review checks the build against the spec. It replaces `/trial` from #524 on. It reports only what blocks the spec or is a real bug; everything else becomes a follow-up issue and never blocks. The record is the pack's `review-<round>.md` (`format.md`, *`review-<n>.md`*).
 
-- Manual rows in `verify.md`: set `waiting: verify`, show the user each checklist, and record their sign-off or failure in the row (*Changing a `verify.md` row*). A failed row is a blocking charge.
+1. **Frozen tests.** Run `node scripts/frozen-tests.mjs <worktree> <pack>`. Each test it reports as changed or removed is a blocking finding. A pack from before #523 has no `tests.md`: skip this and say so in the record. The gate already ran every test, so a passing gate means every frozen test passes.
+2. **Tier.** Match the changed lines against `.claude/skills/trial/risk.md`. The tier is the highest row matched, and it is the job's `risk` for the merge (step 6).
+3. **Reviewers.** Start three fresh `general-purpose` agents in parallel, on the `reviewer` model, never `fork`. The target is `$(git -C <worktree> merge-base main HEAD)..HEAD` in round 1; from round 2 on, only `<the commit the last review saw>..HEAD`, with the last review's blocking findings. Each brief has the target's diff command, the pack path and the finding format below, and says: changed lines only, at most 400 words, no finding without a concrete failure.
+   - **Spec:** the *Spec* sub-agent of [code-review](../code-review/SKILL.md), step 4, with `spec.md`, `tests.md` and `questions.md` as the spec. First it restates what the diff does with [in-your-own-words](../in-your-own-words/SKILL.md) and compares that with `questions.md` `Q1`. Then, by section 3 of [karpathy-guidelines](../karpathy-guidelines/SKILL.md), every changed line traces to a criterion; the wiki, README and glossary updates `AGENTS.md` *Shipping* requires count as traced. It checks each `[reading]` criterion itself, and each page of `context.md` `## Wiki pages`: a page the diff doesn't update, or that says something the diff doesn't do, is a finding.
+   - **Standards:** the *Standards* sub-agent of code-review, step 4, with the rules of `CODE_STANDARDS.md` whose `paths` match a changed file, each copied whole, and the smell baseline of code-review, step 3.
+   - **Correctness:** bugs in the changed lines: a state, an input or an order of events, and the wrong outcome it gives. Security and data loss first (`spec.md` *Must never happen*), then crashes, races, leaks and wrong results. No style, no naming, no design.
 
-- Charges with `spec-change: yes`, or guilty security or compatibility charges at high tier: set `waiting: spec-change`, show them to the user, and ask them to rule (change the spec, reject the charge, or edit it). Update `spec.md` and `questions.md` with their decision.
-- An escalated `standards` charge about what a `must` rule means: set `waiting: spec-change`, show the charge to the user and ask them to rule. Record their decision in `questions.md`. Hand it to the builder in the next round with the other spec-change rulings: the builder changes the rule's text in `CODE_STANDARDS.md` on the job branch to say what the user decided, and fixes the code when the user ruled the charge guilty. Run that round even when the ruling leaves no blocking charge: the rule's text must still change in this job.
-- **A recurring charge:** a blocking charge that breaks the same promise (the same AC, *Must never happen* item or precedent) as a blocking charge of an earlier round. The judge's fix fixed one case of it and missed the cause. Start no build round with that fix: run a *Diagnosis* with the promise named, and wait on its question to the owner (`waiting: questions`).
-- Any other blocking charges left: next round, step 4. After `max_rounds`, set `waiting: rounds-exhausted` with the open charges, and ask the owner how to go on, with these options in this order: diagnose first (a *Diagnosis* of the open charges), one more round, or stop the job.
-- None: step 6. The tier the trial set is the job's `risk`.
+   A finding: `### F<n>: <one-line claim>`, then `- axis: spec | standards | correctness`, `- where: <file:line>`, `- failure: <the state or input, and the wrong outcome>`, and `- source: <the spec line, the rule id, or none>`.
+4. **Rule.** You rule each finding from its own text, with one of these:
+   - `blocking`: a criterion missing, partial or wrong; a changed line or behaviour no criterion asks for; a `must` rule broken; a correctness finding with a concrete failure; a frozen test changed.
+   - `spec-change`: its fix would change a criterion, what the user sees, or the scope. Set `waiting: spec-change`, show it to the owner and record their ruling in `questions.md`. A ruling that changes a criterion runs step 3c for its tests before the next round.
+   - `follow-up`: everything else (a smell, a `should` rule, architecture, an idea). File them in one `needs-triage` issue in the job's milestone (`Architecture follow-ups` for ad-hoc work), linked from the record.
+   - `dropped`: no concrete failure, or outside the changed lines.
+5. **Manual checks.** Each `[screenshot]` criterion goes to the owner as a checklist: set `waiting: verify`, and record each sign-off or failure in the record's `## Manual checks`. A failed check is a blocking finding. An `[after apply]` criterion waits for the apply step.
+6. **Record.** Write `review-<round>.md` and append `<time> [trial] review: <b> blocking, <f> follow-up, <d> dropped` to `events.md`.
 
-Done when: the trial has no blocking charges and the user has ruled on every escalation.
+Then:
+
+- No blocking finding: step 6.
+- Blocking findings, and the round is below `max_rounds`: step 4, with the blocking findings verbatim. The builder writes a failing test for each correctness finding before it fixes it; a finding it can't reproduce is reported so, and the next review drops it.
+- Blocking findings at `max_rounds`: set `waiting: rounds-exhausted` with the open findings, and ask the owner how to go on: one more round, a *Diagnosis* of the findings, or stop the job.
+
+Done when: `review-<round>.md` has its verdict, every finding is ruled, the follow-ups are filed, and the owner has ruled on every spec change and manual check.
 
 ## 6. PR
 
@@ -283,7 +297,7 @@ Count the questions again first (*Every step*, *State*). With `open_questions` a
 
 1. `git -C <worktree> fetch origin && git -C <worktree> rebase origin/main`. On conflict, start `factory-builder` to resolve it. Run the gate again either way. If its receipt has `next: review again: <files>`, go back to step 5.
    - When a check of this gate run fails, open no PR. Go to step 4 (Build) with the failing check's name and its output as the blocking charge (*A failing gate at step 6.1 or 7.1*).
-2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the acceptance matrix of `verify.md`'s newest round (its first `## Round <n>`); then the trial's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output, and the line `gate rows from config.local.md: <checks>` naming the checks of your own gate run in step 6.1 that came from a local *Gate* row (replaced or added), checks only, absent when none did; take it from that run, not from `build.md`, since the local config can change after the last build round; the line `config.local.md overrides: <keys>` naming each of `auto_merge`, `merge` and `max_rounds` that came from the local config, keys only, never values, absent when none did; the test counts before and after; a link to the pack; and `Closes #<id>` (GitHub tracker).
+2. Write the PR body with the [pr](../pr/SKILL.md) skill. It must contain, first, the table of `tests.md` and the manual checks of the newest `review-<n>.md` (a pack from before #524: the acceptance matrix of `verify.md`'s newest round, its first `## Round <n>`); then the review's tier and verdict; each gate check with pass or fail, its duration and the last ~20 lines of its output, and the line `gate rows from config.local.md: <checks>` naming the checks of your own gate run in step 6.1 that came from a local *Gate* row (replaced or added), checks only, absent when none did; take it from that run, not from `build.md`, since the local config can change after the last build round; the line `config.local.md overrides: <keys>` naming each of `auto_merge`, `merge` and `max_rounds` that came from the local config, keys only, never values, absent when none did; the test counts before and after; a link to the pack; and `Closes #<id>` (GitHub tracker).
 3. `gh pr create --base main --head <branch>`. Record `pr` in `state.md`. When the job reaches this step with a PR already open (it went back to build from step 6.1 or 7.1), update that PR's body with `gh pr edit <pr> --body-file <file>` and create no second PR.
 4. If the tier is in `auto_merge`, go to step 7. Otherwise set `waiting: approve` and tell the user the PR is ready for their review.
 
@@ -313,7 +327,7 @@ Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is fil
 
 ## Jobs that change no code
 
-A job whose output is data, docs or issues (for example, a migration) still runs every stage. Its build produces a reviewable artefact instead of code (such as `migration.md`), the gate is skipped and says so (at steps 6.1 and 7.1 too), and the trial looks for mistakes and leaks in the artefact. Anything that publishes or can't be undone (creating issues, posting, deleting) happens only after the user approves, as `waiting: apply`, whatever the tier.
+A job whose output is data, docs or issues (for example, a migration) still runs every stage. Its build produces a reviewable artefact instead of code (such as `migration.md`), the gate is skipped and says so (at steps 6.1 and 7.1 too), and the review looks for mistakes and leaks in the artefact. Anything that publishes or can't be undone (creating issues, posting, deleting) happens only after the user approves, as `waiting: apply`, whatever the tier.
 
 ## Abandoning
 
