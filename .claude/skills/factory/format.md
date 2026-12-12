@@ -28,6 +28,7 @@ Committed. The lasting record of the job.
 | `context.md` | factory-spec | ADRs, `GLOSSARY.md` terms and code areas the job relies on, each with a link and one line on why; then `## Glossary` |
 | `questions.md` | foreman, factory-spec, factory-enrich | The questions and their answers: *`questions.md`* below |
 | `spec-review.md` | factory-enrich | One `## Cycle <n>` per spec review cycle: *`spec-review.md`* below (from #521 on) |
+| `proof.md` | factory-prover, foreman | The probe of each assumption, with its command and output: *`proof.md`* below (from #522 on) |
 | `research/*.md` | research subagent, diagnosis subagent | One file per question researched; `diagnosis.md` for a diagnosis (factory skill, *Diagnosis*) |
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
 | `build.md` | factory-builder | One `## Round <n>` per build round: *Rounds* below |
@@ -151,6 +152,24 @@ From #521 on. One `## Cycle <n>` per spec review cycle, the newest first. Each c
 - `### Goal, in my words`: the reviewer's restatement from `spec.md`, `design.md` and `context.md` alone (`.claude/skills/in-your-own-words/SKILL.md`), then each difference from `questions.md` `Q1`.
 - `### Gaps`: one line per gap, `<the check, or the way it breaks>: <what is missing>. <fixed in Q<n> | asked in Q<n>>`, or `No gaps.`
 
+### `proof.md`
+
+From #522 on. A lead first: the number of probes and how many hold, are wrong or are unproven, and the entries that need the owner. Then one `## Run <n>` per proof run, the newest first, with one `### A<n>: <the assumption>` per assumption, its id as in `spec.md` *Assumptions*:
+
+```markdown
+### A2: SQLite can refuse at COMMIT after the file write
+
+**Result:** holds
+
+- Probe: a scratch test with a commit hook that returns an error.
+- Command: `cargo test --manifest-path src-tauri/Cargo.toml probe_commit_refused`
+- Output: `test probe_commit_refused ... ok` (the hook ran, COMMIT returned SQLITE_CONSTRAINT_COMMITHOOK)
+```
+
+- `**Result:**` is `holds`, `wrong` or `unproven`, as its own paragraph.
+- A `wrong` entry says what is true instead and names the criteria and *Must never happen* items it touches. An `unproven` entry says why no probe decided it and what would.
+- With nothing to probe, the file is the single line `Nothing to probe.`
+
 ### Rounds
 
 `build.md` and `verify.md` hold every round under `## Round <n>`, round 1 included. The newest round comes first in the file: a new round goes above the earlier ones.
@@ -225,7 +244,7 @@ Local and gitignored, because it changes often. Frontmatter only:
 id: 142
 slug: dark-mode-for-the-pill
 title: Dark mode for the pill
-stage: build            # spec | enrich | build | review | pr | done | abandoned
+stage: build            # spec | enrich | proof | build | review | pr | done | abandoned
 waiting: null           # null, or why it waits on the user: questions | spec-change | high-risk-start | verify | permission | approve | rounds-exhausted | apply
 risk: medium            # low | medium | high, once known
 round: 2                # build round, 1-3

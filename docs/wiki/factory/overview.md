@@ -4,7 +4,7 @@ The software factory takes a request or a GitHub issue to a merged PR. This page
 
 ## How it works today
 
-- `/factory <request | issue>` runs one job through spec, enrich, build, `/trial`, PR and merge, each job in its own worktree. ([ADR 0004](../../adr/0004-software-factory.md), [factory skill](../../../.claude/skills/factory/SKILL.md))
+- `/factory <request | issue>` runs one job through spec, enrich (the spec review), proof, build, `/trial`, PR and merge, each job in its own worktree. ([ADR 0004](../../adr/0004-software-factory.md), [factory skill](../../../.claude/skills/factory/SKILL.md))
 - The user's own session is the foreman: it talks to the user and starts every subagent. ([ADR 0004](../../adr/0004-software-factory.md))
 - `/factory <id>` continues a job, and `/factory approve <id>` merges a medium or high PR after the owner's review. ([factory skill, *Commands*](../../../.claude/skills/factory/SKILL.md))
 - `/factory status` shows one line per job, and `/factory status <id>` makes one job's files and wiki pages agree with what is true now. ([factory skill, *Status of one job*](../../../.claude/skills/factory/SKILL.md), [#443 Q14](../../factory/443-wiki-as-knowledge-base/questions.md))

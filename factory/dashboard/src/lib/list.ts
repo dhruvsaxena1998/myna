@@ -2,7 +2,7 @@
 // so keep it to erasable TypeScript: no enums, no imports other than `import type`).
 import type { Job } from "./api";
 
-export const STAGES = ["spec", "enrich", "build", "review", "pr"];
+export const STAGES = ["spec", "enrich", "proof", "build", "review", "pr"];
 
 /** spec.md, *What a job needs from the owner*: the phrase per `waiting` value. */
 const ASK: Record<string, string> = {

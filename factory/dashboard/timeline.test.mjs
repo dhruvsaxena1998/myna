@@ -255,3 +255,8 @@ test("Formats: durations and tokens", () => {
   assert.deepEqual([30000, 36 * 60000, 150 * 60000, 180 * 60000, 3599000].map(duration), ["<1 min", "36 min", "2 h 30 min", "3 h", "1 h"]);
   assert.deepEqual([840, 212000, 999600, 1234567, null].map(tokens), ["840", "212k", "1.00M", "1.23M", NM]);
 });
+
+test("#522: proof steps and prover events go to the Proof lane, between Enrich and Build", () => {
+  const events = ["09:00 [spec] spec: a", "09:10 [enrich] enrich: b", "09:20 [proof] prover: c", "09:30 [build] builder: d"].map((l) => ev(`2026-12-05 ${l}`));
+  assert.deepEqual(lanes(run({ analytics: analytics([step("spec", "09:00", 10), step("enrich", "09:10", 10), step("proof", "09:20", 10), step("build", "09:30", 10, { round: 1 })]), events })).slice(0, 4), ["Spec", "Enrich", "Proof", "Build"]);
+});

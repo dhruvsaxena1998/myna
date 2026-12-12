@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Software factory. Takes a feature request or issue through spec (interviewing the user), a spec review that loops until it finds no gap, build, /trial review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
+description: Software factory. Takes a feature request or issue through spec (interviewing the user), a spec review that loops until it finds no gap, a proof that runs the spec's assumptions, build, /trial review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
 argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status [<id>] | ask <query>"
 ---
 
@@ -204,11 +204,27 @@ Start `factory-enrich` with the worktree path, the pack path and the cycle numbe
 
 **Every question gets an answer before the build.** A question's `**Blocking:**` label sets the order in which you ask, not whether the build waits: while any entry is under `## Open`, set `waiting: questions` and start no builder. When the owner says to take the recommendations, record each one as its answer, `**Answer:** <the recommended option>. Recommendation taken. (user)`.
 
-On `pass`: Tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them. If the spec's *Risk* section (*Expected risk* in a spec written before #423) gives high risk, set `waiting: high-risk-start` and ask the user to confirm before building.
+On `pass`: Tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `prover`, `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them, and go to step 3b.
 
-When the owner changes an answer after the spec review passed and before the first build round starts (also at `waiting: high-risk-start`), record it (*Every step*, *Questions*), update the pack, and run the spec review again from the next cycle number.
+When the owner changes an answer after the spec review passed and before the first build round starts (also during the proof and at `waiting: high-risk-start`), record it (*Every step*, *Questions*), update the pack, and run the spec review again from the next cycle number.
 
-Done when: a cycle returned `pass`, `## Open` is empty, and the builder's model is recorded.
+Done when: a cycle returned `pass`, `## Open` is empty, and the prover's and builder's models are recorded.
+
+## 3b. Proof
+
+The proof shows that the spec can work before anything is built. Set `stage: proof` (*Every step*).
+
+When `spec.md` *Assumptions* has no item marked `probe needed` (or the spec has no *Assumptions*, as before #521), write `proof.md` with the line `Nothing to probe.`, append `<time> [proof] foreman: nothing to probe` to `events.md`, and go on below.
+
+Otherwise start `factory-prover` with the worktree path and the pack path. It runs a throwaway probe for each assumption, writes `proof.md`, deletes the probes and returns a receipt.
+
+- **`pass`** (every probe holds): go on below.
+- **`fail`** (a result is `wrong` or `unproven`): the spec rests on something false or unchecked. For each such entry, write an open question in `questions.md` with the probe's output, what it means for the criteria it names, and your recommended spec change. For an `unproven` entry, the options include accepting it as a known risk, which `spec.md` *Risk* then names. Set `stage: enrich` and ask them (*Every step*, *Questions*, *Asking*). Once each one is answered, run the spec review again from the next cycle number: the spec changed, so it must pass a clean cycle, then the proof runs again (step 3 → 3b).
+- **`blocked`**: see *Permissions*.
+
+Then, if the spec's *Risk* section (*Expected risk* in a spec written before #423) gives high risk, set `waiting: high-risk-start` and ask the user to confirm before building, with `proof.md`'s lead in the same message.
+
+Done when: `proof.md` exists, every probe holds or the owner accepted it as a known risk, and the high-risk start (if any) is confirmed.
 
 ## 4. Build
 

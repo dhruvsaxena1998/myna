@@ -28,6 +28,7 @@ export type Day = { date: string; rows: { time: string; since: string; long: boo
 export const LANES: Lane[] = [
   { key: "spec", name: "Spec" },
   { key: "enrich", name: "Enrich" },
+  { key: "proof", name: "Proof" },
   { key: "build", name: "Build" },
   { key: "trial", name: "Trial" },
   { key: "pr", name: "PR/Merge" },
@@ -35,8 +36,8 @@ export const LANES: Lane[] = [
   { key: "apply", name: "Apply" },
 ];
 const NAME: Record<string, string> = Object.fromEntries(LANES.map((l) => [l.key, l.name]));
-const TAG: Record<string, string> = { spec: "spec", enrich: "enrich", build: "build", trial: "trial", review: "trial", pr: "pr", apply: "apply" };
-const ACTOR: Record<string, string> = { router: "spec", spec: "spec", research: "spec", enrich: "enrich", builder: "build", gate: "build", trial: "trial" };
+const TAG: Record<string, string> = { spec: "spec", enrich: "enrich", proof: "proof", build: "build", trial: "trial", review: "trial", pr: "pr", apply: "apply" };
+const ACTOR: Record<string, string> = { router: "spec", spec: "spec", research: "spec", enrich: "enrich", prover: "proof", builder: "build", gate: "build", trial: "trial" };
 const OTHER = new Set(["waiting", "apply"]); // the lanes that are not stages
 const WAIT = /waiting (on|for)\b/i;
 const MIN = 60_000;

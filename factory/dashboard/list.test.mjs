@@ -13,7 +13,7 @@ test("AC1: section per job", () => {
   assert.equal(column(job({ stage: "weird", waiting: "approve" })), "needs-you");
   assert.equal(column(job({ stage: "done", waiting: "approve" })), "done");
   assert.equal(column(job({ stage: "abandoned", waiting: "approve" })), null);
-  for (const s of ["spec", "enrich", "build", "review", "pr"]) assert.equal(column(job({ stage: s })), "in-progress");
+  for (const s of ["spec", "enrich", "proof", "build", "review", "pr"]) assert.equal(column(job({ stage: s })), "in-progress");
   assert.equal(column(job({ stage: "done" })), "done");
   assert.equal(column(job({ stage: "abandoned" })), null);
   assert.equal(column(job({ stage: "weird" })), null);
@@ -75,12 +75,12 @@ test("AC27, AC9: phrase and command per waiting value", () => {
 
 // AC10: the stage bar.
 test("AC10: stage bar steps and label", () => {
-  assert.deepEqual(stageBar(job({ stage: "build", round: 2 })), { steps: ["on", "on", "now", "", ""], label: "build · r2" });
-  assert.deepEqual(stageBar(job({ stage: "build" })), { steps: ["on", "on", "now", "", ""], label: "build" });
-  assert.deepEqual(stageBar(job({ stage: "spec", round: 2 })), { steps: ["now", "", "", "", ""], label: "spec" });
-  assert.deepEqual(stageBar(job({ stage: "pr" })), { steps: ["on", "on", "on", "on", "now"], label: "pr" });
-  assert.deepEqual(stageBar(job({ stage: "done" })), { steps: ["on", "on", "on", "on", "on"], label: "merged" });
-  assert.deepEqual(stageBar(job({ stage: "weird", waiting: "approve" })), { steps: ["", "", "", "", ""], label: "weird" });
+  assert.deepEqual(stageBar(job({ stage: "build", round: 2 })), { steps: ["on", "on", "on", "now", "", ""], label: "build · r2" });
+  assert.deepEqual(stageBar(job({ stage: "build" })), { steps: ["on", "on", "on", "now", "", ""], label: "build" });
+  assert.deepEqual(stageBar(job({ stage: "spec", round: 2 })), { steps: ["now", "", "", "", "", ""], label: "spec" });
+  assert.deepEqual(stageBar(job({ stage: "pr" })), { steps: ["on", "on", "on", "on", "on", "now"], label: "pr" });
+  assert.deepEqual(stageBar(job({ stage: "done" })), { steps: ["on", "on", "on", "on", "on", "on"], label: "merged" });
+  assert.deepEqual(stageBar(job({ stage: "weird", waiting: "approve" })), { steps: ["", "", "", "", "", ""], label: "weird" });
 });
 
 // What the dashboard remembers is read defensively: missing, unreadable or unknown values give the default.
@@ -111,4 +111,8 @@ test("C50: packLink maps <file>.md#frag to a tab and fold id", () => {
   assert.deepEqual(packLink("research/api.md#limits", keys), { tab: "research", id: "pv-research-api-limits" });
   assert.deepEqual(packLink("notes.md#a", keys), { tab: "notes.md", id: "pv-notes-md-a" });
   for (const h of ["design.md", "../../README.md", "https://x.dev/a.md", "mailto:a@b", "#top", "src/a.ts"]) assert.equal(packLink(h, keys), null, h);
+});
+
+test("#522: the proof stage sits between enrich and build", () => {
+  assert.deepEqual(stageBar(job({ stage: "proof" })), { steps: ["on", "on", "now", "", "", ""], label: "proof" });
 });
