@@ -18,6 +18,30 @@ Recommendation: (a). The pack must describe the code as it is. The real-model te
 
 Recommendation: (a). #519 asks for exactly what #490 built, and the probe shows it working on the recording #519 was filed for.
 
+After Q6 (the owner asked to never cut mid-word), a third option:
+
+- (c) Rewrite #519 as the change to today's cut that Q6 settles: never cut inside speech at 30 s, look on for the next pause. The spec still calls the fallback "today's path: the cut at pauses of at most 30 s".
+
+Recommendation now: (c), when Q6 is (a). #519's old premise is gone, and its number already sits in the plan for long dictations with the switch off.
+
+### Q6: Never cut in the middle of speech
+
+**Blocking:** yes — it changes where both cuts fall, and so what the model hears.
+
+The owner asked: cut only at a pause, never mid-word, even past the cap. Both cuts already look for a pause first. A pause is any gap of 140 ms or more between the speech check's ranges (`vad.rs:16`). A cut lands inside speech only when there is no such gap at all:
+
+- Today's cut (#490, `runtime::pieces`): the longest pause 15 to 30 s into the piece, else 5 to 30 s, else a hard cut at 30 s. On the 5:40 recording, all 13 cuts fell in pauses, and the longest piece was 29.1 s.
+- This job's chunk cut (the issue): the first 0.6 s pause after 2 s, else at 20 s the longest pause in the last 10 s, else a hard cut at 20 s.
+
+So a hard cut needs 25 s (today) or 10 s (chunks) with no 140 ms gap. People breathe, so this happens with steady noise the speech check hears as speech (TV, music, a café), not with someone talking fast.
+
+Not unlimited: #490's research (`research/long-clip-drops.md`) saw GGUF Parakeet drop 29 words from a 48 s clip in one call. The longer the piece, the higher the risk.
+
+- (a) At the cap with no pause, look on for the first pause, up to a hard limit, and cut hard only there. Chunks: past 20 s, up to 30 s. Today's cut: past 30 s, up to 40 s. The chunk rule goes in slice 1. Today's cut changes in #519 (Q5 (c)).
+- (b) Keep the caps as they are: a hard cut is rare, and only in steady noise.
+
+Recommendation: (a). It costs no model time (the same audio is read either way, and the pauses are already found). The only cost: in a long run with no pause, a chunk's text reaches the pill up to 10 s later, and a last chunk of up to 30 s takes about 0.45 s at release, not 0.3 s.
+
 ## Answered
 
 ### Q1: The goal, in my words
