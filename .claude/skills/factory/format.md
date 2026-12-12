@@ -27,6 +27,7 @@ Committed. The lasting record of the job.
 | `design.md` | factory-spec, checked by factory-enrich | How the builder carries out the spec: its outputs, rules, order of steps and scripts |
 | `context.md` | factory-spec | ADRs, `GLOSSARY.md` terms and code areas the job relies on, each with a link and one line on why; then `## Glossary` |
 | `questions.md` | foreman, factory-spec, factory-enrich | The questions and their answers: *`questions.md`* below |
+| `spec-review.md` | factory-enrich | One `## Cycle <n>` per spec review cycle: *`spec-review.md`* below (from #521 on) |
 | `research/*.md` | research subagent, diagnosis subagent | One file per question researched; `diagnosis.md` for a diagnosis (factory skill, *Diagnosis*) |
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
 | `build.md` | factory-builder | One `## Round <n>` per build round: *Rounds* below |
@@ -65,6 +66,7 @@ Then these `##` sections, in this order:
 5. `## Acceptance criteria`: the tables below.
 6. `## Out of scope`: what the job does not do, including what was asked about and deferred.
 7. `## Risk`: the rows of `.claude/skills/trial/risk.md` the change touches, and the tier.
+8. `## Assumptions` (from #521 on): each thing the job relies on that the pack doesn't prove. One list item each: `- A<n>: <the assumption>. settled: <file:line>` when the code proves it, or `- A<n>: <the assumption>. probe needed: <what a probe would run>`. `None.` when there are none.
 
 The words the spec uses are defined in `context.md`'s `## Glossary`, and the spec links there instead of defining words inline.
 
@@ -82,6 +84,8 @@ The words the spec uses are defined in `context.md`'s `## Glossary`, and the spe
 - *Check* is one of `[test]`, `[reading]`, `[screenshot]`, `[after apply]`: the proof Evidence looks for (`.claude/skills/trial/prosecutors/evidence.md`, *Verify*).
 - Ids are `AC1`, `AC2`… across the whole spec, not per group.
 - The criterion text is complete. Nothing is shortened to fit the table.
+- From #521 on, a `[test]` criterion ends with `Proved by: <test file>, <test name>.`
+- From #521 on, each *Must never happen* item lists its failure states, each with the criterion that covers it.
 
 ### `context.md`
 
@@ -113,6 +117,8 @@ The reasoning, the options and the recommendation come after the answer.
 ```
 
 - Who answered is `(user)` or `(enrich)`, at the end of the answer paragraph.
+- From #521 on, `Q1` is `### Q1: The goal, in my words`: the foreman's restatement of the goal and the problem, as the owner corrected it.
+- An answer the owner gave by taking the recommendation reads `**Answer:** <the recommended option>. Recommendation taken. (user)`.
 - An open entry has no answer paragraph: the question, the options and the recommendation.
 - When a later answer replaces an entry, the entry gets ` [superseded by Q<n>]` at the end of its heading, naming the entry that replaces it: `### Q1: Keep the old list view? [superseded by Q3]`. Its own text stays as it was.
 
@@ -122,15 +128,13 @@ The labelling rule, kept only here: a question is **blocking** when its answer c
 
 - An open entry with no `**Blocking:**` line counts as blocking.
 - A non-blocking entry names one recommended option.
-- When the builder takes the recommended option of a non-blocking entry, it adds `**Taken for the build:** <the option taken>` under the `**Blocking:**` line. The entry stays under `## Open`, with no answer paragraph, until the owner answers it.
+- Before #521, the builder took the recommended option of a non-blocking entry and added `**Taken for the build:** <the option taken>` under its `**Blocking:**` line. From #521 on, every entry is answered before the build, so new packs have no such line.
 - Each of the two lines is a paragraph of its own, with an empty line after it, as `**Answer:**` is. Without the empty line, GitHub and the dashboard join the lines into one.
 
 ```markdown
 ### Q7: Call the button "Retry" or "Try again"?
 
 **Blocking:** no — wording only, and a later change is one string.
-
-**Taken for the build:** (a) "Retry".
 
 - (a) "Retry".
 - (b) "Try again".
@@ -140,6 +144,13 @@ Recommendation: (a), it fits the narrow pill.
 
 A pack from before #455 has no `**Blocking:**` lines and no `### Defaults taken` entry.
 
+### `spec-review.md`
+
+From #521 on. One `## Cycle <n>` per spec review cycle, the newest first. Each cycle has these `###` entries, in this order:
+
+- `### Goal, in my words`: the reviewer's restatement from `spec.md`, `design.md` and `context.md` alone (`.claude/skills/in-your-own-words/SKILL.md`), then each difference from `questions.md` `Q1`.
+- `### Gaps`: one line per gap, `<the check, or the way it breaks>: <what is missing>. <fixed in Q<n> | asked in Q<n>>`, or `No gaps.`
+
 ### Rounds
 
 `build.md` and `verify.md` hold every round under `## Round <n>`, round 1 included. The newest round comes first in the file: a new round goes above the earlier ones.
@@ -147,7 +158,7 @@ A pack from before #455 has no `**Blocking:**` lines and no `### Defaults taken`
 A build round has these `###` entries, in this order:
 
 - `### What changed`: one line per file or group.
-- `### Defaults taken`: one line per open question whose recommended option the builder took, `Q<n>: <title>: <the option taken>`, or `None.` (from #455 on).
+- `### Defaults taken` (from #455 to #521 only): one line per open question whose recommended option the builder took, or `None.` A round from #521 on has no such entry.
 - `### Oath`: the answers to `.claude/skills/trial/oath.md`.
 - `### Gate`: one line per check (pass or fail, duration), the last lines of each check's output, and the test counts before and after.
 - `### Left running`: every process the builder left running, or `None.`

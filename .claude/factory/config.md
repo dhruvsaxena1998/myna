@@ -61,7 +61,7 @@ A job that changes no code (docs, data, issues only) skips the gate and records 
 ```yaml
 auto_merge: [low]       # tiers the foreman merges itself; others wait for /factory approve
 merge: squash
-max_rounds: 3           # build rounds, and enrich cycles
+max_rounds: 3           # build rounds; the spec review (enrich) has no cap
 stall_minutes: 30
 ```
 
