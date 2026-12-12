@@ -22,8 +22,7 @@
       "Bash(git push -u origin factory/:*)",
       "Bash(git push origin factory/:*)"
     ],
-    "deny": [
-    ]
+    "deny": []
   },
   "hooks": {
     "SessionStart": [
@@ -37,5 +36,9 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "mattpocock-skills@claude-plugins-official": false,
+    "ponytail@ponytail": false
   }
 }

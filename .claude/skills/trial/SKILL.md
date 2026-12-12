@@ -1,6 +1,7 @@
 ---
 name: trial
-description: Adversarial code review run as a courtroom trial. Witnesses testify, prosecutors file charges, a judge rules on evidence. Use when asked to "review", "put this on trial" or "/trial", and before merging or pushing a medium- or high-risk change (AGENTS.md, Review).
+description: Adversarial courtroom review (witnesses, prosecutors, a judge). Optional second opinion, by hand with /trial; the factory and AGENTS.md use the factory review.
+disable-model-invocation: true
 ---
 
 # Trial

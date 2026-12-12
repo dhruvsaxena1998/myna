@@ -7,7 +7,7 @@ Vendored so the repo works without user-installed plugins.
 
 ## Local changes
 
-None. `/trial`'s security prosecutor uses it in **guidance mode** only (`.claude/skills/trial/prosecutors/security.md`).
+- The frontmatter `description` is a one-line summary for people, and `disable-model-invocation: true` is added: the skill starts only by hand, so its description is not loaded in every session. `/trial`'s security prosecutor uses it in **guidance mode** only (`.claude/skills/trial/prosecutors/security.md`).
 
 To update: copy the new version over this folder.
 

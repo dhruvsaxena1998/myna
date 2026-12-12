@@ -1,6 +1,6 @@
 # Factory trial
 
-> Since [#524](https://github.com/dhruvsaxena1998/myna/issues/524), the factory no longer runs the trial: step 5 of the factory skill is one limited review ([stages](stages.md)). The trial stays usable by hand, and this page describes it and the trials of earlier jobs.
+> Since [#524](https://github.com/dhruvsaxena1998/myna/issues/524), the factory no longer runs the trial: step 5 of the factory skill is one limited review ([stages](stages.md)). The trial stays usable by hand: since the plugin quick win it starts only when typed (`/trial`), so its description is not loaded in every session. This page describes it and the trials of earlier jobs.
 
 The factory reviews each build round with `/trial`, run in factory mode. This page says who sits on the panel, how the spec is proved, and which charges stop a merge.
 
