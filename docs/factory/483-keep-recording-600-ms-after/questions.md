@@ -2,6 +2,24 @@
 
 ## Answered
 
+### Q31: Where the clip's end is set after a tail cut
+
+**Answer:** The `TailCut`'s frame limit is the one point where the clip's end is set: the callback keeps no frames past it, and `finish` keeps at most the limit's frames too, so a buffer the callback appends while the cut is made is dropped. `design.md` step 1 says so. (enrich)
+
+The clip's end was kept in two places, the limit and the buffer's length. A callback that had read the limit just before the cut stored it could append one more buffer, and `finish` would then return more than AC16 allows.
+
+### Q30: The order of the writes in `stop`
+
+**Answer:** `design.md` step 2 now says `stop` clears `live`, then takes the slot, as today (`session.rs:448`) and as the *One source* note says. (enrich)
+
+Step 2 said "it takes the slot, clears `live`", the reverse of the note. In that order the event tap could read `live` as true with the slot already empty, and swallow an Esc that should reach the app.
+
+### Q29: AC14 measured the old clip from the press, the design cuts it later
+
+**Answer:** AC14 now says the old clip holds no sample from after its tail cut, which comes in the press's own `start`, before `Sound::Start` and before the new recording opens. The design keeps the drain after `start`'s checks. (enrich)
+
+`design.md` step 3 drains the list of tails after `start`'s checks (the voice settings, the pill's place, the mic, Accessibility, the model) and after `front`, so the mic keeps a few milliseconds after the press in the old clip. AC14 said "no sample from after the press", which a test with the fake's clock could not prove. The owner's goal (Q1) is that the start sound and the new words go only into the new clip; both come after the cut, so *Must never happen* 2 holds either way.
+
 ### Q28: Where the tail's window ends
 
 **Answer:** `latest` now returns its 16 kHz audio together with the position where that audio ends, both read under the recording's buffer lock, which the callback holds while it appends and counts. The tail places each range against the stop's position with it. `design.md` step 1, step 2 and the fakes say so. (enrich)

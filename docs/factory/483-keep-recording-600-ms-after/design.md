@@ -28,7 +28,7 @@ Add three methods to `trait Recording` (`session.rs:47`):
 
 - `heard(&self) -> usize`: the 16 kHz samples the mic has delivered so far. The real one counts raw frames in its callback and returns `frames × 16000 / rate`.
 - `latest(&self, samples: usize) -> (Vec<f32>, usize)`: the last `samples` of the audio so far, as 16 kHz mono, for the speech check, and the 16 kHz position where that audio ends, which is `heard` at the copy. The real one copies the newest raw frames and reads the frame count under its buffer lock, which the callback also holds while it appends and counts, then runs `to_16k_mono` on that copy only. The tail places each range against the stop with this position, never with a second call of `heard`, which may already count a later buffer (Q28).
-- `cut(&self) -> TailCut`: a handle that is `Send + Sync + Clone` and ends the clip when called. Name the type `TailCut`, not `Cut`: `runtime::Cut` is #490's cut of silence before speech-to-text (Q11). After the call, the callback keeps no more samples, and `finish` returns the audio up to the cut. The real one stores the frame count at the call in an `AtomicUsize` limit that the callback reads.
+- `cut(&self) -> TailCut`: a handle that is `Send + Sync + Clone` and ends the clip when called. Name the type `TailCut`, not `Cut`: `runtime::Cut` is #490's cut of silence before speech-to-text (Q11). After the call, the callback keeps no more samples, and `finish` returns the audio up to the cut. The real one stores the frame count at the call in an `AtomicUsize` limit that the callback reads. The limit is the one point where the clip's end is set: `finish` also keeps at most the limit's frames, so a buffer the callback appends while the cut is made is dropped too (Q31).
 
 In `dictation.rs`, move the callback's "append to the buffer unless past the cut" into one function with a unit test (AC16). The rate and channel count are known only on the cpal thread, so share them through atomics set before `stream.play()`. Until they are set, `heard` is 0 and `latest` is empty.
 
@@ -36,7 +36,7 @@ Done when: `dictation.rs` and the fakes build, and the AC16 test passes.
 
 ## Step 2: the tail in `stop`
 
-`stop` keeps its first part: it takes the slot, clears `live` and adds one to `writing`. While it still holds the slot's lock, it reads `rec.heard()` and, unless that is a quick tap, puts the recording's `TailCut` in the session's list of tails (step 3), with this dictation's token. Only then does it release the slot's lock (AC30, Q10). Then it queues the speech job, as today, and:
+`stop` keeps its first part, in today's order: it clears `live`, takes the slot and adds one to `writing` (Q30). While it still holds the slot's lock, it reads `rec.heard()` and, unless that is a quick tap, puts the recording's `TailCut` in the session's list of tails (step 3), with this dictation's token. Only then does it release the slot's lock (AC30, Q10). Then it queues the speech job, as today, and:
 
 Every "`sounds` is on" below is the dictation's own `sounds` (`Active.sounds`, `session.rs:123`), read from the setting at its start, never the setting at the stop: the stop sound plays, and the stop-sound window applies, exactly when the dictation's start sound did (Q25).
 
