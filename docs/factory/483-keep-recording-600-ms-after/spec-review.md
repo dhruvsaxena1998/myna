@@ -1,3 +1,22 @@
+## Cycle 4
+
+3 gaps, all fixed by enrich. Nothing open.
+
+### Goal, in my words
+
+- **Goal:** when a person ends a dictation while the last word still sounds, that word is in the pasted text. The stop still feels instant: the stop sound and Writing come when the key goes up, and a new dictation can start right away without mixing into the old one.
+- **Problem:** today the mic closes the instant the dictation stops, so a word still being spoken is cut. This hits every dictation that stops to become text: Hold, a locked dictation and the menu bar's dictation.
+- **Not asked:** Tap mode's stop, a setting for the tail's length, meeting notes, audio from before the press, cancelling a dictation with Esc during the tail, live speech-to-text.
+- **Unsure:** none found in spec, design and context alone.
+
+Compared with Q1: no difference. Q1's stops, the stop sound and Writing at the stop, no tail for Esc while recording or a quick tap, the press during the tail and `audio_ms` all match. Q1's "nothing is recorded before the press" is in *Not asked*.
+
+### Gaps
+
+- Consistent, one source: "when sounds are on" in `design.md` step 2 allowed two readings, the dictation's `sounds` from its start or the setting at the stop; the second lets a stop sound that played grow the tail. Fixed in Q25.
+- One source: the *One source* note said a start always finds the old dictation or its `TailCut`, but a quick tap's stop lists none. Fixed in Q26.
+- Assumptions: running each speech-check reading on a helper thread relied on `SpeechCheck` being `Send`, which *Assumptions* didn't list. Fixed in Q27.
+
 ## Cycle 3
 
 5 gaps, all fixed by enrich. Nothing open.

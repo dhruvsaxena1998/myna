@@ -2,6 +2,24 @@
 
 ## Answered
 
+### Q27: Assumptions: the speech check on a helper thread
+
+**Answer:** Added A13, settled at `runtime.rs:93`: `World::speech_check` returns a `Send` closure, made fresh for each call, and the real check keeps its model behind one static lock (`vad.rs:19`), so the tail can run each reading on a helper thread and leave a late one behind. (enrich)
+
+`design.md` step 2 runs each reading on a helper thread and waits with `recv_timeout`; the pack didn't list what that relies on.
+
+### Q26: The *One source* note left out a quick tap
+
+**Answer:** The note now says a quick tap's stop lists no `TailCut`: its clip is thrown away whole, so a start sound that reaches it reaches no text. (enrich)
+
+The note said a start always finds the old dictation in the slot or its `TailCut` in the list, "never neither". Step 2 lists no `TailCut` for a quick tap, so the note was wrong for that case, though nothing breaks.
+
+### Q25: Which "sounds on" the tail reads
+
+**Answer:** The dictation's own `sounds`, read from the setting at its start (`Active.sounds`, `session.rs:123`), decides its stop sound, the stop-sound window and the AC9 fallback; never the setting at the stop. `design.md` step 2 says so. (enrich)
+
+The design said "when sounds are on" in four places, which a builder could read as the setting at the stop. Today the stop sound follows `Active.sounds` ("so its stop sound matches its start sound"). A window read from the setting at the stop would then miss a stop sound that played when the user turned the sounds off mid-dictation, and that sound could grow the tail: *Must never happen* 6.
+
 ### Q24: A mic whose `finish` never returns after the tail
 
 **Answer:** Out of scope, as today: the pill stays on Writing until the next press, and the speech thread moves on after `MIC_WAIT`, 10 s, so later dictations still paste. Added to *Out of scope*. (enrich)
