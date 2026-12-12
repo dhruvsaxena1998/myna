@@ -56,6 +56,35 @@ pub fn record() -> Recording {
     Recording { stop, done, level }
 }
 
+/// The mic's raw samples, shared by the cpal callback and the recording, and the tail cut that ends them (#483).
+pub(crate) struct Samples;
+
+impl Samples {
+    pub(crate) fn new() -> Self {
+        todo!()
+    }
+
+    /// The stream's format, known only once it opens on the cpal thread.
+    pub(crate) fn set_format(&self, _rate: u32, _channels: u16) {
+        todo!()
+    }
+
+    /// The callback's append: keeps `data` (interleaved) unless it comes after the cut.
+    pub(crate) fn keep(&self, _data: &[f32]) {
+        todo!()
+    }
+
+    /// Ends the clip here: no sample delivered after this is kept.
+    pub(crate) fn cut(&self) {
+        todo!()
+    }
+
+    /// The clip up to the cut, as 16 kHz mono: what `finish` returns.
+    pub(crate) fn clip(&self) -> Vec<f32> {
+        todo!()
+    }
+}
+
 /// How loud `samples` are, 0 (quieter than -55 dBFS) to 1 (-10 dBFS and up), for the pill's level bars.
 pub fn loudness(samples: &[f32]) -> f32 {
     let rms = (samples.iter().map(|s| s * s).sum::<f32>() / samples.len().max(1) as f32).sqrt();
@@ -325,6 +354,24 @@ fn type_out(text: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::runtime::{Fake, Segment};
+
+    // Job 483, AC16: what the mic delivers after the tail cut never reaches the clip.
+    #[test]
+    fn samples_after_the_cut_are_not_in_the_clip() {
+        let store = Samples::new();
+        store.set_format(48_000, 2);
+        // Half a second of quiet in 10 ms stereo buffers, the cut, then a quarter second of loud sound.
+        for _ in 0..50 {
+            store.keep(&[0.0; 960]);
+        }
+        store.cut();
+        for _ in 0..25 {
+            store.keep(&[1.0; 960]);
+        }
+        let clip = store.clip();
+        assert_eq!(clip.len(), 8_000, "half a second at 16 kHz");
+        assert!(clip.iter().all(|s| s.abs() < 1e-6), "a sample from after the cut reached the clip");
+    }
 
     #[test]
     fn stereo_48k_becomes_16k_mono() {

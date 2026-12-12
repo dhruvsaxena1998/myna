@@ -43,12 +43,21 @@ pub enum Sound {
     Stop,
 }
 
+/// Ends a recording's clip where it is when called: a tail cut (#483). Calling it again changes nothing.
+pub type TailCut = Arc<dyn Fn() + Send + Sync>;
+
 /// A mic recording in progress.
 pub trait Recording: Send {
     /// The mic's current loudness, 0 to 1.
     fn level(&self) -> f32;
     /// Stops the mic and returns what it heard as 16 kHz mono.
     fn finish(self: Box<Self>) -> Result<Vec<f32>, String>;
+    /// The 16 kHz samples the mic has delivered so far (#483).
+    fn heard(&self) -> usize;
+    /// The last `samples` of the audio so far as 16 kHz mono, and the 16 kHz position where it ends (#483).
+    fn latest(&self, samples: usize) -> (Vec<f32>, usize);
+    /// The handle that ends the clip: after it is called, `finish` returns the audio up to that call (#483).
+    fn cut(&self) -> TailCut;
 }
 
 /// Everything the session needs from the Mac.
@@ -632,6 +641,15 @@ impl Recording for dictation::Recording {
     fn finish(self: Box<Self>) -> Result<Vec<f32>, String> {
         dictation::Recording::finish(*self)
     }
+    fn heard(&self) -> usize {
+        todo!()
+    }
+    fn latest(&self, _samples: usize) -> (Vec<f32>, usize) {
+        todo!()
+    }
+    fn cut(&self) -> TailCut {
+        todo!()
+    }
 }
 
 impl World for Mac {
@@ -759,12 +777,76 @@ mod tests {
         pasted: Vec<String>,
         typed: Vec<bool>,
         sounds: Vec<Sound>,
+        /// Job 483: what each recording hears before its stop, in turn, before `audio`.
+        audios: std::collections::VecDeque<Vec<f32>>,
+        /// Job 483: after the stop, the mic hears speech (0.1) this long, then quiet (0.0).
+        talk_after_stop: Duration,
+        /// Job 483: the mic delivers the tail this far behind the clock, as a real mic's buffers are (Q40).
+        mic_lag: Duration,
+        /// Job 483: the mic delivers no samples after the stop.
+        quiet_mic: bool,
+        /// Job 483: the mic never opened: it hears nothing and `finish` fails.
+        mic_never_opened: Option<&'static str>,
+        /// Job 483: the speech check fails, or takes 1 s, on its readings during a tail.
+        check_fails: bool,
+        check_slow: bool,
+        /// Job 483: each recording, by the order it opened.
+        recs: Vec<FakeRec>,
+        /// Job 483: what the model hears in a clip whose first sample is the key, instead of `words`.
+        clip_words: Vec<(f32, &'static str)>,
+        /// Job 483: the audio of each run of the model that isn't a warm-up.
+        clips: Vec<Vec<f32>>,
+        /// Job 483: what happened and when: "record 0", "cut 0", "finish 0", "sound Stop", "show Writing", "paste …".
+        at: Vec<(String, Instant)>,
+    }
+
+    /// Job 483: one fake mic recording. Its tail grows by 16 samples a millisecond from its stop, which is the first
+    /// time the session asks it anything but its level, until its tail cut or its `finish`.
+    #[derive(Clone)]
+    struct FakeRec {
+        audio: Vec<f32>,
+        fails: Option<String>,
+        never_opened: bool,
+        quiet: bool,
+        lag: Duration,
+        talk: Duration,
+        stopped: Option<Instant>,
+        cut: Option<Instant>,
+        finished: Option<Instant>,
+        /// The tail's length in the clip `finish` returned.
+        tail: Option<usize>,
+    }
+
+    impl FakeRec {
+        fn stop(&mut self) -> Instant {
+            *self.stopped.get_or_insert_with(Instant::now)
+        }
+        /// The tail's samples delivered by now, up to the cut.
+        fn tail(&mut self) -> Vec<f32> {
+            let stopped = self.stop();
+            if self.quiet || self.never_opened {
+                return vec![];
+            }
+            let end = self.cut.or(self.finished).unwrap_or_else(Instant::now);
+            let n = (end.saturating_duration_since(stopped).saturating_sub(self.lag).as_micros() * 16 / 1000) as usize;
+            let talk = (self.talk.as_micros() * 16 / 1000) as usize;
+            (0..n).map(|i| if i < talk { 0.1 } else { 0.0 }).collect()
+        }
+        fn so_far(&mut self) -> Vec<f32> {
+            if self.never_opened {
+                self.stop();
+                return vec![];
+            }
+            let tail = self.tail();
+            [self.audio.clone(), tail].concat()
+        }
     }
 
     #[derive(Clone, Default)]
     struct FakeMac(Arc<Mutex<Log>>);
 
-    struct FakeRecording(Result<Vec<f32>, String>, Option<Arc<Mutex<()>>>);
+    /// The fake Mac, this recording's number in its log, and the gate its `finish` waits on.
+    struct FakeRecording(FakeMac, usize, Option<Arc<Mutex<()>>>);
 
     /// A model that hears the log's words, or fails as scripted, and notes when it's freed.
     struct FakeModel(String, FakeMac);
@@ -779,6 +861,9 @@ mod tests {
             let warm = silent(audio);
             let mut l = self.1.0.lock().unwrap();
             l.heard.push(audio.len());
+            if !warm {
+                l.clips.push(audio.to_vec());
+            }
             l.threads.push(std::thread::current().id());
             l.running += 1;
             l.overlapped |= l.running > 1;
@@ -795,7 +880,10 @@ mod tests {
             }
             match if warm { l.warm_fails } else { l.transcribe_fails } {
                 Some(e) => Err(e.into()),
-                None => Ok(l.words.iter().map(|t| Segment { start: 0.0, end: 1.0, text: t.to_string() }).collect()),
+                None => match l.clip_words.iter().find(|(first, _)| audio.first() == Some(first)) {
+                    Some((_, said)) => Ok(vec![Segment { start: 0.0, end: 1.0, text: said.to_string() }]),
+                    None => Ok(l.words.iter().map(|t| Segment { start: 0.0, end: 1.0, text: t.to_string() }).collect()),
+                },
             }
         }
     }
@@ -812,10 +900,36 @@ mod tests {
             0.5
         }
         fn finish(self: Box<Self>) -> Result<Vec<f32>, String> {
-            if let Some(gate) = &self.1 {
+            if let Some(gate) = &self.2 {
                 drop(gate.lock());
             }
-            self.0
+            let mut l = self.0.0.lock().unwrap();
+            let r = &mut l.recs[self.1];
+            r.stop();
+            r.finished = Some(Instant::now());
+            let clip = r.so_far();
+            r.tail = Some(clip.len().saturating_sub(r.audio.len()));
+            let fails = r.fails.clone();
+            l.at.push((format!("finish {}", self.1), Instant::now()));
+            fails.map_or(Ok(clip), Err)
+        }
+        fn heard(&self) -> usize {
+            self.0.0.lock().unwrap().recs[self.1].so_far().len()
+        }
+        fn latest(&self, samples: usize) -> (Vec<f32>, usize) {
+            let all = self.0.0.lock().unwrap().recs[self.1].so_far();
+            (all[all.len().saturating_sub(samples)..].to_vec(), all.len())
+        }
+        fn cut(&self) -> TailCut {
+            self.0.0.lock().unwrap().recs[self.1].stop();
+            let (mac, n) = (self.0.clone(), self.1);
+            Arc::new(move || {
+                let mut l = mac.0.lock().unwrap();
+                if l.recs[n].cut.is_none() && l.recs[n].finished.is_none() {
+                    l.recs[n].cut = Some(Instant::now());
+                    l.at.push((format!("cut {n}"), Instant::now()));
+                }
+            })
         }
     }
 
@@ -835,8 +949,24 @@ mod tests {
         fn record(&self) -> Box<dyn Recording> {
             let mut l = self.0.lock().unwrap();
             l.recorded += 1;
-            let audio = l.audio.clone().unwrap_or(vec![0.1; runtime::RATE as usize]);
-            Box::new(FakeRecording(l.mic_fails.map_or(Ok(audio), |e| Err(e.into())), l.finish_gate.take()))
+            let audio = l.audios.pop_front().or(l.audio.clone()).unwrap_or(vec![0.1; runtime::RATE as usize]);
+            let fails = l.mic_never_opened.or(l.mic_fails).map(String::from);
+            let rec = FakeRec {
+                audio,
+                fails,
+                never_opened: l.mic_never_opened.is_some(),
+                quiet: l.quiet_mic,
+                lag: l.mic_lag,
+                talk: l.talk_after_stop,
+                stopped: None,
+                cut: None,
+                finished: None,
+                tail: None,
+            };
+            let n = l.recs.len();
+            l.recs.push(rec);
+            l.at.push((format!("record {n}"), Instant::now()));
+            Box::new(FakeRecording(self.clone(), n, l.finish_gate.take()))
         }
         fn paste(&self, text: &str, typed: bool) -> Result<(), String> {
             let mut l = self.0.lock().unwrap();
@@ -845,17 +975,23 @@ mod tests {
             }
             l.pasted.push(text.into());
             l.typed.push(typed);
+            l.at.push((format!("paste {text}"), Instant::now()));
             Ok(())
         }
         fn show(&self, p: Pill) {
-            self.0.lock().unwrap().shown.push(p);
+            let mut l = self.0.lock().unwrap();
+            let name = format!("{p:?}");
+            l.at.push((format!("show {}", name.split([' ', '{']).next().unwrap_or_default()), Instant::now()));
+            l.shown.push(p);
         }
         fn level(&self, _: f32) {
             self.0.lock().unwrap().levels += 1;
         }
         fn place(&self, _: String) {}
         fn sound(&self, s: Sound) {
-            self.0.lock().unwrap().sounds.push(s);
+            let mut l = self.0.lock().unwrap();
+            l.at.push((format!("sound {s:?}"), Instant::now()));
+            l.sounds.push(s);
         }
         fn front(&self) -> (Option<String>, Option<String>) {
             (Some("Notes".into()), Some("com.apple.Notes".into()))
@@ -874,11 +1010,33 @@ mod tests {
         }
         fn speech_check(&self) -> runtime::SpeechCheck {
             let mac = self.clone();
-            // All speech, no pauses: the cut is every 30 s.
+            // A range for each run of samples that aren't 0: all speech, no pauses, in a clip of 0.1s, so the cut
+            // is every 30 s.
             Box::new(move |a| {
                 let mut l = mac.0.lock().unwrap();
                 l.checks += 1;
-                Ok(if l.no_speech { vec![] } else { vec![(0, a.len())] })
+                // Job 483: a reading in a tail is a window of at most 1 s while a recording is past its stop.
+                let tail = a.len() <= runtime::RATE as usize && l.recs.iter().any(|r| r.stopped.is_some() && r.finished.is_none());
+                if tail && l.check_fails {
+                    return Err("the speech check failed".into());
+                }
+                if tail && l.check_slow {
+                    drop(l);
+                    std::thread::sleep(Duration::from_secs(1));
+                    l = mac.0.lock().unwrap();
+                }
+                if l.no_speech {
+                    return Ok(vec![]);
+                }
+                let mut ranges: Vec<(usize, usize)> = Vec::new();
+                for (i, x) in a.iter().enumerate() {
+                    match ranges.last_mut() {
+                        Some(r) if *x != 0.0 && r.1 == i => r.1 = i + 1,
+                        _ if *x != 0.0 => ranges.push((i, i + 1)),
+                        _ => {}
+                    }
+                }
+                Ok(ranges)
             })
         }
         fn model_event(&self, id: &str, state: &str, extra: serde_json::Value) {
@@ -897,6 +1055,30 @@ mod tests {
         }
         fn shown(&self) -> Vec<Pill> {
             self.0.lock().unwrap().shown.clone()
+        }
+        /// Job 483: as `wait`, failing the test after `limit`.
+        fn wait_for(&self, done: impl Fn(&Log) -> bool, limit: Duration) {
+            let t = Instant::now();
+            while !done(&self.0.lock().unwrap()) {
+                assert!(t.elapsed() < limit, "timed out waiting on the fake Mac");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        }
+        /// Job 483: recording `n`, as the log has it now.
+        fn rec(&self, n: usize) -> FakeRec {
+            self.0.lock().unwrap().recs[n].clone()
+        }
+        /// Job 483: when `what` first happened at or after `from`.
+        fn when(&self, what: &str, from: Instant) -> Option<Instant> {
+            self.0.lock().unwrap().at.iter().find(|(w, t)| w == what && *t >= from).map(|(_, t)| *t)
+        }
+        /// Job 483: every time `what` happened.
+        fn all(&self, what: &str) -> Vec<Instant> {
+            self.0.lock().unwrap().at.iter().filter(|(w, _)| w == what).map(|(_, t)| *t).collect()
+        }
+        /// Job 483: the position of `what` in the log, the first one at or after `from`.
+        fn place_of(&self, what: &str, from: Instant) -> Option<usize> {
+            self.0.lock().unwrap().at.iter().position(|(w, t)| w == what && *t >= from)
         }
     }
 
@@ -2358,5 +2540,497 @@ mod tests {
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, stopped.clone()]);
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, stopped]);
         assert!(!s.busy(), "a dictation that ended on an error is over");
+    }
+
+    // Job 483: the tail after a stop. Times count from the stop: the test's own clock just before it stops the
+    // dictation, or, for the menu dictation's time limit, the first time the session asks the recording anything.
+
+    /// Milliseconds from `from` to `to`.
+    fn after(from: Instant, to: Instant) -> u128 {
+        to.saturating_duration_since(from).as_millis()
+    }
+
+    fn sleep_until(t: Instant) {
+        std::thread::sleep(t.saturating_duration_since(Instant::now()));
+    }
+
+    /// 1 s of speech whose samples are each their own, starting at `first`: a clip must start with exactly these.
+    fn spoken(first: f32) -> Vec<f32> {
+        (0..runtime::RATE as usize).map(|i| first + (i % 100) as f32 * 1e-4).collect()
+    }
+
+    fn sounds_off(s: &Session) {
+        let db = s.db.lock().unwrap();
+        let v = voice::get(&db).unwrap();
+        voice::set(&db, &voice::Voice { sounds: false, ..v }).unwrap();
+    }
+
+    /// Presses the shortcut and lets go, and returns the stop's instant.
+    fn hold(s: &Arc<Session>) -> Instant {
+        s.run(Do::Start { clean: false });
+        let stop = Instant::now();
+        s.run(Do::Stop);
+        stop
+    }
+
+    /// Waits up to 2 s for recording `n` to finish, and returns when it did, in ms after `stop`.
+    fn finished(mac: &FakeMac, n: usize, stop: Instant) -> u128 {
+        mac.wait_for(|l| l.recs.get(n).is_some_and(|r| r.finished.is_some()), Duration::from_secs(2));
+        after(stop, mac.rec(n).finished.unwrap())
+    }
+
+    /// The tail's length in recording `n`'s clip, in ms.
+    fn tail_ms(mac: &FakeMac, n: usize) -> usize {
+        mac.rec(n).tail.unwrap() / 16
+    }
+
+    /// The stops whose clip becomes text (AC4).
+    #[derive(Debug, Clone, Copy)]
+    enum Stop {
+        Hold,
+        Locked,
+        Menu,
+        Limit,
+    }
+
+    /// One dictation that ends with `how`, and the stop's instant.
+    fn stop_by(how: Stop) -> (Arc<Session>, FakeMac, tempfile::TempDir, Instant) {
+        let limit = if matches!(how, Stop::Limit) { Duration::from_millis(300) } else { Duration::from_secs(voice::TAP_LIMIT_SECS) };
+        let (s, mac, tmp) = session_timed(limit, Duration::from_secs(1));
+        let stop = match how {
+            Stop::Hold => hold(&s),
+            Stop::Locked => {
+                s.run(Do::Start { clean: false });
+                s.run(Do::Lock);
+                let stop = Instant::now();
+                s.run(Do::Stop);
+                stop
+            }
+            Stop::Menu => {
+                s.toggle(false);
+                let stop = Instant::now();
+                s.toggle(false);
+                stop
+            }
+            Stop::Limit => {
+                s.toggle(false);
+                mac.wait_for(|l| l.recs.first().is_some_and(|r| r.stopped.is_some()), Duration::from_secs(2));
+                mac.rec(0).stopped.unwrap()
+            }
+        };
+        (s, mac, tmp, stop)
+    }
+
+    const STOPS: [Stop; 4] = [Stop::Hold, Stop::Locked, Stop::Menu, Stop::Limit];
+
+    // Job 483, AC1
+    #[test]
+    fn a_stop_records_a_250_ms_tail_then_transcribes() {
+        let (s, mac, _tmp) = session();
+        let before = spoken(0.3);
+        mac.0.lock().unwrap().audio = Some(before.clone());
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!((250..=330).contains(&ms), "the recording finished {ms} ms after the stop");
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+        let clip = mac.0.lock().unwrap().clips[0].clone();
+        assert!(clip.len() > before.len(), "the clip has no tail: {} samples", clip.len());
+        assert_eq!(clip[..before.len()], before[..], "every sample before the stop");
+        let tail = &clip[before.len()..];
+        assert_eq!(Some(tail.len()), mac.rec(0).tail, "then the tail's samples");
+        assert!(tail.len() >= 240 * 16 && tail.iter().all(|x| *x == 0.0), "{} samples of quiet", tail.len());
+    }
+
+    // Job 483, AC2
+    #[test]
+    fn the_tail_grows_while_speech_goes_on_and_ends_after_160_ms_of_quiet() {
+        let (s, mac, _tmp) = session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.mic_lag, l.talk_after_stop) = (Duration::from_millis(20), Duration::from_millis(300));
+        }
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!((460..=560).contains(&ms), "the recording finished {ms} ms after the stop");
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+    }
+
+    // Job 483, AC3
+    #[test]
+    fn the_tail_never_grows_past_650_ms() {
+        let (s, mac, _tmp) = session();
+        mac.0.lock().unwrap().talk_after_stop = Duration::from_millis(1500);
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!((650..=730).contains(&ms), "the recording finished {ms} ms after the stop");
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+    }
+
+    // Job 483, AC4
+    #[test]
+    fn every_stop_that_turns_the_clip_into_text_gets_the_tail() {
+        for how in STOPS {
+            let (_s, mac, _tmp, _) = stop_by(how);
+            mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+            let ms = tail_ms(&mac, 0);
+            assert!((248..=330).contains(&ms), "{how:?}: a tail of {ms} ms");
+            let (r, clip) = (mac.rec(0), mac.0.lock().unwrap().clips[0].clone());
+            assert_eq!(clip.len(), r.audio.len() + r.tail.unwrap(), "{how:?}: the tail reaches speech-to-text");
+            assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."], "{how:?}");
+        }
+    }
+
+    // Job 483, AC5
+    #[test]
+    fn the_stop_sound_plays_at_the_stop_before_the_tail_ends() {
+        for how in STOPS {
+            let (_s, mac, _tmp, stop) = stop_by(how);
+            finished(&mac, 0, stop);
+            mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+            let played = mac.all("sound Stop");
+            assert_eq!(played.len(), 1, "{how:?}: the stop sound plays once");
+            assert!(after(stop, played[0]) <= 50, "{how:?}: {} ms after the stop", after(stop, played[0]));
+            assert!(played[0] < mac.rec(0).finished.unwrap(), "{how:?}: before the recording finishes");
+        }
+    }
+
+    // Job 483, AC6
+    #[test]
+    fn the_pill_shows_writing_at_the_stop_before_the_tail_ends() {
+        for how in STOPS {
+            let (_s, mac, _tmp, stop) = stop_by(how);
+            finished(&mac, 0, stop);
+            mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+            let writing = mac.all("show Writing");
+            assert_eq!(writing.len(), 1, "{how:?}: Writing shows once");
+            assert!(after(stop, writing[0]) <= 50, "{how:?}: {} ms after the stop", after(stop, writing[0]));
+            assert!(writing[0] < mac.rec(0).finished.unwrap(), "{how:?}: before the recording finishes");
+        }
+    }
+
+    // Job 483, AC8 (Q35, Q40)
+    #[test]
+    fn speech_only_in_the_stop_sound_window_does_not_grow_the_tail() {
+        let (s, mac, _tmp) = session();
+        mac.0.lock().unwrap().talk_after_stop = Duration::from_millis(200);
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!((250..=330).contains(&ms), "sounds on: the recording finished {ms} ms after the stop");
+
+        let (s, mac, _tmp) = session();
+        sounds_off(&s);
+        mac.0.lock().unwrap().talk_after_stop = Duration::from_millis(200);
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!((360..=480).contains(&ms), "sounds off: the recording finished {ms} ms after the stop");
+    }
+
+    // Job 483, AC10
+    #[test]
+    fn esc_while_recording_cancels_at_once_with_no_tail() {
+        for menu in [false, true] {
+            let (s, mac, _tmp) = session();
+            if menu { s.toggle(false) } else { s.run(Do::Start { clean: false }) }
+            let esc = Instant::now();
+            s.run(Do::Cancel);
+            let ms = finished(&mac, 0, esc);
+            assert!(ms <= 50, "menu {menu}: finished {ms} ms after Esc");
+            mac.wait_for(|l| l.sounds.len() == 2, Duration::from_secs(2));
+            let played = mac.all("sound Stop");
+            assert_eq!(played.len(), 1, "menu {menu}");
+            assert!(played[0] >= mac.rec(0).finished.unwrap(), "menu {menu}: the stop sound after the recording finishes");
+            std::thread::sleep(Duration::from_millis(800));
+            assert!(mac.0.lock().unwrap().pasted.is_empty(), "menu {menu}");
+            assert!(traces(&s).is_empty(), "menu {menu}");
+        }
+    }
+
+    // Job 483, AC11
+    #[test]
+    fn a_quick_tap_has_no_tail_and_gives_nothing() {
+        let (s, mac, _tmp) = session();
+        mac.0.lock().unwrap().audio = Some(vec![0.1; runtime::RATE as usize / 4 - 1]);
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!(ms <= 50, "finished {ms} ms after the stop");
+        mac.wait_for(|l| l.shown.last() == Some(&Pill::Idle), Duration::from_secs(2));
+        std::thread::sleep(Duration::from_millis(800));
+        assert!(!mac.shown().contains(&Pill::Writing), "{:?}", mac.shown());
+        assert_eq!(mac.shown().last(), Some(&Pill::Idle));
+        assert!(mac.0.lock().unwrap().pasted.is_empty());
+        assert!(traces(&s).is_empty());
+    }
+
+    // Job 483, AC12
+    #[test]
+    fn a_quarter_second_before_the_stop_is_not_a_tap() {
+        let (s, mac, _tmp) = session();
+        mac.0.lock().unwrap().audio = Some(vec![0.1; runtime::RATE as usize / 4]);
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!((250..=330).contains(&ms), "the recording finished {ms} ms after the stop");
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+        let clip = mac.0.lock().unwrap().clips[0].len();
+        assert_eq!(clip, runtime::RATE as usize / 4 + mac.rec(0).tail.unwrap(), "the clip and its tail reach speech-to-text");
+    }
+
+    // Job 483, AC13
+    #[test]
+    fn a_drop_or_a_discard_finishes_at_once_with_no_tail() {
+        for d in [Do::Drop, Do::Discard] {
+            let (s, mac, _tmp) = session();
+            s.run(Do::Start { clean: false });
+            let at = Instant::now();
+            s.run(d);
+            let ms = finished(&mac, 0, at);
+            assert!(ms <= 50, "{d:?}: finished {ms} ms after it");
+            std::thread::sleep(Duration::from_millis(800));
+            assert_eq!(mac.0.lock().unwrap().sounds, [Sound::Start], "{d:?}: no stop sound");
+            assert!(mac.0.lock().unwrap().pasted.is_empty(), "{d:?}");
+        }
+    }
+
+    // Job 483, AC31 (Q17)
+    #[test]
+    fn a_mic_that_never_opened_says_couldnt_add_your_words_with_no_tail() {
+        let (s, mac, _tmp) = session();
+        let e = "Couldn't open the microphone: no device";
+        mac.0.lock().unwrap().mic_never_opened = Some(e);
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!(ms <= 50, "finished {ms} ms after the stop");
+        mac.wait_for(|l| matches!(l.shown.last(), Some(Pill::Error { .. })), Duration::from_secs(2));
+        std::thread::sleep(Duration::from_millis(800));
+        assert_eq!(mac.shown()[1..], [error("Couldn’t add your words", e)], "no Writing");
+        assert!(mac.0.lock().unwrap().pasted.is_empty());
+        assert!(traces(&s).is_empty());
+    }
+
+    /// Two dictations whose clips say "First one." (1 s of 0.3 before the stop) and "Second one." (0.5).
+    fn two_clips(mac: &FakeMac, first: Vec<f32>) {
+        let mut l = mac.0.lock().unwrap();
+        l.audios = [first, vec![0.5; runtime::RATE as usize]].into();
+        l.clip_words = vec![(0.3, "First one."), (0.5, "Second one.")];
+    }
+
+    // Job 483, AC14 (Q29)
+    #[test]
+    fn a_press_during_the_tail_ends_it_and_each_clip_pastes_its_own_words() {
+        for (press_at, menu) in [(100, false), (400, false), (100, true), (400, true)] {
+            let case = format!("press {press_at} ms after the stop, menu {menu}");
+            let (s, mac, _tmp) = session();
+            two_clips(&mac, vec![0.3; runtime::RATE as usize]);
+            mac.0.lock().unwrap().talk_after_stop = Duration::from_secs(1); // the tail grows until 650 ms
+            let start = |s: &Arc<Session>| if menu { s.toggle(false) } else { s.run(Do::Start { clean: false }) };
+            let stop = |s: &Arc<Session>| if menu { s.toggle(false) } else { s.run(Do::Stop) };
+            start(&s);
+            let stopped = Instant::now();
+            stop(&s);
+            sleep_until(stopped + Duration::from_millis(press_at));
+            let press = Instant::now();
+            start(&s);
+            let back = Instant::now();
+            let cut = mac.when("cut 0", press).unwrap_or_else(|| panic!("{case}: no tail cut in the press's start"));
+            assert!(cut <= back, "{case}: the cut came after the press's start");
+            let (c, sound, open) = (mac.place_of("cut 0", stopped), mac.place_of("sound Start", press), mac.place_of("record 1", press));
+            assert!(c < sound && sound < open, "{case}: cut {c:?}, start sound {sound:?}, new recording {open:?}");
+            std::thread::sleep(Duration::from_millis(300));
+            stop(&s);
+            mac.wait_for(|l| l.pasted.len() == 2, Duration::from_secs(3));
+            std::thread::sleep(Duration::from_millis(200));
+            assert_eq!(mac.0.lock().unwrap().pasted, ["First one.", "Second one."], "{case}");
+            let tail = mac.rec(0).tail.unwrap() as u128;
+            assert!(tail <= after(stopped, back) * 16 + 16, "{case}: the old clip has {tail} tail samples, past the cut");
+        }
+    }
+
+    // Job 483, AC15
+    #[test]
+    fn a_press_during_the_tail_starts_the_next_dictation_at_once() {
+        let (s, mac, _tmp) = session();
+        let stop = hold(&s);
+        sleep_until(stop + Duration::from_millis(100));
+        assert!(mac.rec(0).finished.is_none(), "given: the first dictation is in its tail");
+        let press = Instant::now();
+        s.run(Do::Start { clean: false });
+        let open = mac.when("record 1", press).expect("the new recording opened");
+        assert!(after(press, open) <= 50, "opened {} ms after the press", after(press, open));
+        assert_eq!(mac.shown().last(), Some(&listening(true)));
+        assert!(s.recording());
+        s.run(Do::Stop);
+        mac.wait_for(|l| l.pasted.len() == 2, Duration::from_secs(3));
+    }
+
+    // Job 483, AC17 (Q5)
+    #[test]
+    fn esc_during_the_tail_does_not_cancel_the_dictation() {
+        let (s, mac, _tmp) = session();
+        let stop = hold(&s);
+        assert!(!s.recording(), "Esc goes on to the app during the tail");
+        sleep_until(stop + Duration::from_millis(100));
+        assert!(mac.rec(0).finished.is_none(), "given: the dictation is in its tail");
+        s.run(Do::Cancel);
+        let ms = finished(&mac, 0, stop);
+        assert!(ms >= 250, "the full tail: finished {ms} ms after the stop");
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+        assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."]);
+    }
+
+    // Job 483, AC18
+    #[test]
+    fn a_dictation_in_its_tail_is_busy() {
+        let (s, mac, _tmp) = session();
+        let stop = hold(&s);
+        sleep_until(stop + Duration::from_millis(100));
+        let busy = s.busy();
+        assert!(mac.rec(0).finished.is_none(), "given: the dictation is in its tail");
+        assert!(busy);
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+    }
+
+    /// The saved trace's `audio_ms` and `paste_ms`.
+    fn timings(s: &Session) -> (i64, f64) {
+        s.db.lock().unwrap().query_row("SELECT audio_ms, paste_ms FROM trace", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+    }
+
+    // Job 483, AC19
+    #[test]
+    fn the_traces_audio_ms_includes_the_tail() {
+        let (s, mac, _tmp) = session();
+        hold(&s);
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+        mac.wait_for(|l| l.shown.last() == Some(&Pill::Added), Duration::from_secs(2));
+        let (audio_ms, _) = timings(&s);
+        assert!((1250..=1330).contains(&audio_ms), "audio_ms {audio_ms}");
+    }
+
+    // Job 483, AC20 (Q6)
+    #[test]
+    fn the_traces_paste_ms_counts_from_the_stop() {
+        let (s, mac, _tmp) = session();
+        hold(&s);
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+        mac.wait_for(|l| l.shown.last() == Some(&Pill::Added), Duration::from_secs(2));
+        let (_, paste_ms) = timings(&s);
+        assert!(paste_ms >= 250.0, "paste_ms {paste_ms}");
+    }
+
+    // Job 483, AC21
+    #[test]
+    fn a_mic_that_goes_quiet_in_the_tail_still_ends_it_on_time() {
+        let (s, mac, _tmp) = session();
+        let before = spoken(0.3);
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.quiet_mic) = (Some(before.clone()), true);
+        }
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!(ms >= 250, "given: a tail, in which the mic is quiet; finished {ms} ms after the stop");
+        assert!(ms <= 730, "the recording finished {ms} ms after the stop");
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+        assert_eq!(mac.0.lock().unwrap().clips[0][..before.len()], before[..]);
+        assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."]);
+    }
+
+    // Job 483, AC22 (Q9, Q37)
+    #[test]
+    fn a_failed_speech_check_in_the_tail_keeps_650_ms() {
+        let (s, mac, _tmp) = session();
+        mac.0.lock().unwrap().check_fails = true;
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!((650..=730).contains(&ms), "the recording finished {ms} ms after the stop");
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(2));
+        assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."]);
+    }
+
+    // Job 483, AC23 (Q9, Q37)
+    #[test]
+    fn a_slow_speech_check_never_holds_the_tail_past_650_ms() {
+        let (s, mac, _tmp) = session();
+        mac.0.lock().unwrap().check_slow = true;
+        let stop = hold(&s);
+        let ms = finished(&mac, 0, stop);
+        assert!((650..=730).contains(&ms), "the recording finished {ms} ms after the stop");
+        mac.wait_for(|l| l.pasted.len() == 1, Duration::from_secs(3));
+        assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there."]);
+    }
+
+    /// The failure states of *Must never happen* 1 (AC24).
+    #[derive(Debug, Clone, Copy)]
+    enum Fault {
+        QuietMic,
+        CheckFails,
+        CheckSlow,
+        Press,
+        MenuStart,
+        Cancel,
+    }
+
+    // Job 483, AC24 (Q15): the fault matrix of *Must never happen* 1, one failure state at a time.
+    #[test]
+    fn every_failure_in_the_tail_keeps_the_audio_before_the_stop() {
+        use Fault::*;
+        for fault in [QuietMic, CheckFails, CheckSlow, Press, MenuStart, Cancel] {
+            let (s, mac, _tmp) = session();
+            let before = spoken(0.3);
+            two_clips(&mac, before.clone());
+            {
+                let mut l = mac.0.lock().unwrap();
+                match fault {
+                    QuietMic => l.quiet_mic = true,
+                    CheckFails => l.check_fails = true,
+                    CheckSlow => l.check_slow = true,
+                    _ => {}
+                }
+            }
+            let stop = hold(&s);
+            if matches!(fault, Press | MenuStart | Cancel) {
+                sleep_until(stop + Duration::from_millis(100));
+                assert!(mac.rec(0).finished.is_none(), "{fault:?}: given: the dictation is in its tail");
+            }
+            match fault {
+                Press => s.run(Do::Start { clean: false }),
+                MenuStart => s.toggle(false),
+                Cancel => s.run(Do::Cancel),
+                _ => {}
+            }
+            if matches!(fault, Press | MenuStart) {
+                std::thread::sleep(Duration::from_millis(300));
+                if matches!(fault, Press) { s.run(Do::Stop) } else { s.toggle(false) }
+                mac.wait_for(|l| l.pasted.len() == 2, Duration::from_secs(4));
+            }
+            mac.wait_for(|l| l.pasted.iter().any(|p| p == "First one."), Duration::from_secs(3));
+            let ms = finished(&mac, 0, stop);
+            if matches!(fault, QuietMic | CheckFails | CheckSlow) {
+                assert!(ms >= 250, "{fault:?}: given: the failure comes in a tail; finished {ms} ms after the stop");
+            }
+            std::thread::sleep(Duration::from_millis(300));
+            let l = mac.0.lock().unwrap();
+            let clip = l.clips.iter().find(|c| c.first() == Some(&0.3)).expect("the clip reached speech-to-text");
+            assert!(clip.len() >= before.len() && clip[..before.len()] == before[..], "{fault:?}: every sample before the stop");
+            assert_eq!(l.pasted.iter().filter(|p| *p == "First one.").count(), 1, "{fault:?}: pasted once");
+            let pasted = l.at.iter().position(|(w, _)| w == "paste First one.").unwrap();
+            assert!(l.at[pasted..].iter().any(|(w, _)| w == "show Added"), "{fault:?}: Added after its paste");
+            assert!(!l.shown.iter().any(|p| matches!(p, Pill::Ask { .. })), "{fault:?}: Ask how it went is off");
+        }
+    }
+
+    // Job 483, AC25 (Q12)
+    #[test]
+    fn a_mic_that_fails_after_the_tail_says_couldnt_add_your_words() {
+        let (s, mac, _tmp) = session();
+        let e = "The microphone stopped unexpectedly.";
+        mac.0.lock().unwrap().mic_fails = Some(e);
+        let stop = hold(&s);
+        mac.wait_for(|l| matches!(l.shown.last(), Some(Pill::Error { .. })), Duration::from_secs(2));
+        let writing = mac.all("show Writing");
+        assert_eq!(writing.len(), 1, "Writing shows once: {:?}", mac.shown());
+        assert!(after(stop, writing[0]) <= 50, "Writing {} ms after the stop", after(stop, writing[0]));
+        assert_eq!(mac.shown()[1..], [Pill::Writing, error("Couldn’t add your words", e)]);
+        assert!(mac.0.lock().unwrap().pasted.is_empty());
+        mac.0.lock().unwrap().mic_fails = None;
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added], "the next press starts a new dictation");
     }
 }

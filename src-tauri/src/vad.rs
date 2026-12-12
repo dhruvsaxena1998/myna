@@ -141,6 +141,19 @@ mod tests {
         }
     }
 
+    // Job 483, AC7: the stop sound, as the mic hears it in the tail, is not speech.
+    #[test]
+    fn the_stop_sound_alone_is_not_speech() {
+        let r = hound::WavReader::open(concat!(env!("CARGO_MANIFEST_DIR"), "/sounds/stop.wav")).unwrap();
+        let spec = r.spec();
+        let raw: Vec<f32> = r.into_samples::<i16>().map(|s| s.unwrap() as f32 / 32768.0).collect();
+        let sound = crate::dictation::to_16k_mono(&raw, spec.sample_rate, spec.channels);
+        assert!(!sound.is_empty());
+        let mut audio = vec![0.0; 16_000];
+        audio[8_000..8_000 + sound.len()].copy_from_slice(&sound);
+        assert_eq!(speech(&model(), &audio), Ok(vec![]));
+    }
+
     // AC25: one full window, timed. Run: cargo test --release --manifest-path src-tauri/Cargo.toml -- --ignored one_window_is_timed --nocapture
     #[test]
     #[ignore]
