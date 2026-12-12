@@ -50,13 +50,13 @@ flowchart TD
   class wq,wt,wsc,wv,wre,wa wait
 ```
 
-The yellow boxes are the `waiting` values in `state.md`. At each yellow box, the job stops until the user acts. The dashboard shows these jobs under **Needs you**. One `waiting` value is not in the diagram: `permission`. It can occur at any step, when an app needs a permission that the user must give.
+The yellow boxes are the `waiting` values in `state.md`. At each yellow box, the job stops until the user acts. One `waiting` value is not in the diagram: `permission`. It can occur at any step, when an app needs a permission that the user must give.
 
 ## What occurs at every step
 
 - The foreman updates `factory/state/<id>/state.md` in the main checkout. This file is local and is not committed.
-- The foreman adds a line to the pack's `events.md`, then commits and pushes the pack (`docs/factory/<id>-<slug>/`) on the job branch.
-- The foreman writes `handoff.md` at each change of stage, so that a new session can continue the job.
+- The foreman commits and pushes the pack (`docs/factory/<id>-<slug>/`) on the job branch.
+- When the chat holds something the pack doesn't, the foreman writes it to `handoff.md`, so that a new session can continue the job.
 - Each subagent writes its output to the pack and gives back only a short receipt.
 
 ## Who does what
@@ -70,4 +70,3 @@ The yellow boxes are the `waiting` values in `state.md`. At each yellow box, the
 | `factory-test-writer` | Subagent, in the job's worktree | Writes a failing test per criterion, writes `tests.md` |
 | `factory-builder` | Subagent, in the job's worktree | Makes the frozen tests pass and runs the gate |
 | Reviewers | Three agents that the foreman starts | Spec, standards and correctness findings on the changed lines |
-| Dashboard | `pnpm factory:dash`, `localhost:4317` | Reads the job files and shows the board; it does not change a job |

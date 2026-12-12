@@ -19,6 +19,6 @@ We chose a skill plus subagents over a Workflow script or background `claude -p`
 - **One limited review, not the trial** (since #524): the frozen-test check, then a spec, a standards and a correctness reviewer on the changed lines; only spec failures and concrete bugs block; at most one fix round.
 - **The tests come before the build** (since #523): a test writer, not the builder, writes a failing test per criterion; they are signed off and frozen, and the builder makes them pass without changing them.
 - **Every question is answered before the build** (since #521; from #455 to #521 only a blocking question stopped it, and the builder took the recommended option of the others).
-- **The dashboard is read-only** except for two things: starting a job from the backlog, which opens Terminal.app running `claude "/factory <issue>"`, or copies the command; and storing the usage records Claude Code sends its OTLP receiver under `factory/state/otel/` in the main checkout (#405). It writes no job file. Agents move cards by writing files; the board never sends commands to a running job.
+- **The dashboard was read-only** (until 2026-12-12): it showed the jobs and stored Claude Code's usage records. The clean-up of 2026-12-12 removed it with the usage records, push notifications, `/factory ask` and the trial, to keep the factory to its core flow.
 - **Skills it needs are vendored** in `.claude/skills/` with a `SOURCE.md` each, so nothing has to be installed on the user's machine.
-- A job only runs while its foreman session is open. `/factory <id>` resumes it; the dashboard marks a job stalled after 30 minutes without a heartbeat.
+- A job only runs while its foreman session is open. `/factory <id>` resumes it.

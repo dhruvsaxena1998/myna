@@ -2,7 +2,7 @@
 
 Measured on 2026-12-04, on commit `051310e` of the branch of factory job 437 (#440), after the command layer's tests (#441). Rust: 81.74% of lines run. UI: 95.28% of the lines that the UI tests load. Unit tests: 91.11% of the one `src/lib` file they import.
 
-Of the modules that match a High row of the trial's risk list, the least covered are `agent.rs` (37%), `dictation.rs` (62%) and `meeting_session.rs` (83%). Most of the lines that no test runs need the app window, a macOS permission, the microphone or a downloaded model. Seven modules have lines that a test can run without them, the largest in `agent.rs`: how it builds an agent's sandbox and arguments.
+Of the modules that match a High row of the review's risk list, the least covered are `agent.rs` (37%), `dictation.rs` (62%) and `meeting_session.rs` (83%). Most of the lines that no test runs need the app window, a macOS permission, the microphone or a downloaded model. Seven modules have lines that a test can run without them, the largest in `agent.rs`: how it builds an agent's sandbox and arguments.
 
 ## Measure again
 
@@ -203,7 +203,6 @@ The words in bold are gaps that a test can close without hardware or a model. Th
 ## What the numbers leave out
 
 - **Tests that need downloaded models.** The `#[ignore]` tests in `runtime.rs` and the speech-to-text modules need models that `cargo test` does not download. `cargo llvm-cov` runs the same tests as `cargo test`, so their lines count as not run.
-- **Code that needs hardware or a macOS permission.** The microphone, system audio, Accessibility, notifications, the menu bar and the app window. The trial's manual checklists cover them.
+- **Code that needs hardware or a macOS permission.** The microphone, system audio, Accessibility, notifications, the menu bar and the app window. The review's `[screenshot]` manual checks cover them.
 - **The browser extension** (`extension/`). Its tests (`pnpm test:extension`) are not measured.
-- **The factory dashboard** (`factory/dashboard/`). Not measured, and its tests are not in the gate.
 - **UI files that no test loads.** They are not in the UI table.

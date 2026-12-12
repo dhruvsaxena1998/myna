@@ -37,7 +37,7 @@ There are two kinds of page. A feature page is one feature of the app, in `produ
 - A `### Requirements` or `### Decisions` with no entry holds `None yet.`
 - The not-filled marker is exactly this line: `Not filled yet: the backfill job writes this section from shipped work. Until then, read *Plan (history)* below.` A feature page holds it directly under `## How it works today` until the backfill job fills the page. A job that updates a page that still has the marker adds its entries, and the `###` headings they need, below the marker, and leaves the marker in place.
 - A new page is added to the index on this page, in the list of its folder.
-- The format holds for feature pages and area pages only. An index (a `README.md`) and the notes that pages link to (`local-ai/`, `research/`, `product/spec.md`, `factory/design.md`, `factory/393-factory-analytics-tooling.md`) are not held to it.
+- The format holds for feature pages and area pages only. An index (a `README.md`) and the notes that pages link to (`local-ai/`, `research/`, `product/spec.md`) are not held to it.
 
 ## Product
 
@@ -55,13 +55,8 @@ There are two kinds of page. A feature page is one feature of the app, in `produ
 ## Factory
 
 - [factory/overview.md](factory/overview.md): what the factory is for, its commands, the tracker, the config and the models per stage.
-- [factory/stages.md](factory/stages.md): a job from intake to merge, receipts, the handoff, notifications, round limits and job scripts.
-- [factory/trial.md](factory/trial.md): the review, its tiers and panel, the acceptance matrix, which charges block, and the wiki check.
-- [factory/dashboard.md](factory/dashboard.md): the job list, the job sheet and what the board may write.
-- [factory/usage.md](factory/usage.md): how a job's time, tokens and cost are recorded, and what the analytics endpoint returns.
-- [factory/pack.md](factory/pack.md): the job files, the answer-first format, the `## Wiki pages` list, `state.md` and `events.md`.
-- [factory/design.md](factory/design.md): the design agreed on the first day (2026-12-02), kept as history. [ADR 0004](../adr/0004-software-factory.md) holds what lasted.
-- [factory/393-factory-analytics-tooling.md](factory/393-factory-analytics-tooling.md): which tool measures time, tokens, cost and agents per step (#393).
+- [factory/stages.md](factory/stages.md): a job from intake to merge, the spec review, proof, tests first, the review, receipts, the handoff, round limits and job scripts.
+- [factory/pack.md](factory/pack.md): the job files, the answer-first format, the `## Wiki pages` list and `state.md`.
 
 ## Testing
 
