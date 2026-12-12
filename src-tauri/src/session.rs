@@ -107,6 +107,25 @@ const REWARM_AFTER: u32 = 60;
 /// must not hold back every later dictation and meeting chunk (trial 2, C20).
 const MIC_WAIT: Duration = Duration::from_secs(10);
 
+/// The tail after every stop: the mic records on this long, so a last word still sounding isn't cut (#483, Q37).
+const TAIL: Duration = Duration::from_millis(250);
+/// While the speech check still hears speech the tail grows, never past this from the stop (Q37).
+const TAIL_MAX: Duration = Duration::from_millis(650);
+/// Quiet after the last speech that ends a growing tail, as in Hex.
+const TAIL_QUIET: Duration = Duration::from_millis(160);
+/// How often the tail reads the speech check after `TAIL`.
+const TAIL_STEP: Duration = Duration::from_millis(40);
+/// How much of the latest audio each reading checks.
+const TAIL_WINDOW: Duration = Duration::from_secs(1);
+/// The stop-sound window: the recorded stop sound ends 120 to 200 ms after the stop, plus a margin for the hop to the
+/// main thread (Q35). Speech found only there doesn't grow the tail.
+const STOP_SOUND: Duration = Duration::from_millis(250);
+
+/// `d` as a count of 16 kHz samples.
+fn samples(d: Duration) -> usize {
+    (d.as_micros() * runtime::RATE as u128 / 1_000_000) as usize
+}
+
 /// Runs the model in `slot` and notes when it ended. A failed run frees it: it may be left broken (a Metal error
 /// persists), so the next use loads it again (#490, Q28).
 fn run<T>(slot: &mut Loaded, f: impl FnOnce(&mut dyn Transcriber) -> Result<T, String>) -> Result<T, String> {
@@ -147,6 +166,9 @@ pub struct Session {
     transcriber: Mutex<Loaded>,
     /// Meeting notes' model, when it isn't voice typing's (the same one shares `transcriber`, so it's in memory once).
     meeting_transcriber: Mutex<Loaded>,
+    /// The dictation in its tail, if any: its token and its recording's tail cut. A start takes it and cuts, so the
+    /// new start sound never reaches the old clip (#483, Q33). Taken only under `recording`'s lock, after it.
+    tail: Mutex<Option<(Arc<()>, TailCut)>>,
     /// Dictations let go and not yet pasted (or failed).
     writing: AtomicUsize,
     /// Bumped by every dictation and every new unload timer; a timer frees the model only if it's still the latest.
@@ -163,7 +185,7 @@ pub struct Session {
 
 impl Session {
     pub fn new(world: Box<dyn World>, db: Arc<Mutex<Connection>>, keys: Arc<dyn ai::Keys>, models_dir: PathBuf, macos: u32, tap_limit: Duration, second: Duration) -> Arc<Self> {
-        let (recording, live, transcriber, meeting_transcriber, writing, unload_gen) = Default::default();
+        let (recording, live, tail, transcriber, meeting_transcriber, writing, unload_gen) = Default::default();
         let (speech, jobs) = mpsc::channel::<Job>();
         // One long-lived thread on the fast cores, as Hex does. It holds no session between jobs, so it ends with it.
         std::thread::Builder::new()
@@ -179,7 +201,7 @@ impl Session {
                 }
             })
             .expect("the speech thread starts: macOS refuses a thread only when out of memory");
-        Arc::new_cyclic(|me| Session { world, db, keys, models_dir, macos, recording, live, transcriber, meeting_transcriber, writing, unload_gen, tap_limit, second, speech, me: me.clone() })
+        Arc::new_cyclic(|me| Session { world, db, keys, models_dir, macos, recording, live, tail, transcriber, meeting_transcriber, writing, unload_gen, tap_limit, second, speech, me: me.clone() })
     }
 
     /// Sends `job` to the speech thread and doesn't wait.
@@ -418,6 +440,11 @@ impl Session {
         let (app, bundle) = self.world.front();
         let started = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as i64;
         let trace = Trace { started, mode: if hold { "hold" } else { "tap" }, app, bundle, ..Default::default() };
+        // A dictation in its tail ends here, before the start sound, so neither the sound nor the new words reach it.
+        let old = self.tail.lock().unwrap().take();
+        if let Some((_, cut)) = old {
+            cut();
+        }
         if v.sounds {
             self.world.sound(Sound::Start); // before the mic opens, so the words don't start with it
         }
@@ -455,10 +482,35 @@ impl Session {
             return;
         }
         self.live.store(false, Ordering::SeqCst);
-        let Some(Active { rec, trace: t, clean, sounds, .. }) = slot.take() else { return };
+        let Some(Active { rec, token, trace: t, clean, sounds }) = slot.take() else { return };
         self.writing.fetch_add(1, Ordering::SeqCst); // before the recording lock goes, so `busy` has no gap
+        // Under the recording lock: the tail cut is in the tail slot before the lock goes, so a start that takes the
+        // slot next always finds it (AC30, Q10). A quick tap has no tail: its clip is thrown away whole (Q26).
+        let at_stop = rec.heard();
+        let tail = (at_stop >= runtime::RATE as usize / 4).then(|| {
+            let (wake, woken) = mpsc::channel();
+            let own = rec.cut();
+            let (o, w) = (own.clone(), wake.clone());
+            let cut: TailCut = Arc::new(move || {
+                o();
+                let _ = w.send(Wake::Cut); // gone once the tail is over, when there's nothing left to wake
+            });
+            let older = self.tail.lock().unwrap().take(); // none: the start that opened this recording took it (Q34)
+            if let Some((_, c)) = older {
+                c();
+            }
+            *self.tail.lock().unwrap() = Some((token.clone(), cut));
+            (own, wake, woken)
+        });
         drop(slot);
         let released = Instant::now();
+        if tail.is_some() {
+            // At the stop, not when the tail ends. The stop-sound window keeps the sound out of the tail's check (Q8).
+            if sounds {
+                self.world.sound(Sound::Stop);
+            }
+            self.world.show(Pill::Writing);
+        }
         // Queued now, on release, behind the press's load or warm-up: dictations run in the order they were let go
         // (AC4), and letting go during a load waits for it, with Writing showing. It waits for the audio below.
         let (give, inputs) = mpsc::channel::<(String, String, Vec<f32>)>();
@@ -477,17 +529,26 @@ impl Session {
             let mut trace = None;
             let run = || -> Result<Pill, String> {
                 let give = give; // dropped when this ends, so the speech thread never waits on a dictation that's over
-                let audio = rec.finish();
-                if sounds {
-                    s.world.sound(Sound::Stop); // after the mic closes, so the words don't end with it
+                let Some((own, wake, woken)) = tail else {
+                    // A quick tap, not speech: no tail and no Writing.
+                    let audio = rec.finish();
+                    if sounds {
+                        s.world.sound(Sound::Stop); // after the mic closes, as before the tail
+                    }
+                    return audio.map(|_| Pill::Idle);
+                };
+                s.tail(&*rec, released, at_stop, sounds, wake, woken);
+                // The clip ends here before the tail leaves the slot, so a start from now on can't reach it (Q18).
+                own();
+                {
+                    let mut slot = s.tail.lock().unwrap();
+                    if slot.as_ref().is_some_and(|(mine, _)| Arc::ptr_eq(mine, &token)) {
+                        *slot = None;
+                    }
                 }
-                let audio = audio?;
-                if audio.len() < runtime::RATE as usize / 4 {
-                    return Ok(Pill::Idle); // a tap, not speech
-                }
+                let audio = rec.finish()?;
                 let audio_ms = audio.len() as i64 * 1000 / runtime::RATE as i64;
                 let t = trace.insert(Trace { audio_ms, outcome: "failed", ..t });
-                s.world.show(Pill::Writing);
                 let id = s.active_stt()?;
                 t.model = Some(id.clone());
                 let nothing = |t: &mut Trace| {
@@ -557,6 +618,68 @@ impl Session {
             }
             s.schedule_unload();
         });
+    }
+
+    /// Records the tail after a stop at `stopped`, where the mic had heard `at_stop` samples: `TAIL`, then on while the
+    /// speech check hears speech, until `TAIL_QUIET` of quiet and never past `TAIL_MAX`. A cut ends it at once; a
+    /// reading that fails or answers late lets it run to `TAIL_MAX` (Q9). With `sounds`, speech that ends inside the
+    /// stop-sound window doesn't count (Q35).
+    fn tail(&self, rec: &dyn Recording, stopped: Instant, at_stop: usize, sounds: bool, wake: mpsc::Sender<Wake>, woken: mpsc::Receiver<Wake>) {
+        let end = stopped + TAIL_MAX;
+        let window_end = at_stop + samples(STOP_SOUND);
+        let mut next = stopped + TAIL;
+        let mut step = 0;
+        loop {
+            if let Some(Wake::Cut) = next_wake(&woken, next, step) {
+                return;
+            }
+            if Instant::now() >= end {
+                return;
+            }
+            next = (next + TAIL_STEP).min(end);
+            let (audio, at) = rec.latest(samples(TAIL_WINDOW));
+            // Audio that ends inside the stop-sound window waits for the next step, so speech still going on there
+            // isn't dropped with the window (Q40).
+            if at < window_end {
+                continue;
+            }
+            step += 1;
+            let (check, tx, n) = (self.world.speech_check(), wake.clone(), step);
+            let from = at.saturating_sub(audio.len());
+            // On its own thread, so a late answer is left behind.
+            std::thread::spawn(move || drop(tx.send(Wake::Read(n, check(&audio)))));
+            let ranges = match next_wake(&woken, end, step) {
+                Some(Wake::Read(_, Ok(ranges))) => ranges,
+                // A failed reading lets the tail run to `TAIL_MAX`, unless a cut comes first (Q9).
+                Some(Wake::Read(_, Err(_))) => {
+                    next_wake(&woken, end, step);
+                    return;
+                }
+                // A cut ends the tail now; a reading with no answer by `TAIL_MAX` ends it there.
+                Some(Wake::Cut) | None => return,
+            };
+            let last = ranges.iter().map(|r| from + r.1).filter(|e| !sounds || *e >= window_end).max();
+            if last.is_none_or(|e| at.saturating_sub(e) >= samples(TAIL_QUIET)) {
+                return;
+            }
+        }
+    }
+}
+
+/// What wakes a tail: its cut, or reading `n` of the speech check (#483).
+enum Wake {
+    Cut,
+    Read(u32, Result<Vec<(usize, usize)>, String>),
+}
+
+/// The next message on `woken` before `until`, skipping answers to readings before `step`; `None` at `until`.
+fn next_wake(woken: &mpsc::Receiver<Wake>, until: Instant, step: u32) -> Option<Wake> {
+    loop {
+        match woken.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            Ok(Wake::Read(n, _)) if n != step => continue,
+            Ok(w) => return Some(w),
+            Err(_) => return None,
+        }
     }
 }
 
@@ -642,13 +765,13 @@ impl Recording for dictation::Recording {
         dictation::Recording::finish(*self)
     }
     fn heard(&self) -> usize {
-        todo!()
+        dictation::Recording::heard(self)
     }
-    fn latest(&self, _samples: usize) -> (Vec<f32>, usize) {
-        todo!()
+    fn latest(&self, samples: usize) -> (Vec<f32>, usize) {
+        dictation::Recording::latest(self, samples)
     }
     fn cut(&self) -> TailCut {
-        todo!()
+        Arc::new(dictation::Recording::cut(self))
     }
 }
 
@@ -1082,6 +1205,27 @@ mod tests {
         }
     }
 
+    /// Job 483: the length of each run of the model, as `heard` has it, with each dictation clip's logged tail taken
+    /// off. A clip cut in pieces carries its tail in its last piece; warm-ups keep their exact lengths.
+    fn untailed(l: &Log) -> Vec<usize> {
+        let mut clips = l.recs.iter().filter_map(|r| Some((r.audio.len() + r.tail?, r.tail?)));
+        let (mut clip, mut sum) = (clips.next(), 0);
+        let mut out = vec![];
+        for &n in &l.heard {
+            match clip {
+                Some((whole, tail)) if n != WARM_UP => {
+                    sum += n;
+                    out.push(if sum == whole { n - tail } else { n });
+                    if sum == whole {
+                        (clip, sum) = (clips.next(), 0);
+                    }
+                }
+                _ => out.push(n),
+            }
+        }
+        out
+    }
+
     /// A session on a Mac that allows everything and has Apple Speech, with a fresh database.
     fn session() -> (Arc<Session>, FakeMac, tempfile::TempDir) {
         session_timed(Duration::from_secs(voice::TAP_LIMIT_SECS), Duration::from_secs(1))
@@ -1153,7 +1297,8 @@ mod tests {
         let (started, mode, app, bundle, audio_ms, load_ms, paste_ms): (i64, String, String, String, i64, f64, f64) =
             db.query_row(q, [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?))).unwrap();
         assert!(started >= before && started - before < 1000);
-        assert_eq!((mode.as_str(), app.as_str(), bundle.as_str(), audio_ms), ("hold", "Notes", "com.apple.Notes", 1000));
+        assert_eq!((mode.as_str(), app.as_str(), bundle.as_str()), ("hold", "Notes", "com.apple.Notes"));
+        assert!((1250..=1330).contains(&audio_ms), "1 s and the tail: {audio_ms}");
         assert!(0.0 <= load_ms && load_ms <= paste_ms, "{load_ms} {paste_ms}");
         let q = "SELECT settings, edits FROM step WHERE kind = 'rules'";
         let (settings, edits): (String, String) = db.query_row(q, [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
@@ -1334,7 +1479,13 @@ mod tests {
         let mut l = mac.0.lock().unwrap();
         (l.transcribe_fails, l.mic_fails) = (None, Some("The microphone stopped unexpectedly."));
         drop(l);
-        assert_eq!(dictate(&s, &mac, false), [fails("The microphone stopped unexpectedly.")]);
+        // Writing shows at the stop, before the mic fails after the tail (job 483, Q12).
+        assert_eq!(dictate(&s, &mac, false), [Pill::Writing, fails("The microphone stopped unexpectedly.")]);
+        let mut l = mac.0.lock().unwrap();
+        (l.mic_fails, l.mic_never_opened) = (None, Some("Couldn't open the microphone: no device"));
+        drop(l);
+        // A mic that never opened heard nothing: no tail and no Writing (job 483, AC31).
+        assert_eq!(dictate(&s, &mac, false), [fails("Couldn't open the microphone: no device")]);
         assert!(mac.0.lock().unwrap().pasted.is_empty());
         // The mic failing never reached speech-to-text: no trace.
         let failed = |why| traced("failed", Some(why), &[]);
@@ -1815,7 +1966,8 @@ mod tests {
         mac.0.lock().unwrap().audio = Some(vec![0.1; len]);
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
         let warmed = |pieces: &[usize]| [&[24_000], pieces].concat(); // job 482: the warm-up after each load
-        assert_eq!(std::mem::take(&mut mac.0.lock().unwrap().heard), warmed(&pieces), "dictation");
+        assert_eq!(untailed(&mac.0.lock().unwrap()), warmed(&pieces), "dictation");
+        mac.0.lock().unwrap().heard.clear();
         crate::meeting::Stt::transcribe(&*s, &vec![0.1; len], None).unwrap();
         assert_eq!(std::mem::take(&mut mac.0.lock().unwrap().heard), pieces, "a meeting chunk");
         whisper(&tmp);
@@ -2010,7 +2162,7 @@ mod tests {
         }
         mac.wait(|l| l.pasted.len() == 2);
         let l = mac.0.lock().unwrap();
-        assert_eq!(l.heard, [24_000, 16_000, 32_000]);
+        assert_eq!(untailed(&l), [24_000, 16_000, 32_000]);
         assert!(!l.overlapped);
     }
 
@@ -2029,10 +2181,10 @@ mod tests {
             s.run(Do::Start { clean: false });
             s.run(Do::Stop);
         }
-        std::thread::sleep(Duration::from_millis(20)); // the second one's mic has stopped by now
+        std::thread::sleep(Duration::from_millis(700)); // the second one's mic has stopped by now, its tail over
         drop(held);
         mac.wait(|l| l.pasted.len() == 2);
-        assert_eq!(mac.0.lock().unwrap().heard, [24_000, 16_000, 32_000]);
+        assert_eq!(untailed(&mac.0.lock().unwrap()), [24_000, 16_000, 32_000]);
     }
 
     // AC6, AC13
@@ -2336,7 +2488,7 @@ mod tests {
         let (s, mac, _tmp) = session();
         dictate(&s, &mac, false);
         dictate(&s, &mac, false);
-        assert_eq!(mac.0.lock().unwrap().heard, [24_000, 16_000, 16_000]);
+        assert_eq!(untailed(&mac.0.lock().unwrap()), [24_000, 16_000, 16_000]);
         let (s, mac, _tmp) = session();
         crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
         assert_eq!(mac.0.lock().unwrap().heard, [24_000, 16_000], "a meeting chunk that loads the dictation slot");
@@ -2358,7 +2510,7 @@ mod tests {
         dictate(&s, &mac, false);
         age(&s, 59);
         dictate(&s, &mac, false);
-        assert_eq!(mac.0.lock().unwrap().heard, [24_000, 16_000, 24_000, 16_000, 16_000]);
+        assert_eq!(untailed(&mac.0.lock().unwrap()), [24_000, 16_000, 24_000, 16_000, 16_000]);
     }
 
     // AC16
@@ -2397,7 +2549,7 @@ mod tests {
             mac.wait(|l| l.shown.len() == 3);
             let l = mac.0.lock().unwrap();
             assert_eq!(l.shown, [listening(true), Pill::Writing, Pill::Added], "warm: {warm}");
-            assert_eq!((l.pasted.len(), l.heard.as_slice()), (1, &[24_000, 16_000][..]), "warm: {warm}");
+            assert_eq!((l.pasted.len(), untailed(&l).as_slice()), (1, &[24_000, 16_000][..]), "warm: {warm}");
         }
     }
 
@@ -2418,7 +2570,7 @@ mod tests {
         let (s, mac, _tmp) = session();
         fails(&mac);
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added]);
-        assert_eq!(mac.0.lock().unwrap().heard, [24_000, 16_000]);
+        assert_eq!(untailed(&mac.0.lock().unwrap()), [24_000, 16_000]);
         // On a re-warm.
         let (s, mac, _tmp) = session_timed(Duration::from_secs(300), Duration::from_millis(1));
         dictate(&s, &mac, false);

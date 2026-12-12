@@ -4,26 +4,27 @@ use crate::runtime::{Transcriber, RATE};
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
 use rubato::{Fft, FixedSync, Indexing, Resampler, WindowFunction};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 /// A mic recording in progress, on its own thread (a cpal stream can't move between threads).
 pub struct Recording {
     stop: Sender<()>,
-    done: Receiver<Result<Heard, String>>,
+    done: Receiver<Result<(), String>>,
     /// Loudness of the latest mic buffer, 0 to 1, as f32 bits.
     level: Arc<AtomicU32>,
+    /// What the mic delivered, up to the tail cut (#483).
+    samples: Arc<Samples>,
 }
-
-/// Interleaved samples, sample rate, channels.
-type Heard = (Vec<f32>, u32, u16);
 
 pub fn record() -> Recording {
     let (stop, stop_rx) = channel();
     let (done_tx, done) = channel();
     let level = Arc::new(AtomicU32::new(0));
     let lv = level.clone();
+    let samples = Arc::new(Samples::new());
+    let store = samples.clone();
     std::thread::spawn(move || {
         let run = || {
             let dev = cpal::default_host().default_input_device().ok_or("No microphone found.")?;
@@ -32,14 +33,14 @@ pub fn record() -> Recording {
             if cfg.sample_format() != cpal::SampleFormat::F32 {
                 return Err(format!("The microphone gives {} samples, which Myna can't read yet.", cfg.sample_format()));
             }
-            let buf = Arc::new(Mutex::new(Vec::new()));
-            let b = buf.clone();
+            store.set_format(cfg.sample_rate(), cfg.channels());
+            let b = store.clone();
             let stream = dev
                 .build_input_stream(
                     cfg.config(),
                     move |data: &[f32], _: &_| {
                         lv.store(loudness(data).to_bits(), Ordering::Relaxed);
-                        b.lock().unwrap().extend_from_slice(data);
+                        b.keep(data);
                     },
                     |e| eprintln!("microphone: {e}"),
                     None,
@@ -48,40 +49,83 @@ pub fn record() -> Recording {
             stream.play().map_err(|e| format!("Couldn't start the microphone: {e}"))?;
             let _ = stop_rx.recv(); // a message, or the Recording dropped
             drop(stream);
-            let samples = std::mem::take(&mut *buf.lock().unwrap());
-            Ok((samples, cfg.sample_rate(), cfg.channels()))
+            Ok(())
         };
         let _ = done_tx.send(run());
     });
-    Recording { stop, done, level }
+    Recording { stop, done, level, samples }
 }
 
 /// The mic's raw samples, shared by the cpal callback and the recording, and the tail cut that ends them (#483).
-pub(crate) struct Samples;
+pub(crate) struct Samples {
+    /// Interleaved samples as the mic delivered them.
+    buf: Mutex<Vec<f32>>,
+    /// The stream's rate and channels; 0 until it opens.
+    rate: AtomicU32,
+    channels: AtomicU32,
+    /// The frames the clip keeps: all until the cut sets it.
+    limit: AtomicUsize,
+}
 
 impl Samples {
     pub(crate) fn new() -> Self {
-        todo!()
+        Samples { buf: Mutex::new(Vec::new()), rate: AtomicU32::new(0), channels: AtomicU32::new(0), limit: AtomicUsize::new(usize::MAX) }
     }
 
     /// The stream's format, known only once it opens on the cpal thread.
-    pub(crate) fn set_format(&self, _rate: u32, _channels: u16) {
-        todo!()
+    pub(crate) fn set_format(&self, rate: u32, channels: u16) {
+        self.channels.store(u32::from(channels.max(1)), Ordering::SeqCst);
+        self.rate.store(rate, Ordering::SeqCst);
+    }
+
+    fn format(&self) -> (u32, usize) {
+        (self.rate.load(Ordering::SeqCst), self.channels.load(Ordering::SeqCst).max(1) as usize)
     }
 
     /// The callback's append: keeps `data` (interleaved) unless it comes after the cut.
-    pub(crate) fn keep(&self, _data: &[f32]) {
-        todo!()
+    pub(crate) fn keep(&self, data: &[f32]) {
+        let ch = self.format().1;
+        let mut buf = self.buf.lock().unwrap();
+        let room = self.limit.load(Ordering::SeqCst).saturating_sub(buf.len() / ch).saturating_mul(ch);
+        buf.extend_from_slice(&data[..data.len().min(room)]);
     }
 
-    /// Ends the clip here: no sample delivered after this is kept.
+    /// Ends the clip here: no sample delivered after this is kept. Calling it again changes nothing.
     pub(crate) fn cut(&self) {
-        todo!()
+        let ch = self.format().1;
+        let buf = self.buf.lock().unwrap(); // the callback can't append between the count and the limit
+        self.limit.fetch_min(buf.len() / ch, Ordering::SeqCst);
     }
 
-    /// The clip up to the cut, as 16 kHz mono: what `finish` returns.
+    /// The 16 kHz samples delivered so far.
+    pub(crate) fn heard(&self) -> usize {
+        let (rate, ch) = self.format();
+        let frames = self.buf.lock().unwrap().len() / ch;
+        if rate == 0 { 0 } else { frames * RATE as usize / rate as usize }
+    }
+
+    /// The last `samples` of the audio so far as 16 kHz mono, and the 16 kHz position where it ends. Only that
+    /// slice is resampled, and the position is read with the copy, so a later buffer can't move it (Q28).
+    pub(crate) fn latest(&self, samples: usize) -> (Vec<f32>, usize) {
+        let (rate, ch) = self.format();
+        if rate == 0 {
+            return (vec![], 0);
+        }
+        let buf = self.buf.lock().unwrap();
+        let frames = buf.len() / ch;
+        let want = (samples * rate as usize).div_ceil(RATE as usize).min(frames);
+        let copy = buf[(frames - want) * ch..frames * ch].to_vec();
+        drop(buf);
+        (to_16k_mono(&copy, rate, ch as u16), frames * RATE as usize / rate as usize)
+    }
+
+    /// The clip up to the cut, as 16 kHz mono: what `finish` returns. It empties the store.
     pub(crate) fn clip(&self) -> Vec<f32> {
-        todo!()
+        let (rate, ch) = self.format();
+        let mut raw = std::mem::take(&mut *self.buf.lock().unwrap());
+        // The cut is the one point where the clip ends (Q31).
+        raw.truncate(self.limit.load(Ordering::SeqCst).saturating_mul(ch).min(raw.len()));
+        if rate == 0 { vec![] } else { to_16k_mono(&raw, rate, ch as u16) }
     }
 }
 
@@ -97,11 +141,27 @@ impl Recording {
         f32::from_bits(self.level.load(Ordering::Relaxed))
     }
 
-    /// Stops the mic and returns what it heard as 16 kHz mono.
+    /// Stops the mic and returns what it heard as 16 kHz mono, up to the tail cut.
     pub fn finish(self) -> Result<Vec<f32>, String> {
         let _ = self.stop.send(());
-        let (samples, rate, channels) = self.done.recv().map_err(|_| "The microphone stopped unexpectedly.")??;
-        Ok(to_16k_mono(&samples, rate, channels))
+        self.done.recv().map_err(|_| "The microphone stopped unexpectedly.")??;
+        Ok(self.samples.clip())
+    }
+
+    /// The 16 kHz samples the mic has delivered so far (#483).
+    pub fn heard(&self) -> usize {
+        self.samples.heard()
+    }
+
+    /// The last `samples` of the audio so far as 16 kHz mono, and the 16 kHz position where it ends (#483).
+    pub fn latest(&self, samples: usize) -> (Vec<f32>, usize) {
+        self.samples.latest(samples)
+    }
+
+    /// A handle that ends the clip where the mic is when it's called: the tail cut (#483).
+    pub fn cut(&self) -> impl Fn() + Send + Sync + 'static {
+        let samples = self.samples.clone();
+        move || samples.cut()
     }
 }
 
@@ -371,6 +431,24 @@ mod tests {
         let clip = store.clip();
         assert_eq!(clip.len(), 8_000, "half a second at 16 kHz");
         assert!(clip.iter().all(|s| s.abs() < 1e-6), "a sample from after the cut reached the clip");
+    }
+
+    // Job 483: the tail reads the latest audio and where it ends; neither moves past the cut.
+    #[test]
+    fn the_latest_audio_ends_where_the_mic_is_and_stops_at_the_cut() {
+        let store = Samples::new();
+        assert_eq!((store.heard(), store.latest(1_600)), (0, (vec![], 0)), "nothing until the stream opens");
+        store.set_format(48_000, 2);
+        for i in 0..50 {
+            store.keep(&[if i < 40 { 0.0 } else { 0.5 }; 960]); // 0.4 s of quiet, then 0.1 s of sound
+        }
+        assert_eq!(store.heard(), 8_000);
+        let (audio, end) = store.latest(1_600);
+        assert_eq!((audio.len(), end), (1_600, 8_000), "the last 0.1 s, ending at 0.5 s");
+        assert!(audio[100..1_500].iter().all(|s| (s - 0.5).abs() < 1e-3), "only the sound");
+        store.cut();
+        store.keep(&[0.5; 960]);
+        assert_eq!((store.heard(), store.latest(1_600).1), (8_000, 8_000));
     }
 
     #[test]
