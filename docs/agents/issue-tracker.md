@@ -23,7 +23,7 @@ Product docs, decisions and research notes live in [`docs/wiki/`](../wiki/README
 
 ## Wayfinding operations
 
-Used by `/wayfinder`. The **map** is an issue with one **child** issue per ticket, all in one milestone.
+Used by `/factory-plan` (`.claude/skills/factory-plan/`, which replaced `/wayfinder`). The labels keep the `wayfinder:` names. The **map** is an issue with one **child** issue per ticket, all in one milestone.
 
 - **Map**: `gh issue create --title "<effort>" --label wayfinder:map --milestone "<effort>" --body-file map.md` (the Notes / Decisions-so-far / Fog body).
 - **Child ticket**: `gh issue create --title "<question>" --label wayfinder:<research|prototype|grilling|task> --milestone "<effort>" --body "Part of #<map>…"`, with the question in the body.
