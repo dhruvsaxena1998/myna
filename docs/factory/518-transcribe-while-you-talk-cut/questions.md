@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q5: Today's path already cuts long audio at 30 s
 
-**Blocking:** yes — moved by the owner: understand it before going on (user)
+**Answer:** (c) Rewrite #519 as the Q6 change to today's cut: past 30 s with no pause, look on for the first pause, up to 40 s. The spec calls the fallback "today's path: the cut at pauses of at most 30 s" and drops the issue's claim that it loses sentences. (user)
 
 Since #490 (2026-12-08), Myna cuts audio over 30 s at pauses into pieces of at most 30 s before Parakeet GGUF reads it (`runtime::with_cut`). The measurement's "one go" fed the whole 5:40 to the model in one call. That isn't what the app does, so "today's path drops a sentence" may not be true for the app. #519 ("cut long dictations at pauses at release") may already be done.
 
@@ -26,7 +28,7 @@ Recommendation now: (c), when Q6 is (a). #519's old premise is gone, and its num
 
 ### Q6: Never cut in the middle of speech
 
-**Blocking:** yes — it changes where both cuts fall, and so what the model hears.
+**Answer:** (a) At the cap with no pause, look on for the first pause, up to a hard limit, and cut hard only there. Chunks: past 20 s, up to 30 s, in slice 1. Today's cut: past 30 s, up to 40 s, in #519. Recommendation taken. (user)
 
 The owner asked: cut only at a pause, never mid-word, even past the cap. Both cuts already look for a pause first. A pause is any gap of 140 ms or more between the speech check's ranges (`vad.rs:16`). A cut lands inside speech only when there is no such gap at all:
 
@@ -41,8 +43,6 @@ Not unlimited: #490's research (`research/long-clip-drops.md`) saw GGUF Parakeet
 - (b) Keep the caps as they are: a hard cut is rare, and only in steady noise.
 
 Recommendation: (a). It costs no model time (the same audio is read either way, and the pauses are already found). The only cost: in a long run with no pause, a chunk's text reaches the pill up to 10 s later, and a last chunk of up to 30 s takes about 0.45 s at release, not 0.3 s.
-
-## Answered
 
 ### Q1: The goal, in my words
 
