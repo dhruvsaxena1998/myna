@@ -1,0 +1,86 @@
+# Design
+
+The builder adds the tail to `Session::stop`, a cut to `Session::start`, and three things the session asks of a recording. The words are defined in [context.md](context.md#glossary). The criteria are in [spec.md](spec.md).
+
+## Outputs
+
+- `src-tauri/src/dictation.rs`: the real `Recording` counts its samples, gives its latest audio at 16 kHz, and takes a cut.
+- `src-tauri/src/session.rs`: the `Recording` trait's three new methods, the tail in `stop`, the cut in `start`, the fakes and the tests.
+- `src-tauri/src/vad.rs`: the test of AC7.
+- `docs/wiki/product/stories/04-dictation.md`, `README.md` and `GLOSSARY.md`: AC29.
+
+## Constants
+
+In `session.rs`, beside `MIC_WAIT`:
+
+| Name | Value | Meaning |
+|---|---|---|
+| `TAIL` | 200 ms | The tail after every stop. |
+| `TAIL_MAX` | 600 ms | The tail never runs past this, from the stop. |
+| `TAIL_QUIET` | 160 ms | Quiet after the last speech that ends a growing tail. |
+| `TAIL_STEP` | 40 ms | How often the tail reads the speech check after `TAIL`. |
+| `TAIL_WINDOW` | 1 s | How much of the latest audio each reading checks. |
+| `STOP_SOUND` | 112 ms | The stop-sound window: 52 ms of `stop.wav` plus Hex's 60 ms margin. |
+
+## Step 1: the `Recording` trait
+
+Add three methods to `trait Recording` (`session.rs:47`):
+
+- `heard(&self) -> usize`: the 16 kHz samples the mic has delivered so far. The real one counts raw frames in its callback and returns `frames × 16000 / rate`.
+- `latest(&self, samples: usize) -> Vec<f32>`: the last `samples` of the audio so far, as 16 kHz mono, for the speech check. The real one copies the newest raw frames under its buffer lock and runs `to_16k_mono` on that copy only.
+- `cut(&self) -> Cut`: a handle that is `Send + Sync + Clone` and ends the clip when called. After the call, the callback keeps no more samples, and `finish` returns the audio up to the cut. The real one stores the frame count at the call in an `AtomicUsize` limit that the callback reads.
+
+In `dictation.rs`, move the callback's "append to the buffer unless past the cut" into one function with a unit test (AC16). The rate and channel count are known only on the cpal thread, so share them through atomics set before `stream.play()`. Until they are set, `heard` is 0 and `latest` is empty.
+
+Done when: `dictation.rs` and the fakes build, and the AC16 test passes.
+
+## Step 2: the tail in `stop`
+
+`stop` keeps its first part: it takes the slot, clears `live`, adds one to `writing`, and queues the speech job. Then:
+
+1. Read `rec.heard()`. Under `RATE / 4` it's a quick tap: finish the recording at once, play `Sound::Stop` when sounds are on, as today, and show `Pill::Idle`. No trace and no Writing. This replaces the length check on the finished audio (`session.rs:476`).
+2. Otherwise, at once: play `Sound::Stop` when sounds are on, show `Pill::Writing`, and note `stopped = Instant::now()`. Remove the later `show(Pill::Writing)` so Writing shows once.
+3. Put the recording's `Cut` in the session's list of tails in progress (step 3), with the token of this dictation.
+4. On the dictation's thread, run the tail:
+   - Wait until `TAIL` after `stopped`, or until the cut is called.
+   - Then read every `TAIL_STEP`, while the time since `stopped` is under `TAIL_MAX`: run the speech check on `rec.latest(TAIL_WINDOW)`. Drop each range that ends inside the stop-sound window when sounds are on. The tail ends when the last speech range ends `TAIL_QUIET` or more before the window's end, or when no range is left.
+   - Run each reading on a helper thread and wait for it with `recv_timeout` until `TAIL_MAX`. A reading that fails, or doesn't answer in time, lets the tail run to `TAIL_MAX` (Q9).
+   - A cut ends the wait at once.
+5. Remove this tail from the list, then call `rec.finish()` and go on as today: `audio_ms` from the finished clip, the nothing-heard check on the whole clip, speech-to-text, rules, cleanup, paste. `paste_ms` still counts from `released`.
+
+When the A1 probe shows a model writes a word for the stop sound, set the samples of the stop-sound window in the clip to 0.0 before speech-to-text, only when sounds were on, and add a test for it (AC9). Otherwise skip this.
+
+Done when: AC1 to AC8, AC11, AC12 and AC17 to AC25 pass.
+
+## Step 3: the cut in `start`
+
+Add `tails: Mutex<Vec<Cut>>` to `Session`. Hold its lock only to push, remove or drain, never while calling `World` or another lock (`AGENTS.md`, *Tests*).
+
+In `start`, once the checks pass and before `Sound::Start`: drain the list and call each `Cut`. Then play the start sound and open the new recording, as today. The new press doesn't wait for the old recording to close; the cut alone keeps the start sound out of the old clip. `toggle` reaches `start` because the slot is empty during a tail, so the menu bar's start cuts too.
+
+Done when: AC14, AC15 and AC24 pass.
+
+## Step 4: `end` stays as it is
+
+`end` (Esc while recording, a drop, a discard) keeps finishing the recording at once. It never enters the tail.
+
+Done when: AC10 and AC13 pass, and the existing Esc, drop and discard tests pass unchanged.
+
+## The fakes
+
+- `FakeRecording` gets a clock. `heard` is the scripted audio's length. After the stop, the tail grows by 16 samples per ms: `0.1` while the log's new `talk_after_stop: Duration` runs, `0.0` after it. A new `quiet_mic` flag adds no tail samples (AC21). `cut` freezes the tail at that moment, and the log records the instant of the cut, of `finish` and of the stop.
+- The fake speech check finds a range for each run of samples that are not zero, unless `no_speech` is set. A new `check_fails` returns an error and a new `check_slow` sleeps 1 s, both only on readings during the tail.
+- Tail tests wait up to 2 s. `FakeMac::wait` stays at 1 s for the other tests; add a `wait_for(done, limit)`.
+- Existing tests that read the pill or the sounds keep their expected values. `press` and `dictate` take 200 ms longer each.
+
+## Step 5: the record
+
+- `04-dictation.md`: add a *How it works today* line for the tail, change the Esc and sounds line, and add a *Decisions* line: "The tail grows while you still talk, as in Hex", with why (most stops wait 200 ms, a cut-off word gets up to 600 ms) and why not the fixed 600 ms, linking Q8.
+- `README.md`: one clause in the voice typing line, saying Myna keeps listening a moment after you let go, so the last word isn't cut.
+- `GLOSSARY.md`: a **Tail** entry beside Dictation session, with the meaning from `context.md`.
+
+Done when: AC29 holds.
+
+## Before the hand-off
+
+Run the Rust tests with a time limit, `pnpm check`, and clippy with no new warnings (`AGENTS.md`, *Tests*). A tail test that runs past its limit is a hang to find. List any process left running in `build.md`.
