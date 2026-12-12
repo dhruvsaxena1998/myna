@@ -2,7 +2,7 @@
 
 Part of the job files format, [format.md](../format.md). Its *Writing rules* apply.
 
-From #522 on. A lead first: the number of probes and how many hold, are wrong or are unproven, and the entries that need the owner. Then one `## Run <n>` per proof run, the newest first, with one `### A<n>: <the assumption>` per assumption, its id as in `spec.md` *Assumptions*:
+A lead first: the number of probes and how many hold, are wrong or are unproven, and the entries that need the owner. Then one `## Run <n>` per proof run, the newest first, with one `### A<n>: <the assumption>` per assumption, its id as in `spec.md` *Assumptions*:
 
 ```markdown
 ### A2: SQLite can refuse at COMMIT after the file write

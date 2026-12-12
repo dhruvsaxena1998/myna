@@ -17,7 +17,7 @@ Every setting this skill takes from `config.md` (the tracker, the models, `auto_
 | Command | Does |
 |---|---|
 | `/factory <request or issue>` | Start a job. Free text creates the issue first (tracker *Create*). |
-| `/factory <id>` | Continue the job: read its handoff when one exists (*Handoff*), then ask its open questions, resume a stalled stage, or retry a `rounds-exhausted` job with the user's notes. |
+| `/factory <id>` | Continue the job: read its handoff when one exists (*Handoff*), then ask its open questions, resume a stage that stopped, or retry a `rounds-exhausted` job with the user's notes. |
 | `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
 | `/factory status` | One line per job from `factory/state/*/state.md` in the main checkout: id, title, stage, waiting, risk, round. |
 | `/factory status <id>` | Reconcile the job's files and its wiki pages with what is true now (*Status of one job*), then show its line and what changed. |
@@ -31,17 +31,8 @@ Free text in the chat that answers a job's open questions counts as answers: you
 
 ## Every step
 
-- **State:** after each step, update `factory/state/<id>/state.md` in the main checkout (stage, `waiting`, `heartbeat`, and whatever else changed).
+- **State:** after each step, update `factory/state/<id>/state.md` in the main checkout (stage, `waiting`, and whatever else changed).
   - After each change to `questions.md`, count again from the file: set `open_questions` to the number of entries under `## Open`, and `blocking_questions` to the number of those entries that are blocking. An open entry with no `**Blocking:**` line counts as blocking (`formats/questions.md`).
-- **Notify:** in the same step as a `state.md` write that changes `waiting` to a value that isn't null and differs from the value before (null or another value), call the `PushNotification` tool once, straight after the write and before your chat message to the user. A write that sets `waiting` to null, or leaves it at the value it had, sends nothing. The notification is in addition to the step's other work: still tell the user in chat what the job needs.
-  - Message: `Factory #<id> <title>: waiting on <value>. <need>. <resume command>`, with `<id>`, `<title>` and `<value>` from `state.md`. The resume command is `/factory approve <id>` when the value is `approve`, else `/factory <id>`. Keep the whole message under 200 characters by cutting the title short and ending it with `…`. Never cut the id, the value or the resume command. Example: `Factory #386 Push-notify the owner…: waiting on questions. 3 open questions, 2 blocking. /factory 386`.
-  - `<need>`, with its numbers filled in: `questions`: `<n> open questions, <b> blocking` (`state.md` `open_questions` and `blocking_questions`); `tests`: `Sign off the tests, <n> rows`; `spec-change`: `A fix would change the spec, rule on it`; `high-risk-start`: `High risk, confirm before the build starts`; `verify`: `<n> manual checks to sign off`; `permission`: `<app> needs <permission>`; `approve`: `PR ready for your review`; `rounds-exhausted`: `<n> blocking charges left after <max_rounds> rounds`; `apply`: `Approve the apply step`.
-  - The tool skips the notification while the user is at the terminal and returns that it was not sent. That is not an error: send nothing by another channel, don't try again, and don't mention it in chat.
-  - When the session has no `PushNotification` tool, or the call returns an error, do the rest of the stop as before, don't call the tool again, and say in your chat message to the user that no notification was sent.
-- **Sessions and steps** (`state.md`, read by *Usage*):
-  - At intake, at the start of every `/factory <id>` and `/factory approve <id>`, and before the first `state.md` write of a session that acts on a job through free-text answers, read `echo $CLAUDE_CODE_SESSION_ID` in a Bash call and append it to the job's `sessions` unless it's already listed.
-  - In the same `state.md` write that sets `stage` to a new value (`done` and `abandoned` included) or starts a new build round, append one entry to `steps`: `{ stage: <stage>, round: <n>, start: <date +%Y-%m-%dT%H:%M:%S> }`, with `round` on `build` and `review` entries only. A stage visited again gets a new entry. Never edit or remove an earlier entry.
-- **Events:** append the milestone to the pack's `events.md` as `YYYY-MM-DD HH:MM [<stage>] foreman: <text>` (`formats/events.md`): `<stage>` is `state.md` `stage` when you write the line, `review` written as `trial`, `apply` for an approved apply step, and for a `done` or `abandoned` job the stage it was in before it ended. Tell each subagent to do the same for its own, and name the stage word in its brief.
 - **Questions:** record every interview question and every later decision in `questions.md` in the form of `format.md` (*`questions.md`*): the answer first, as `**Answer:** <answer> (user)`, then the reasoning. When an answer replaces an earlier one, add ` [superseded by Q<n>]` to the end of the earlier entry's heading.
   - **Asking.** Ask every open question in one chat message, blocking ones first. Never ask the owner to confirm a label. A non-blocking question still needs an answer before the build (step 3): the owner can answer it, or say to take its recommendation.
   - **How to show a question.** Show each open question in full, blocking or not, in the round format of the [factory-understand](../factory-understand/SKILL.md) skill (its `questions.md`): `❓ **Q<n> - <title>** (blocking | not blocking): <the question in plain words>`, its options as a list, then `➡️ <the recommended option and why>`. Write each so the owner can answer it without the pack. Blocking questions come first. Then, before the non-blocking ones, one line: the owner can answer any of them, move one to blocking, or say to take the recommendations.
@@ -74,7 +65,7 @@ After an agent returns, decide what to do from its receipt alone. Open a file it
 
 `factory/state/<id>/handoff.md` in the main checkout keeps what lives only in this chat, so a session whose context shrank (auto-compact, `/clear`) or a new session can carry on the job.
 
-- **When:** at every boundary of a job whose stage is not `done` or `abandoned`. A boundary is a change of `state.md` `stage`, or a stop on a `waiting` value. Write it after the step's usual `state.md` update, `events.md` line and pack commit and push, and before you start the next stage or stop. Replace the whole file each time.
+- **When:** at every boundary of a job whose stage is not `done` or `abandoned`. A boundary is a change of `state.md` `stage`, or a stop on a `waiting` value. Write it after the step's usual `state.md` update and pack commit and push, and before you start the next stage or stop. Replace the whole file each time.
 - **What:** only what the pack, `state.md` and the issue don't already hold. Three sections, in this order, each `None.` when empty (format in [format.md](format.md#handoff-factorystateidhandoffmd)):
   - `## Decisions made in chat`: what the user decided in this session that no pack file records yet.
   - `## Preferences`: how the user wants this job run or reported.
@@ -111,4 +102,4 @@ A job whose output is data, docs or issues (for example, a migration) still runs
 
 ## Abandoning
 
-When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned` with its `steps` entry (*Every step*), delete the handoff (*Handoff*), `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.
+When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, delete the handoff (*Handoff*), `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.

@@ -34,8 +34,6 @@ Write the pack's `tests.md` in the format of `.claude/skills/factory/formats/tes
 
 Commit the tests, the stubs and `tests.md` in one commit, `Tests first for #<id>: <n> red`, and push.
 
-Append `<time> [tests] test-writer: <n> tests red, <a> already true` to `events.md` (`formats/events.md`).
-
 **A ruling on a frozen test.** When your brief has the owner's ruling that a frozen test is wrong, change only the tests the ruling names, run them as step 2 says, update their rows, and clear `frozen`. The foreman freezes them again.
 
 ## Return

@@ -39,8 +39,6 @@ Delete every probe file. `git status` in the worktree shows no change outside th
 
 Write the pack's `proof.md` in the format of `.claude/skills/factory/formats/proof.md`. With an earlier `proof.md`, add your entries as a new `## Run <n>` above the earlier runs.
 
-Append `<time> [proof] prover: <n> probes, <h> hold, <w> wrong, <u> unproven` to `events.md` (`formats/events.md`). Don't commit; the foreman does.
-
 ## Return
 
 A receipt, as defined in *Receipts* in [`.claude/skills/factory/SKILL.md`](../skills/factory/SKILL.md#receipts). `counts`: `<n> probes, <h> hold, <w> wrong, <u> unproven`.

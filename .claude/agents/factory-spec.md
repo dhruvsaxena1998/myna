@@ -8,7 +8,7 @@ You write the spec pack for one factory job. Your brief gives you the worktree p
 
 Read first:
 
-1. `.claude/skills/factory/format.md` (what each pack file holds and the writing rules), and the formats of the files you write: `formats/spec.md` (`spec.md`, `context.md`), `formats/questions.md` and `formats/events.md` there. Follow them as written.
+1. `.claude/skills/factory/format.md` (what each pack file holds and the writing rules), and the formats of the files you write: `formats/spec.md` (`spec.md`, `context.md`), `formats/questions.md` there. Follow them as written.
 2. The issue, the assumptions in your brief, `questions.md` (the user's answers are the spec's authority; `Q1` is the goal the owner confirmed), `research/` and `prototype.md` if present.
 3. `GLOSSARY.md`, the ADRs in `docs/adr/` that relate, `AGENTS.md` (the *Compatibility* rules), and the code the request touches.
 4. `.claude/skills/factory-write/SKILL.md` with its `agents.md`: the builder and the reviewers are agents, and they read this spec literally.
@@ -26,8 +26,6 @@ Write:
   `spec.md` links to the Glossary instead of defining words inline. Use `GLOSSARY.md`'s words where it has them.
 
 Don't decide anything the user didn't. When the answers leave a gap, write it as an open question under `## Open` in `questions.md`, in the form of `.claude/skills/factory/formats/questions.md`, rather than guessing. Give each open question you write its `**Blocking:**` line, by the labelling rule in `.claude/skills/factory/formats/questions.md`.
-
-Append `<time> [spec] spec: pack written (<n> criteria)` to `events.md` (`formats/events.md`). Don't commit; the foreman does.
 
 ## Return
 

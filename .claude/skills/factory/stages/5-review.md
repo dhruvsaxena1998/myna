@@ -4,7 +4,7 @@ Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Hand
 
 Run the [factory-review](../../factory-review/SKILL.md) skill with the worktree, the pack and the round. It checks the frozen tests, sets the tier (the job's `risk` for the merge, step 6), runs the spec, standards and correctness reviewers on the changed lines and rules each finding. Then:
 
-- **Record.** Write its report as the pack's `review-<round>.md` (`format.md`, *`review-<n>.md`*) and append `<time> [trial] review: <b> blocking, <f> follow-up, <d> dropped` to `events.md`.
+- **Record.** Write its report as the pack's `review-<round>.md` (`formats/review.md`).
 - **`spec-change` findings:** set `waiting: spec-change`, show each to the owner and record the ruling in `questions.md`. A ruling that changes a criterion runs step 3c for its tests before the next round.
 - **`[screenshot]` criteria:** set `waiting: verify`, show the owner each check, and record each sign-off or failure in the record's `## Manual checks`. A failed check is a blocking finding. An `[after apply]` criterion waits for the apply step.
 - **No blocking finding:** step 6.

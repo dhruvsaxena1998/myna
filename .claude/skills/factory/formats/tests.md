@@ -2,7 +2,7 @@
 
 Part of the job files format, [format.md](../format.md). Its *Writing rules* apply.
 
-From #523 on. Frontmatter:
+Frontmatter:
 
 ```yaml
 frozen: 3f2a9c1e…   # the commit the tests were frozen at; empty until the sign-off

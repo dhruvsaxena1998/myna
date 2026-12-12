@@ -4,7 +4,7 @@ Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Hand
 
 The proof shows that the spec can work before anything is built. Set `stage: proof` (*Every step*).
 
-When `spec.md` *Assumptions* has no item marked `probe needed` (or the spec has no *Assumptions*, as before #521), write `proof.md` with the line `Nothing to probe.`, append `<time> [proof] foreman: nothing to probe` to `events.md`, and go on below.
+When `spec.md` *Assumptions* has no item marked `probe needed`, write `proof.md` with the line `Nothing to probe.`, and go on below.
 
 Otherwise start `factory-prover` with the worktree path and the pack path. It runs a throwaway probe for each assumption, writes `proof.md`, deletes the probes and returns a receipt.
 

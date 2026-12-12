@@ -16,7 +16,7 @@ Done when: the restatement is in `spec-review.md`, and each difference from `Q1`
 
 ## 2. Check the pack
 
-Read `.claude/skills/factory/format.md` with its `formats/spec.md`, `formats/questions.md`, `formats/spec-review.md` and `formats/events.md`, the rest of the pack, `GLOSSARY.md`, the ADRs `context.md` links, `AGENTS.md` (*Compatibility*, *Tests*, *Shipping*), `.claude/skills/factory-review/risk.md`, and the code the spec touches. Follow `.claude/skills/factory-understand/SKILL.md` on assumptions and readings: when the pack allows two readings, that is a gap, not a choice for you.
+Read `.claude/skills/factory/format.md` with its `formats/spec.md`, `formats/questions.md` and `formats/spec-review.md`, the rest of the pack, `GLOSSARY.md`, the ADRs `context.md` links, `AGENTS.md` (*Compatibility*, *Tests*, *Shipping*), `.claude/skills/factory-review/risk.md`, and the code the spec touches. Follow `.claude/skills/factory-understand/SKILL.md` on assumptions and readings: when the pack allows two readings, that is a gap, not a choice for you.
 
 Check:
 
@@ -25,7 +25,7 @@ Check:
 3. **Consistent:** no conflict with an ADR, `GLOSSARY.md`, another criterion, or how the code already behaves (unless the spec says it changes that on purpose).
 4. **Compatible:** anything stored follows `AGENTS.md` *Compatibility* (add-only migrations, `#[serde(default)]`, names that stay the same).
 5. **Sized:** one PR a reviewer can read. If the criteria fall into independent groups, propose a split.
-6. **Risk:** *Risk* (*Expected risk* in a spec written before #423) matches `risk.md` for what the change will really touch.
+6. **Risk:** *Risk* matches `risk.md` for what the change will really touch.
 7. **Network calls:** a script the job writes (such as an `apply.sh` that calls `gh`) gives every network call three properties, and the spec says so:
    - a timeout: 60 s per call by default;
    - bounded retries with backoff: at most 3 retries, waiting 2, 4 and 8 s, by default;
@@ -69,8 +69,6 @@ A split proposal is one more open question there, titled `Split into: …?`, nam
 ## Record
 
 Write `## Cycle <n>` in the pack's `spec-review.md`, above the earlier cycles (`formats/spec-review.md`): the restatement, the gaps (one line each: the check or the way it breaks, and the `Q<n>` that fixed or asks it), and `No gaps.` when there are none.
-
-Append `<time> [enrich] enrich: cycle <n> pass` or `<time> [enrich] enrich: cycle <n> fail (<g> gaps, <f> fixed, <o> open)` to `events.md` (`formats/events.md`). Don't commit.
 
 ## Return
 
