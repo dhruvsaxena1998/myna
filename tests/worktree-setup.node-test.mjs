@@ -87,13 +87,10 @@ test("AC11: .env.local is copied; .scratch/, .impeccable/ and factory/state/ are
   for (const f of [".scratch", ".impeccable", "factory/state"]) assert.ok(!existsSync(join(wt, f)), f);
 });
 
-test("AC12: the worktree's mise.local.toml has the cmake pin and one [env] section equal to the main checkout's", () => {
-  const { main, wt } = checkout(MAIN_FILES);
+test("the worktree's mise.local.toml gets the cmake pin and never the main checkout's [env] section", () => {
+  const { wt } = checkout(MAIN_FILES);
   assert.equal(setup(wt).status, 0);
-  const text = local(wt);
-  assert.equal(text.match(/^\[env\]/gm).length, 1);
-  assert.deepEqual(sections(text)["[tools]"], ['cmake = "3.31.1"']);
-  assert.deepEqual(sections(text)["[env]"], sections(local(main))["[env]"]);
+  assert.equal(local(wt), PIN);
 });
 
 test("AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0 and only the cmake pin", () => {
@@ -105,36 +102,23 @@ test("AC13: no mise.local.toml, or none with [env], in the main checkout: exit 0
   }
 });
 
-test("AC14: a second run changes nothing; a worktree with only the pin gains [env] once and keeps the pin", () => {
+test("AC14: a second run changes nothing", () => {
   const { wt } = checkout(MAIN_FILES);
   assert.equal(setup(wt).status, 0);
   const first = local(wt);
   assert.equal(setup(wt).status, 0);
   assert.equal(local(wt), first);
-
-  const old = checkout(MAIN_FILES);
-  put(join(old.wt, "mise.local.toml"), PIN); // made by the setup script before #424
-  assert.equal(setup(old.wt).status, 0);
-  assert.equal(setup(old.wt).status, 0);
-  const text = local(old.wt);
-  assert.ok(text.startsWith(PIN), text);
-  assert.equal(text.match(/^\[env\]/gm).length, 1);
-  assert.deepEqual(sections(text)["[env]"], sections(ENV)["[env]"]);
 });
 
-test("AC39: with no cmake in mise, [env] is still copied; a later run with cmake adds one pin and keeps [env]", () => {
+test("AC39: with no cmake in mise, no pin is written; a later run with cmake adds one pin", () => {
   const { wt } = checkout(MAIN_FILES);
   let r = setup(wt, "");
   assert.equal(r.status, 0, r.out);
-  let s = sections(local(wt));
-  assert.deepEqual(s["[env]"], sections(ENV)["[env]"]);
-  assert.ok(!/cmake/.test(local(wt)));
+  assert.ok(!/cmake/.test(existsSync(join(wt, "mise.local.toml")) ? local(wt) : ""));
   r = setup(wt, "3.31.1");
   assert.equal(r.status, 0, r.out);
-  s = sections(local(wt));
-  assert.deepEqual(s["[env]"], sections(ENV)["[env]"]);
   assert.equal(local(wt).match(/^cmake = /gm).length, 1);
-  assert.deepEqual(s["[tools]"], ['cmake = "3.31.1"']);
+  assert.deepEqual(sections(local(wt))["[tools]"], ['cmake = "3.31.1"']);
 });
 
 test("trial-1 C4: a hand-made [tools] without cmake gets the pin under it, never a second [tools] header", () => {
