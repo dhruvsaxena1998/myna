@@ -1,6 +1,6 @@
 # Job files
 
-The contract between the foreman, the factory agents, the trial skill and the dashboard. From the pack format below on, a field, a section or a line format is only ever added: none is renamed, removed or given a new meaning.
+The contract between the foreman and the factory agents. From the pack format below on, a field, a section or a line format is only ever added: none is renamed, removed or given a new meaning.
 
 ## Ids
 
@@ -12,7 +12,6 @@ A job's id is its issue's id: the GitHub issue number (`142`). The slug is the i
 | Pack (committed) | `docs/factory/<id>-<slug>/` |
 | Runtime state (local) | `factory/state/<id>/state.md` |
 | Handoff (local) | `factory/state/<id>/handoff.md` |
-| Usage records (local) | `factory/state/otel/<session>.jsonl` |
 | `main` health (local) | `factory/state/main.md` |
 
 The local files live in the factory state folder, `factory/state/` in the main checkout: gitignored and never committed (what worktree setup copies: `AGENTS.md`, *Worktrees*).
@@ -94,10 +93,6 @@ steps:                    # one entry per stage visit, appended, never edited; a
 
 `sessions` and `steps` are optional (jobs from before #405 have neither) and written as *Every step* in [SKILL.md](SKILL.md#every-step) says. `start` is local time with seconds, like `stage_since`; `round` is on `build` and `review` entries only.
 
-## Usage records: `factory/state/otel/<session>.jsonl`
-
-Local and gitignored, never committed, kept only in the main checkout. Written by the dashboard server's OTLP receiver ([SKILL.md](usage.md), *Usage*): one line per OpenTelemetry log record Claude Code sent, `{"resource": [<resource attributes>], "record": <log record>}`, both exactly as received. Records with a missing or unsafe session id go to `_unknown.jsonl`. They include tool inputs, so nothing serves them; `/api/jobs/<id>/analytics` returns only numbers, ids, agent names and model names.
-
 ## Handoff: `factory/state/<id>/handoff.md`
 
 Local and gitignored, never committed. Written by the foreman at every boundary of an active job (a `stage` change, or a stop on a `waiting` value), replacing the whole file; deleted when the job is `done` or `abandoned`. It holds only what the pack, `state.md` and the issue don't. Plain markdown, no frontmatter, these three sections in this order, a section with nothing to say holding the single word `None.`:
@@ -112,23 +107,4 @@ Rules for writing and reading it: [SKILL.md](SKILL.md#handoff), *Handoff*.
 
 ## `main` health: `factory/state/main.md`
 
-Written after each merge's check of `main` (factory step 7). Frontmatter: `broken: true | false`, `issue: <link>`, `checked: <time>`. The dashboard shows a red banner while `broken` is true.
-
-### How the dashboard folds a pack
-
-The job sheet shows each pack file with its `##` sections and `###` entries as folds. What starts open, per file:
-
-| File | Starts open | Starts folded |
-|---|---|---|
-| `spec.md` | `## Summary`, `## Problem`, `## What changes`, `## Must never happen`; every `###` | every other `##` |
-| `questions.md` | `## Open`, `## Answered`. A `###` entry is not a fold: it shows its title, then its answer in full, then the rest of the entry in a folded *Context* | each entry's *Context* |
-| `build.md` | the first `##` shown (`## Round <n>` sections highest first, then the others in file order); in a round, a `###` starting `What changed` | every other `##` and `###` |
-| `verify.md` | the first `##` shown, ordered as `build.md` | every other `##`; every `###` |
-| `trial-<n>.md` | (one card per trial; its *Full record* folded) inside it, the `## Verdict` section (that exact heading) | every other `##`; every `###` |
-| any other file | every `##` and `###` | nothing |
-
-Text before the first `##` shows first, as written. A `##` with no content shows `None` and doesn't fold. A `##` heading shows `<n> items` when it has `###` entries, else the first 70 characters of its text while folded; a folded `###` shows the first 160 characters of its first paragraph.
-
-## Columns
-
-A job is in the dashboard's **Needs you** section of the list whenever `waiting` is not null and `stage` is neither `done` nor `abandoned`. A review is `fail` when it filed a blocking charge that was ruled guilty.
+Written after each merge's check of `main` (factory step 7). Frontmatter: `broken: true | false`, `issue: <link>`, `checked: <time>`.

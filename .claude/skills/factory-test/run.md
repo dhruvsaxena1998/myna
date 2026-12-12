@@ -1,6 +1,6 @@
 # Running tests in this repo
 
-The rules are in `AGENTS.md` *Tests*. The full list of checks is `.claude/factory/config.md` *Gate*. The script names and file patterns are in `package.json` and `factory/dashboard/package.json`. Read them there; this file names the traps.
+The rules are in `AGENTS.md` *Tests*. The full list of checks is `.claude/factory/config.md` *Gate*. The script names and file patterns are in `package.json`. Read them there; this file names the traps.
 
 ## Where tests live
 
@@ -10,7 +10,6 @@ The rules are in `AGENTS.md` *Tests*. The full list of checks is `.claude/factor
 | Scripts and other logic run by Node | `tests/*.node-test.mjs` (`pnpm test:unit`) | `node --test <file>` |
 | Browser extension | `tests/extension/*.node-test.mjs` (`pnpm test:extension`) | `node --test <file>` |
 | The app's UI | `tests/*.spec.ts`, Playwright (`pnpm test:ui`) | `pnpm test:ui <file>` |
-| Factory dashboard | `factory/dashboard/*.test.mjs` (`pnpm --dir factory/dashboard test`) | `node --test factory/dashboard/<file>` |
 
 ## Traps
 

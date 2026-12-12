@@ -27,11 +27,6 @@ else
   else echo "cmake: not installed in mise, run: mise install cmake"; fi
 fi
 
-# The main checkout's [env] section (usage export, factory SKILL.md, Usage): its line up to the next [ line.
-if grep -qs '^\[env\]' mise.local.toml; then echo "env: already set"
-elif section=$(awk '/^\[/ { on = ($1 == "[env]") } on' "$main/mise.local.toml" 2>/dev/null) && [ -n "$section" ]; then
-  printf '%s\n' "$section" >> mise.local.toml; echo "env: copied"
-else echo "env: none in the main checkout"; fi
 [ ! -f mise.local.toml ] || mise trust -q mise.local.toml
 
 if [ -d node_modules ]; then echo "node_modules: present"; else pnpm install --frozen-lockfile --silent && echo "node_modules: installed"; fi

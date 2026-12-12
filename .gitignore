@@ -18,8 +18,6 @@ playwright-report
 .secrets/
 mise.local.toml
 
-# Factory dashboard build
-factory/dashboard/dist/
 
 # Factory state: job state, handoffs, main.md, usage records. Main checkout only, never committed.
 factory/state/

@@ -27,7 +27,7 @@ The labelling rule, kept only here: a question is **blocking** when its answer c
 - An open entry with no `**Blocking:**` line counts as blocking.
 - A non-blocking entry names one recommended option.
 - Before #521, the builder took the recommended option of a non-blocking entry and added `**Taken for the build:** <the option taken>` under its `**Blocking:**` line. From #521 on, every entry is answered before the build, so new packs have no such line.
-- Each of the two lines is a paragraph of its own, with an empty line after it, as `**Answer:**` is. Without the empty line, GitHub and the dashboard join the lines into one.
+- Each of the two lines is a paragraph of its own, with an empty line after it, as `**Answer:**` is. Without the empty line, GitHub joins the lines into one.
 
 ```markdown
 ### Q7: Call the button "Retry" or "Try again"?

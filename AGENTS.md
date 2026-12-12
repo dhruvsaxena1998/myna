@@ -28,7 +28,6 @@ Code you write or change follows `CODE_STANDARDS.md`. The review's standards rev
 
 - Manage worktrees only with worktrunk: `wt switch --create <branch> -y`. Its `pre-start` hook (`.config/wt.toml`) runs `scripts/worktree-setup.sh`, which trusts `mise.toml` and sets up the gitignored local files from the main checkout. Don't use plain `git worktree add`. These are the copy rules, written only here:
   - `.env.local` is copied.
-  - The `[env]` section of `mise.local.toml` (the usage export, `.claude/skills/factory/SKILL.md` *Usage*) is copied, once.
   - The cmake pin in `mise.local.toml` and `node_modules/` (`pnpm install`) are made fresh.
   - `.scratch/`, `.impeccable/`, `factory/state/` (the factory's job state, main checkout only), `.claude/factory/config.local.md` (the factory's local config, read from the main checkout only) and `.secrets/` (signing keys, releases only) are not copied.
   - The push hook is installed (`scripts/install-hook.sh`): an untracked `pre-push` in the hooks folder shared by the main checkout and every worktree, which runs `.githooks/pre-push` as committed on the local `main`. `pnpm install` installs it as well. Never set `core.hooksPath`: a relative one runs hooks from whatever branch is checked out. Setup and `pnpm install` remove a `core.hooksPath` of `.githooks` from the repo's own config only. They fail when any other `core.hooksPath` is set, a global or system `.githooks` included, because git would skip the hook.
@@ -63,9 +62,8 @@ Code you write or change follows `CODE_STANDARDS.md`. The review's standards rev
 - `/factory <request | issue>` takes a job through spec (interviewing the user), enrich (the spec review), proof, tests first, build, one limited review, PR and merge (`.claude/skills/factory/SKILL.md`, `docs/adr/0004-software-factory.md`). Low risk merges itself, unless the builder took defaults for open questions: such a job waits for `/factory approve <id>` too, as medium and high do.
 - Project settings (tracker, models per stage, the local gate, merge rules) live in `.claude/factory/config.md`.
 - One person's overrides of `config.md` for their machine go in `.claude/factory/config.local.md`: local, gitignored, read from the main checkout (rules: `config.md`, *Local overrides*).
-- The job files the dashboard reads are defined in `.claude/skills/factory/format.md` and its `formats/` folder, one file per pack file.
+- The job files are defined in `.claude/skills/factory/format.md` and its `formats/` folder, one file per pack file.
 - `/factory ask <query>` answers "what", "why" and "why not" from the wiki and its links, with sources, and changes nothing.
-- `pnpm factory:dash` serves the board on `localhost:4317`.
 - Skills under `.claude/skills/` with a `SOURCE.md` are vendored: change them only as that file records, and reapply its changes on update.
 - A skill with a `SOURCES.md` is ours, built from other skills. A change to one of its rules updates the rule's row in the coverage table of `SOURCES.md`.
 

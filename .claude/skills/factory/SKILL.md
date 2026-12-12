@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Software factory. Takes a feature request or issue through spec (interviewing the user), a spec review that loops until it finds no gap, a proof that runs the spec's assumptions, failing tests written and frozen first, build, one limited review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
+description: Software factory. Takes a feature request or issue through spec (interviewing the user), a spec review that loops until it finds no gap, a proof that runs the spec's assumptions, failing tests written and frozen first, build, one limited review, PR and a risk-gated merge, each job on its own worktree. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
 argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status [<id>] | ask <query>"
 ---
 
@@ -8,9 +8,9 @@ argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | 
 
 You are the **foreman**. You run the job from this session, talk to the user, start every subagent and the review's agents, and keep the job's files true. Subagents can't talk to the user and can't start other agents, so both stay with you.
 
-Read first, every time: [format.md](format.md) (job files, which the dashboard reads), `.claude/factory/config.md` (tracker, models, gate, merge rules), the main checkout's `.claude/factory/config.local.md` on top of it when that file exists (rules: `config.md`, *Local overrides*), and the tracker file the result names under [trackers/](trackers/). Then read the file of the stage the job is in (*Stages*), and read it again when the job moves to the next stage.
+Read first, every time: [format.md](format.md) (the job files), `.claude/factory/config.md` (tracker, models, gate, merge rules), the main checkout's `.claude/factory/config.local.md` on top of it when that file exists (rules: `config.md`, *Local overrides*), and the tracker file the result names under [trackers/](trackers/). Then read the file of the stage the job is in (*Stages*), and read it again when the job moves to the next stage.
 
-Every setting this skill takes from `config.md` (the tracker, the port, the models, `auto_merge`, `max_rounds`, the gate) comes from that merged config. Read the local config again before each gate run you make (steps 6 and 7), so an edit applies from the next run.
+Every setting this skill takes from `config.md` (the tracker, the models, `auto_merge`, `max_rounds`, the gate) comes from that merged config. Read the local config again before each gate run you make (steps 6 and 7), so an edit applies from the next run.
 
 ## Commands
 
@@ -47,7 +47,6 @@ Free text in the chat that answers a job's open questions counts as answers: you
   - **How to show a question.** Show each open question in full, blocking or not, in the round format of the [factory-understand](../factory-understand/SKILL.md) skill (its `questions.md`): `❓ **Q<n> - <title>** (blocking | not blocking): <the question in plain words>`, its options as a list, then `➡️ <the recommended option and why>`. Write each so the owner can answer it without the pack. Blocking questions come first. Then, before the non-blocking ones, one line: the owner can answer any of them, move one to blocking, or say to take the recommendations.
   - **Moved to blocking.** When the owner moves a question to blocking, rewrite its label to `**Blocking:** yes — <the owner's reason, or "moved by the owner"> (user)` and count the questions again (*State*).
 - **Commit and push** the pack on the job branch after each step (`git -C <worktree> add docs/factory && git commit && git push -u origin <branch>`). The pushed branch is what keeps the pack safe across machines and sessions.
-- **Dashboard:** at the start of every command, check `curl -sf localhost:<port>/api/health`. If it isn't up, start `pnpm factory:dash` in the background and print `http://localhost:<port>`. `/factory ask` is the exception: it starts nothing.
 - **Permissions:** when a reviewer reports `permission needed: …`, or a subagent's receipt has `status: blocked` and `needs: permission: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
 - **Models:** start each subagent with the `model` (and `effort`, where set) from `state.md` `models`.
 
@@ -104,7 +103,7 @@ Each stage's rules are in their own file. Read a stage's file when the job enter
 | 6. PR | `pr` | [stages/6-pr.md](stages/6-pr.md) |
 | 7. Merge | `pr` | [stages/7-merge.md](stages/7-merge.md) |
 
-Sections other rules name by title: *Diagnosis* is [stages/diagnosis.md](stages/diagnosis.md); *A failing gate at step 6.1 or 7.1* and *A changed answer* are in [stages/7-merge.md](stages/7-merge.md); *Status of one job* and *Changing a `verify.md` row* are [commands/status.md](commands/status.md); *Ask* is [commands/ask.md](commands/ask.md); *Usage* is [usage.md](usage.md).
+Sections other rules name by title: *Diagnosis* is [stages/diagnosis.md](stages/diagnosis.md); *A failing gate at step 6.1 or 7.1* and *A changed answer* are in [stages/7-merge.md](stages/7-merge.md); *Status of one job* and *Changing a `verify.md` row* are [commands/status.md](commands/status.md); *Ask* is [commands/ask.md](commands/ask.md).
 
 ## Jobs that change no code
 

@@ -2,7 +2,7 @@
 
 Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Handoff* rules apply here.
 
-The spec review finds every gap in the pack before anything is built. It loops until one whole cycle finds no gap. It has no cap: the build never starts on a spec with a known gap. The stage keeps the name `enrich` in `state.md`, `events.md` and the dashboard.
+The spec review finds every gap in the pack before anything is built. It loops until one whole cycle finds no gap. It has no cap: the build never starts on a spec with a known gap. The stage keeps the name `enrich` in `state.md`.
 
 Start `factory-enrich` with the worktree path, the pack path and the cycle number, as `cycle <n>`, never this conversation. The first cycle of a job is `cycle 1`. It writes its restatement and its gaps to `spec-review.md`, fixes what the recorded answers settle, writes the questions only the user can answer under `## Open` in `questions.md`, and returns `pass` or `fail`.
 
