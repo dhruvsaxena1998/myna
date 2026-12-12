@@ -23,7 +23,7 @@ Every setting this skill takes from `config.md` (the tracker, the port, the mode
 | `/factory status <id>` | Reconcile the job's files and its wiki pages with what is true now (*Status of one job*), then show its line and what changed. |
 | `/factory ask <query>` | Answer a "what", "why" or "why not" question from the wiki, with sources. Reads only (*Ask*). |
 
-Flags: `--model <stage>=<model>` (repeatable) beats the router.
+Flags: `--model <stage>=<model>` (repeatable) beats the config.
 
 An argument whose first word is `ask` is the *Ask* command, never a request: *Intake* doesn't run for it.
 
@@ -40,10 +40,9 @@ Read the job's `state.md`, pack and handoff. Then reconcile, so the files say wh
    - On each page, check against the pack (`spec.md` *What changes*, the answered entries of `questions.md`, the newest rounds of `build.md` and `verify.md`): the page says what its `## Wiki pages` entry says the job changes on it; it states each thing the job shipped and each decision of the job that belongs to the page's subject; and each of those statements links the pack. Fix a page that lacks one of these or says something different, in the format of `docs/wiki/README.md`, *Page format*.
    - Add no statement, decision or pack link to an index (a `README.md`), or to a page whose entry says the job changed only its structure.
    - Leave a statement alone when it links the pack of a job that merged after this one: the later job changed it.
-4. **Rule proposals still `pending`:** when the job is `done` and any `trial-<n>.md` has a `## Retro` entry with `decision: pending`, ask the user to keep or drop each one, and handle each answer as step 7.7 does. A proposal still unanswered stays `pending`. A trial record with no `## Retro` (trials before #442) has nothing to ask.
-5. **Record:** append one `events.md` line naming each change (`2026-12-04 10:42 [pr] foreman: status: AC37 waiting to pass`), and one line for each wiki page changed (`2026-12-04 10:42 [pr] foreman: status: wiki docs/wiki/factory/trial.md fixed`). Commit and push the pack, and the wiki fixes in the same commit: on the job branch while the job is active, or straight to `main` once the job is `done` or `abandoned`, because the pack is already on `main` then.
+4. **Record:** append one `events.md` line naming each change (`2026-12-04 10:42 [pr] foreman: status: AC37 waiting to pass`), and one line for each wiki page changed (`2026-12-04 10:42 [pr] foreman: status: wiki docs/wiki/factory/trial.md fixed`). Commit and push the pack, and the wiki fixes in the same commit: on the job branch while the job is active, or straight to `main` once the job is `done` or `abandoned`, because the pack is already on `main` then.
 
-Done when: every `waiting` row whose event has happened holds `pass` or `fail`, each of the job's wiki pages agrees with the pack or the report says why the wiki was not checked, every `pending` rule proposal of a `done` job was asked about, and the job's line and a list of the changes (or "no changes") are shown.
+Done when: every `waiting` row whose event has happened holds `pass` or `fail`, each of the job's wiki pages agrees with the pack or the report says why the wiki was not checked and the job's line and a list of the changes (or "no changes") are shown.
 
 ### Changing a `verify.md` row
 
@@ -87,7 +86,7 @@ Done when: the answer and its `Sources:` list are shown, or the user is told tha
 
 ## Receipts
 
-`factory-router`, `factory-spec`, `factory-enrich`, `factory-builder`, the research subagent and the diagnosis subagent write their full output into the job's files themselves and return only a receipt:
+`factory-spec`, `factory-enrich`, `factory-prover`, `factory-test-writer`, `factory-builder`, the research subagent and the diagnosis subagent write their full output into the job's files themselves and return only a receipt:
 
 ```
 status: pass | fail | blocked
@@ -150,7 +149,7 @@ Claude Code reads these variables from its environment when it starts, and mise 
 1. Resolve the issue (tracker *Read* or *Create*). The job id is the issue id. If it's `wontfix`, stop and say so. If it has any label starting with `wayfinder:` (`wayfinder:map` or a decision ticket: `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling`, `wayfinder:task`), stop whatever its other labels or state, and tell the user it's a wayfinder map or decision ticket to resolve with `/wayfinder`. On either stop, write nothing to the tracker (no label, no comment).
 2. Create the worktree: `wt switch --create factory/<id>-<slug> --base main --no-cd -y`, then read its path from `wt list --format=json`. Never the Agent tool's `isolation: worktree`.
 3. Write `state.md` (stage `spec`, `sessions`, and the first `steps` entry, `spec`: *Every step*) and the pack skeleton (`spec.md` frontmatter, empty `questions.md`, `events.md`). Tracker *Start*.
-4. **Route:** start `factory-router`, on the merged config's `router` model, with the issue text, `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the job's `state.md` path, the pack path and the current local time (`date +%Y-%m-%dT%H:%M:%S`). It writes its picks for `spec`, `enrich` and `research` into `state.md` `models` itself. Then apply the user's `--model` flags over them.
+4. **Models:** write `state.md` `models` from the merged config's *Models* table, one entry per stage with its *Default* (and its effort when the cell names one) and the reason `config.md` or `pinned by config.local.md`. Then apply the user's `--model` flags over them, with the reason `--model flag`.
 
 Done when: the worktree exists, `state.md` says `spec`, the issue is marked started, and the models are recorded.
 
@@ -180,10 +179,10 @@ Done when: the user confirmed the goal (`Q1`), each coverage topic was asked or 
 
 ### Diagnosis
 
-The `diagnosing-bugs` skill (`.claude/skills/diagnosing-bugs/SKILL.md`, `/diagnosing-bugs`) is how the factory diagnoses: for a bug job (step 2), for a recurring charge (step 5) and at `rounds-exhausted` (step 5). It needs to run code, so you start a `general-purpose` subagent on the `spec` model from `state.md` `models`, in the worktree. Its brief says:
+The `diagnosing-bugs` skill (`.claude/skills/diagnosing-bugs/SKILL.md`, `/diagnosing-bugs`) is how the factory diagnoses: for a bug job (step 2) and at `rounds-exhausted` (step 5). It needs to run code, so you start a `general-purpose` subagent on the `spec` model from `state.md` `models`, in the worktree. Its brief says:
 
 - Read `.claude/skills/diagnosing-bugs/SKILL.md` and follow it, Phases 1 to 3 only: a loop that goes red on the bug, the repro minimised, then 3 to 5 ranked falsifiable hypotheses. A subagent can't call the Skill tool, so it follows the file. It changes no product code.
-- For a recurring charge, the loop is a fault-matrix or property test across every failure state of the promise the charges broke.
+- At `rounds-exhausted`, the loop is a fault-matrix or property test across every failure state of the promise the open findings break.
 - Write `research/diagnosis.md` in the pack, newest section first: the loop command and its last output, the minimised repro, the hypotheses with their predictions, and the cause the loop confirmed, if one. A cause that is in the spec (a criterion that contradicts a *Must never happen* item, or a missing one) is named as that.
 - Commit the loop test on the job branch, and return a receipt (*Receipts*).
 
@@ -204,11 +203,11 @@ Start `factory-enrich` with the worktree path, the pack path and the cycle numbe
 
 **Every question gets an answer before the build.** A question's `**Blocking:**` label sets the order in which you ask, not whether the build waits: while any entry is under `## Open`, set `waiting: questions` and start no builder. When the owner says to take the recommendations, record each one as its answer, `**Answer:** <the recommended option>. Recommendation taken. (user)`.
 
-On `pass`: Tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `prover`, `test-writer`, `builder` and `reviewer` models into `state.md` `models` itself. Then apply the user's `--model` flags over them, and go to step 3b.
+On `pass`: Tracker *Spec passed*, and go to step 3b.
 
 When the owner changes an answer after the spec review passed and before the first build round starts (also during the proof and the tests stage), record it (*Every step*, *Questions*), update the pack, and run the spec review again from the next cycle number.
 
-Done when: a cycle returned `pass`, `## Open` is empty, and the prover's, test writer's and builder's models are recorded.
+Done when: a cycle returned `pass` and `## Open` is empty.
 
 ## 3b. Proof
 
@@ -314,16 +313,11 @@ On `approve`, or straight from step 6 for an auto-merge tier:
 4. From the main checkout: `wt remove factory/<id>-<slug> -y --reap --foreground`.
 5. `state.md` stage `done` with its `steps` entry (*Every step*), `waiting: null`, and delete the handoff (*Handoff*).
 6. **Suggest the next job:** end your report with `/factory <next>`, where `<next>` is the lowest-numbered open issue in this job's milestone (tracker *Backlog*) labelled `ready-for-agent`, not `in-factory`, not the milestone's parent issue (its spec or map), and with every issue under its *Blocked by* closed. Pick an issue labelled `priority: low` only when no other issue qualifies. Name its title beside it. If the milestone has none, say so and suggest the oldest such issue from the whole backlog, or nothing if there is none.
-7. **Rule proposals:** after the merge report, when any of the job's `trial-<n>.md` has entries in `## Retro` with `decision: pending`, ask the user to keep or drop each one. Show each draft rule and the charge it came from. Nothing here changes the merge: it has already happened.
-   - Kept: in the main checkout, `git fetch origin` and bring `main` up to `origin/main` first. When `## Rules` already holds the same rule text, don't add it again: write `kept as R<m>` with that rule's id. Otherwise add the rule to `CODE_STANDARDS.md` `## Rules` with the next id never used (after the highest in `## Rules` and `## Retired`, as they are on `origin/main` now). Commit and push it straight to `main` as an ad-hoc docs commit (`AGENTS.md`, *Worktrees*: work with no ticket).
-   - Write `kept`, `kept as R<m>` when the id differs from the draft's, or `dropped` in each entry's `decision` line. Append one `events.md` line per decision, stage `pr` (`2026-12-04 10:42 [pr] foreman: rule R12 kept`), and push the pack to `main` with it.
-   - A proposal the user doesn't answer keeps `decision: pending`; *Status of one job* asks about it later.
-
 **A failing gate at step 6.1 or 7.1.** Append `<time> [pr] foreman: gate fail: <check>` to `events.md`. The build round this starts counts toward `max_rounds`. When the rounds are used up, set `waiting: rounds-exhausted` with the failing check as the open charge. Otherwise the job goes through step 5 (review) and step 6 again, so a medium or high job waits for `/factory approve` again. A job that changes no code skips the gate here too, as at every gate run (*Jobs that change no code*).
 
 **A changed answer.** From the start of the first build round until the merge, when the owner changes an answer in `questions.md`: record it (*Every step*, *Questions*), update `spec.md` when the answer changes a criterion, and append `<time> [<stage>] foreman: answer changed: Q<n>` to `events.md`. When the change touches a criterion, start `factory-test-writer` with the change first, then sign off and freeze again (step 3c). Then go to step 4 with a blocking charge that has `spec-change: yes` and names the question, the old answer and the new one. Set no `waiting: spec-change` for it: the owner has ruled. The build round this starts counts toward `max_rounds`; when the rounds are used up, set `waiting: rounds-exhausted` with the change as the open charge. Otherwise the job goes through step 5 and step 6 again.
 
-Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, the next job is suggested, and the user was asked about every rule proposal, each now kept, dropped or still `pending`.
+Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, and the next job is suggested.
 
 ## Jobs that change no code
 

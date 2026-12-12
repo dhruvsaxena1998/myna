@@ -23,7 +23,7 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ### Code standards
 
-Code you write or change follows `CODE_STANDARDS.md`. The trial checks the lines a change adds or changes against it.
+Code you write or change follows `CODE_STANDARDS.md`. The review's standards reviewer checks the lines a change adds or changes against it.
 
 ### Worktrees
 
@@ -54,9 +54,10 @@ Code you write or change follows `CODE_STANDARDS.md`. The trial checks the lines
 
 ### Review
 
-- Review with the `/trial` skill (`.claude/skills/trial/SKILL.md`). It sets the risk tier from what the diff touches (`risk.md` there).
-- A high-risk change needs a trial with no blocking charges before it merges or is pushed to `main`. A medium-risk change should get one.
-- A PR body states the trial's tier and verdict, or that the change is low risk. A trial run by hand keeps its record in `.scratch/trials/` of the checkout that ran it, which is tmp; the PR body is the lasting record. A factory job's trials are committed with its pack (`docs/factory/<id>-<slug>/trial-<n>.md`).
+- Review a change with the factory's review (`.claude/skills/factory/SKILL.md`, step 5): the frozen-test check when the change has frozen tests, then the spec, standards and correctness reviewers on the changed lines, in parallel. With no spec, the spec reviewer checks the change against its issue. It sets the risk tier from what the diff touches (`.claude/skills/trial/risk.md`).
+- A high-risk change needs a review with no blocking findings before it merges or is pushed to `main`. A medium-risk change should get one.
+- A PR body states the review's tier and verdict, or that the change is low risk. A factory job's reviews are committed with its pack (`docs/factory/<id>-<slug>/review-<n>.md`).
+- `/trial` (`.claude/skills/trial/SKILL.md`) still works by hand for a second opinion. No rule requires it.
 
 ### Factory
 
@@ -71,7 +72,7 @@ Code you write or change follows `CODE_STANDARDS.md`. The trial checks the lines
 ### Shipping
 
 - A user-visible feature, or a change to one, updates `README.md` in the same commit: what works today, and what's planned.
-- A change to what a feature or the dev tooling does, or to a decision a wiki page records, updates that page in the same commit. Find the page through `docs/wiki/README.md` and write it in its *Page format*. When no page fits, add a new page and add it to the index. A factory job's pages are the ones its `context.md` names under `## Wiki pages`. `/trial` blocks on a wiki update that is missing or wrong.
+- A change to what a feature or the dev tooling does, or to a decision a wiki page records, updates that page in the same commit. Find the page through `docs/wiki/README.md` and write it in its *Page format*. When no page fits, add a new page and add it to the index. A factory job's pages are the ones its `context.md` names under `## Wiki pages`. The review blocks on a wiki update that is missing or wrong.
 - Independent features get one PR each, based on `main`. Stack PRs only when one really needs another's code. Stacks plus squash merges mean rebasing every branch above.
 - Release with the `/release` skill (`.claude/skills/release/SKILL.md`). Check success against the published GitHub release and the `beta.json` feed, never against a wrapper's exit code.
 
