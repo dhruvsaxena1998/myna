@@ -11,7 +11,6 @@ A job's id is its issue's id: the GitHub issue number (`142`). The slug is the i
 | Branch and worktree | `factory/<id>-<slug>` |
 | Pack (committed) | `docs/factory/<id>-<slug>/` |
 | Runtime state (local) | `factory/state/<id>/state.md` |
-| Handoff (local) | `factory/state/<id>/handoff.md` |
 | `main` health (local) | `factory/state/main.md` |
 
 The local files live in the factory state folder, `factory/state/` in the main checkout: gitignored and never committed (what worktree setup copies: `AGENTS.md`, *Worktrees*).
@@ -65,10 +64,6 @@ models:                 # stage: model, effort, reason
   builder: { model: sonnet, effort: high, reason: small, well specified }
 ```
 
-
-## Handoff: `factory/state/<id>/handoff.md`
-
-Local, never committed. A plain list of at most 10 lines, no frontmatter. Rules: [SKILL.md](SKILL.md#handoff), *Handoff*.
 
 ## `main` health: `factory/state/main.md`
 

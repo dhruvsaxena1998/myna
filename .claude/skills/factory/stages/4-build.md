@@ -1,6 +1,6 @@
 # 4. Build
 
-Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Handoff* rules apply here.
+Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *After a compaction* rules apply here.
 
 Before you start the builder in any round, count the questions again from `questions.md` (*Every step*, *State*). With `open_questions` above 0, start no builder, set `waiting: questions` and ask as *Every step*, *Questions*, *Asking* says.
 

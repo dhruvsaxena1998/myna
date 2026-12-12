@@ -15,13 +15,13 @@ Each factory job keeps a committed pack and a few local files. This page says wh
 - `tests.md` holds the AC→test table, why each test is red, the stubs, and the commit the tests were frozen at with who signed them off. ([formats/tests.md](../../../.claude/skills/factory/formats/tests.md), [#523](https://github.com/dhruvsaxena1998/myna/issues/523))
 - `review-<n>.md` is the review record of build round `n`: the verdict, the frozen-test check, each reviewer's findings with its ruling, and the manual checks. ([formats/review.md](../../../.claude/skills/factory/formats/review.md), [#524](https://github.com/dhruvsaxena1998/myna/issues/524))
 - The job's runtime state is `factory/state/<id>/state.md` in the main checkout: stage, `waiting`, risk, round, question counts, worktree, branch, PR and models. It is gitignored and never copied into a worktree. ([format.md, *Runtime state*](../../../.claude/skills/factory/format.md), [#424 Q1](../../factory/424-make-scratch-a-per-worktree/questions.md))
-- The factory state folder also holds `main.md`, and a job's handoff while the chat holds something the pack doesn't. ([format.md, *Ids*](../../../.claude/skills/factory/format.md))
+- The factory state folder also holds `main.md`. ([format.md, *Ids*](../../../.claude/skills/factory/format.md))
 - `.scratch/` is tmp in each checkout. Nothing that must last goes there. ([AGENTS.md, *Worktrees*](../../../AGENTS.md), [#424 spec](../../factory/424-make-scratch-a-per-worktree/spec.md))
 
 ### Requirements
 
 - Pack prose follows `factory-write`, and the formats keep their exact form. ([format.md, *Pack*](../../../.claude/skills/factory/format.md), [#383 Q6](../../factory/383-add-a-writing-for-humans/questions.md))
-- The handoff and `state.md` are never committed. ([format.md, *Handoff*](../../../.claude/skills/factory/format.md))
+- `state.md` is never committed. ([format.md, *Runtime state*](../../../.claude/skills/factory/format.md))
 - A `## Wiki pages` list has at least one entry. ([formats/spec.md](../../../.claude/skills/factory/formats/spec.md))
 
 ### Decisions

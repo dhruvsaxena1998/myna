@@ -56,7 +56,7 @@ The yellow boxes are the `waiting` values in `state.md`. At each yellow box, the
 
 - The foreman updates `factory/state/<id>/state.md` in the main checkout. This file is local and is not committed.
 - The foreman commits and pushes the pack (`docs/factory/<id>-<slug>/`) on the job branch.
-- When the chat holds something the pack doesn't, the foreman writes it to `handoff.md`, so that a new session can continue the job.
+- Everything a later session needs goes into the pack or `state.md`, never only into the chat. After a compaction, a hook points the session back to them.
 - Each subagent writes its output to the pack and gives back only a short receipt.
 
 ## Who does what

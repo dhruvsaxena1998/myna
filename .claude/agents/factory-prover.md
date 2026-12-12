@@ -33,7 +33,7 @@ Don't change `spec.md`, `design.md` or `questions.md`: a `wrong` or `unproven` r
 
 ## 3. Clean up
 
-Delete every probe file. `git status` in the worktree shows no change outside the pack folder. Stop every process you started. Probes are never committed: `proof.md` keeps the command and the output, so a probe can be written again.
+Write probes, downloads and logs inside the worktree, never in `/tmp` or elsewhere outside it. Delete every probe file. `git status` in the worktree shows no change outside the pack folder. Stop every process you started. Probes are never committed: `proof.md` keeps the command and the output, so a probe can be written again.
 
 ## Record
 

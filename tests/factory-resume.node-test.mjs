@@ -8,7 +8,7 @@ import test from "node:test";
 
 const SCRIPT = resolve(import.meta.dirname, "../.claude/hooks/factory-resume.sh");
 const HEADER =
-  "Factory jobs in progress. If this session is the foreman of one of them, read its state, pack and handoff before your next action on it.";
+  "Factory jobs in progress. If this session is the foreman of one of them, read its state and pack before your next action on it.";
 
 const temps = [];
 test.after(() => temps.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -56,25 +56,24 @@ function run(dir) {
   return { status: r.status, out: r.stdout, lines: r.stdout.split("\n").filter(Boolean) };
 }
 
-test("AC11: an active job with a handoff prints the header and one line with its state, pack and handoff paths", () => {
+test("AC11: an active job prints the header and one line with its state and pack paths", () => {
   const root = repo();
-  const folder = job(root, "7", active("7"), "## Decisions made in chat\nNone.\n");
+  const folder = job(root, "7", active("7"));
   const r = run(root);
   assert.equal(r.status, 0);
   assert.equal(r.lines.length, 2);
   assert.equal(r.lines[0], HEADER);
   assert.ok(r.lines[1].startsWith("7: stage build, waiting null;"), r.lines[1]);
   assert.ok(r.lines[1].includes(join(folder, "state.md")));
-  assert.ok(r.lines[1].includes(`; pack ${root}/docs/factory/7-job-7/;`), r.lines[1]);
-  assert.ok(r.lines[1].includes(join(folder, "handoff.md")));
+  assert.ok(r.lines[1].endsWith(`; pack ${root}/docs/factory/7-job-7/`), r.lines[1]);
 });
 
-test("AC12: without a handoff the job's line has no handoff part", () => {
+test("AC12: a handoff.md left in the job folder by an older build is not listed", () => {
   const root = repo();
-  job(root, "7", active("7"));
+  job(root, "7", active("7"), "## Decisions made in chat\nNone.\n");
   const r = run(root);
   assert.equal(r.lines.length, 2);
-  assert.ok(!r.lines[1].includes("; handoff"), r.lines[1]);
+  assert.ok(!r.lines[1].includes("handoff"), r.lines[1]);
 });
 
 test("AC13: done and abandoned jobs are left out; active jobs are listed in ascending id order", () => {
@@ -109,7 +108,7 @@ test("AC14: no active job, no factory folder, or no git checkout prints nothing 
   }
 });
 
-test("AC15: the output never holds the title or the handoff's contents, and is plain text", () => {
+test("AC15: the output never holds the title or a file's contents, and is plain text", () => {
   const root = repo();
   job(root, "7", active("7", { title: "ZZTITLE" }), "## Decisions made in chat\nZZBODY\n");
   const r = run(root);
@@ -182,7 +181,7 @@ test("AC23: a job whose folder isn't named its id is left out", () => {
   assert.ok(!r.out.includes("ZZDIR"));
 });
 
-test("#424 AC8: state and handoff are read from factory/state/; a job only under .scratch/factory/ prints nothing", () => {
+test("#424 AC8: state is read from factory/state/; a job only under .scratch/factory/ prints nothing", () => {
   const root = repo();
   const folder = job(root, "7", active("7"), "## Decisions made in chat\nNone.\n");
   writeFileSync(join(root, "factory/state/main.md"), "---\nbroken: false\n---\n");
@@ -190,7 +189,6 @@ test("#424 AC8: state and handoff are read from factory/state/; a job only under
   assert.equal(r.status, 0);
   assert.equal(r.lines.length, 2);
   assert.ok(r.lines[1].includes(`state ${join(root, "factory/state/7/state.md")}`), r.lines[1]);
-  assert.ok(r.lines[1].includes(`handoff ${join(folder, "handoff.md")}`), r.lines[1]);
   assert.ok(!r.out.includes("main.md"), r.out);
 
   const old = repo();

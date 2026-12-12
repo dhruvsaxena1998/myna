@@ -1,6 +1,6 @@
 #!/bin/bash
 # SessionStart hook (matcher compact|clear, .claude/settings.json): lists the factory's active jobs so a session
-# whose context just shrank reads its job's files again (.claude/skills/factory/SKILL.md, Handoff).
+# whose context just shrank reads its job's files again (.claude/skills/factory/SKILL.md, After a compaction).
 # Prints ids, stages and paths only: the output becomes session context, so never a title or a file's contents.
 # Always exits 0: a non-zero exit shows the user a "hook failed" notice.
 
@@ -31,14 +31,12 @@ list() { for state in "$main"/factory/state/*/state.md; do
   [ "$(basename "$(dirname "$state")")" = "$id" ] || continue
   printf '%s\n' "$worktrees" | grep -qxF -- "$worktree" || continue
   line="$id: stage $stage, waiting $waiting; state $state; pack $worktree/docs/factory/$id-$slug/"
-  handoff=${state%state.md}handoff.md
-  [ -f "$handoff" ] && line="$line; handoff $handoff"
   printf '%s\n' "$line"
 done; }
 
 jobs=$(list | sort -t: -k1,1n -k1,1)
 
 [ -n "$jobs" ] && printf '%s\n%s\n' \
-  "Factory jobs in progress. If this session is the foreman of one of them, read its state, pack and handoff before your next action on it." \
+  "Factory jobs in progress. If this session is the foreman of one of them, read its state and pack before your next action on it." \
   "$jobs"
 exit 0

@@ -1,6 +1,6 @@
 # 6. PR
 
-Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Handoff* rules apply here.
+Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *After a compaction* rules apply here.
 
 Count the questions again first (*Every step*, *State*). With `open_questions` above 0, open no PR, set `waiting: questions` and ask as *Every step*, *Questions*, *Asking* says.
 

@@ -1,6 +1,6 @@
 # 5. Review
 
-Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Handoff* rules apply here.
+Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *After a compaction* rules apply here.
 
 Run the [factory-review](../../factory-review/SKILL.md) skill with the worktree, the pack and the round. It checks the frozen tests, sets the tier (the job's `risk` for the merge, step 6), runs the spec, standards and correctness reviewers on the changed lines and rules each finding. Then:
 

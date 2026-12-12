@@ -1,6 +1,6 @@
 # 3b. Proof
 
-Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Handoff* rules apply here.
+Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *After a compaction* rules apply here.
 
 The proof shows that the spec can work before anything is built. Set `stage: proof` (*Every step*).
 

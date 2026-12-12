@@ -1,6 +1,6 @@
 # 2. Spec: interview
 
-Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Handoff* rules apply here.
+Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *After a compaction* rules apply here.
 
 Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touches, and the issue's comments.
 

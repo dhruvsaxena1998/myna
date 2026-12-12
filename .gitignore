@@ -19,7 +19,7 @@ playwright-report
 mise.local.toml
 
 
-# Factory state: job state, handoffs, main.md, usage records. Main checkout only, never committed.
+# Factory state: job state and main.md. Main checkout only, never committed.
 factory/state/
 
 # Factory local config: one person's overrides of .claude/factory/config.md. Main checkout only, never committed.

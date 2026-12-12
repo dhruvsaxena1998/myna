@@ -17,7 +17,7 @@ Every setting this skill takes from `config.md` (the tracker, the models, `auto_
 | Command | Does |
 |---|---|
 | `/factory <request or issue>` | Start a job. Free text creates the issue first (tracker *Create*). |
-| `/factory <id>` | Continue the job: read its handoff when one exists (*Handoff*), then ask its open questions, resume a stage that stopped, or retry a `rounds-exhausted` job with the user's notes. |
+| `/factory <id>` | Continue the job: read its `state.md` and pack, then ask its open questions, resume a stage that stopped, or retry a `rounds-exhausted` job with the user's notes. |
 | `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
 | `/factory status` | One line per job from `factory/state/*/state.md` in the main checkout: id, title, stage, waiting, risk, round. |
 
@@ -57,15 +57,12 @@ A receipt is at most these five lines, in this order.
 
 After an agent returns, decide what to do from its receipt alone. Open a file it names only when `needs` is not `none`, to show the user the question, split proposal or permission request. Read `## Open` of `questions.md` also when `needs` is `none`: to count the questions (*Every step*, *State*) and to show the non-blocking ones (*Every step*, *Questions*; step 3). Steps that build something from the pack, such as step 6's PR body from `tests.md` and `build.md`, still read the pack's files.
 
-## Handoff
+## After a compaction
 
-`factory/state/<id>/handoff.md` in the main checkout holds what a session that lost this chat (auto-compact, `/clear`, a new session) needs and can't find in the pack, `state.md` or the issue.
+Auto-compact keeps every message of the owner word for word and summarises the rest. The pack and `state.md` are the job's record; keep everything a later session needs there, never only in the chat.
 
-- **Write it only when there is something to hold:** a preference the owner gave for this job, or work half done (a subagent still running, a prototype not yet deleted, child issues partly created). A decision is not handoff material: record it in `questions.md` when it is made (*Every step*, *Questions*). With nothing to hold, delete the file.
-- **Format:** a plain list, at most 10 lines, each one fact. Replace the whole file each time. It is local and never committed: never copy it into the pack, a commit, a PR or an issue.
-- **Read it** at the start of `/factory <id>` and `/factory approve <id>`, with `state.md` and the pack.
-- **After a compaction or `/clear`:** the `SessionStart` hook (`.claude/hooks/factory-resume.sh`) lists the active jobs with their `state.md`, pack and handoff paths. If this session is the foreman of one, read them before your next action on it. After `/clear`, the session is no job's foreman until the owner types `/factory <id>`.
-- **Delete it** when the job is `done` or `abandoned`.
+- **After a compaction or `/clear`:** the `SessionStart` hook (`.claude/hooks/factory-resume.sh`) lists the active jobs with their `state.md` and pack paths. If this session is the foreman of one, read them before your next action on it. After `/clear`, the session is no job's foreman until the owner types `/factory <id>`.
+- **Throwaway files** (probes, prototypes, downloads, logs) go inside the job's worktree, which `wt remove` deletes, or are deleted before their stage ends. Never leave them in `/tmp` or elsewhere outside the worktree.
 
 ## Stages
 
@@ -91,4 +88,4 @@ A job whose output is data, docs or issues (for example, a migration) still runs
 
 ## Abandoning
 
-When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, delete the handoff (*Handoff*), `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.
+When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.

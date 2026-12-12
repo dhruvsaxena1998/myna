@@ -1,6 +1,6 @@
 # 3c. Tests first
 
-Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Handoff* rules apply here.
+Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *After a compaction* rules apply here.
 
 The tests that judge the build are written, checked and frozen before the build starts. Set `stage: tests` (*Every step*).
 

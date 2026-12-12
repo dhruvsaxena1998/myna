@@ -1,6 +1,6 @@
 # Diagnosis
 
-Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Handoff* rules apply here.
+Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *After a compaction* rules apply here.
 
 The `factory-prove` skill's `bug.md` (`.claude/skills/factory-prove/bug.md`) is how the factory diagnoses: for a bug job (step 2) and at `rounds-exhausted` (step 5). It needs to run code, so you start a `general-purpose` subagent on the `spec` model from `state.md` `models`, in the worktree. Its brief says:
 

@@ -55,7 +55,7 @@ There are two kinds of page. A feature page is one feature of the app, in `produ
 ## Factory
 
 - [factory/overview.md](factory/overview.md): what the factory is for, its commands, the tracker, the config and the models per stage.
-- [factory/stages.md](factory/stages.md): a job from intake to merge, the spec review, proof, tests first, the review, receipts, the handoff, round limits and job scripts.
+- [factory/stages.md](factory/stages.md): a job from intake to merge, the spec review, proof, tests first, the review, receipts, compaction, round limits and job scripts.
 - [factory/pack.md](factory/pack.md): the job files, the answer-first format, the `## Wiki pages` list and `state.md`.
 
 ## Testing
