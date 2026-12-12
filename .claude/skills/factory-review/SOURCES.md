@@ -157,6 +157,7 @@ Every rule of every source, and where it went.
 | evidence: running app with `pnpm tauri dev` | dropped | `[screenshot]` criteria go to the owner as manual checks |
 | evidence: manual checklist | kept | `SKILL.md` step 6 |
 | evidence: wiki check, with a list and without | kept | `spec-reviewer.md` step 5 |
+| A feature page's **Code:** line follows the files the diff deletes, moves or adds (`factory-domain`) | new | `spec-reviewer.md` step 5 |
 | security: ADRs 0002 and 0003 first | kept | `security.md` |
 | security: security-audit in guidance mode, topic files by diff | kept, distilled | `security.md` (the topic files' rules for this app are in it) |
 | security: boundary, principal, outcome bar | kept | `security.md` *The bar* |

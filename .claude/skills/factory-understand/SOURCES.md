@@ -76,40 +76,40 @@ Every rule of every source, and where it went.
 | Rule | Outcome | Where |
 |---|---|---|
 | Reading the glossary is a habit; changing the model is this discipline | kept, merged | `SKILL.md` step 1 (read), step 6 (change) |
-| Single context: root `GLOSSARY.md` and `docs/adr/` | kept | `glossary.md`, `adr.md` |
-| Multiple contexts with `GLOSSARY-MAP.md` | dropped | This repo has one context (`docs/agents/domain.md`) |
+| Single context: root `GLOSSARY.md` and `docs/adr/` | kept | `factory-domain/glossary.md`, `factory-domain/adr.md` |
+| Multiple contexts with `GLOSSARY-MAP.md` | dropped | This repo has one context |
 | Create the files lazily | dropped | Both exist in this repo |
-| Local change: write each entry and ADR with `factory-write` | kept | `glossary.md`, `adr.md` |
-| Challenge a word that conflicts with the glossary | kept, disclosed | `glossary.md` *In the conversation* |
-| Propose a precise term for a vague one | kept, disclosed | `glossary.md` |
-| Test relationships with concrete edge-case scenarios | kept, disclosed | `glossary.md` |
-| Cross-check the user's claims with the code | kept, disclosed | `glossary.md`; also `SKILL.md` step 3 |
-| Update the glossary at once, not in a batch | kept | `glossary.md` |
-| No implementation detail in the glossary | kept | `glossary.md` |
-| Offer ADRs only when all three tests pass | kept, disclosed | `adr.md` |
+| Local change: write each entry and ADR with `factory-write` | kept | `factory-domain/glossary.md`, `factory-domain/adr.md` |
+| Challenge a word that conflicts with the glossary | kept, disclosed | `factory-domain/glossary.md` *In the conversation* |
+| Propose a precise term for a vague one | kept, disclosed | `factory-domain/glossary.md` |
+| Test relationships with concrete edge-case scenarios | kept, disclosed | `factory-domain/glossary.md` |
+| Cross-check the user's claims with the code | kept, disclosed | `factory-domain/glossary.md`; also `SKILL.md` step 3 |
+| Update the glossary at once, not in a batch | kept | `factory-domain/glossary.md` |
+| No implementation detail in the glossary | kept | `factory-domain/glossary.md` |
+| Offer ADRs only when all three tests pass | kept, disclosed | `factory-domain/adr.md` |
 
 ### GLOSSARY-FORMAT
 
 | Rule | Outcome | Where |
 |---|---|---|
-| The entry form: bold term, definition, `_Avoid_` | kept, with an example from our glossary | `glossary.md` |
+| The entry form: bold term, definition, `_Avoid_` | kept, with an example from our glossary | `factory-domain/glossary.md` |
 | A context heading and description | dropped | `GLOSSARY.md` already has them |
-| Be opinionated: one word, the rest under `_Avoid_` | kept | `glossary.md` |
-| One or two sentences; define what it is | kept | `glossary.md` |
-| Only terms of this project | kept | `glossary.md` |
-| Group terms under subheadings | kept | `glossary.md` |
+| Be opinionated: one word, the rest under `_Avoid_` | kept | `factory-domain/glossary.md` |
+| One or two sentences; define what it is | kept | `factory-domain/glossary.md` |
+| Only terms of this project | kept | `factory-domain/glossary.md` |
+| Group terms under subheadings | kept | `factory-domain/glossary.md` |
 | `GLOSSARY-MAP.md` format and how to infer the structure | dropped | One context |
 
 ### ADR-FORMAT
 
 | Rule | Outcome | Where |
 |---|---|---|
-| `docs/adr/NNNN-slug.md`, next number after the highest | kept | `adr.md` |
+| `docs/adr/NNNN-slug.md`, next number after the highest | kept | `factory-domain/adr.md` |
 | Create `docs/adr/` lazily | dropped | It exists |
-| Template: a title and one to three sentences | kept | `adr.md` |
-| Optional Status, Considered options, Consequences only when they help | kept | `adr.md` |
-| The three tests and why each matters | kept, shortened | `adr.md` |
-| What qualifies: seven kinds | kept, as one list | `adr.md` |
+| Template: a title and one to three sentences | kept | `factory-domain/adr.md` |
+| Optional Status, Considered options, Consequences only when they help | kept | `factory-domain/adr.md` |
+| The three tests and why each matters | kept, shortened | `factory-domain/adr.md` |
+| What qualifies: seven kinds | kept, as one list | `factory-domain/adr.md` |
 | The examples under each kind | dropped | The kinds name them |
 
 ### Factory interview

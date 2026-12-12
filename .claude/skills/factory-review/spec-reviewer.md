@@ -15,6 +15,7 @@ You check that the diff does what the spec asks: all of it, and nothing more. Re
    - a listed page that doesn't say what its entry says the job changes;
    - a statement on a listed page that the spec or the diff contradicts;
    - a relative link on a listed page whose target doesn't exist;
+   - a feature page whose **Code:** line names a file the diff deletes or moves, or leaves out a main file the diff adds to the feature;
    - a listed feature or area page that doesn't follow `docs/wiki/README.md` *Page format*. An index or a note is exempt.
 
    With no list (by hand), find the pages through `docs/wiki/README.md`. A diff that changes what a feature or the dev tooling does, or a decision a page records, with no page in the diff saying so, is a finding. When no page is affected, report `wiki: no page affected` and the reason in one line.

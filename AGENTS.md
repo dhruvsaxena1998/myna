@@ -12,9 +12,7 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Domain docs
 
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
-
-`docs/wiki/` is the knowledge base of the app and the dev tooling: feature pages, factory pages and research notes (index and page format: `docs/wiki/README.md`).
+`GLOSSARY.md`, `docs/adr/` and `docs/wiki/` are the knowledge base of the app and the dev tooling. Find, use and update them with `.claude/skills/factory-domain/SKILL.md`: which file answers which question, and what each change must update. Each feature page's **Code:** line lists the files that make up the feature.
 
 ### Writing
 

@@ -2,7 +2,7 @@
 
 Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *After a compaction* rules apply here.
 
-Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touches, and the issue's comments.
+Find what the repo already knows with [`factory-domain`](../../factory-domain/SKILL.md) (the glossary, the ADRs, the feature's page and its **Code:** line), then read the code the request touches and the issue's comments.
 
 **A bug job** (the issue is labelled `bug`, or the request reports something broken, throwing, failing or slow) is diagnosed before the spec is written. Start the diagnosis subagent, which follows the `factory-prove` skill's `bug.md` (*Diagnosis*), with the user's symptom. Interview the user while it runs; when it returns, show its ranked hypotheses in the same message as your next questions, and ask about any the user can rule out or re-rank. The spec waits for its receipt.
 

@@ -1,6 +1,6 @@
 # Words and glossary entries
 
-Read when a word conflicts with `GLOSSARY.md`, is vague, or names something new. This repo has one context: `GLOSSARY.md` at the root.
+Read when a word conflicts with `GLOSSARY.md`, is vague, or names something new, and when you add or change an entry. This repo has one context: `GLOSSARY.md` at the root.
 
 ## In the conversation
 
