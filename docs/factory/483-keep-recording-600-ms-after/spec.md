@@ -10,7 +10,7 @@ created: 2026-12-12
 After a [stop](context.md#glossary), the mic records a [tail](context.md#glossary) of 200 ms, which grows up to 600 ms while the [speech check](context.md#glossary) still hears speech. The stop sound and the pill's Writing come at the stop.
 Esc while recording, a [quick tap](context.md#glossary), a drop and a discard get no tail.
 Out of scope: Tap mode (#538), a setting for the tail, meetings.
-Risk tier: high. 30 criteria: 24 by test, 3 by reading, 3 after apply.
+Risk tier: high. 31 criteria: 25 by test, 3 by reading, 3 after apply.
 
 ## Problem
 
@@ -44,6 +44,7 @@ How: [design.md](design.md).
    - a press while the tail grows: [AC14](#a-press-during-the-tail)
    - the menu bar's start during the tail: [AC14](#a-press-during-the-tail)
    - a start that takes the recording slot right after the stop, before the tail is listed (Q10): [AC30](#a-press-during-the-tail)
+   - a start as the tail ends, after the tail leaves the list and before the mic closes (Q18): [AC30](#a-press-during-the-tail)
    - the real mic delivers samples after the cut: [AC16](#a-press-during-the-tail)
    - two mic streams overlap on the real device: [AC27](#on-the-mac)
 3. **A tail that doesn't end**, which leaves the pill on Writing and holds back the dictations after it (Q8). Failure states:
@@ -89,6 +90,7 @@ Times in these criteria count from the stop, the moment the Dictation session ha
 | AC11 | [test] | A [quick tap](context.md#glossary) with `RATE / 4 - 1` samples before the stop: the recording finishes within 50 ms of the stop, the pill goes to Idle and never shows Writing, nothing is pasted and no trace is saved. Proved by: `src-tauri/src/session.rs`, `a_quick_tap_has_no_tail_and_gives_nothing`. |
 | AC12 | [test] | A clip with exactly `RATE / 4` samples before the stop is not a quick tap: it gets the tail of AC1 and reaches speech-to-text. Proved by: `src-tauri/src/session.rs`, `a_quarter_second_before_the_stop_is_not_a_tap`. |
 | AC13 | [test] | `Do::Drop` and `Do::Discard`: the recording finishes within 50 ms, no stop sound plays, and nothing is pasted, as today. Proved by: `src-tauri/src/session.rs`, `a_drop_or_a_discard_finishes_at_once_with_no_tail`. |
+| AC31 | [test] | A stop with under `RATE / 4` samples heard whose `finish` returns an error, as a mic that never opened does: the recording finishes within 50 ms of the stop with no tail, the pill never shows Writing and says "Couldn’t add your words" with that error, nothing is pasted and no trace is saved, as today (Q17). Proved by: `src-tauri/src/session.rs`, `a_mic_that_never_opened_says_couldnt_add_your_words_with_no_tail`. |
 
 ### A press during the tail
 
@@ -99,7 +101,7 @@ Times in these criteria count from the stop, the moment the Dictation session ha
 | AC16 | [test] | The real recording's sample store: after its cut, samples the mic delivers are not kept, and the 16 kHz clip that `finish` returns is as long as the audio delivered up to the cut. Proved by: `src-tauri/src/dictation.rs`, `samples_after_the_cut_are_not_in_the_clip`. |
 | AC17 | [test] | During the tail, `Session::recording()` is false, and a `Do::Cancel` sent 100 ms after the stop leaves the dictation to paste its words with the full tail. Proved by: `src-tauri/src/session.rs`, `esc_during_the_tail_does_not_cancel_the_dictation`. |
 | AC18 | [test] | During the tail, `Session::busy()` is true. Proved by: `src-tauri/src/session.rs`, `a_dictation_in_its_tail_is_busy`. |
-| AC30 | [reading] | In `Session::stop`, the recording's [tail cut](context.md#glossary) is in the session's list of tails before the lock on the recording slot is released, and `Session::start` drains that list while it holds the same lock, so a start that takes the slot right after a stop always finds the old tail and cuts it (Q10). |
+| AC30 | [reading] | In `Session::stop`, the recording's [tail cut](context.md#glossary) is in the session's list of tails before the lock on the recording slot is released, and `Session::start` drains that list while it holds the same lock, so a start that takes the slot right after a stop always finds the old tail and cuts it (Q10). When a tail ends by itself, it calls its own tail cut before it leaves the list, so a start that comes after it left finds a clip that already ends there (Q18). |
 
 ### The trace
 
@@ -163,6 +165,7 @@ Tier: **high**.
 - A6: Esc during the tail goes on to the app with no new code, because `stop` clears `live` before the tail and the event tap reads `live`. settled: `src-tauri/src/session.rs:448`
 - A7: The failure model of *Must never happen* 1 is Hex's, which Q8 took: a stream failure inside the tail finishes with what was captured. settled: `docs/wiki/research/hex/03-audio.md:41`
 - A8: The speech thread's 10 s wait for a clip's audio still covers a stop plus a 600 ms tail. settled: `src-tauri/src/session.rs:99`
-- A9: When the speech check fails or answers late during the tail, the tail lasts 600 ms. The owner answered Q9 with that option (Q13). settled: `docs/factory/483-keep-recording-600-ms-after/questions.md:5`
+- A9: When the speech check fails or answers late during the tail, the tail lasts 600 ms. The owner answered Q9 with that option (Q13). settled: `docs/factory/483-keep-recording-600-ms-after/questions.md:59`
 - A10: The stop sound, as the mic records it, ends within the stop-sound window: 112 ms after the stop's sample position. The sound goes to the main thread first (`session.rs:687`), then through `NSSound`, the speakers and the mic's buffer, and each adds delay (Q16). probe needed: in the A1 recording, note the sample position of the stop and where the recorded stop sound ends, on the Mac's built-in speakers and mic.
 - A11: A tail's reading shares one lock with every other speech check: the dictation cut of #490 during a transcription, a meeting's windows and the nothing-heard check. A reading that waits on it counts as a late answer, so a tail during a meeting's check may last 600 ms (Q9, Q16). settled: `src-tauri/src/vad.rs:19`
+- A12: The speech check can read a slice of the latest raw audio resampled on its own: `to_16k_mono` trims the resampler's delay and flushes to `seen × 16000 / rate` samples, so the slice's 16 kHz audio ends where the mic's audio ends (Q19). settled: `src-tauri/src/dictation.rs:154`

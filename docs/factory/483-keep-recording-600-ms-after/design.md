@@ -38,7 +38,7 @@ Done when: `dictation.rs` and the fakes build, and the AC16 test passes.
 
 `stop` keeps its first part: it takes the slot, clears `live` and adds one to `writing`. While it still holds the slot's lock, it reads `rec.heard()` and, unless that is a quick tap, puts the recording's `TailCut` in the session's list of tails (step 3), with this dictation's token. Only then does it release the slot's lock (AC30, Q10). Then it queues the speech job, as today, and:
 
-1. Use the `heard` read under the lock. Under `RATE / 4` it's a quick tap: finish the recording at once, play `Sound::Stop` when sounds are on, as today, and show `Pill::Idle`. No trace and no Writing. This replaces the length check on the finished audio (`session.rs:476`).
+1. Use the `heard` read under the lock. Under `RATE / 4` it's a quick tap: finish the recording at once, play `Sound::Stop` when sounds are on, as today. When `finish` returned an error (a mic that never opened hears 0 samples), show "Couldn’t add your words" with it, as today (AC31, Q17); otherwise show `Pill::Idle`. No trace and no Writing either way. This replaces the length check on the finished audio (`session.rs:476`).
 2. Otherwise, at once: play `Sound::Stop` when sounds are on, show `Pill::Writing`, and note `stopped = Instant::now()`. Remove the later `show(Pill::Writing)` so Writing shows once.
 3. The `TailCut` is already in the list of tails in progress, put there under the slot's lock above.
 4. On the dictation's thread, run the tail:
@@ -46,11 +46,11 @@ Done when: `dictation.rs` and the fakes build, and the AC16 test passes.
    - Then read every `TAIL_STEP`, while the time since `stopped` is under `TAIL_MAX`: run the speech check on `rec.latest(TAIL_WINDOW)`. Drop each range that ends inside the stop-sound window when sounds are on. The tail ends when the last speech range ends `TAIL_QUIET` or more before the window's end, or when no range is left.
    - Run each reading on a helper thread and wait for it with `recv_timeout` until `TAIL_MAX`. A reading that fails, or doesn't answer in time, lets the tail run to `TAIL_MAX` (Q9).
    - A cut ends the wait at once.
-5. Remove this tail from the list, then call `rec.finish()` and go on as today: `audio_ms` from the finished clip, the nothing-heard check on the whole clip, speech-to-text, rules, cleanup, paste. `paste_ms` still counts from `released`.
+5. Call this tail's own `TailCut`, then remove it from the list, then call `rec.finish()` and go on as today (AC30, Q18): `audio_ms` from the finished clip, the nothing-heard check on the whole clip, speech-to-text, rules, cleanup, paste. `paste_ms` still counts from `released`. A start that drains the list after the removal finds a clip that already ends, so its start sound can't reach the old clip while the mic closes.
 
 When the A1 probe shows a model writes a word for the stop sound, set the samples of the stop-sound window in the clip to 0.0 before speech-to-text, only when sounds were on, and add a test for it (AC9). Otherwise skip this.
 
-Done when: AC1 to AC8, AC11, AC12 and AC17 to AC25 pass.
+Done when: AC1 to AC8, AC11, AC12, AC17 to AC25 and AC31 pass.
 
 ## Step 3: the cut in `start`
 
@@ -62,7 +62,7 @@ Done when: AC14, AC15 and AC24 pass, and AC30 holds.
 
 ### One source: which recording takes new audio
 
-Which dictation the mic's audio belongs to is kept in three places: the recording slot, the `live` flag and the list of tails. The single point where it changes is the slot's lock. In `stop`, under that lock, in this order: clear `live`, take the slot, push the `TailCut`; then release the lock. In `start`, under that lock: drain the list and call each `TailCut`, then play `Sound::Start`, open the new recording, fill the slot and set `live`. A start therefore sees either the old dictation still in the slot (and returns, as for key repeat) or its `TailCut` in the list, never neither. A tail's own removal from the list, after its wait, may find it already drained: that is a no-op.
+Which dictation the mic's audio belongs to is kept in three places: the recording slot, the `live` flag and the list of tails. The single point where it changes is the slot's lock. In `stop`, under that lock, in this order: clear `live`, take the slot, push the `TailCut`; then release the lock. In `start`, under that lock: drain the list and call each `TailCut`, then play `Sound::Start`, open the new recording, fill the slot and set `live`. A start therefore sees either the old dictation still in the slot (and returns, as for key repeat) or its `TailCut` in the list, never neither. A tail that ends by itself calls its own `TailCut` first, then removes itself from the list, so from the removal on the clip ends at the tail's end, whenever the mic closes (Q18). The removal may find it already drained: that is a no-op, and a second call of a `TailCut` changes nothing.
 
 ## Step 4: `end` stays as it is
 
@@ -72,10 +72,10 @@ Done when: AC10 and AC13 pass, and the existing Esc, drop and discard tests pass
 
 ## The fakes
 
-- `FakeRecording` gets a clock. `heard` is the scripted audio's length. After the stop, the tail grows by 16 samples per ms: `0.1` while the log's new `talk_after_stop: Duration` runs, `0.0` after it. A new `quiet_mic` flag adds no tail samples (AC21). `cut` freezes the tail at that moment, and the log records the instant of the cut, of `finish` and of the stop.
+- `FakeRecording` gets a clock. `heard` is the scripted audio's length. After the stop, the tail grows by 16 samples per ms: `0.1` while the log's new `talk_after_stop: Duration` runs, `0.0` after it. A new `quiet_mic` flag adds no tail samples (AC21). `mic_fails` keeps `heard` at the scripted length, so `finish` fails after a tail (AC25); a new `mic_never_opened` flag makes `heard` 0 and `finish` fail (AC31). `cut` freezes the tail at that moment, and the log records the instant of the cut, of `finish` and of the stop.
 - The fake speech check finds a range for each run of samples that are not zero, unless `no_speech` is set. A new `check_fails` returns an error and a new `check_slow` sleeps 1 s, both only on readings during the tail.
 - Tail tests wait up to 2 s. `FakeMac::wait` stays at 1 s for the other tests; add a `wait_for(done, limit)`.
-- Existing tests that read the pill or the sounds keep their expected values, with one change: in `a_model_or_mic_failure_says_couldnt_add_your_words_with_the_reason` (`session.rs:1155`), the mic failure's pills become `[Pill::Writing, fails(…)]`, because Writing now shows at the stop, before `finish` fails (AC25, Q12). `press` and `dictate` take 200 ms longer each.
+- Existing tests that read the pill or the sounds keep their expected values, with one change: in `a_model_or_mic_failure_says_couldnt_add_your_words_with_the_reason` (`session.rs:1155`), the mic failure's pills become `[Pill::Writing, fails(…)]`, because Writing now shows at the stop, before `finish` fails (AC25, Q12). The same test's mic failure with `mic_never_opened` keeps today's `[fails(…)]` (AC31). `press` and `dictate` take 200 ms longer each.
 
 ## Step 5: the record
 

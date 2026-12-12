@@ -1,3 +1,27 @@
+## Cycle 2
+
+3 gaps, all fixed by enrich. Nothing open.
+
+### Goal, in my words
+
+**Goal:** When someone ends a dictation that becomes text (letting go of the shortcut, the press that ends a locked dictation, the menu bar's stop or its time limit), the last word they were still saying is in the pasted text. The stop sound and Writing still come the moment they stop, and Esc while recording, a quick tap, a drop and a discard behave as today.
+
+**Problem:** Myna closes the mic the instant the dictation stops, so a word still sounding when the key goes up is cut. It hits everyone who dictates with Hold, a locked dictation or the menu bar.
+
+**Not asked:** Tap mode's stop (#538), a setting for the tail, meeting notes, audio from before the press or an always-open mic, Esc during the tail cancelling, moving where `paste_ms` starts, keeping a dictation across a quit.
+
+**Unsure:**
+- How long the mic keeps listening: the issue's title says a fixed 600 ms; the spec says 200 ms, growing to at most 600 ms while speech goes on. The spec's reading is the one the pack carries (Q8).
+- What the pill shows when a new press comes during the tail: the new dictation's Listening, or the old dictation's later states over it. The spec puts the second in *Out of scope* (Q15).
+
+Compared with Q1: no difference. Q1 doesn't name the menu dictation's time limit as a stop; Q4's answer ("every stop that turns the clip into text") covers it.
+
+### Gaps
+
+- Consistent, how the code behaves: the quick-tap path read `heard`, which is 0 for a mic that never opened, and showed Idle whatever `finish` returned; today `stop` shows that error (`session.rs:475`). Fixed in Q17 (AC31).
+- Try to break it, *Must never happen* 2, a start as the tail ends: the tail left the list before the mic closed, so a start in between found nothing to cut and its start sound could reach the old clip. Fixed in Q18 (the tail cuts itself first; AC30, design step 5).
+- Assumptions: `latest` resampling only the newest frames was not listed (A12, settled), and A9 pointed at the wrong line of `questions.md`. Fixed in Q19.
+
 ## Cycle 1
 
 7 gaps, all fixed by enrich. Nothing open.

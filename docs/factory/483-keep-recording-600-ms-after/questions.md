@@ -2,6 +2,22 @@
 
 ## Answered
 
+### Q19: Assumptions: the tail's slice of the latest audio, and A9's line
+
+**Answer:** Added A12, settled at `dictation.rs:154`: `latest` can resample only the newest raw frames, because `to_16k_mono` trims the resampler's delay and flushes to `seen × 16000 / rate` samples, so the slice ends where the mic's audio ends. A9 now points at the line of Q9's answer, `questions.md:59`; it pointed at line 5, which holds another entry. (enrich)
+
+### Q18: A start as the tail ends could reach the old clip
+
+**Answer:** A tail that ends by itself calls its own `TailCut` before it leaves the list of tails, then finishes the recording. AC30 says so, *Must never happen* 2 lists the state, and `design.md` step 5 and its *One source* note give the order. (enrich)
+
+The design removed the tail from the list, then called `finish`, which only asks the mic's thread to stop (`dictation.rs:73`). A start between the removal and the stream's close found no tail to cut, played its start sound and could leave its first milliseconds in the old clip: *Must never happen* 2.
+
+### Q17: A quick tap swallowed a mic error
+
+**Answer:** Under `RATE / 4` samples heard, a `finish` that fails shows "Couldn’t add your words" with its error, with no tail, no Writing and no trace, as today. Only a quick tap whose `finish` succeeds shows Idle. Added AC31, and `design.md` step 2 and its fakes say so. (enrich)
+
+Today `stop` checks `audio?` before the length (`session.rs:475`), so a mic that never opened says why. The design's quick-tap path read `heard`, which is 0 for a mic that never opened, and showed Idle whatever `finish` returned.
+
 ### Q16: Assumptions the design relies on that the pack didn't list
 
 **Answer:** Added A10 (probe needed: the stop sound, as the mic records it, ends within the 112 ms stop-sound window) and A11 (settled at `vad.rs:19`: every speech check shares one lock, so a tail's reading during a meeting's check or a transcription's cut waits, and counts as a late answer under Q9). (enrich)
