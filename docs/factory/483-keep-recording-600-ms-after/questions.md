@@ -1,5 +1,17 @@
 ## Open
 
+### Q35: The stop-sound window misses the stop sound (proof A10)
+
+**Blocking:** yes — it changes AC8, *Must never happen* 6 and the `STOP_SOUND` constant.
+
+The proof (`proof.md`, A10) measured the stop sound as the mic records it, on the built-in speakers and mic: it starts 90 to 150 ms after the stop and ends 120 to 170 ms after it (200 ms in one noisy trial). The first sound after launch is the latest. The app adds one more delay the probe didn't have: the sound goes to the main thread first. The spec's window, the first 112 ms after the stop, holds at most the sound's first 20 ms. A1 found that the speech check never heard the sound as speech, alone or after a sentence, and that no model wrote a word for it.
+
+- (a) Widen the window to 250 ms after the stop: 170 ms measured, plus margin for the main-thread hop. AC8, *Must never happen* 6 and the glossary change to 250 ms.
+- (b) Drop the window: the speech check doesn't hear the sound, so nothing needs to be ignored. AC8 and the window's failure state go.
+- (c) Keep 112 ms.
+
+Recommendation: (a). It costs one constant, keeps the guard Hex has for louder speakers or a different mic than the probe's, and a dropped range only stops the tail from growing: the audio up to 200 ms is in the clip whatever the window drops.
+
 ## Answered
 
 ### Q34: The design still described a list of tails after Q33
