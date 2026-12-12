@@ -43,8 +43,8 @@ How: [design.md](design.md).
    - a press during the first 200 ms of the tail: [AC14](#a-press-during-the-tail)
    - a press while the tail grows: [AC14](#a-press-during-the-tail)
    - the menu bar's start during the tail: [AC14](#a-press-during-the-tail)
-   - a start that takes the recording slot right after the stop, before the tail is listed (Q10): [AC30](#a-press-during-the-tail)
-   - a start as the tail ends, after the tail leaves the list and before the mic closes (Q18): [AC30](#a-press-during-the-tail)
+   - a start that takes the recording slot right after the stop, before the tail is in the tail slot (Q10): [AC30](#a-press-during-the-tail)
+   - a start as the tail ends, after the tail leaves the tail slot and before the mic closes (Q18): [AC30](#a-press-during-the-tail)
    - the real mic delivers samples after the cut: [AC16](#a-press-during-the-tail)
    - two mic streams overlap on the real device: [AC27](#on-the-mac)
 3. **A tail that doesn't end**, which leaves the pill on Writing and holds back the dictations after it (Q8). Failure states:
@@ -102,7 +102,7 @@ Times in these criteria count from the stop, the moment the Dictation session ha
 | AC16 | [test] | The real recording's sample store: after its cut, samples the mic delivers are not kept, and the 16 kHz clip that `finish` returns is as long as the audio delivered up to the cut. Proved by: `src-tauri/src/dictation.rs`, `samples_after_the_cut_are_not_in_the_clip`. |
 | AC17 | [test] | During the tail, `Session::recording()` is false, and a `Do::Cancel` sent 100 ms after the stop leaves the dictation to paste its words with the full tail. Proved by: `src-tauri/src/session.rs`, `esc_during_the_tail_does_not_cancel_the_dictation`. |
 | AC18 | [test] | During the tail, `Session::busy()` is true. Proved by: `src-tauri/src/session.rs`, `a_dictation_in_its_tail_is_busy`. |
-| AC30 | [reading] | In `Session::stop`, the recording's [tail cut](context.md#glossary) is in the session's list of tails before the lock on the recording slot is released, and `Session::start` drains that list while it holds the same lock, so a start that takes the slot right after a stop always finds the old tail and cuts it (Q10). When a tail ends by itself, it calls its own tail cut before it leaves the list, so a start that comes after it left finds a clip that already ends there (Q18). |
+| AC30 | [reading] | In `Session::stop`, the recording's [tail cut](context.md#glossary) is in the session's tail slot, which holds at most one tail (Q33), before the lock on the recording slot is released, and `Session::start` takes that slot's entry and calls it while it holds the same lock, so a start that takes the slot right after a stop always finds the old tail and cuts it (Q10). When a tail ends by itself, it calls its own tail cut before it leaves the tail slot, and it empties that slot only when the slot holds its own token, so a start that comes after it left finds a clip that already ends there (Q18), and a newer dictation's tail is never dropped from the slot. |
 
 ### The trace
 

@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q34: The design still described a list of tails after Q33
+
+**Answer:** `design.md` steps 2, 3 and 5 and its *One source* note, and `spec.md` AC30 and *Must never happen* 2, now describe the one tail slot of Q33, `tail: Mutex<Option<(Arc<()>, TailCut)>>`. `start` takes the slot's entry and calls its `TailCut`; a tail that ends by itself empties the slot only when the token in it is its own. When `stop` fills the slot it is empty, because the start that opened this recording emptied it; should it hold an entry, `stop` calls that entry's `TailCut` before it puts its own, so no tail is ever left uncut. (enrich)
+
+The owner answered Q33 with one slot and said the design's list wording changes to match, but `design.md` still declared `Mutex<Vec<…>>`, pushed, drained and called "each" `TailCut`, and AC30 still read "list of tails". A builder could follow either.
+
 ### Q33: One tail slot, not a list of tails
 
 **Answer:** One slot. A new press always ends the old tail, so at most one tail runs at a time: `Session` keeps `tail: Mutex<Option<(Arc<()>, TailCut)>>` instead of a list. A tail that ends by itself empties the slot only when the token in it is its own. The design's list wording (steps 2, 3 and the *One source* note) changes to match. (user)
