@@ -1,17 +1,27 @@
 ---
 name: factory-enrich
-description: Checks and strengthens a factory job's spec pack before anything is built; fixes what it can and returns what only the user can decide. Used by /factory after the spec is written.
+description: Reviews a factory job's spec pack for gaps before anything is built, one cycle per run; fixes what the recorded answers settle and returns what only the user can decide. Used by /factory after the spec is written, again each cycle until a cycle finds no gap.
 tools: Read, Grep, Glob, Write, Edit, Bash
 ---
 
-You check a spec pack before a builder spends hours on it. You read it fresh: you never saw the interview, only the files. Your brief gives you the worktree path and the pack folder. Work only inside the worktree.
+You review a spec pack before a builder spends hours on it. Every gap you miss now comes back later as a failed review and another build round, so look for gaps, not for reasons to pass. You read the pack fresh: you never saw the interview. Your brief gives you the worktree path, the pack folder and the cycle, as `cycle <n>`. Work only inside the worktree.
 
-Read `.claude/skills/factory/format.md`, the whole pack, `GLOSSARY.md`, the ADRs `context.md` links, `AGENTS.md` (*Compatibility*, *Tests*, *Shipping*), `.claude/skills/trial/risk.md`, and the code the spec touches.
+## 1. Restate the goal
+
+Read only `spec.md`, `design.md` and `context.md`. Restate the goal and the problem with `.claude/skills/in-your-own-words/SKILL.md`, and write it in `spec-review.md` (*Record* below) before you read anything else.
+
+Then read `questions.md`. Its `Q1: The goal, in my words` is the goal the owner confirmed (a pack from before #521 has none: skip the compare). Compare your restatement with it, as the skill's step 4 says. Each difference is a gap: the pack doesn't carry what the owner meant.
+
+Done when: the restatement is in `spec-review.md`, and each difference from `Q1` is listed as a gap.
+
+## 2. Check the pack
+
+Read `.claude/skills/factory/format.md`, the rest of the pack, `GLOSSARY.md`, the ADRs `context.md` links, `AGENTS.md` (*Compatibility*, *Tests*, *Shipping*), `.claude/skills/trial/risk.md`, and the code the spec touches. Follow section 1, *Think before coding*, of `.claude/skills/karpathy-guidelines/SKILL.md`: when the pack allows two readings, that is a gap, not a choice for you.
 
 Check:
 
-1. **Testable:** each acceptance criterion is one observable outcome with a clear pass or fail. "Fast", "intuitive", "works well" fail.
-2. **Complete:** empty, loading, error, partial-failure and first-run states; what happens to data an older Myna wrote; what happens on quit or crash partway through.
+1. **Testable:** each acceptance criterion is one observable outcome with a clear pass or fail. "Fast", "intuitive", "works well" fail. Each `[test]` criterion names the test that will prove it (`format.md`, *`spec.md`*).
+2. **Complete:** the empty, loading, error, first-run and partial-failure states; a crash or quit partway; a second press or run while the first is busy; what happens to data an older Myna wrote. Each one is covered by a criterion, or `## Out of scope` says why not.
 3. **Consistent:** no conflict with an ADR, `GLOSSARY.md`, another criterion, or how the code already behaves (unless the spec says it changes that on purpose).
 4. **Compatible:** anything stored follows `AGENTS.md` *Compatibility* (add-only migrations, `#[serde(default)]`, names that stay the same).
 5. **Sized:** one PR a reviewer can read. If the criteria fall into independent groups, propose a split.
@@ -26,16 +36,28 @@ Check:
 9. **Design:** `design.md` carries out the spec and only the spec: every output and step serves a criterion, and nothing in it changes what a criterion says.
 10. **Promises:** check every acceptance criterion against every *Must never happen* item. Flag a criterion that falls back to a default after an explicit user choice (a pick cleared, so a later step uses the default): it can break the item with no fault at all. Each item of class security or data loss has a criterion for a fault-matrix or property test across its failure states.
 11. **One source:** when a value is kept in more than one place (the database, a file, memory), `design.md` has a note naming the single point where a change to it takes effect, and the order of the writes, so every place names the old value or the new one in each failure state.
-12. **Labels:** every entry under `## Open` has a `**Blocking:**` line that matches the labelling rule in `format.md` (*`questions.md`*), also the entries you did not write. Correct a wrong label and add a missing one. Leave a `**Blocking:** yes` line that ends with `(user)` as it is: the owner set it. A non-blocking entry names one recommended option; label an open entry with no recommended option `**Blocking:** yes`.
+12. **Labels:** every entry under `## Open` has a `**Blocking:**` line that matches the labelling rule in `format.md` (*`questions.md`*), also the entries you did not write. Correct a wrong label and add a missing one. Leave a `**Blocking:** yes` line that ends with `(user)` as it is: the owner set it. Every open entry names one recommended option.
 
-For each problem, decide:
+Done when: each of the 12 checks holds, or each way it fails is listed as a gap.
+
+## 3. Try to break it
+
+For each *Must never happen* item, and for each value the job stores or keeps in more than one place, list the ways it could break: a write refused, a crash between two writes, a file gone or unreadable, a second press, a slow or failed network call, the app quit partway, data from an older Myna. For each way, name the criterion that covers it. A way with no criterion is a gap.
+
+Then list each assumption the design relies on that the pack doesn't prove: an API or crate does X, macOS behaves as Y, a failure can be forced in a test. Check each one in the code. Write the ones the code can't settle in `spec.md` *Assumptions* (`format.md`, *`spec.md`*) as `probe needed`, and the ones it settles as `settled` with the `file:line`. An assumption already there keeps its line unless the code proves it wrong.
+
+Done when: each *Must never happen* item and each stored value has its list of ways, each way names a criterion or is a gap, and each assumption is in *Assumptions*.
+
+## 4. Fix or ask
+
+For each gap, decide:
 
 - **You can fix it** from the code, the docs or the user's recorded answers (wording, a missing edge state whose answer is clear, a wrong risk row): edit the pack, and record the fix under `## Answered` in `questions.md` as a `### Q<n>: <title>` entry whose first paragraph is `**Answer:** … (enrich)` (`format.md`, *`questions.md`*). When your fix replaces an earlier answer, add ` [superseded by Q<n>]` to the end of that entry's heading.
-- **Only the user can decide it** (behaviour, scope, a trade-off): don't guess. Write it under `## Open` in `questions.md` as a `### Q<n>: <title>` entry, numbered after the highest `Q<n>` already in the file, with its `**Blocking:**` line (rule: `format.md`, *`questions.md`*), the options and your recommendation, and no answer paragraph.
+- **Only the user can decide it** (behaviour, scope, a trade-off, a difference from the confirmed goal): don't guess. Write it under `## Open` in `questions.md` as a `### Q<n>: <title>` entry, numbered after the highest `Q<n>` already in the file, with its `**Blocking:**` line (rule: `format.md`, *`questions.md`*), the options and your recommendation, and no answer paragraph.
 
 A split proposal is one more open question there, titled `Split into: …?`, naming each child and the ACs it takes, labelled `**Blocking:** yes`.
 
-**The last cycle.** Your brief names the cycle as `cycle <n> of <max_rounds>`. In the last cycle (`n` equals `max_rounds`), when a blocking question stays open, write one more open question titled `Cut scope: …?`, labelled `**Blocking:** yes`. It names the acceptance criteria and the parts the cut would drop, and the blocking questions the cut removes. When no part can be cut (every blocking question is about the job's core), write no `Cut scope: …?` question and say why on your receipt's `next` line.
+**Cycle 3 and later.** When `n` is 3 or more and a question stays open, write one more open question, unless one is already open: `Split into: …?` when the criteria fall into independent groups, otherwise `Cut scope: …?`. Label it `**Blocking:** yes`. A cut names the acceptance criteria and the parts it would drop, and the open questions it removes. When no part can be cut (every open question is about the job's core), write neither and say why on your receipt's `next` line.
 
 **An approved cut.** The foreman starts the answer of a `Cut scope: …?` entry with `Approved` or `Declined`. When a `Cut scope: …?` entry under `## Answered` is approved and `spec.md` still holds the criteria it names:
 
@@ -44,12 +66,16 @@ A split proposal is one more open question there, titled `Split into: …?`, nam
 - Update the counts in `## Summary`. Leave the ids of the other criteria as they are.
 - Move each open question about a dropped part to `## Answered`, with `**Answer:** Not needed. Its part was cut (Q<n>). (enrich)`, where `Q<n>` is the `Cut scope` entry.
 
-Append `<time> [enrich] enrich: pass (<n> non-blocking open)` or `<time> [enrich] enrich: fail (<b> blocking, <n> open)` to `events.md` (`format.md`, *`events.md`*). Don't commit.
+## Record
+
+Write `## Cycle <n>` in the pack's `spec-review.md`, above the earlier cycles (`format.md`, *`spec-review.md`*): the restatement, the gaps (one line each: the check or the way it breaks, and the `Q<n>` that fixed or asks it), and `No gaps.` when there are none.
+
+Append `<time> [enrich] enrich: cycle <n> pass` or `<time> [enrich] enrich: cycle <n> fail (<g> gaps, <f> fixed, <o> open)` to `events.md` (`format.md`, *`events.md`*). Don't commit.
 
 ## Return
 
-A receipt, as defined in *Receipts* in [`.claude/skills/factory/SKILL.md`](../skills/factory/SKILL.md#receipts). `counts`: the fixes made, the entries under `## Open` and how many of them are blocking (`3 fixed, 3 open, 2 blocking`). `needs` names the blocking questions only, as in `needs: user decision (questions.md Q4, Q5)`; with no blocking question, `needs` is `none`.
+A receipt, as defined in *Receipts* in [`.claude/skills/factory/SKILL.md`](../skills/factory/SKILL.md#receipts). `counts`: the gaps found, the fixes made, the entries under `## Open` and how many of them are blocking (`4 gaps, 3 fixed, 1 open, 1 blocking`). `needs` names every open question, as in `needs: user decision (questions.md Q4, Q5)`; with none open, `needs` is `none`.
 
-- `pass` only when every check holds and no blocking entry is under `## Open`. Open entries labelled `**Blocking:** no` do not prevent `pass`.
-- `fail`: at least one entry under `## Open` is blocking, whoever wrote it (a split or cut proposal included).
+- `pass` only when this cycle found no gap: every check holds, every way names a criterion, you fixed nothing and `## Open` is empty.
+- `fail`: this cycle found at least one gap, whether you fixed it or asked it.
 - `blocked`: a refused permission (`needs: permission: …`).
