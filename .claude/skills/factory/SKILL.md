@@ -264,29 +264,14 @@ Done when: `build.md` has this round with a passing gate (or "gate skipped: no c
 
 ## 5. Review
 
-One limited review checks the build against the spec. It replaces `/trial` from #524 on. It reports only what blocks the spec or is a real bug; everything else becomes a follow-up issue and never blocks. The record is the pack's `review-<round>.md` (`format.md`, *`review-<n>.md`*).
+Run the [factory-review](../factory-review/SKILL.md) skill with the worktree, the pack and the round. It checks the frozen tests, sets the tier (the job's `risk` for the merge, step 6), runs the spec, standards and correctness reviewers on the changed lines and rules each finding. Then:
 
-1. **Frozen tests.** Run `node scripts/frozen-tests.mjs <worktree> <pack>`. Each test it reports as changed or removed is a blocking finding. A pack from before #523 has no `tests.md`: skip this and say so in the record. The gate already ran every test, so a passing gate means every frozen test passes.
-2. **Tier.** Match the changed lines against `.claude/skills/trial/risk.md`. The tier is the highest row matched, and it is the job's `risk` for the merge (step 6).
-3. **Reviewers.** Start three fresh `general-purpose` agents in parallel, on the `reviewer` model, never `fork`. The target is `$(git -C <worktree> merge-base main HEAD)..HEAD` in round 1; from round 2 on, only `<the commit the last review saw>..HEAD`, with the last review's blocking findings. Each brief has the target's diff command, the pack path and the finding format below, and says: changed lines only, at most 400 words, no finding without a concrete failure.
-   - **Spec:** the *Spec* sub-agent of [code-review](../code-review/SKILL.md), step 4, with `spec.md`, `tests.md` and `questions.md` as the spec. First it restates what the diff does with [in-your-own-words](../in-your-own-words/SKILL.md) and compares that with `questions.md` `Q1`. Then, by section 3 of [karpathy-guidelines](../karpathy-guidelines/SKILL.md), every changed line traces to a criterion; the wiki, README and glossary updates `AGENTS.md` *Shipping* requires count as traced. It checks each `[reading]` criterion itself, and each page of `context.md` `## Wiki pages`: a page the diff doesn't update, or that says something the diff doesn't do, is a finding.
-   - **Standards:** the *Standards* sub-agent of code-review, step 4, with the rules of `CODE_STANDARDS.md` whose `paths` match a changed file, each copied whole, and the smell baseline of code-review, step 3.
-   - **Correctness:** bugs in the changed lines: a state, an input or an order of events, and the wrong outcome it gives. Security and data loss first (`spec.md` *Must never happen*), then crashes, races, leaks and wrong results. No style, no naming, no design.
-
-   A finding: `### F<n>: <one-line claim>`, then `- axis: spec | standards | correctness`, `- where: <file:line>`, `- failure: <the state or input, and the wrong outcome>`, and `- source: <the spec line, the rule id, or none>`.
-4. **Rule.** You rule each finding from its own text, with one of these:
-   - `blocking`: a criterion missing, partial or wrong; a changed line or behaviour no criterion asks for; a `must` rule broken; a correctness finding with a concrete failure; a frozen test changed.
-   - `spec-change`: its fix would change a criterion, what the user sees, or the scope. Set `waiting: spec-change`, show it to the owner and record their ruling in `questions.md`. A ruling that changes a criterion runs step 3c for its tests before the next round.
-   - `follow-up`: everything else (a smell, a `should` rule, architecture, an idea). File them in one `needs-triage` issue in the job's milestone (`Architecture follow-ups` for ad-hoc work), linked from the record.
-   - `dropped`: no concrete failure, or outside the changed lines.
-5. **Manual checks.** Each `[screenshot]` criterion goes to the owner as a checklist: set `waiting: verify`, and record each sign-off or failure in the record's `## Manual checks`. A failed check is a blocking finding. An `[after apply]` criterion waits for the apply step.
-6. **Record.** Write `review-<round>.md` and append `<time> [trial] review: <b> blocking, <f> follow-up, <d> dropped` to `events.md`.
-
-Then:
-
-- No blocking finding: step 6.
-- Blocking findings, and the round is below `max_rounds`: step 4, with the blocking findings verbatim. The builder writes a failing test for each correctness finding before it fixes it; a finding it can't reproduce is reported so, and the next review drops it.
-- Blocking findings at `max_rounds`: set `waiting: rounds-exhausted` with the open findings, and ask the owner how to go on: one more round, a *Diagnosis* of the findings, or stop the job.
+- **Record.** Write its report as the pack's `review-<round>.md` (`format.md`, *`review-<n>.md`*) and append `<time> [trial] review: <b> blocking, <f> follow-up, <d> dropped` to `events.md`.
+- **`spec-change` findings:** set `waiting: spec-change`, show each to the owner and record the ruling in `questions.md`. A ruling that changes a criterion runs step 3c for its tests before the next round.
+- **`[screenshot]` criteria:** set `waiting: verify`, show the owner each check, and record each sign-off or failure in the record's `## Manual checks`. A failed check is a blocking finding. An `[after apply]` criterion waits for the apply step.
+- **No blocking finding:** step 6.
+- **Blocking findings below `max_rounds`:** step 4, with the blocking findings verbatim. The builder writes a failing test for each correctness finding before it fixes it; a finding it can't reproduce is reported so, and the next review drops it.
+- **Blocking findings at `max_rounds`:** set `waiting: rounds-exhausted` with the open findings, and ask the owner how to go on: one more round, a *Diagnosis* of the findings, or stop the job.
 
 Done when: `review-<round>.md` has its verdict, every finding is ruled, the follow-ups are filed, and the owner has ruled on every spec change and manual check.
 

@@ -172,7 +172,7 @@ The UI tests also run `meetings.ts`: 100% of its lines in the UI table.
 
 ## Least covered modules that matter most
 
-Ranked by the rows of `.claude/skills/trial/risk.md`: the modules that match a High row first, then those that match a Medium row, each group from the lowest line coverage. The four command layer files are left out: #441 tested what can run without the app.
+Ranked by the rows of `.claude/skills/factory-review/risk.md`: the modules that match a High row first, then those that match a Medium row, each group from the lowest line coverage. The four command layer files are left out: #441 tested what can run without the app.
 
 | Module | Line coverage | Row | The lines no test runs |
 |---|--:|---|---|

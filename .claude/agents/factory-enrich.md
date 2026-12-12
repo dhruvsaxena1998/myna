@@ -16,7 +16,7 @@ Done when: the restatement is in `spec-review.md`, and each difference from `Q1`
 
 ## 2. Check the pack
 
-Read `.claude/skills/factory/format.md`, the rest of the pack, `GLOSSARY.md`, the ADRs `context.md` links, `AGENTS.md` (*Compatibility*, *Tests*, *Shipping*), `.claude/skills/trial/risk.md`, and the code the spec touches. Follow section 1, *Think before coding*, of `.claude/skills/karpathy-guidelines/SKILL.md`: when the pack allows two readings, that is a gap, not a choice for you.
+Read `.claude/skills/factory/format.md`, the rest of the pack, `GLOSSARY.md`, the ADRs `context.md` links, `AGENTS.md` (*Compatibility*, *Tests*, *Shipping*), `.claude/skills/factory-review/risk.md`, and the code the spec touches. Follow section 1, *Think before coding*, of `.claude/skills/karpathy-guidelines/SKILL.md`: when the pack allows two readings, that is a gap, not a choice for you.
 
 Check:
 
