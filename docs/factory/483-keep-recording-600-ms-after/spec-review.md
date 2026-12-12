@@ -1,3 +1,27 @@
+## Cycle 13 (focused, then full)
+
+No gaps. Nothing open.
+
+### Goal, in my words
+
+- **Goal:** when a person ends a dictation that becomes text while the last word still sounds, that word is in the pasted text. The stop still feels instant: the stop sound and Writing come at the stop, and a dictation started right after it never puts its start sound or words into the old one.
+- **Problem:** today the mic closes the moment a dictation stops, so a word still being spoken is cut. This hits every dictation that stops to become text: Hold, a locked dictation and the menu bar's dictation, its time limit included.
+- **Not asked:** Tap mode's stop, a setting for how long Myna keeps listening, meeting notes, audio from before the press, Esc after the stop cancelling the dictation, moving where `paste_ms` starts, keeping a dictation across a quit.
+- **Unsure:** none found in spec, design and context alone.
+
+Compared with Q1: no difference. The menu dictation's time limit, which Q1 doesn't name, comes from Q4. Q1 names no numbers; the 250 and 650 ms come from Q37.
+
+### Gaps
+
+No gaps.
+
+The focused part checked cycle 12's changes: Q41, the `[superseded by …]` headings of Q13, Q20 and Q32, and A9's line, which is Q37's answer at `questions.md:23`. The full check then ran every check on the whole pack and worked the timings of AC1, AC2, AC3 and AC8 through `design.md` step 2, the `mic_lag` rule included, against the A2 probe's ranges.
+
+### Notes for the builder
+
+- Some reasoning paragraphs in `questions.md` keep the numbers of their time, such as Q23's "at most 600 ms" and Q28's "112 ms edge". The answers, `spec.md` and `design.md` hold: 250 ms growing to 650 ms, and a 250 ms stop-sound window.
+- With the real speech check and sounds off, a stop right as the speech ends waits about 280 to 290 ms, not 250 ms, because Silero keeps a range open up to 160 ms past the speech (`proof.md`, A2). That is within the tail's rules; only the fake check's tests pin 250 to 330 ms.
+
 ## Cycle 12
 
 1 gap, 1 fixed by enrich, 0 open.
