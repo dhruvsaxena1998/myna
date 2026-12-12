@@ -4,7 +4,7 @@ Part of the [factory skill](../SKILL.md). Its *Every step*, *Receipts* and *Afte
 
 Find what the repo already knows with [`factory-domain`](../../factory-domain/SKILL.md) (the glossary, the ADRs, the feature's page and its **Code:** line), then read the code the request touches and the issue's comments.
 
-**A later phase.** When the issue's body starts `Part of #<parent>` and the parent has a `## Phases` section, read the parent first. Its goal and its `## Shared decisions` are settled: don't ask them again, and record each one this phase relies on under `## Answered` with `**Answer:** <the decision> (from #<parent>)`. The size check below still runs on this phase.
+**A later slice.** When the issue's body starts `Part of #<parent>` and the parent has a `## Slices` section, read the parent first. Its goal and its `## Shared decisions` are settled: don't ask them again, and record each one this slice relies on under `## Answered` with `**Answer:** <the decision> (from #<parent>)`. The size check below still runs on this slice.
 
 **A bug job** (the issue is labelled `bug`, or the request reports something broken, throwing, failing or slow) is diagnosed before the spec is written. Start the diagnosis subagent, which follows the `factory-prove` skill's `bug.md` (*Diagnosis*), with the user's symptom. Interview the user while it runs; when it returns, show its ranked hypotheses in the same message as your next questions, and ask about any the user can rule out or re-rank. The spec waits for its receipt.
 
@@ -20,7 +20,7 @@ Then interview the user with the [factory-understand](../../factory-understand/S
 - When a question needs facts from outside the repo, start a background research subagent (`general-purpose`, research model) with the [factory-prove](../../factory-prove/SKILL.md) skill and its `research.md`, writing to `research/<topic>.md`. Its brief asks it to return a receipt (*Receipts*). Don't wait for it unless the next question depends on it.
 - When a question is about how something should look or feel, build a throwaway prototype in the worktree with the [factory-prove](../../factory-prove/SKILL.md) skill and its `prototype.md`, show it, and keep only the screenshots (`exhibits/`) and `prototype.md`. Delete the prototype code before step 4.
 
-**Size: one job, or phases?** Check twice: right after the owner confirms the goal, from the goal and the feature pages it touches; and again before you start `factory-spec`, with every decision known. A job is one cycle of spec, build, review and merge. The work is too big for one job when any of these is true:
+**Size: one job, or slices?** Check twice: right after the owner confirms the goal, from the goal and the feature pages it touches; and again before you start `factory-spec`, with every decision known. A job is one cycle of spec, build, review and merge. The work is too big for one job when any of these is true:
 
 - it has more than one outcome that could ship and be checked on its own;
 - it changes more than one feature, as the features' pages and their **Code:** lines show;
@@ -29,16 +29,16 @@ Then interview the user with the [factory-understand](../../factory-understand/S
 - it mixes a high-risk part with parts that are low or medium risk;
 - the builder could not finish it in one session and one fix round.
 
-When one is true, ask one blocking question in the next round, `Q<n>: Phases?`: say which signal you saw, then list the phases in order. Each phase is a vertical slice: what it makes work, its risk, and the phases it is blocked by. Recommend which phase this job builds, normally the first. The options: these phases, a change to them (merge, split, reorder), or one job after all. With none true, ask nothing about size.
+When one is true, ask one blocking question in the next round, `Q<n>: Slice into tickets?`: say which signal you saw, then list the slices in order. Each one is a vertical slice: what it makes work, its risk, and the slices it is blocked by. Recommend which slice this job builds, normally the first. The options: these slices, a change to them (merge, split, reorder), or one job after all. With none true, ask nothing about size.
 
-When the owner approves phases:
+When the owner approves slices:
 
-1. Run tracker *Phases*: a parent issue that holds the goal, the phases and the shared decisions (the answers so far that hold for every phase), and one issue for each later phase.
-2. This job builds the phase the owner picked. Its issue becomes that phase: tracker *Phases* changes its title and puts `Part of #<parent>` first in its body. The job keeps its id, branch and pack.
-3. Restate the goal for this phase only and ask the owner to confirm it. Record it as a new `The goal, in my words` entry that supersedes `Q1` (*Every step*, *Questions*). Narrow the rest of the interview to this phase, and move each recorded answer that belongs to a later phase to the parent's shared decisions or to that phase's issue.
+1. Run tracker *Slices*: a parent issue that holds the goal, the slices and the shared decisions (the answers so far that hold for every slice), and one issue for each later slice.
+2. This job builds the slice the owner picked. Its issue becomes that slice: tracker *Slices* changes its title and puts `Part of #<parent>` first in its body. The job keeps its id, branch and pack.
+3. Restate the goal for this slice only and ask the owner to confirm it. Record it as a new `The goal, in my words` entry that supersedes `Q1` (*Every step*, *Questions*). Narrow the rest of the interview to this slice, and move each recorded answer that belongs to a later slice to the parent's shared decisions or to that slice's issue.
 
 Then start `factory-spec` with the worktree path, the pack path, the issue and the assumptions the code didn't settle. It writes `spec.md`, `design.md` and `context.md`.
 
 After `factory-spec` returns, count the questions (*Every step*, *State*). When a question is open, ask as *Every step*, *Questions*, *Asking* says. When none is open, start the spec review without a wait.
 
-Done when: the user confirmed the goal (`Q1`, or the entry that supersedes it), the size check ran at both points and any phases the owner approved exist as issues, each coverage topic was asked or ruled out, the interview is over, `spec.md`, `design.md` and `context.md` exist, and every open question is under `## Open`.
+Done when: the user confirmed the goal (`Q1`, or the entry that supersedes it), the size check ran at both points and any slices the owner approved exist as issues, each coverage topic was asked or ruled out, the interview is over, `spec.md`, `design.md` and `context.md` exist, and every open question is under `## Open`.

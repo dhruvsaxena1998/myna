@@ -15,7 +15,7 @@ The reasoning, the options and the recommendation come after the answer.
 ```
 
 - Who answered is `(user)` or `(enrich)`, at the end of the answer paragraph.
-- `Q1` is `### Q1: The goal, in my words`: the foreman's restatement of the goal and the problem, as the owner corrected it. A later entry titled `The goal, in my words` supersedes it when the goal is narrowed to one phase (step 2, *Size*). The confirmed goal is the newest such entry that is not superseded.
+- `Q1` is `### Q1: The goal, in my words`: the foreman's restatement of the goal and the problem, as the owner corrected it. A later entry titled `The goal, in my words` supersedes it when the goal is narrowed to one slice (step 2, *Size*). The confirmed goal is the newest such entry that is not superseded.
 - An answer the owner gave by taking the recommendation reads `**Answer:** <the recommended option>. Recommendation taken. (user)`.
 - An open entry has no answer paragraph: the question, the options and the recommendation.
 - When a later answer replaces an entry, the entry gets ` [superseded by Q<n>]` at the end of its heading, naming the entry that replaces it: `### Q1: Keep the old list view? [superseded by Q3]`. Its own text stays as it was.

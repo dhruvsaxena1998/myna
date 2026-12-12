@@ -121,7 +121,7 @@ Every rule of every source, and where it went.
 | Coverage list: empty, loading, error, first run; partial failure; crash; older data; second press | kept, disclosed | `coverage.md` |
 | Ask each topic or record why it doesn't apply | kept | `coverage.md`, *Done when* |
 | Failure model for security or data-loss guarantees | kept, disclosed | `coverage.md` |
-| Size: one job or phases, by its signals | new | `coverage.md`; the factory's check is in `factory/stages/2-spec.md` |
+| Size: one job or slices, by its signals | new | `coverage.md`; the factory's check is in `factory/stages/2-spec.md` |
 | Assumptions: settle from the code, hand the rest on | kept | `SKILL.md` step 3 |
 | Ask every open question in one message, blocking first | kept | `questions.md` |
 | Show each question in full in the round format | kept | `questions.md` |
