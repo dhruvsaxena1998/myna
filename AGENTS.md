@@ -55,7 +55,6 @@ Code you write or change follows `CODE_STANDARDS.md`. The review's standards rev
 - Review a change with `.claude/skills/factory-review/SKILL.md`: the frozen-test check when the change has frozen tests, then the spec, standards and correctness reviewers on the changed lines, in parallel. It sets the risk tier from what the diff touches (`risk.md` there).
 - A high-risk change needs a review with no blocking findings before it merges or is pushed to `main`. A medium-risk change should get one.
 - A PR body states the review's tier and verdict, or that the change is low risk. A review by hand keeps its report in `.scratch/reviews/` of the checkout that ran it, which is tmp; the PR body is the lasting record. A factory job's reviews are committed with its pack (`docs/factory/<id>-<slug>/review-<n>.md`).
-- `/trial` (`.claude/skills/trial/SKILL.md`) still works by hand for a second opinion. No rule requires it.
 
 ### Factory
 

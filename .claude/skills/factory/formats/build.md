@@ -2,7 +2,7 @@
 
 Part of the job files format, [format.md](../format.md). Its *Writing rules* apply.
 
-`build.md` and `verify.md` hold every round under `## Round <n>`, round 1 included. The newest round comes first in the file: a new round goes above the earlier ones.
+`build.md` holds every round under `## Round <n>`, round 1 included. The newest round comes first in the file: a new round goes above the earlier ones.
 
 A build round has these `###` entries, in this order:
 

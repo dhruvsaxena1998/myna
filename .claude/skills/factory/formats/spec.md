@@ -16,7 +16,7 @@ Then these `##` sections, in this order:
 1. `## Summary`: at most five lines. What changes, what stays out, the risk tier, how many criteria and how they are checked.
 2. `## Problem`: what is wrong or missing today, and for whom.
 3. `## What changes`: what someone can observe once the job is done, with a link to `design.md` for how.
-4. `## Must never happen`: the guarantees the trial checks first. Each one links to its criteria and to the questions behind it.
+4. `## Must never happen`: the guarantees the review checks first. Each one links to its criteria and to the questions behind it.
 5. `## Acceptance criteria`: the tables below.
 6. `## Out of scope`: what the job does not do, including what was asked about and deferred.
 7. `## Risk`: the rows of `.claude/skills/factory-review/risk.md` the change touches, and the tier.
@@ -35,7 +35,7 @@ The words the spec uses are defined in `context.md`'s `## Glossary`, and the spe
 | AC2 | [screenshot] | The pill in dark mode, idle and recording. |
 ```
 
-- *Check* is one of `[test]`, `[reading]`, `[screenshot]`, `[after apply]`: the proof Evidence looks for (`.claude/skills/trial/prosecutors/evidence.md`, *Verify*).
+- *Check* is one of `[test]`, `[reading]`, `[screenshot]`, `[after apply]`: how the criterion is proved: a test, a reading of the code, a screenshot the owner signs off, or a check after the apply step.
 - Ids are `AC1`, `AC2`… across the whole spec, not per group.
 - The criterion text is complete. Nothing is shortened to fit the table.
 - A `[test]` criterion ends with `Proved by: <test file>, <test name>.`
@@ -48,7 +48,7 @@ The decisions, ADRs, terms and code the job relies on, then a `## Glossary` sect
 `context.md` has a `## Wiki pages` section above `## Glossary`: the wiki pages the job updates. One list item per page, in one of these two forms:
 
 ```markdown
-- `docs/wiki/factory/trial.md`: the wiki check and which charges it files
+- `docs/wiki/factory/stages.md`: the review's wiki check
 - new page: `docs/wiki/factory/release.md`: how a release is cut
 ```
 

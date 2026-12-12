@@ -1,14 +1,14 @@
 # Code standards
 
-These are the coding rules of this repo: how code is written here, where no formatter, linter or test checks it, so a person or an agent has to judge it. Code that any agent or session writes follows them. The trial's standards prosecutor checks each change against them.
+These are the coding rules of this repo: how code is written here, where no formatter, linter or test checks it, so a person or an agent has to judge it. Code that any agent or session writes follows them. The review's standards reviewer checks each change against them (`.claude/skills/factory-review/`).
 
 - **Form of a rule:** `### R<n>: <rule>`, then `- severity: must | should`, `- paths: <globs>` (the files it applies to) and an optional `- why:`.
 - **Severity:** a guilty charge against a `must` rule blocks the merge. A guilty charge against a `should` rule is recorded, fixed if it's cheap, and never blocks.
 - **Which lines:** only the lines a change adds or changes are checked. Old lines in a touched file are left alone. A new or changed line follows the rule even when the code around it does not.
 - **A disputed reading:** when the judge can't tell what a `must` rule means for a charge, the user decides, and the rule's text is made clearer in the same job.
-- **New rules:** the user writes them, or keeps one that a trial's retro proposed.
+- **New rules:** the user writes them.
 - **Promote:** when a formatter, linter or test can enforce a rule, that tool takes it over and the rule leaves `## Rules`. The file has no cap on the number of rules.
-- **Ids:** a rule id is never used again, so old trial records still point to the right rule. A rule that leaves `## Rules` keeps one line under `## Retired`: `- R<n>: <rule, short>. Now enforced by <tool or test>.` A new rule takes the id after the highest one in `## Rules` and `## Retired`.
+- **Ids:** a rule id is never used again, so old review records still point to the right rule. A rule that leaves `## Rules` keeps one line under `## Retired`: `- R<n>: <rule, short>. Now enforced by <tool or test>.` A new rule takes the id after the highest one in `## Rules` and `## Retired`.
 
 ## Rules
 

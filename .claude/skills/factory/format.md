@@ -32,10 +32,8 @@ Committed. The lasting record of the job.
 | `research/*.md` | research subagent, diagnosis subagent | One file per question researched; `diagnosis.md` for a diagnosis (factory skill, *Diagnosis*) |
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
 | `build.md` | factory-builder | One `## Round <n>` per build round: [formats/build.md](formats/build.md) |
-| `verify.md` | Evidence (`/trial`, phase zero), foreman | The acceptance matrix: [formats/verify.md](formats/verify.md) |
 | `review-<n>.md` | foreman | The review record for build round `n`: [formats/review.md](formats/review.md) |
-| `trial-<n>.md` | foreman (`/trial`, factory mode) | The trial record for review round `n`: [formats/review.md](formats/review.md) |
-| `exhibits/*.png` | Evidence, prototype | Screenshots, `<route>-<state>-<theme>.png` |
+| `exhibits/*.png` | prototype, review | Screenshots, `<route>-<state>-<theme>.png` |
 
 Write the prose of every pack file with [`factory-write`](../factory-write/SKILL.md). The formats on this page and in [formats/](formats/) stay as written: the frontmatter, the headings, the tables' columns, `**Answer:**` and the superseded tag.
 
