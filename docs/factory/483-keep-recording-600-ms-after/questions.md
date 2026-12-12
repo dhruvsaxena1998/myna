@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q33: One tail slot, not a list of tails
+
+**Answer:** One slot. A new press always ends the old tail, so at most one tail runs at a time: `Session` keeps `tail: Mutex<Option<(Arc<()>, TailCut)>>` instead of a list. A tail that ends by itself empties the slot only when the token in it is its own. The design's list wording (steps 2, 3 and the *One source* note) changes to match. (user)
+
+The foreman proposed it after cycle 7: every gap of cycles 2 to 7 in this area (Q18, Q28 to Q32) was bookkeeping around a new press during a tail, and a list kept a case (more than one tail) that can't happen.
+
 ### Q32: What the list of tails holds
 
 **Answer:** Each entry of the list of tails is the dictation's token and its `TailCut`, `Mutex<Vec<(Arc<()>, TailCut)>>`, and a tail that ends by itself removes only the entry with its own token (`Arc::ptr_eq`). `design.md` step 3 says so. (enrich)
