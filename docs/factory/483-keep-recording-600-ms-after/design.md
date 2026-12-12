@@ -56,7 +56,7 @@ Done when: AC1 to AC8, AC11, AC12, AC17 to AC25 and AC31 pass.
 
 ## Step 3: the cut in `start`
 
-Add `tails: Mutex<Vec<TailCut>>` to `Session`. Hold its lock only to push, remove or drain, never while calling `World` or taking another lock. The one nesting allowed is the slot's lock first, then `tails`, in `stop` and `start` alike, so the order never reverses (`AGENTS.md`, *Tests*).
+Add `tails: Mutex<Vec<(Arc<()>, TailCut)>>` to `Session`: each entry is a dictation's token (`Active.token`) and its recording's `TailCut`. A tail that ends by itself removes only the entry whose token is its own (`Arc::ptr_eq`), so it never removes a newer dictation's entry. Hold its lock only to push, remove or drain, never while calling `World` or taking another lock. The one nesting allowed is the slot's lock first, then `tails`, in `stop` and `start` alike, so the order never reverses (`AGENTS.md`, *Tests*).
 
 In `start`, while it holds the slot's lock, once the checks pass and before `Sound::Start`: drain the list and call each `TailCut`. Then play the start sound and open the new recording, as today. The new press doesn't wait for the old recording to close; the cut alone keeps the start sound out of the old clip. `toggle` reaches `start` because the slot is empty during a tail, so the menu bar's start cuts too.
 

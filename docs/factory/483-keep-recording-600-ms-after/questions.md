@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q32: What the list of tails holds
+
+**Answer:** Each entry of the list of tails is the dictation's token and its `TailCut`, `Mutex<Vec<(Arc<()>, TailCut)>>`, and a tail that ends by itself removes only the entry with its own token (`Arc::ptr_eq`). `design.md` step 3 says so. (enrich)
+
+Step 2 puts the `TailCut` in the list "with this dictation's token", but step 3 declared the list as `Mutex<Vec<TailCut>>`, with no token. A `TailCut` has no identity of its own, so a builder could not tell how a tail removes itself, and a removal by position could take a newer dictation's entry.
+
 ### Q31: Where the clip's end is set after a tail cut
 
 **Answer:** The `TailCut`'s frame limit is the one point where the clip's end is set: the callback keeps no frames past it, and `finish` keeps at most the limit's frames too, so a buffer the callback appends while the cut is made is dropped. `design.md` step 1 says so. (enrich)
