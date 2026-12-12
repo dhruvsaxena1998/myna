@@ -1,5 +1,14 @@
 ## Open
 
+### Q8: A fixed tail, or one that grows while you still talk?
+
+**Blocking:** yes — it changes how long every dictation waits and what the build must add (a speech check on the live mic).
+
+- (a) Fixed: the mic records 600 ms more after every stop, as the issue says.
+- (b) Grows, as Hex does: 200 ms after the stop; when the speech check still hears speech at its end, the tail goes on until 160 ms of quiet, at most 600 ms. The stop sound is not counted as speech.
+
+Recommendation: (b). Most stops come after the last word ends, so most dictations wait 200 ms, not 600 ms. A cut-off word still gets up to 600 ms. It costs more code: the speech check (`vad.rs`) runs on the tail's audio as it comes in.
+
 ### Q2: How the stop-sound probe gets its "real clip"
 
 **Blocking:** no — it decides how the proof is run, not what is built; the builder's fallback (cut the tail while the sound plays) is cheap either way.
@@ -27,7 +36,7 @@ Recommendation: (a). The tap's result is known at the stop, so waiting adds a 60
 
 **Blocking:** no — one more caller of the same stop, cheap to change.
 
-A dictation started from the menu bar stops from the menu bar. The issue names hold mode and tap mode only.
+A dictation started from the menu bar stops from the menu bar. The owner named the stops of Hold mode: letting go of the key, and the tap that ends a locked dictation (Q7).
 
 - (a) Yes: every stop that turns the clip into text gets the tail.
 - (b) No tail for the menu bar's stop.
@@ -57,3 +66,9 @@ The trace's `paste_ms` counts from the stop to the paste. With the tail, it grow
 Recommendation: (a). It is the wait the user feels, so the number stays honest.
 
 ## Answered
+
+### Q7: Which stops get the tail, and tap mode
+
+**Answer:** The tail applies to Hold mode's stops: letting go of the key, and the tap that ends a dictation locked by a double tap. Tap mode was removed by job #505 (Q45); bringing it back as a switch beside Hold is its own job, #538, which reverses Q45. Its stop gets the tail too, since the tail is on every stop. (user)
+
+The owner, on the restatement: "in hold mode, letting go of the key, in normal hold and double tap to lock mode. There is no tap mode as of now, it was removed earlier. I think we should add that mode so there will be 2 modes", then agreed to slice it into its own issue.
