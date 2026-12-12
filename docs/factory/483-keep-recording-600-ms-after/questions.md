@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q28: Where the tail's window ends
+
+**Answer:** `latest` now returns its 16 kHz audio together with the position where that audio ends, both read under the recording's buffer lock, which the callback holds while it appends and counts. The tail places each range against the stop's position with it. `design.md` step 1, step 2 and the fakes say so. (enrich)
+
+The stop-sound window and the 160 ms of quiet are measured in samples from the stop, but the design gave `latest` no end position. A builder would call `heard` again after `latest`, and the mic may have delivered another buffer in between (about 10 ms at 48 kHz), so a range near the 112 ms edge could be dropped or kept by the wrong side. The sample count is kept in two places, the counter and the buffer, with no single point that reads both.
+
 ### Q27: Assumptions: the speech check on a helper thread
 
 **Answer:** Added A13, settled at `runtime.rs:93`: `World::speech_check` returns a `Send` closure, made fresh for each call, and the real check keeps its model behind one static lock (`vad.rs:19`), so the tail can run each reading on a helper thread and leave a late one behind. (enrich)
