@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q37: A 250 ms stop-sound window stops the tail from growing
 
-**Blocking:** yes — it decides whether the tail can grow at all with Start and stop sounds on (Q8), which is behaviour.
+**Answer:** The owner's own option: the stop sound plays at the stop (the key let go in Hold mode, the tap that ends a locked dictation), and the mic records on in the background for 250 ms, which can grow up to 650 ms while speech goes on. The first speech check reading comes at 250 ms, when the stop-sound window has ended, so the window never drops speech that is still going on. This replaces Q8's 200 ms and 600 ms; the rest of Q8 (grow until 160 ms of quiet, the stop sound not counted as speech) stays, and Q9's "longest tail" is now 650 ms. (user)
 
 The window now runs past the tail's first 200 ms (Q35). `design.md` step 2 drops each speech range that ends inside the window, and a word still sounding at a reading has a range that ends at that reading's end. So at the 200 ms and 240 ms readings, speech that goes on is dropped as if it were the stop sound, and the tail ends at 200 ms. With sounds on, which is the default, the tail never grows, and AC2 and AC3, whose tests run with sounds on, can't pass. With the old 112 ms window every reading ended past it, so this never came up.
 
@@ -15,7 +17,7 @@ Recommendation: (b). It keeps the 200 ms tail of Q8 and the guard of Q35 for a s
 
 ### Q38: Cut scope: drop the stop-sound window?
 
-**Blocking:** yes — cycle 10 with a question open; the cut changes scope.
+**Answer:** Declined. The owner kept the 250 ms window and moved the tail's numbers instead (Q37). (user)
 
 Cut AC8, the failure state "speech found only in the stop-sound window" of *Must never happen* 6, the `STOP_SOUND` constant and the range drop in `design.md` step 2, and the glossary's stop-sound window. AC7 (the speech check hears no speech in the stop sound alone) and AC9 stay, so the stop sound turning into words or growing the tail is still checked. The cut removes Q37. A new issue would bring the window back if a mic or speakers other than the probe's make the check hear the sound.
 
@@ -23,8 +25,6 @@ Cut AC8, the failure state "speech found only in the stop-sound window" of *Must
 - (b) Decline it, and answer Q37.
 
 Recommendation: (b), answer Q37 with its option (b). The window costs a constant and one rule, and the owner chose to keep it in Q35.
-
-## Answered
 
 ### Q36: The pack still said 112 ms after Q35
 
@@ -182,7 +182,7 @@ Nothing of a dictation is stored before its trace is saved, after the paste (`se
 
 The design listed the tail only after `stop` had released the slot. A `start` that took the slot in between (the menu bar's start, on another thread) found an empty list, played its start sound into the old clip, and let the old tail run on over the new words: *Must never happen* 2.
 
-### Q9: The tail when the speech check fails or answers late
+### Q9: The tail when the speech check fails or answers late [superseded by Q37]
 
 **Answer:** (a) 600 ms, the longest tail. Recommendation taken. (user)
 
@@ -199,7 +199,7 @@ Recommendation: (a). It keeps a last word that may still sound, as Myna does els
 
 The problem: people let go of the key while the last word is still sounding, and Myna cuts it. The owner corrected the first restatement: tap mode no longer exists (Q7).
 
-### Q8: A fixed tail, or one that grows while you still talk?
+### Q8: A fixed tail, or one that grows while you still talk? [superseded by Q37]
 
 **Answer:** (b) The tail grows, as Hex does: 200 ms after the stop; when the speech check still hears speech at its end, it goes on until 160 ms of quiet, at most 600 ms. The stop sound is not counted as speech. Recommendation taken. This replaces the issue's fixed 600 ms. (user)
 
