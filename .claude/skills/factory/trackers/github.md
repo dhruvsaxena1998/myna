@@ -17,4 +17,4 @@ Issues live in this repo's GitHub Issues. Use `gh`. Triage roles are labels with
 
 Issue bodies are public. Never paste local paths, secrets, or anything from local files (`.scratch/`, `factory/state/`) that the user hasn't seen in the issue text first.
 
-Write each issue body that *Create from free text*, *Split into child jobs* and *Cut scope* make with [`writing-for-humans`](../../writing-for-humans/SKILL.md).
+Write each issue body that *Create from free text*, *Split into child jobs* and *Cut scope* make with [`factory-write`](../../factory-write/SKILL.md).

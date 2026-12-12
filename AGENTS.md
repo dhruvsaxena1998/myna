@@ -18,8 +18,7 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ### Writing
 
-- Write text for people with `.claude/skills/writing-for-humans/SKILL.md`. That text is `README.md`, PR bodies, release notes, wiki pages, GitHub issues, factory pack files, commit messages, ADRs, `GLOSSARY.md` and `CODE_STANDARDS.md`.
-- Write a document that an agent reads with `.claude/skills/writing-for-agents/SKILL.md`. That document is a skill, `AGENTS.md`, `CLAUDE.md` or an agent definition.
+- Write every text with `.claude/skills/factory-write/SKILL.md`: for people, `README.md`, PR bodies, release notes, wiki pages, GitHub issues, factory pack files, commit messages, ADRs, `GLOSSARY.md` and `CODE_STANDARDS.md`; for agents, a skill, `AGENTS.md`, `CLAUDE.md` or an agent definition.
 
 ### Code standards
 
@@ -68,6 +67,7 @@ Code you write or change follows `CODE_STANDARDS.md`. The review's standards rev
 - `/factory ask <query>` answers "what", "why" and "why not" from the wiki and its links, with sources, and changes nothing.
 - `pnpm factory:dash` serves the board on `localhost:4317`.
 - Skills under `.claude/skills/` with a `SOURCE.md` are vendored: change them only as that file records, and reapply its changes on update.
+- A skill with a `SOURCES.md` is ours, built from other skills. A change to one of its rules updates the rule's row in the coverage table of `SOURCES.md`.
 
 ### Shipping
 

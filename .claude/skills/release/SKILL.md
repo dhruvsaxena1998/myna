@@ -45,7 +45,7 @@ This push changes code, so the `pre-push` hook runs the gate on it (`AGENTS.md`,
 
 ## 5. Release notes
 
-Write them to a temp file from the commits since `$LAST`, with [`writing-for-humans`](../writing-for-humans/SKILL.md). Take only the section layout from the last tag (`git tag -l --format='%(contents)' "$LAST"`). Use the bullet format below, also when the bullets of an earlier tag use a different format:
+Write them to a temp file from the commits since `$LAST`, with [`factory-write`](../factory-write/SKILL.md). Take only the section layout from the last tag (`git tag -l --format='%(contents)' "$LAST"`). Use the bullet format below, also when the bullets of an earlier tag use a different format:
 - `## <Feature>` sections for the big items, then `## Smaller things`, then `## Fixes`.
 - Each bullet: `- **Short name.** What the user can now do, in plain words.` No ticket numbers, file names or internals.
 - Mention it when a feature sends data to a model, and where to turn it off.

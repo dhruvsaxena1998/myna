@@ -41,7 +41,7 @@ Create files lazily: only when you have something to write. If no `GLOSSARY.md` 
 
 ## During the session
 
-Write each `GLOSSARY.md` entry and each ADR with [`writing-for-humans`](../writing-for-humans/SKILL.md).
+Write each `GLOSSARY.md` entry and each ADR with [`factory-write`](../factory-write/SKILL.md).
 
 ### Challenge against the glossary
 

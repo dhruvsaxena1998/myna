@@ -39,7 +39,7 @@ Committed. The lasting record of the job.
 | `exhibits/*.png` | Evidence, prototype | Screenshots, `<route>-<state>-<theme>.png` |
 | `events.md` | everyone | Append-only, one line per milestone: *`events.md`* below |
 
-Write the prose of every pack file with [`writing-for-humans`](../writing-for-humans/SKILL.md). The formats on this page stay as written: the frontmatter, the headings, the tables' columns, `**Answer:**`, the superseded tag and the `events.md` line.
+Write the prose of every pack file with [`factory-write`](../factory-write/SKILL.md). The formats on this page stay as written: the frontmatter, the headings, the tables' columns, `**Answer:**`, the superseded tag and the `events.md` line.
 
 **Writing rules**, for every pack file:
 

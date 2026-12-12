@@ -11,7 +11,7 @@ Read first:
 1. `.claude/skills/factory/format.md`: what each pack file holds, and the exact format of each. Follow it as written.
 2. The issue, the assumptions in your brief, `questions.md` (the user's answers are the spec's authority; `Q1` is the goal the owner confirmed), `research/` and `prototype.md` if present.
 3. `GLOSSARY.md`, the ADRs in `docs/adr/` that relate, `AGENTS.md` (the *Compatibility* rules), and the code the request touches.
-4. `.claude/skills/writing-for-agents/SKILL.md`: the builder and the reviewers are agents, and they read this spec literally.
+4. `.claude/skills/factory-write/SKILL.md` with its `agents.md`: the builder and the reviewers are agents, and they read this spec literally.
 
 Write:
 

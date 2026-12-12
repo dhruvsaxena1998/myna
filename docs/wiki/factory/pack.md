@@ -24,7 +24,7 @@ Each factory job keeps a committed pack and a few local files. This page says wh
 
 ### Requirements
 
-- Pack prose follows `writing-for-humans`, and the formats of `format.md` keep their exact form. ([format.md, *Pack*](../../../.claude/skills/factory/format.md), [#383 Q6](../../factory/383-add-a-writing-for-humans/questions.md))
+- Pack prose follows `factory-write`, and the formats of `format.md` keep their exact form. ([format.md, *Pack*](../../../.claude/skills/factory/format.md), [#383 Q6](../../factory/383-add-a-writing-for-humans/questions.md))
 - The handoff and `state.md` are never committed. ([format.md, *Handoff*](../../../.claude/skills/factory/format.md))
 - A `## Wiki pages` list has at least one entry. ([format.md, *`context.md`*](../../../.claude/skills/factory/format.md))
 
