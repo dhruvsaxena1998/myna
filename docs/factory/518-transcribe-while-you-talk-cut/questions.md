@@ -11,6 +11,13 @@ Since #490 (2026-12-08), Myna cuts audio over 30 s at pauses into pieces of at m
 
 Recommendation: (a). The pack must describe the code as it is. The real-model test settles the accuracy question with numbers.
 
+**Probe, 2026-12-13** ([research/todays-cut-on-the-long-recording.md](research/todays-cut-on-the-long-recording.md)): on the 5:40 recording, the app's path (14 pieces cut at pauses, 15.8 to 29.1 s) keeps the 2:00 sentence and waits 5.4 s; one call drops it and waits 6.1 s. So today's path loses no sentence here, and the gain of this job is the wait. The options after the probe:
+
+- (a) The spec calls the fallback "today's path: the cut at pauses of at most 30 s", and says it keeps the sentence on this recording. The issue's "one go drops a sentence" goes from the spec. I close #519 as done by #490, with a comment that links the probe.
+- (b) As (a), but #519 stays open.
+
+Recommendation: (a). #519 asks for exactly what #490 built, and the probe shows it working on the recording #519 was filed for.
+
 ## Answered
 
 ### Q1: The goal, in my words
