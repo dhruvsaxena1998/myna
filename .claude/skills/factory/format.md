@@ -151,7 +151,7 @@ A pack from before #455 has no `**Blocking:**` lines and no `### Defaults taken`
 
 From #521 on. One `## Cycle <n>` per spec review cycle, the newest first. Each cycle has these `###` entries, in this order:
 
-- `### Goal, in my words`: the reviewer's restatement from `spec.md`, `design.md` and `context.md` alone (`.claude/skills/in-your-own-words/SKILL.md`), then each difference from `questions.md` `Q1`.
+- `### Goal, in my words`: the reviewer's restatement from `spec.md`, `design.md` and `context.md` alone (`.claude/skills/factory-understand/SKILL.md`), then each difference from `questions.md` `Q1`.
 - `### Gaps`: one line per gap, `<the check, or the way it breaks>: <what is missing>. <fixed in Q<n> | asked in Q<n>>`, or `No gaps.`
 
 ### `proof.md`

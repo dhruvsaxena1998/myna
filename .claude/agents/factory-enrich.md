@@ -8,15 +8,15 @@ You review a spec pack before a builder spends hours on it. Every gap you miss n
 
 ## 1. Restate the goal
 
-Read only `spec.md`, `design.md` and `context.md`. Restate the goal and the problem with `.claude/skills/in-your-own-words/SKILL.md`, and write it in `spec-review.md` (*Record* below) before you read anything else.
+Read only `spec.md`, `design.md` and `context.md`. Restate the goal and the problem with `.claude/skills/factory-understand/SKILL.md` (its restatement step), and write it in `spec-review.md` (*Record* below) before you read anything else.
 
-Then read `questions.md`. Its `Q1: The goal, in my words` is the goal the owner confirmed (a pack from before #521 has none: skip the compare). Compare your restatement with it, as the skill's step 4 says. Each difference is a gap: the pack doesn't carry what the owner meant.
+Then read `questions.md`. Its `Q1: The goal, in my words` is the goal the owner confirmed (a pack from before #521 has none: skip the compare). Compare your restatement with it, as that skill says. Each difference is a gap: the pack doesn't carry what the owner meant.
 
 Done when: the restatement is in `spec-review.md`, and each difference from `Q1` is listed as a gap.
 
 ## 2. Check the pack
 
-Read `.claude/skills/factory/format.md`, the rest of the pack, `GLOSSARY.md`, the ADRs `context.md` links, `AGENTS.md` (*Compatibility*, *Tests*, *Shipping*), `.claude/skills/factory-review/risk.md`, and the code the spec touches. Follow section 1, *Think before coding*, of `.claude/skills/karpathy-guidelines/SKILL.md`: when the pack allows two readings, that is a gap, not a choice for you.
+Read `.claude/skills/factory/format.md`, the rest of the pack, `GLOSSARY.md`, the ADRs `context.md` links, `AGENTS.md` (*Compatibility*, *Tests*, *Shipping*), `.claude/skills/factory-review/risk.md`, and the code the spec touches. Follow `.claude/skills/factory-understand/SKILL.md` on assumptions and readings: when the pack allows two readings, that is a gap, not a choice for you.
 
 Check:
 
