@@ -7,6 +7,8 @@ Tracked in GitHub: [milestone “03 · Models”](https://github.com/dhruvsaxena
 
 One place to see, download, verify, pick and delete the on-device models for each task, and to choose where meeting speech-to-text runs. LLMs are not here: Myna runs none (story 10).
 
+**Code:** Rust `models.rs`, `download.rs`, `runtime.rs`, `stt.rs`, `apple.rs`, `voz.rs`, `who.rs`; UI `src/lib/ModelList.svelte`, `src/lib/MeetingStt.svelte`, `src/lib/downloads.svelte.ts`; tests `tests/models.spec.ts`, `tests/meeting-stt.spec.ts`, `tests/meeting-model.spec.ts`, Rust tests in `models.rs` and `runtime.rs`.
+
 ## How it works today
 
 - Settings lists the speech-to-text models Myna offers, each with its maker and download size: Parakeet TDT v3, marked Recommended, Apple Speech, Desert Ant Voz, and Whisper small, medium, large-v3, large-v3-turbo and Hinglish (Apex). ([commit](https://github.com/dhruvsaxena1998/myna/commit/f15fcb890fa042e11cc6582346353f4cf491008e), [commit](https://github.com/dhruvsaxena1998/myna/commit/b67b93237170fc689b9d0269ab3643b24799eeae), [commit](https://github.com/dhruvsaxena1998/myna/commit/3e7feecfc3779449a2c80978d346182e2006afdb), [spec](../../../factory/490-speech-to-text-on-transcribecpp/spec.md))

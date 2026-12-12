@@ -6,6 +6,8 @@ Tracked in GitHub: [milestone “07 · Browser extension”](https://github.com/
 
 Speech recorded while muted, or while mute state is unknown, stays out of the transcript until the user includes it.
 
+**Code:** no module of its own: the mute timeline and the left-out lines are in `meeting.rs` (story 05), the mute state arrives through `addon.rs` (story 07), and Keep my voice when muted is in `src/lib/MeetingNotes.svelte`; tests the mute tests in `meeting.rs`, `tests/extension/mute.node-test.mjs`.
+
 ## How it works today
 
 - With the browser add-on connected, Myna follows the mute button of a Teams or Meet call and keeps a mute timeline for each meeting. When the add-on drops during a meeting, the state becomes unknown. ([PR #164](https://github.com/dhruvsaxena1998/myna/pull/164), [commit](https://github.com/dhruvsaxena1998/myna/commit/bcfeafc37ac5a74df06316922d173f2cd3af6eff))

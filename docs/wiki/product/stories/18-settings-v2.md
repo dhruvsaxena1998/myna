@@ -8,6 +8,8 @@ Tracked in GitHub: [milestone “18 · Settings v2”](https://github.com/dhruvs
 
 The Settings window is rebuilt around the path your voice takes through Myna. Voice typing becomes three stages, Listen, Understand and Write, followed by Meeting notes, General, AI providers and an opt-in Experimental page. Long lists move one level down into drill-ins, every page gets back and forward, and the row grammar is one shared set of rules instead of copies in each component.
 
+**Code:** UI `src/routes/settings/`, `src/lib/StagePath.svelte`, `src/lib/SelectMenu.svelte`, `design/tokens.css`; tests `tests/settings.spec.ts`, `tests/stage-path.spec.ts`, `tests/grammar.spec.ts`, `tests/select-menu.spec.ts`.
+
 ## How it works today
 
 - The Settings sidebar lists Listen, Understand and Write under Voice typing, then Meeting notes, General and AI providers. Experimental shows only while its switch in General is on. ([PR #212](https://github.com/dhruvsaxena1998/myna/pull/212), [commit](https://github.com/dhruvsaxena1998/myna/commit/9c3f08a617fcc23885f00c1c29db44caf1e06b2c))

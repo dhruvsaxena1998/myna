@@ -8,6 +8,8 @@ Where Myna sends text for an LLM to answer, and which model each feature uses. M
 
 > Amended 2026-11-06: **Agents are deferred** out of this story. They come back later as an Experimental feature, as their own effort: Agents as an AI provider (deferred) (the issue “Agents as an AI provider (deferred, Experimental first)” (milestone Agents as an AI provider)). Direct Jev and OpenAI Decisions also wait; OpenRouter's decision models cover the Decision provider for now.
 
+**Code:** Rust `ai.rs`, `agent.rs`, `agent_read.rs`, `ability.rs`, `mcp.rs`, `skill.rs`, `cli_link.rs`; UI `src/lib/AiProviders.svelte`, `src/lib/ModelRow.svelte`, `src/lib/HostPill.svelte`, `src/lib/AgentsRead.svelte`; tests `tests/ai.spec.ts`, Rust tests in `ai.rs`, `ability.rs` and `mcp.rs`.
+
 ## How it works today
 
 - A fresh install has no [AI provider](../../../../GLOSSARY.md#ai), and every AI feature stays off until the user adds one. ([ADR 0001](../../../adr/0001-no-bundled-llm-phase-1.md), [commit](https://github.com/dhruvsaxena1998/myna/commit/0714462b5b8dfc166f67233c98f0df845760040b))

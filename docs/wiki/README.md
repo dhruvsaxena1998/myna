@@ -11,7 +11,7 @@ There are two kinds of page. A feature page is one feature of the app, in `produ
 ```markdown
 # <title>
 
-<lead: one or two lines on what this is. A feature page keeps its tracking lines here.>
+<lead: one or two lines on what this is. A feature page keeps its tracking lines here, and its **Code:** line.>
 
 ## How it works today
 
@@ -29,6 +29,7 @@ There are two kinds of page. A feature page is one feature of the app, in `produ
 ```
 
 - `## How it works today` is the first `##`. It holds, in this order, the list items that each state one thing that works today, then `### Requirements`, then `### Decisions`.
+- A feature page's lead has one `**Code:** <files>` line: the Rust modules, routes, UI files and tests that are mainly this feature's, each in backticks (`dictation.rs`, `src/routes/pill/`, `tests/dictation.spec.ts`), or `**Code:** none yet.` A change that adds, moves or deletes one of them updates the line in the same commit. An area page has no **Code:** line.
 - A feature page ends with `## Plan (history)`: the plan the page had before it became a feature page. Nobody updates it. An area page has no `## Plan (history)`.
 - Every list item under `## How it works today`, `### Requirements` and `### Decisions` ends with at least one link to its source: a pack file (`docs/factory/<id>-<slug>/spec.md`, `questions.md`), a PR, an ADR, an issue or a commit.
 - A page states each thing in one line. The full reasons stay in the source: don't copy or reword its text.

@@ -7,6 +7,8 @@ Tracked in GitHub: [milestone “16 · Summary”](https://github.com/dhruvsaxen
 
 After a meeting is transcribed, Myna can clean the transcript and write a Summary, each through the model the user picked for it.
 
+**Code:** Rust `summary.rs`, `transcript.rs`, `follow_up.rs`, `title.rs`; UI `src/lib/SummarySettings.svelte`, `src/lib/TranscriptCleanup.svelte`, `src/lib/MeetingTitle.svelte`, the Summary in `src/lib/Meeting.svelte`; tests the Summary tests in `tests/meetings.spec.ts`, Rust tests in `summary.rs` and `transcript.rs`.
+
 ## How it works today
 
 - When a meeting's notes are written, Myna writes its Summary on the Summary model, which uses the [Main model](../../../../GLOSSARY.md#ai) until you pick another. ([PR #225](https://github.com/dhruvsaxena1998/myna/pull/225), [commit](https://github.com/dhruvsaxena1998/myna/commit/f42369460249a3d9824780ee0993f4efbc426ef8))

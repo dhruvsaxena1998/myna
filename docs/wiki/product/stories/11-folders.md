@@ -6,6 +6,8 @@ Tracked in GitHub: no milestone of its own; related: [milestone “Save meetings
 
 Flat folders in the Meetings sidebar, an Inbox for unfiled meetings, an optional folder suggestion, and per-folder AI defaults.
 
+**Code:** Rust `folders.rs`; UI the folder sidebar in `src/routes/main/+page.svelte`, `src/lib/FolderSuggest.svelte`; tests the folder tests in `tests/meetings.spec.ts`, Rust tests in `folders.rs`.
+
 ## How it works today
 
 - The Meetings sidebar lists your folders and an Inbox for meetings in no folder, each with a count, and New folder adds one. ([commit](https://github.com/dhruvsaxena1998/myna/commit/9d4a879ae6304564a72f2957cde959f0c7b4c498))

@@ -7,6 +7,8 @@ Tracked in GitHub: [milestone “05 · Meetings”](https://github.com/dhruvsaxe
 
 Start and stop a meeting from the menubar; mic and system audio recorded as separate tracks, then transcribed after stop.
 
+**Code:** Rust `meeting.rs`, `meeting_session.rs`, `calls.rs`, `vad.rs`, `echo.rs`, `markdown.rs`, `folder.rs`; UI `src/lib/Meetings.svelte`, `src/lib/Meeting.svelte`, `src/lib/MeetingNotes.svelte`, `src/lib/MarkdownFolder.svelte`; tests `tests/meeting.spec.ts`, `tests/meetings.spec.ts`, `tests/calls.spec.ts`, Rust tests in `meeting.rs` and `meeting_session.rs`.
+
 ## How it works today
 
 - With meeting notes on in Settings › Meeting notes, a [shortcut](../../../../GLOSSARY.md#shortcuts) (⌃⌥M until the user picks another) or Start meeting notes in the menu bar starts and stops a recording. ([PR #151](https://github.com/dhruvsaxena1998/myna/pull/151), [commit](https://github.com/dhruvsaxena1998/myna/commit/3826d72cfae5e328f7730a3386a7cd083b47fcc2))

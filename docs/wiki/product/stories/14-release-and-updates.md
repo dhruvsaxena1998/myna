@@ -9,6 +9,8 @@ Cut a release by pushing a tag; installed copies of Myna find it, download it an
 
 > Planned in the [auto-update map](https://github.com/dhruvsaxena1998/myna/issues/70). Facts and sources: [updater and signing facts](../../research/auto-update/02-updater-facts.md).
 
+**Code:** Rust `update.rs`, `notify.rs`; UI `src/routes/update/`, `src/lib/updates.svelte.ts`; release `scripts/release.sh`; tests `tests/update.spec.ts`, `tests/about.spec.ts`, Rust tests in `update.rs`.
+
 ## How it works today
 
 - Myna checks for new releases on its [Channel](../../../../GLOSSARY.md#updates). Beta gets betas and newer stable releases, stable gets stable releases only, and a new install starts on the channel of its build. ([PR #85](https://github.com/dhruvsaxena1998/myna/pull/85), [commit](https://github.com/dhruvsaxena1998/myna/commit/1b456edf4227a4a020ab270f5f19f71d9b6702ae))

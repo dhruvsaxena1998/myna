@@ -6,6 +6,8 @@ Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhr
 
 Off-by-default extras that are not reliable enough to be normal settings: Uhm filler detection, muted-segment triage and screenshot relevance. LLM cleanup and screenshots in AI have left this page (stories 04 and 16).
 
+**Code:** Rust `ai_log.rs`; UI `src/lib/Experimental.svelte`, `src/lib/AiLog.svelte`, `src/lib/Traces.svelte`, `src/lib/Overview.svelte`, `src/lib/stats.ts`; tests `tests/ai-log.spec.ts`, `tests/traces.spec.ts`, `tests/stats.spec.ts`, Rust tests in `ai_log.rs`.
+
 ## How it works today
 
 - Settings › General has a "Use experimental features" switch, off by default, and while it is on, an Experimental page shows in the sidebar. ([commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))

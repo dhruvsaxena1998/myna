@@ -6,6 +6,8 @@ Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhr
 
 App icon and a template menubar icon, with a recording variant.
 
+**Code:** `src-tauri/icons/`, `scripts/tray-icons.mjs`, `design/prototype-logo.html`, `design/prototype-menubar.html`; the recording icon's frames play from `meeting_session.rs` (story 05).
+
 ## How it works today
 
 - The app icon shows a voice wave, a line of text and a cursor. ([commit](https://github.com/dhruvsaxena1998/myna/commit/90fe8d6fa5a2263cc907409363e326e0e9065877))

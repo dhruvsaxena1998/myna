@@ -6,6 +6,8 @@ Tracked in GitHub: [milestone “Ask this meeting”](https://github.com/dhruvsa
 
 One chat per meeting. The model looks things up in the meeting through transcript tools instead of receiving the whole transcript, and older exchanges are folded into Chat digests so the conversation stays small.
 
+**Code:** Rust `chat.rs`; UI `src/lib/AskPanel.svelte`, `src/lib/MeetingChat.svelte`; tests the Ask tests in `tests/meetings.spec.ts`, Rust tests in `chat.rs`.
+
 ## How it works today
 
 - A meeting's page has an Ask button beside Transcript, which opens a chat about that meeting once its notes are written. ([PR #255](https://github.com/dhruvsaxena1998/myna/pull/255), [commit](https://github.com/dhruvsaxena1998/myna/commit/ca21ff887ecfb28e2e89d7070f3adc9b8a7a0ca4))

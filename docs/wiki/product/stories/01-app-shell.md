@@ -7,6 +7,8 @@ Tracked in GitHub: [milestone “01 · App shell”](https://github.com/dhruvsax
 
 The bare app: lives in the menubar with no Dock icon, opens a native-looking popover on click, has a Settings window with every page listed, and stores data under Application Support.
 
+**Code:** Rust `lib.rs`, `main.rs`, `look.rs`; UI `src/routes/+layout.svelte`, `src/routes/main/`, `src/lib/General.svelte`, `src/lib/look.ts`, `src/lib/ErrorState.svelte`; tests `tests/look.spec.ts`, `tests/pill-glass-contrast.spec.ts`, Rust tests in `look.rs`.
+
 ## How it works today
 
 - Myna runs in the menu bar with no Dock icon. It shows in the Dock only while the main window or setup is open. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d494b002f1c4f5979d2f979b88725a248ae34df8), [commit](https://github.com/dhruvsaxena1998/myna/commit/ec95775b9bd40bd4b039b289231ee3a6d0319d08))

@@ -11,6 +11,8 @@ Hold a hotkey, speak, release; text appears in the focused app.
 
 > Amended by the rules cleanup map (the issue “Rules cleanup for dictation” (milestone Rules cleanup)): ticket 5 is rules cleanup (filler words, repeats, spoken numbers, Words to remember) and ticket 10 is its settings and history UI.
 
+**Code:** Rust `session.rs`, `dictation.rs`, `shortcuts.rs`, `hotkey.rs`, `fnkey.rs`, `voice.rs`, `rules.rs`, `cleanup.rs`, `pill.rs`, `trace.rs`, `feedback.rs`; UI `src/routes/pill/`, `src/lib/Pill.svelte`, `src/lib/VoiceShortcut.svelte`, `src/lib/Words.svelte`, `src/lib/Write.svelte`, `src/lib/History.svelte`; tests `tests/dictation.spec.ts`, `tests/voice.spec.ts`, `tests/pill.spec.ts`, Rust tests in `session.rs`, `shortcuts.rs`, `hotkey.rs` and `rules.rs`.
+
 ## How it works today
 
 - Hold Option+Space, the default [shortcut](../../../../GLOSSARY.md#shortcuts), speak and let go, and Myna turns the speech into text on this Mac and pastes it into the app in front. ([commit](https://github.com/dhruvsaxena1998/myna/commit/9b9f642694ccb566b0690c75f4e682a2e54b5150))

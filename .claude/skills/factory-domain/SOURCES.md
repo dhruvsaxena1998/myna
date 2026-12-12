@@ -2,7 +2,7 @@
 
 | Source | From | Licence |
 |---|---|---|
-| `docs/agents/domain.md` (how skills read the domain docs) | written by `/setup-matt-pocock-skills`, [mattpocock/skills](https://github.com/mattpocock/skills), plugin 1.3.1 | MIT, (c) 2026 Matt Pocock |
+| `docs/agents/domain.md` (how skills read the domain docs; deleted when this skill replaced it) | written by `/setup-matt-pocock-skills`, [mattpocock/skills](https://github.com/mattpocock/skills), plugin 1.3.1 | MIT, (c) 2026 Matt Pocock |
 | `glossary.md`, `adr.md` | moved from `factory-understand` (#533), which distilled `domain-modeling` of [mattpocock/skills](https://github.com/mattpocock/skills), plugin 1.3.1; its rows stay in `factory-understand/SOURCES.md` | MIT, (c) 2026 Matt Pocock |
 | *Shipping* rules and the wiki page format | this repo: `AGENTS.md`, `docs/wiki/README.md` | ours |
 

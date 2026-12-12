@@ -6,6 +6,8 @@ Tracked in GitHub: no milestone yet; see the [milestones](https://github.com/dhr
 
 First launch takes a new user, including a teammate who has never seen the app, from nothing to a first dictation or recording. No terminal, no manual setup.
 
+**Code:** Rust `permissions.rs`; UI `src/routes/onboarding/`, `src/lib/Permissions.svelte`; tests `tests/onboarding.spec.ts`, the setup test in `storage.rs`, Rust tests in `permissions.rs`.
+
 ## How it works today
 
 - At first launch, a new Myna opens Set up Myna. Setup shows in the Dock and in front of other windows while it's open. ([PR #245](https://github.com/dhruvsaxena1998/myna/pull/245))

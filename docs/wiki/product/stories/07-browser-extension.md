@@ -7,6 +7,8 @@ Tracked in GitHub: [milestone “07 · Browser extension”](https://github.com/
 
 A Chromium extension mirrors the mute button, records only the call tab's audio and reads caption speaker names, sending them to Myna over a paired localhost channel. Teams web first, because that's what the user's calls run on; Meet follows.
 
+**Code:** Rust `addon.rs`; add-on `extension/`; UI `src/lib/BrowserAddon.svelte`; tests `tests/extension/`, Rust tests in `addon.rs`.
+
 ## How it works today
 
 - Settings › Meeting notes › Browser add-on shows Connected or Not connected, the steps to load the add-on unpacked in Chrome with Show folder, and a pairing code with Copy. Disconnect makes a new code. ([PR #163](https://github.com/dhruvsaxena1998/myna/pull/163), [commit](https://github.com/dhruvsaxena1998/myna/commit/3826d72cfae5e328f7730a3386a7cd083b47fcc2))

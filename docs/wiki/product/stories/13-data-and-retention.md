@@ -6,6 +6,8 @@ Tracked in GitHub: [milestone “Quality of life”](https://github.com/dhruvsax
 
 Everything in one folder; media deleted after N days on request; transcripts kept.
 
+**Code:** Rust `storage.rs`, with Keep history in `trace.rs` (story 04); UI `src/lib/ClearAll.svelte`; tests `tests/history.spec.ts`, Rust tests in `storage.rs` and `trace.rs`.
+
 ## How it works today
 
 - Myna keeps meetings, models and settings in one data folder. Settings › General › Your data shows its path, with Show in Finder. ([commit](https://github.com/dhruvsaxena1998/myna/commit/d494b002f1c4f5979d2f979b88725a248ae34df8), [commit](https://github.com/dhruvsaxena1998/myna/commit/6437ec2ffb4d8be07eac8f27ed38d1706335183f))

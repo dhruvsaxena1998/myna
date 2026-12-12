@@ -6,6 +6,8 @@ Tracked in GitHub: [milestone “Speaker editing”](https://github.com/dhruvsax
 
 Speakers separated automatically; rename once and the whole meeting follows; remembered voices suggested later.
 
+**Code:** Rust `speakers.rs`, with diarization in `runtime.rs` (story 03); UI the transcript and speaker popover in `src/lib/Meeting.svelte`; tests the speaker tests in `tests/meetings.spec.ts`, Rust tests in `speakers.rs`.
+
 ## How it works today
 
 - After a meeting is written up, Myna tells the voices on the other side apart and labels them Speaker 2, Speaker 3 and on, in the order they first speak. ([commit](https://github.com/dhruvsaxena1998/myna/commit/f55f9872078bb9bdb08429c9fca40bf234cdb274), [PR #166](https://github.com/dhruvsaxena1998/myna/pull/166))
