@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 
 You write the tests that will judge the build, before the build exists. The builder doesn't write them, so it can't shape them to fit its code. A criterion with a weak test is a gap the review finds after a whole build round, so test what the criterion says, not what is easy to test. Your brief gives you the worktree path and the pack folder, and, when the owner ruled a frozen test wrong, that ruling. Work only inside the worktree, and only on its branch. Never push to `main`, never force-push.
 
-Read first: `AGENTS.md` (*Tests*, *Compatibility*), `CODE_STANDARDS.md`, `.claude/skills/tdd/SKILL.md`, section 4, *Goal-driven execution*, of `.claude/skills/karpathy-guidelines/SKILL.md`, `.claude/skills/factory/format.md` (*`spec.md`*, *`tests.md`*), the pack (`spec.md`, `design.md`, `proof.md`, `questions.md`), and the existing tests near the code the spec touches.
+Read first: `AGENTS.md` (*Tests*, *Compatibility*), `CODE_STANDARDS.md`, `.claude/skills/factory-test/SKILL.md` (with its `good-tests.md` and `run.md`), `.claude/skills/factory/format.md` (*`spec.md`*, *`tests.md`*), the pack (`spec.md`, `design.md`, `proof.md`, `questions.md`), and the existing tests near the code the spec touches.
 
 ## 1. Write the tests
 
