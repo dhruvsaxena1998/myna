@@ -24,13 +24,14 @@ Defaults per stage. The router (`factory-router`) may pick another model from th
 3. the router's pick from the *Allowed* column;
 4. the *Default* here.
 
-A row in the local config pins the stage: the router makes no pick for it and writes the row's *Default* with the reason `pinned by config.local.md`. A pin applies when the router runs (at intake for `spec`, `enrich` and `research`, after enrich passes for `prover`, `builder`, `prosecutor` and `judge`). A model already in a job's `state.md` stays when the local config changes later. A local `router` row sets the model the router itself runs on.
+A row in the local config pins the stage: the router makes no pick for it and writes the row's *Default* with the reason `pinned by config.local.md`. A pin applies when the router runs (at intake for `spec`, `enrich` and `research`, after enrich passes for `prover`, `test-writer`, `builder`, `prosecutor` and `judge`). A model already in a job's `state.md` stays when the local config changes later. A local `router` row sets the model the router itself runs on.
 
 | Stage | Default | Allowed |
 |---|---|---|
 | spec | opus | opus, fable |
 | enrich | opus | opus, fable |
 | prover | opus | opus, sonnet |
+| test-writer | opus | opus, sonnet |
 | research | sonnet | sonnet, opus |
 | builder | opus | opus, sonnet (effort high) |
 | prosecutor | sonnet | sonnet, opus |

@@ -28,6 +28,7 @@ Committed. The lasting record of the job.
 | `context.md` | factory-spec | ADRs, `GLOSSARY.md` terms and code areas the job relies on, each with a link and one line on why; then `## Glossary` |
 | `questions.md` | foreman, factory-spec, factory-enrich | The questions and their answers: *`questions.md`* below |
 | `spec-review.md` | factory-enrich | One `## Cycle <n>` per spec review cycle: *`spec-review.md`* below (from #521 on) |
+| `tests.md` | factory-test-writer, foreman | The AC→test table, the stubs and the freeze: *`tests.md`* below (from #523 on) |
 | `proof.md` | factory-prover, foreman | The probe of each assumption, with its command and output: *`proof.md`* below (from #522 on) |
 | `research/*.md` | research subagent, diagnosis subagent | One file per question researched; `diagnosis.md` for a diagnosis (factory skill, *Diagnosis*) |
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
@@ -170,6 +171,27 @@ From #522 on. A lead first: the number of probes and how many hold, are wrong or
 - A `wrong` entry says what is true instead and names the criteria and *Must never happen* items it touches. An `unproven` entry says why no probe decided it and what would.
 - With nothing to probe, the file is the single line `Nothing to probe.`
 
+### `tests.md`
+
+From #523 on. Frontmatter:
+
+```yaml
+frozen: 3f2a9c1e…   # the commit the tests were frozen at; empty until the sign-off
+signed: owner       # owner | reviewer; empty until the sign-off
+```
+
+Then a lead: the number of `[test]` criteria, how many tests are red and how many `already true`, and the rows that need the owner. Then `## Tests`, one table, one row per criterion, in AC order:
+
+```markdown
+| AC | Check | Test | Red because |
+|---|---|---|---|
+| AC1 | [test] | `src-tauri/src/stt.rs`, `ac1_local_pick_never_uploads` | `keep` is a stub (`todo!()`) |
+| AC2 | [screenshot] | – | – |
+| AC3 | [test] | `tests/pill.node-test.mjs`, `AC3 pill shows the pick` | already true |
+```
+
+Then `## Stubs`: one line per stub, `<file>: <signature>`, or `None.`
+
 ### Rounds
 
 `build.md` and `verify.md` hold every round under `## Round <n>`, round 1 included. The newest round comes first in the file: a new round goes above the earlier ones.
@@ -244,7 +266,7 @@ Local and gitignored, because it changes often. Frontmatter only:
 id: 142
 slug: dark-mode-for-the-pill
 title: Dark mode for the pill
-stage: build            # spec | enrich | proof | build | review | pr | done | abandoned
+stage: build            # spec | enrich | proof | tests | build | review | pr | done | abandoned
 waiting: null           # null, or why it waits on the user: questions | spec-change | high-risk-start | verify | permission | approve | rounds-exhausted | apply
 risk: medium            # low | medium | high, once known
 round: 2                # build round, 1-3

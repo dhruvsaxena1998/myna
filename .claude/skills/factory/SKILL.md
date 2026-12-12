@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Software factory. Takes a feature request or issue through spec (interviewing the user), a spec review that loops until it finds no gap, a proof that runs the spec's assumptions, build, /trial review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
+description: Software factory. Takes a feature request or issue through spec (interviewing the user), a spec review that loops until it finds no gap, a proof that runs the spec's assumptions, failing tests written and frozen first, build, /trial review, PR and a risk-gated merge, each job on its own worktree and shown on a live dashboard. Use when the user types /factory, or asks to "send this to the factory", "factory this", or to continue, approve or check a factory job.
 argument-hint: "<request | issue> [--model stage=model] | <id> | approve <id> | status [<id>] | ask <query>"
 ---
 
@@ -69,7 +69,7 @@ Done when: the answer and its `Sources:` list are shown, or the user is told tha
   - After each change to `questions.md`, count again from the file: set `open_questions` to the number of entries under `## Open`, and `blocking_questions` to the number of those entries that are blocking. An open entry with no `**Blocking:**` line counts as blocking (`format.md`, *`questions.md`*).
 - **Notify:** in the same step as a `state.md` write that changes `waiting` to a value that isn't null and differs from the value before (null or another value), call the `PushNotification` tool once, straight after the write and before your chat message to the user. A write that sets `waiting` to null, or leaves it at the value it had, sends nothing. The notification is in addition to the step's other work: still tell the user in chat what the job needs.
   - Message: `Factory #<id> <title>: waiting on <value>. <need>. <resume command>`, with `<id>`, `<title>` and `<value>` from `state.md`. The resume command is `/factory approve <id>` when the value is `approve`, else `/factory <id>`. Keep the whole message under 200 characters by cutting the title short and ending it with `…`. Never cut the id, the value or the resume command. Example: `Factory #386 Push-notify the owner…: waiting on questions. 3 open questions, 2 blocking. /factory 386`.
-  - `<need>`, with its numbers filled in: `questions`: `<n> open questions, <b> blocking` (`state.md` `open_questions` and `blocking_questions`); `spec-change`: `A fix would change the spec, rule on it`; `high-risk-start`: `High risk, confirm before the build starts`; `verify`: `<n> manual checks to sign off`; `permission`: `<app> needs <permission>`; `approve`: `PR ready for your review`; `rounds-exhausted`: `<n> blocking charges left after <max_rounds> rounds`; `apply`: `Approve the apply step`.
+  - `<need>`, with its numbers filled in: `questions`: `<n> open questions, <b> blocking` (`state.md` `open_questions` and `blocking_questions`); `tests`: `Sign off the tests, <n> rows`; `spec-change`: `A fix would change the spec, rule on it`; `high-risk-start`: `High risk, confirm before the build starts`; `verify`: `<n> manual checks to sign off`; `permission`: `<app> needs <permission>`; `approve`: `PR ready for your review`; `rounds-exhausted`: `<n> blocking charges left after <max_rounds> rounds`; `apply`: `Approve the apply step`.
   - The tool skips the notification while the user is at the terminal and returns that it was not sent. That is not an error: send nothing by another channel, don't try again, and don't mention it in chat.
   - When the session has no `PushNotification` tool, or the call returns an error, do the rest of the stop as before, don't call the tool again, and say in your chat message to the user that no notification was sent.
 - **Sessions and steps** (`state.md`, read by *Usage*):
@@ -204,11 +204,11 @@ Start `factory-enrich` with the worktree path, the pack path and the cycle numbe
 
 **Every question gets an answer before the build.** A question's `**Blocking:**` label sets the order in which you ask, not whether the build waits: while any entry is under `## Open`, set `waiting: questions` and start no builder. When the owner says to take the recommendations, record each one as its answer, `**Answer:** <the recommended option>. Recommendation taken. (user)`.
 
-On `pass`: Tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `prover`, `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them, and go to step 3b.
+On `pass`: Tracker *Spec passed*. Start `factory-router` again, on the merged config's `router` model, with `config.md`, the absolute path of the main checkout's `.claude/factory/config.local.md`, the pack, the job's `state.md` path and the current local time. It writes the `prover`, `test-writer`, `builder`, `prosecutor` and `judge` models into `state.md` `models` itself. Then apply the user's `--model` flags over them, and go to step 3b.
 
-When the owner changes an answer after the spec review passed and before the first build round starts (also during the proof and at `waiting: high-risk-start`), record it (*Every step*, *Questions*), update the pack, and run the spec review again from the next cycle number.
+When the owner changes an answer after the spec review passed and before the first build round starts (also during the proof and the tests stage), record it (*Every step*, *Questions*), update the pack, and run the spec review again from the next cycle number.
 
-Done when: a cycle returned `pass`, `## Open` is empty, and the prover's and builder's models are recorded.
+Done when: a cycle returned `pass`, `## Open` is empty, and the prover's, test writer's and builder's models are recorded.
 
 ## 3b. Proof
 
@@ -222,19 +222,41 @@ Otherwise start `factory-prover` with the worktree path and the pack path. It ru
 - **`fail`** (a result is `wrong` or `unproven`): the spec rests on something false or unchecked. For each such entry, write an open question in `questions.md` with the probe's output, what it means for the criteria it names, and your recommended spec change. For an `unproven` entry, the options include accepting it as a known risk, which `spec.md` *Risk* then names. Set `stage: enrich` and ask them (*Every step*, *Questions*, *Asking*). Once each one is answered, run the spec review again from the next cycle number: the spec changed, so it must pass a clean cycle, then the proof runs again (step 3 → 3b).
 - **`blocked`**: see *Permissions*.
 
-Then, if the spec's *Risk* section (*Expected risk* in a spec written before #423) gives high risk, set `waiting: high-risk-start` and ask the user to confirm before building, with `proof.md`'s lead in the same message.
+Then go to step 3c.
 
-Done when: `proof.md` exists, every probe holds or the owner accepted it as a known risk, and the high-risk start (if any) is confirmed.
+Done when: `proof.md` exists, and every probe holds or the owner accepted it as a known risk.
+
+## 3c. Tests first
+
+The tests that judge the build are written, checked and frozen before the build starts. Set `stage: tests` (*Every step*).
+
+Start `factory-test-writer` with the worktree path and the pack path. It writes a failing test for each `[test]` criterion, adds the stubs they need to compile, writes `tests.md`, commits and pushes.
+
+- **`pass`**: the sign-off, below.
+- **`fail`** (a criterion can't be tested as written): that is a spec gap. Write it as an open question with your recommended change to the criterion, set `stage: enrich` and ask it (*Every step*, *Questions*, *Asking*). Once answered, run the spec review from the next cycle number, then the proof and this step again (3 → 3b → 3c).
+- **`blocked`**: see *Permissions*.
+
+**Sign-off.** Take the tier from `spec.md` *Risk* (*Expected risk* before #423).
+
+- **Medium or high:** set `waiting: tests`. Show `tests.md`'s lead and table, and ask the owner to sign it off, or to name the rows whose test doesn't check what the criterion says. At high risk, the same message asks the owner to confirm the high-risk start: one answer settles both, and no `waiting: high-risk-start` is set.
+- **Low:** start a fresh `general-purpose` agent on the `test-writer` model with `spec.md`, `tests.md` and the test files. It never saw the test writer's work. It reads each row and says, for each `[test]` criterion, whether the test checks what the criterion says (the state, the action and the outcome), and returns the rows that don't, or none.
+
+Rows named → start `factory-test-writer` again with those rows and the reason, then sign off again. No rows → freeze.
+
+**Freeze.** Set `tests.md` frontmatter `frozen: <git -C <worktree> rev-parse HEAD>` and `signed: owner | reviewer`, commit and push the pack, and append `<time> [tests] foreman: tests frozen at <short sha>` to `events.md`.
+
+Done when: `tests.md` has `frozen` and `signed`, and every `[test]` criterion has a red or `already true` test.
 
 ## 4. Build
 
 Before you start the builder in any round, count the questions again from `questions.md` (*Every step*, *State*). With `open_questions` above 0, start no builder, set `waiting: questions` and ask as *Every step*, *Questions*, *Asking* says.
 
-Start `factory-builder` with the worktree path, the pack path, the absolute path of the main checkout's `.claude/factory/config.local.md` (whether or not it exists), the round number and, from round 2 on, the blocking charges and spec-change rulings from the last trial, verbatim. It commits on the branch and writes its round to `build.md`, gate results included.
+Start `factory-builder` with the worktree path, the pack path, the absolute path of the main checkout's `.claude/factory/config.local.md` (whether or not it exists), the round number and, from round 2 on, the blocking charges and spec-change rulings from the last trial, verbatim. It commits on the branch and writes its round to `build.md`, gate results included. It makes the frozen tests of `tests.md` pass and never changes them.
 
 Then act on its receipt:
 
-- `status: pass`: step 5.
+- `status: pass`: check the freeze first. For each test in `tests.md`, read `git -C <worktree> diff <frozen>..HEAD -- <its file>`: no hunk may change the lines of a frozen test (its name, setup, action or asserts). A changed frozen test is a blocking charge, `frozen test changed: <test>`, for the next round. Otherwise step 5.
+- `status: blocked` with `needs: user decision (build.md Round <n>)` that says a frozen test is wrong: set `waiting: spec-change` and show the owner the test, the criterion and the builder's reason. When the owner rules the test wrong, start `factory-test-writer` with the ruling, sign off and freeze again (step 3c), then run this round again. When the owner rules the test right, run the round again with the ruling in the brief.
 - `status: fail`: the gate failed after the builder's own attempts, so that round counts as failed. Go to step 4 again with the gate output in its `build.md` round as the blocking charge.
 - `status: blocked` with `needs: user decision (build.md Round <n>)`: a charge's fix would change the spec. Set `waiting: spec-change` and show the user that round's reason.
 - `status: blocked` with `needs: permission: …`: see *Permissions*.
@@ -285,7 +307,7 @@ On `approve`, or straight from step 6 for an auto-merge tier:
 
 **A failing gate at step 6.1 or 7.1.** Append `<time> [pr] foreman: gate fail: <check>` to `events.md`. The build round this starts counts toward `max_rounds`. When the rounds are used up, set `waiting: rounds-exhausted` with the failing check as the open charge. Otherwise the job goes through step 5 (review) and step 6 again, so a medium or high job waits for `/factory approve` again. A job that changes no code skips the gate here too, as at every gate run (*Jobs that change no code*).
 
-**A changed answer.** From the start of the first build round until the merge, when the owner changes an answer in `questions.md`: record it (*Every step*, *Questions*), update `spec.md` when the answer changes a criterion, and append `<time> [<stage>] foreman: answer changed: Q<n>` to `events.md`. Go to step 4 with a blocking charge that has `spec-change: yes` and names the question, the old answer and the new one. Set no `waiting: spec-change` for it: the owner has ruled. The build round this starts counts toward `max_rounds`; when the rounds are used up, set `waiting: rounds-exhausted` with the change as the open charge. Otherwise the job goes through step 5 and step 6 again.
+**A changed answer.** From the start of the first build round until the merge, when the owner changes an answer in `questions.md`: record it (*Every step*, *Questions*), update `spec.md` when the answer changes a criterion, and append `<time> [<stage>] foreman: answer changed: Q<n>` to `events.md`. When the change touches a criterion, start `factory-test-writer` with the change first, then sign off and freeze again (step 3c). Then go to step 4 with a blocking charge that has `spec-change: yes` and names the question, the old answer and the new one. Set no `waiting: spec-change` for it: the owner has ruled. The build round this starts counts toward `max_rounds`; when the rounds are used up, set `waiting: rounds-exhausted` with the change as the open charge. Otherwise the job goes through step 5 and step 6 again.
 
 Done when: the PR shows `MERGED`, `main` passed the gate (or the breakage is filed), the worktree is gone, the job is `done`, the next job is suggested, and the user was asked about every rule proposal, each now kept, dropped or still `pending`.
 

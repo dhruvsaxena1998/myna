@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { packView, frontmatter, parseEvents } from "./pack.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ACTIVE = ["spec", "enrich", "proof", "build", "review", "pr"];
+const ACTIVE = ["spec", "enrich", "proof", "tests", "build", "review", "pr"];
 const STATE = "factory/state"; // the factory state folder, under the main checkout (format.md)
 
 /** The main checkout: job state lives there even when the server runs from a worktree. */

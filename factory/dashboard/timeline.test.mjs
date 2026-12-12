@@ -260,3 +260,8 @@ test("#522: proof steps and prover events go to the Proof lane, between Enrich a
   const events = ["09:00 [spec] spec: a", "09:10 [enrich] enrich: b", "09:20 [proof] prover: c", "09:30 [build] builder: d"].map((l) => ev(`2026-12-05 ${l}`));
   assert.deepEqual(lanes(run({ analytics: analytics([step("spec", "09:00", 10), step("enrich", "09:10", 10), step("proof", "09:20", 10), step("build", "09:30", 10, { round: 1 })]), events })).slice(0, 4), ["Spec", "Enrich", "Proof", "Build"]);
 });
+
+test("#523: tests steps and test-writer events go to the Tests lane, between Proof and Build", () => {
+  const events = ["09:00 [proof] prover: a", "09:10 [tests] test-writer: b", "09:20 [build] builder: c"].map((l) => ev(`2026-12-05 ${l}`));
+  assert.deepEqual(lanes(run({ analytics: analytics([step("proof", "09:00", 10), step("tests", "09:10", 10), step("build", "09:20", 10, { round: 1 })]), events })).slice(0, 3), ["Proof", "Tests", "Build"]);
+});

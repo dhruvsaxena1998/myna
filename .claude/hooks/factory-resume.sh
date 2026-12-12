@@ -25,7 +25,7 @@ list() { for state in "$main"/factory/state/*/state.md; do
   [ -f "$state" ] || continue
   id=$(value id "$state") slug=$(value slug "$state") stage=$(value stage "$state")
   waiting=$(value waiting "$state") worktree=$(value worktree "$state")
-  case $stage in spec | enrich | proof | build | review | pr) ;; *) continue ;; esac
+  case $stage in spec | enrich | proof | tests | build | review | pr) ;; *) continue ;; esac
   plain "$id" && plain "$slug" && plain "$waiting" || continue
   # The folder and worktree are printed too, so each must be what git and the id say it is, not free text.
   [ "$(basename "$(dirname "$state")")" = "$id" ] || continue
