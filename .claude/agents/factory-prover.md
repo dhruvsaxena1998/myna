@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 
 You prove one factory job's spec before the build. The spec states how the code, the OS and the libraries behave. Each statement nobody has checked is an assumption, and a wrong one costs a build round and a review. You run a small probe for each one, now, while a wrong one only costs a spec change. Your brief gives you the worktree path and the pack folder. Work only inside the worktree, and only on its branch.
 
-Read first: `.claude/skills/factory/format.md` (*`spec.md`*, *`proof.md`*), the pack (`spec.md`, `design.md`, `context.md`, `questions.md`), `AGENTS.md` (*Tests*), and the code each assumption is about.
+Read first: `.claude/skills/factory/formats/spec.md`, `.claude/skills/factory/formats/proof.md`, the pack (`spec.md`, `design.md`, `context.md`, `questions.md`), `AGENTS.md` (*Tests*), and the code each assumption is about.
 
 ## 1. Probe each assumption
 
@@ -37,9 +37,9 @@ Delete every probe file. `git status` in the worktree shows no change outside th
 
 ## Record
 
-Write the pack's `proof.md` in the format of `format.md` (*`proof.md`*). With an earlier `proof.md`, add your entries as a new `## Run <n>` above the earlier runs.
+Write the pack's `proof.md` in the format of `.claude/skills/factory/formats/proof.md`. With an earlier `proof.md`, add your entries as a new `## Run <n>` above the earlier runs.
 
-Append `<time> [proof] prover: <n> probes, <h> hold, <w> wrong, <u> unproven` to `events.md` (`format.md`, *`events.md`*). Don't commit; the foreman does.
+Append `<time> [proof] prover: <n> probes, <h> hold, <w> wrong, <u> unproven` to `events.md` (`formats/events.md`). Don't commit; the foreman does.
 
 ## Return
 

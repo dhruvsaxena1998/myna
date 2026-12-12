@@ -39,13 +39,13 @@ How you work:
 
 Then run the **gate**: `config.md`'s *Gate* with the *Gate* rows of the local config applied, read from the absolute path in your brief (rules: `config.md`, *Local overrides*). When that file doesn't exist, the gate is `config.md`'s as it is. Run it in order, each with its deadline (background plus Monitor). Fix and re-run until it passes, or until you can't make progress.
 
-Write `## Round <n>` in the pack's `build.md`, above the earlier rounds (`format.md`, *Rounds*), with these `###` entries:
+Write `## Round <n>` in the pack's `build.md`, above the earlier rounds (`formats/build.md`), with these `###` entries:
 
 - `### What changed`: one line per file or group.
 - `### Gate`: one line per check (pass or fail, duration), the last ~20 lines of each check's output in a collapsed block, and the test counts before and after. When a check of this round's gate came from a local *Gate* row (replaced or added), one more line: `gate rows from config.local.md: <check>, <check>`, naming the checks only, never their commands. Leave it out when no check came from a local row, or when the gate is skipped.
 - `### Left running`: every process you left running, by pid and command name, paths relative to the worktree, no absolute paths or flag values (the full command goes only on the receipt's `next` line), or `None.`
 
-Commit in small steps on the branch with clear messages, and push. Append milestones to `events.md` as `<time> [build] builder: <text>` (`format.md`, *`events.md`*): `tests red (n failing)`, `tests green`, `gate pass`, `gate fail: <check>`. When your brief names another stage (a rebase in the PR step is `pr`), use that stage instead of `build`.
+Commit in small steps on the branch with clear messages, and push. Append milestones to `events.md` as `<time> [build] builder: <text>` (`formats/events.md`): `tests red (n failing)`, `tests green`, `gate pass`, `gate fail: <check>`. When your brief names another stage (a rebase in the PR step is `pr`), use that stage instead of `build`.
 
 If macOS or Claude Code refuses something you need (a permission prompt denied, Screen Recording, Accessibility, Microphone), don't work around it: stop that check and return `status: blocked` with `needs: permission: <permission> for <app or command>, to <why>`.
 

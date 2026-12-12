@@ -126,7 +126,7 @@ Every rule of every source, and where it went.
 | Show each question in full in the round format | kept | `questions.md` |
 | The line before the non-blocking questions | kept | `questions.md` |
 | Never ask the owner to confirm a label | kept | `questions.md` |
-| The blocking rule | kept, by pointer | `questions.md` points to `format.md` *`questions.md`*, which keeps it |
+| The blocking rule | kept, by pointer | `questions.md` points to `formats/questions.md`, which keeps it |
 
 ## Licences
 

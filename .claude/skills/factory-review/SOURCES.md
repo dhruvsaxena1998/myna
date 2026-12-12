@@ -101,7 +101,7 @@ Every rule of every source, and where it went.
 | `next` is a suggestion; prove the fix against the promise | kept, factory-only | The factory's builder writes a failing test per correctness finding |
 | Add `spec-change` when the fix changes a criterion | kept | `SKILL.md` step 6 |
 | Standards: guilty on the rule's words; acquitted outside the changed lines; escalate a `must` with two readings | kept | `SKILL.md` step 6, `smells.md` *Rules* |
-| Output block per charge | dropped | The record's format is `format.md` *`review-<n>.md`* |
+| Output block per charge | dropped | The record's format is `formats/review.md` |
 
 ### trial: oath.md
 

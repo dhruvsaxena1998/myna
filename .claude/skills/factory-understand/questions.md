@@ -15,6 +15,6 @@ Read before you ask. The factory shows its questions the same way (`.claude/skil
   ```
 
 - Word each one so "yes" takes the recommendation, and so the user can answer it without reading other files.
-- Label it by the rule in `.claude/skills/factory/format.md`, *`questions.md`*. Don't ask the user to confirm a label.
+- Label it by the rule in `.claude/skills/factory/formats/questions.md`. Don't ask the user to confirm a label.
 - Before the first non-blocking question, write one line: the user can answer any of them, move one to blocking, or take the recommendations.
 - After the answers, settle what they decide, work out the new frontier, and ask it as the next round.

@@ -17,7 +17,7 @@ description: Check a claim by running something before you rely on it. Use for a
    - `wrong`: the output shows it is false. Write what is true instead, and what relies on the claim.
    - `unproven`: no probe could decide it (it needs hardware, a permission, an account or a manual step). Write why, and what would decide it.
 
-   The factory's proof writes it in `proof.md` (`.claude/skills/factory/format.md`, *`proof.md`*). By hand, give it in your reply or on the issue. A `wrong` or `unproven` result goes back to whoever owns the claim: don't change their spec or plan yourself.
+   The factory's proof writes it in `proof.md` (`.claude/skills/factory/formats/proof.md`). By hand, give it in your reply or on the issue. A `wrong` or `unproven` result goes back to whoever owns the claim: don't change their spec or plan yourself.
 5. **Clean up.** Delete every probe file and stop every process you started. Commit no probe: the record keeps the command, so a probe can be written again. The case's file names what stays: a regression test, a prototype's branch.
 
 Done when: every claim has a result, a command you ran and its real output; `git status` shows no change outside the record; and no process you started still runs.

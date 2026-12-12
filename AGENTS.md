@@ -63,7 +63,7 @@ Code you write or change follows `CODE_STANDARDS.md`. The review's standards rev
 - `/factory <request | issue>` takes a job through spec (interviewing the user), enrich (the spec review), proof, tests first, build, one limited review, PR and merge (`.claude/skills/factory/SKILL.md`, `docs/adr/0004-software-factory.md`). Low risk merges itself, unless the builder took defaults for open questions: such a job waits for `/factory approve <id>` too, as medium and high do.
 - Project settings (tracker, models per stage, the local gate, merge rules) live in `.claude/factory/config.md`.
 - One person's overrides of `config.md` for their machine go in `.claude/factory/config.local.md`: local, gitignored, read from the main checkout (rules: `config.md`, *Local overrides*).
-- The job files the dashboard reads are defined in `.claude/skills/factory/format.md`.
+- The job files the dashboard reads are defined in `.claude/skills/factory/format.md` and its `formats/` folder, one file per pack file.
 - `/factory ask <query>` answers "what", "why" and "why not" from the wiki and its links, with sources, and changes nothing.
 - `pnpm factory:dash` serves the board on `localhost:4317`.
 - Skills under `.claude/skills/` with a `SOURCE.md` are vendored: change them only as that file records, and reapply its changes on update.
