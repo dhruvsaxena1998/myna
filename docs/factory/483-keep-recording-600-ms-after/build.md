@@ -1,3 +1,67 @@
+## Round 2
+
+The charge: the gate at step 7.1 failed on 898b976f in `session::tests::a_mic_that_never_stops_holds_the_speech_thread_only_up_to_its_limit` (`session.rs:2444`). The pill showed `[Listening, Writing, Listening, Writing, Added]` without the first dictation's "Couldn’t add your words".
+
+**Cause:** the test waits on the wrong signal. When a dictation ends, its thread calls `writing.fetch_sub` (so `busy()` turns false), then saves its trace and sweeps old ones under the database lock, and only then shows its result. The test drops the mic gate, polls until `busy()` is false, and reads the pill straight away. When the check lands between `fetch_sub` and `show`, the error isn't there yet.
+
+- Reproduced: 1 failure in 96 runs of the test alone, 48 at once on a loaded machine. No failures in 48 runs at 16 at once.
+- Made certain: with a throwaway 200 ms sleep after `fetch_sub`, the test fails on every run, showing the same list.
+- This job didn't create the race and didn't widen it. `main` has the same order (`fetch_sub`, trace save, `show`), and on `main` the stuck dictation also reaches the trace save, so the gap is the same code on both. The gate's failure was load and timing.
+
+**Why the fix goes in the test, not the code:** moving `fetch_sub` after `show` would open the opposite gap. `a_panic_in_the_model_ends_this_dictation_and_the_next_on_an_error` (AC32) waits for the result pill and then asserts `!s.busy()`, which holds today only because `busy` drops first. So the test now waits until the error shows (with the same deadline), then asserts `!s.busy()`. It still checks both things it checked before. It isn't a frozen test: `tests.md` doesn't list it. It came from `main` in 4bb34acd.
+
+### What changed
+
+- `src-tauri/src/session.rs` (tests only): `a_mic_that_never_stops_holds_the_speech_thread_only_up_to_its_limit` waits for "Couldn’t add your words" with `STOPPED` to show, then asserts the session isn't busy. Green with the 200 ms probe in place. With the probe removed, 96 of 96 runs pass at 48 at once.
+
+### Gate
+
+- app builds: pass (16 s)
+- Rust tests: pass (45 s)
+- clippy: pass (15 s), no new warnings (13 on the lib tests, 15 in round 1)
+- frontend types: pass (6 s)
+- unit tests: pass (31 s)
+- extension tests: pass (0 s)
+- UI tests: pass (94 s)
+
+Rust lib tests: before (898b976f, the failed gate) 753 passed, 1 failed, 13 ignored. After: 753 passed, 0 failed, 13 ignored. No test added: the fix changes an existing test.
+
+<details><summary>Last lines of each check</summary>
+
+```
+== app builds
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.04s
+       Built application at: src-tauri/target/debug/myna
+app builds: pass (16s)
+== Rust tests
+test result: ok. 753 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 15.88s
+Rust tests: pass (45s)
+== clippy
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.22s
+clippy: pass (15s)
+== frontend types
+COMPLETED 303 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+frontend types: pass (6s)
+== unit tests
+ℹ skipped 0
+ℹ duration_ms 30864.573541
+unit tests: pass (31s)
+== extension tests
+ℹ duration_ms 241.6025
+extension tests: pass (0s)
+== UI tests
+  497 passed (1.6m)
+UI tests: pass (94s)
+gate passed
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 1
 
 ### What changed
