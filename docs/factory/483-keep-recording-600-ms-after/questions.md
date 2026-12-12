@@ -1,8 +1,16 @@
 ## Open
 
+## Answered
+
+### Q1: The goal, in my words
+
+**Answer:** When a dictation stops, the mic keeps recording a little longer (the tail, Q8), so the last word is in the clip; the stop sound and the pill's change from Listening to Writing… happen at the stop. The stops are Hold mode's: letting go of the key, the tap that ends a locked dictation, and the menu bar's stop (Q4, Q7). Esc while recording cancels at once with no tail; a clip under 0.25 s before the stop is still a tap and gives nothing; the mic stays off between dictations and nothing is recorded before the press. A new press during the tail ends the old clip's tail at that press: the old clip keeps the audio it has, and the new words and start sound go only into the new clip. The trace's `audio_ms` includes the tail. Not in scope: Tap mode (#538), a setting for the tail, meetings. (user)
+
+The problem: people let go of the key while the last word is still sounding, and Myna cuts it. The owner corrected the first restatement: tap mode no longer exists (Q7).
+
 ### Q8: A fixed tail, or one that grows while you still talk?
 
-**Blocking:** yes — it changes how long every dictation waits and what the build must add (a speech check on the live mic).
+**Answer:** (b) The tail grows, as Hex does: 200 ms after the stop; when the speech check still hears speech at its end, it goes on until 160 ms of quiet, at most 600 ms. The stop sound is not counted as speech. Recommendation taken. This replaces the issue's fixed 600 ms. (user)
 
 - (a) Fixed: the mic records 600 ms more after every stop, as the issue says.
 - (b) Grows, as Hex does: 200 ms after the stop; when the speech check still hears speech at its end, the tail goes on until 160 ms of quiet, at most 600 ms. The stop sound is not counted as speech.
@@ -11,7 +19,7 @@ Recommendation: (b). Most stops come after the last word ends, so most dictation
 
 ### Q2: How the stop-sound probe gets its "real clip"
 
-**Blocking:** no — it decides how the proof is run, not what is built; the builder's fallback (cut the tail while the sound plays) is cheap either way.
+**Answer:** (a) The prover plays a spoken sentence (`say`) then `stop.wav` through the speakers, records it with the Mac's mic, and runs the clip through each installed dictation model and the speech check. If macOS refuses the mic, it asks the owner. Recommendation taken. (user)
 
 The issue asks to test, with a real clip and Sounds on, whether the stop sound recorded in the tail turns into words. The sound is 52 ms (`src-tauri/sounds/stop.wav`). The cut sends every sample to the model, so nothing trims it today.
 
@@ -23,7 +31,7 @@ Recommendation: (a). It takes the real path, speaker to mic, with no owner time.
 
 ### Q3: A quick tap: skip the tail?
 
-**Blocking:** no — the issue already says a quick tap gives nothing; this only decides whether it waits 600 ms first.
+**Answer:** (a) No tail for a quick tap: the mic closes at once and the pill goes away, as today. Recommendation taken. (user)
 
 When the audio before the stop is shorter than 0.25 s, the dictation gives nothing. Should it still record the tail?
 
@@ -34,7 +42,7 @@ Recommendation: (a). The tap's result is known at the stop, so waiting adds a 60
 
 ### Q4: The menu bar's stop: tail too?
 
-**Blocking:** no — one more caller of the same stop, cheap to change.
+**Answer:** (a) The menu bar's stop gets the tail too: every stop whose clip becomes text does. Recommendation taken. (user)
 
 A dictation started from the menu bar stops from the menu bar. The owner named the stops of Hold mode: letting go of the key, and the tap that ends a locked dictation (Q7).
 
@@ -45,7 +53,7 @@ Recommendation: (a). The user may still be finishing a word when they click.
 
 ### Q5: Esc during the tail
 
-**Blocking:** no — the recommendation keeps today's behaviour.
+**Answer:** (a) Esc after the stop doesn't cancel; it goes on to the app, as today. Recommendation taken. (user)
 
 The issue says Esc cancels at once, with no tail: that's Esc while recording. After the stop, during the 600 ms, Esc today goes on to the app and the dictation still pastes (`shortcuts.rs`, the session is no longer recording).
 
@@ -56,7 +64,7 @@ Recommendation: (a). From the stop on, the pill says Writing…, and Esc has nev
 
 ### Q6: Where the trace's paste time starts
 
-**Blocking:** no — one field's starting point, and no stored format changes.
+**Answer:** (a) `paste_ms` keeps counting from the stop, tail included. Recommendation taken. (user)
 
 The trace's `paste_ms` counts from the stop to the paste. With the tail, it grows by 600 ms.
 
@@ -64,8 +72,6 @@ The trace's `paste_ms` counts from the stop to the paste. With the tail, it grow
 - (b) Count from the end of the tail, when the mic closes.
 
 Recommendation: (a). It is the wait the user feels, so the number stays honest.
-
-## Answered
 
 ### Q7: Which stops get the tail, and tap mode
 
