@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q9: The tail when the speech check fails or answers late
 
-**Blocking:** no — a default for a rare error state, and a later change is one constant.
+**Answer:** (a) 600 ms, the longest tail. Recommendation taken. (user)
 
 The tail grows only while the speech check hears speech (Q8). When the check returns an error, or hasn't answered by the time the tail must decide, Myna can't tell whether you are still talking. How long is the tail then?
 
@@ -10,8 +12,6 @@ The tail grows only while the speech check hears speech (Q8). When the check ret
 - (b) 200 ms, the shortest tail.
 
 Recommendation: (a). It keeps a last word that may still sound, as Myna does elsewhere when the check fails: the clip is then transcribed anyway (`session.rs`, the nothing-heard check). The cost is 400 ms more wait on a rare error.
-
-## Answered
 
 ### Q1: The goal, in my words
 
