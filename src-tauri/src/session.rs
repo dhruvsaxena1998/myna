@@ -2437,11 +2437,14 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         drop(held);
-        while s.busy() {
-            assert!(t.elapsed() < deadline, "busy after the mic let go");
+        // Waits for the error itself: a dictation stops being busy before its trace is saved and its result shows, so
+        // `busy` going false doesn't mean the pill has it yet (job 483, build.md Round 2).
+        let stopped = error("Couldn’t add your words", STOPPED);
+        while !mac.shown().contains(&stopped) {
+            assert!(t.elapsed() < deadline, "the stuck dictation never failed: {:?}", mac.shown());
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert!(mac.shown().contains(&error("Couldn’t add your words", STOPPED)), "{:?}", mac.shown());
+        assert!(!s.busy(), "busy after the mic let go");
     }
 
     // AC6 (Q13): with "Right after each use" saved, nothing loads with no key press.
