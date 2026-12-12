@@ -2,6 +2,34 @@
 
 ## Answered
 
+### Q24: A mic whose `finish` never returns after the tail
+
+**Answer:** Out of scope, as today: the pill stays on Writing until the next press, and the speech thread moves on after `MIC_WAIT`, 10 s, so later dictations still paste. Added to *Out of scope*. (enrich)
+
+Today the same hang leaves the pill on Listening (`session.rs:471`: `finish` runs before any pill shows). With Writing at the stop (Q1), it now stays on Writing, which *Must never happen* 3 names for a tail that doesn't end. The tail itself still ends; only the mic's close hangs, and trial 2 C20 settled that case with `MIC_WAIT` (`session.rs:97`).
+
+### Q23: The meeting notes key during the tail
+
+**Answer:** Out of scope: the tail runs on and the dictation pastes. Added to *Out of scope*. (enrich)
+
+During the tail `live` is false, so the meeting key sends only `Do::ToggleMeeting`, not the `Do::Discard` it sends while a dictation records (`shortcuts.rs:766`). A meeting records through its own capture (`meeting.rs`) and plays no start sound, so nothing of it can reach the old clip but the user's own first words, within at most 600 ms. Q1 leaves meetings out.
+
+### Q22: *Must never happen* 5 left out AC31
+
+**Answer:** Item 5 now lists "a quick tap whose mic never opened" with AC31, which proves that state has no tail and no Writing. (enrich)
+
+### Q21: "Quick tap" already means the shortcut's tap on the dictation page
+
+**Answer:** AC29 and `design.md` step 5 have the page say "a stop with under 0.25 s of audio", not "quick tap", and the glossary's Quick tap row says it is not the shortcut's tap. (enrich)
+
+`docs/wiki/product/stories/04-dictation.md` uses "a quick tap" for a press shorter than Count as a tap under, which a second press locks or which is dropped (its *Decisions*, "A press starts at once, and a quick tap ends silently…"). That is `Do::Drop`, not the spec's quick tap, a stop with under `RATE / 4` samples. AC29 would have written the spec's meaning onto that page under the same words.
+
+### Q20: Existing tests whose clip lengths and times change
+
+**Answer:** `design.md`'s fakes now name them. The fake logs each clip's tail at `finish`; `a_pasted_dictation_saves_its_trace` expects `audio_ms` between 1200 and 1280; seven tests' `heard` asserts compare each dictation clip with its tail taken off, so their numbers stay; and `dictations_paste_in_the_order_they_were_let_go` waits 700 ms, not 20 ms, before it opens the first mic's gate. (enrich)
+
+The design said existing tests keep their values but for one pill change. With a tail on every stop, the clip that reaches the fake model grows by 200 to 280 ms of samples, a length that depends on the clock: `session.rs:974` asserts `audio_ms` 1000, and the `heard` asserts at 1636, 1831, 1853, 2157, 2179, 2218 and 2239 name exact dictation lengths. The 20 ms wait at `session.rs:1850` is shorter than the second dictation's tail, so that test no longer proved what its comment says.
+
 ### Q19: Assumptions: the tail's slice of the latest audio, and A9's line
 
 **Answer:** Added A12, settled at `dictation.rs:154`: `latest` can resample only the newest raw frames, because `to_16k_mono` trims the resampler's delay and flushes to `seen × 16000 / rate` samples, so the slice ends where the mic's audio ends. A9 now points at the line of Q9's answer, `questions.md:59`; it pointed at line 5, which holds another entry. (enrich)

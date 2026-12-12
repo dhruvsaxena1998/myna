@@ -59,6 +59,7 @@ How: [design.md](design.md).
    - a clip under 0.25 s before the stop: [AC11](#what-has-no-tail), [AC28](#on-the-mac)
    - a clip of exactly 0.25 s, which is not a tap: [AC12](#what-has-no-tail)
    - a drop or a discard: [AC13](#what-has-no-tail)
+   - a quick tap whose mic never opened, so `finish` fails (Q22): [AC31](#what-has-no-tail)
 6. **The stop sound turns into words or grows the tail** (Q2, Q8). Failure states:
    - the speech check hears the stop sound alone: [AC7](#the-tail-after-a-stop)
    - speech found only in the stop-sound window: [AC8](#the-tail-after-a-stop)
@@ -132,7 +133,7 @@ Times in these criteria count from the stop, the moment the Dictation session ha
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC29 | [reading] | `docs/wiki/product/stories/04-dictation.md` says in *How it works today* how the tail works: 200 ms, growing to at most 600 ms until 160 ms of quiet; the stop sound and Writing at the stop; no tail for Esc while recording or a quick tap; a press during the tail ends it. Its *Decisions* has the growing tail with Q8's reason and link. `README.md`'s voice typing line and `GLOSSARY.md`'s Tail entry say the same. |
+| AC29 | [reading] | `docs/wiki/product/stories/04-dictation.md` says in *How it works today* how the tail works: 200 ms, growing to at most 600 ms until 160 ms of quiet; the stop sound and Writing at the stop; no tail for Esc while recording or for a stop with under 0.25 s of audio, in those words, because the page's "quick tap" is the shortcut's tap (Q21); a press during the tail ends it. Its *Decisions* has the growing tail with Q8's reason and link. `README.md`'s voice typing line and `GLOSSARY.md`'s Tail entry say the same. |
 
 ## Out of scope
 
@@ -144,6 +145,8 @@ Times in these criteria count from the stop, the moment the Dictation session ha
 - Moving where `paste_ms` starts (Q6).
 - Speech-to-text while the user still talks, and cutting silence from the clip.
 - Keeping a dictation whose mic thread is gone. It fails as today (AC25).
+- The meeting notes key during the tail. The tail runs on and the dictation pastes: a meeting records through its own mic, and its start plays no sound (Q23).
+- A mic whose `finish` never returns after the tail. The pill stays on Writing until the next press, where today it stays on Listening, and the speech thread moves on after 10 s, so later dictations still paste, as today (`session.rs:97`, trial 2 C20) (Q24).
 - Quitting Myna during the tail. The dictation is lost, as quitting during Writing loses it today: nothing of a dictation is stored before its trace (Q14).
 - The pill when a press comes during the tail. The old dictation's Cleaning, Added or error shows over the new dictation's Listening, as it does today for a press during Writing (`session.rs:510` and `session.rs:540` show the pill with no check for a newer dictation) (Q15).
 

@@ -1,3 +1,27 @@
+## Cycle 3
+
+5 gaps, all fixed by enrich. Nothing open.
+
+### Goal, in my words
+
+**Goal:** When someone ends a dictation whose words get pasted (letting go of the shortcut, the press that ends a locked dictation, the menu bar's stop or its time limit), the word they were still finishing is in the text. The stop sound and Writing still come the moment they stop. Esc while recording, a quick tap, a drop and a discard behave as today.
+
+**Problem:** Myna closes the mic the instant a dictation stops, so a word still sounding as the key goes up is cut. It hits everyone who dictates with Hold, a locked dictation or the menu bar.
+
+**Not asked:** Tap mode's stop (#538), a setting for how long Myna keeps listening, meeting notes, audio from before the press, Esc during the extra listening cancelling the dictation, moving where `paste_ms` starts, keeping a dictation across a quit.
+
+**Unsure:** none that spec.md, design.md and context.md leave open on their own.
+
+Compared with Q1: no difference. Q1 doesn't name the menu dictation's time limit as a stop; Q4's answer ("every stop that turns the clip into text") covers it. Q1's "nothing is recorded before the press" is in *Not asked*.
+
+### Gaps
+
+- Consistent, how the code behaves: `design.md` said existing tests keep their values but for one pill change, yet `audio_ms` at `session.rs:974`, seven exact `heard` lengths and a 20 ms wait at `session.rs:1850` all change with the tail. Fixed in Q20.
+- Consistent, the wiki: "quick tap" on `04-dictation.md` means the shortcut's tap (a drop or a lock), and AC29 would have written the spec's quick tap there under the same words. Fixed in Q21.
+- Format, *Must never happen* 5: the state "a quick tap whose mic never opened" and its AC31 were not listed. Fixed in Q22.
+- Complete, a second press: the meeting notes key during the tail was neither covered nor out of scope. Fixed in Q23.
+- Complete, partial failure: a mic whose `finish` never returns now leaves Writing on the pill, where today it leaves Listening; neither covered nor out of scope. Fixed in Q24.
+
 ## Cycle 2
 
 3 gaps, all fixed by enrich. Nothing open.
