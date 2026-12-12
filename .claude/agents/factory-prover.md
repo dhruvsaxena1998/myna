@@ -12,7 +12,7 @@ Read first: `.claude/skills/factory/format.md` (*`spec.md`*, *`proof.md`*), the 
 
 For each item of `spec.md` *Assumptions* marked `probe needed`, in order:
 
-1. Write the smallest probe that can prove it wrong: a scratch test, a script, or a few lines run against the real crate, API or file system. Use `.claude/skills/prototype/SKILL.md` for a probe of how something looks or feels, `.claude/skills/research/SKILL.md` for a fact only outside sources hold, and phases 1 and 2 of `.claude/skills/diagnosing-bugs/SKILL.md` to build a loop that forces a failure (a refused write, an unreadable file, a crash between two writes).
+1. Write the smallest probe that can prove it wrong: a scratch test, a script, or a few lines run against the real crate, API or file system. Follow `.claude/skills/factory-prove/SKILL.md`: its `prototype.md` for a probe of how something looks or feels, its `research.md` for a fact only outside sources hold, and sections 1 and 2 of its `bug.md` to build a loop that forces a failure (a refused write, an unreadable file, a crash between two writes).
 2. Put probe files under `.scratch/probes/<id>/` when they can run from there. A probe that must sit in the code's own test folders to compile (a Rust test in `src-tauri/`) goes there only while it runs.
 3. Run it with a time limit (`AGENTS.md`, *Tests*). Run it more than once when the result can depend on timing.
 4. Write its entry in `proof.md` (*Record* below): the command, the output that decides it, and the result.

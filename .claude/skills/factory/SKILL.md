@@ -157,7 +157,7 @@ Done when: the worktree exists, `state.md` says `spec`, the issue is marked star
 
 Read `GLOSSARY.md`, the ADRs in `docs/adr/`, `docs/`, the code the request touches, and the issue's comments.
 
-**A bug job** (the issue is labelled `bug`, or the request reports something broken, throwing, failing or slow) is diagnosed before the spec is written. Start the diagnosis subagent, which follows the `diagnosing-bugs` skill (*Diagnosis*), with the user's symptom. Interview the user while it runs; when it returns, show its ranked hypotheses in the same message as your next questions, and ask about any the user can rule out or re-rank. The spec waits for its receipt.
+**A bug job** (the issue is labelled `bug`, or the request reports something broken, throwing, failing or slow) is diagnosed before the spec is written. Start the diagnosis subagent, which follows the `factory-prove` skill's `bug.md` (*Diagnosis*), with the user's symptom. Interview the user while it runs; when it returns, show its ranked hypotheses in the same message as your next questions, and ask about any the user can rule out or re-rank. The spec waits for its receipt.
 
 **First, the goal.** Before the first question, restate the goal and the problem with the [factory-understand](../factory-understand/SKILL.md) skill, from the issue and what you read. Show it to the user and ask them to correct it. Record the corrected version as `Q1: The goal, in my words` under `## Answered`, with `**Answer:** <the corrected restatement> (user)`. The spec review compares its own restatement with this entry (step 3). A later correction gets a new entry that supersedes it.
 
@@ -168,8 +168,8 @@ Then interview the user with the [factory-understand](../factory-understand/SKIL
 - **Failure model:** when a guarantee the job needs is about security or data loss (audio sent to the cloud, a file lost), settle which failures the feature must survive and which may fail loudly and do nothing (a full disk, a refused write, a crash partway).
 - **Assumptions.** Keep a list of each thing the job relies on that nobody has checked: an API or crate does X, macOS behaves as Y, a failure can be forced. Settle each one you can from the code. Give the rest to `factory-spec`, which writes them in `spec.md` *Assumptions*.
 - When the user says an answer can wait, put the question under `## Open`, set `waiting: questions` and `open_questions`, and move on. The job pauses at the end of the interview until they're answered, in this session or any later one (`/factory <id>`).
-- When a question needs facts from outside the repo, start a background research subagent (`general-purpose`, research model) with the [research](../research/SKILL.md) skill, writing to `research/<topic>.md`. Its brief asks it to return a receipt (*Receipts*). Don't wait for it unless the next question depends on it.
-- When a question is about how something should look or feel, build a throwaway prototype in the worktree with the [prototype](../prototype/SKILL.md) skill, show it, and keep only the screenshots (`exhibits/`) and `prototype.md`. Delete the prototype code before step 4.
+- When a question needs facts from outside the repo, start a background research subagent (`general-purpose`, research model) with the [factory-prove](../factory-prove/SKILL.md) skill and its `research.md`, writing to `research/<topic>.md`. Its brief asks it to return a receipt (*Receipts*). Don't wait for it unless the next question depends on it.
+- When a question is about how something should look or feel, build a throwaway prototype in the worktree with the [factory-prove](../factory-prove/SKILL.md) skill and its `prototype.md`, show it, and keep only the screenshots (`exhibits/`) and `prototype.md`. Delete the prototype code before step 4.
 
 Then start `factory-spec` with the worktree path, the pack path, the issue and the assumptions the code didn't settle. It writes `spec.md`, `design.md` and `context.md`.
 
@@ -179,9 +179,9 @@ Done when: the user confirmed the goal (`Q1`), each coverage topic was asked or 
 
 ### Diagnosis
 
-The `diagnosing-bugs` skill (`.claude/skills/diagnosing-bugs/SKILL.md`, `/diagnosing-bugs`) is how the factory diagnoses: for a bug job (step 2) and at `rounds-exhausted` (step 5). It needs to run code, so you start a `general-purpose` subagent on the `spec` model from `state.md` `models`, in the worktree. Its brief says:
+The `factory-prove` skill's `bug.md` (`.claude/skills/factory-prove/bug.md`) is how the factory diagnoses: for a bug job (step 2) and at `rounds-exhausted` (step 5). It needs to run code, so you start a `general-purpose` subagent on the `spec` model from `state.md` `models`, in the worktree. Its brief says:
 
-- Read `.claude/skills/diagnosing-bugs/SKILL.md` and follow it, Phases 1 to 3 only: a loop that goes red on the bug, the repro minimised, then 3 to 5 ranked falsifiable hypotheses. A subagent can't call the Skill tool, so it follows the file. It changes no product code.
+- Read `.claude/skills/factory-prove/SKILL.md` and its `bug.md`, and follow `bug.md` sections 1 to 3 only: a loop that goes red on the bug, the repro minimised, then 3 to 5 ranked falsifiable hypotheses. A subagent can't call the Skill tool, so it follows the file. It changes no product code.
 - At `rounds-exhausted`, the loop is a fault-matrix or property test across every failure state of the promise the open findings break.
 - Write `research/diagnosis.md` in the pack, newest section first: the loop command and its last output, the minimised repro, the hypotheses with their predictions, and the cause the loop confirmed, if one. A cause that is in the spec (a criterion that contradicts a *Must never happen* item, or a missing one) is named as that.
 - Commit the loop test on the job branch, and return a receipt (*Receipts*).
