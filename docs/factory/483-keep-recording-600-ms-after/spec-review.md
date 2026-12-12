@@ -1,3 +1,21 @@
+## Cycle 10
+
+2 gaps, 1 fixed by enrich, 1 open and blocking.
+
+### Goal, in my words
+
+- **Goal:** when a person ends a dictation that becomes text while the last word still sounds, that word is in the pasted text. The stop still feels instant: the stop sound and Writing come at the stop, and a dictation started right after it never puts its start sound or words into the old one.
+- **Problem:** today the mic closes the moment a dictation stops, so a word still being spoken is cut. This hits every dictation that stops to become text: Hold, a locked dictation and the menu bar's dictation, its time limit included.
+- **Not asked:** Tap mode's stop, a setting for how long Myna keeps listening, meeting notes, audio from before the press, Esc after the stop cancelling the dictation, moving where `paste_ms` starts, keeping a dictation across a quit.
+- **Unsure:** none found in spec, design and context alone.
+
+Compared with Q1: no difference. The menu dictation's time limit, which Q1 doesn't name, comes from Q4 ("every stop that turns the clip into text"). Q1's "nothing is recorded before the press" is in *Not asked*.
+
+### Gaps
+
+- Consistent, the pack against the owner's Q35: AC8, A10, `STOP_SOUND` and the glossary still said 112 ms after the owner chose 250 ms. Fixed in Q36.
+- Consistent, the 250 ms window against Q8 and AC2, AC3: the window now runs past the 200 ms tail, and step 2 drops every range that ends inside it, so speech still going on at the 200 and 240 ms readings is dropped and the tail never grows with sounds on. Asked in Q37, with the cut in Q38.
+
 ## Cycle 9
 
 No gaps. Nothing open.

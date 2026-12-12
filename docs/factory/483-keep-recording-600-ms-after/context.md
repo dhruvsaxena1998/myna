@@ -38,6 +38,6 @@
 | Clip | The audio of one dictation that reaches speech-to-text: everything from the mic's start up to the stop, then the tail. |
 | Quick tap | A dictation with less than 0.25 s of audio at its stop. It gives nothing and has no tail. Not the shortcut's tap, a press shorter than Count as a tap under, which a second press locks or which is dropped: `04-dictation.md` calls that one a quick tap (Q21). |
 | Speech check | The bundled Silero VAD in `vad.rs`. It finds the ranges of speech in a window of 16 kHz audio. |
-| Stop-sound window | The first 112 ms after a stop with Start and stop sounds on: the stop sound's 52 ms plus Hex's 60 ms margin. Speech the check finds only there doesn't grow the tail. |
+| Stop-sound window | The first 250 ms after a stop with Start and stop sounds on: the stop sound as the mic records it ends 120 to 200 ms after the stop (`proof.md`, A10), plus a margin for the hop to the main thread (Q35). Speech the check finds only there doesn't grow the tail. |
 | Tail cut | Ending a tail early because a new dictation starts. The old clip keeps what the mic had at the cut and nothing after it. Not #490's cut, which leaves silence out of the clip before speech-to-text (`runtime::Cut`) (Q11). |
 | Locked dictation | A Hold dictation that a double tap keeps recording until the next press. |

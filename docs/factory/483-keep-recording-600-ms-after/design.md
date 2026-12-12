@@ -20,7 +20,7 @@ In `session.rs`, beside `MIC_WAIT`:
 | `TAIL_QUIET` | 160 ms | Quiet after the last speech that ends a growing tail. |
 | `TAIL_STEP` | 40 ms | How often the tail reads the speech check after `TAIL`. |
 | `TAIL_WINDOW` | 1 s | How much of the latest audio each reading checks. |
-| `STOP_SOUND` | 112 ms | The stop-sound window: 52 ms of `stop.wav` plus Hex's 60 ms margin. |
+| `STOP_SOUND` | 250 ms | The stop-sound window: the recorded stop sound ends 120 to 200 ms after the stop (`proof.md`, A10), plus a margin for the main-thread hop (Q35). |
 
 ## Step 1: the `Recording` trait
 
@@ -45,7 +45,7 @@ Every "`sounds` is on" below is the dictation's own `sounds` (`Active.sounds`, `
 3. The `TailCut` is already in the tail slot, put there under the recording slot's lock above.
 4. On the dictation's thread, run the tail:
    - Wait until `TAIL` after `stopped`, or until the cut is called.
-   - Then read every `TAIL_STEP`, while the time since `stopped` is under `TAIL_MAX`: run the speech check on the audio of `rec.latest(TAIL_WINDOW)`. A range's end in the stream is the window's end position minus the window's length plus the range's end; the stop's position is the `heard` read under the slot's lock. Drop each range that ends inside the stop-sound window, the `STOP_SOUND` (112 ms, 1792 samples at 16 kHz) after the stop's position, when the dictation's `sounds` is on. The tail ends when the last speech range ends `TAIL_QUIET` or more before the window's end, or when no range is left.
+   - Then read every `TAIL_STEP`, while the time since `stopped` is under `TAIL_MAX`: run the speech check on the audio of `rec.latest(TAIL_WINDOW)`. A range's end in the stream is the window's end position minus the window's length plus the range's end; the stop's position is the `heard` read under the slot's lock. Drop each range that ends inside the stop-sound window, the `STOP_SOUND` (250 ms, 4000 samples at 16 kHz) after the stop's position, when the dictation's `sounds` is on. The tail ends when the last speech range ends `TAIL_QUIET` or more before the window's end, or when no range is left.
    - Run each reading on a helper thread and wait for it with `recv_timeout` until `TAIL_MAX`. A reading that fails, or doesn't answer in time, lets the tail run to `TAIL_MAX` (Q9).
    - A cut ends the wait at once.
 5. Call this tail's own `TailCut`, then empty the tail slot when it still holds this dictation's token, then call `rec.finish()` and go on as today (AC30, Q18): `audio_ms` from the finished clip, the nothing-heard check on the whole clip, speech-to-text, rules, cleanup, paste. `paste_ms` still counts from `released`. A start that takes the tail slot after that finds it empty, or finds a clip that already ends, so its start sound can't reach the old clip while the mic closes.

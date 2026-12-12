@@ -1,6 +1,34 @@
 ## Open
 
+### Q37: A 250 ms stop-sound window stops the tail from growing
+
+**Blocking:** yes — it decides whether the tail can grow at all with Start and stop sounds on (Q8), which is behaviour.
+
+The window now runs past the tail's first 200 ms (Q35). `design.md` step 2 drops each speech range that ends inside the window, and a word still sounding at a reading has a range that ends at that reading's end. So at the 200 ms and 240 ms readings, speech that goes on is dropped as if it were the stop sound, and the tail ends at 200 ms. With sounds on, which is the default, the tail never grows, and AC2 and AC3, whose tests run with sounds on, can't pass. With the old 112 ms window every reading ended past it, so this never came up.
+
+- (a) With sounds on, the first reading comes at 250 ms, when the window has ended: every tail with sounds on is 250 to 600 ms, and AC1 becomes 250 to 330 ms for them.
+- (b) A range that runs to its reading's end is speech going on and is never dropped. Only a range that ends before the reading's end and inside the window is dropped. The tail stays 200 ms at least; AC8's finding becomes speech that ends before 200 ms.
+- (c) Drop the window, as Q35's option (b): A1 found that the speech check never hears the stop sound. AC8 and *Must never happen* 6's window state go (Q38).
+- (d) Go back to 112 ms (Q35's option (c)).
+
+Recommendation: (b). It keeps the 200 ms tail of Q8 and the guard of Q35 for a stop sound the check hears on its own. What it lets through, a stop sound joined to speech that runs on, A1 never saw, and the tail still ends by 600 ms.
+
+### Q38: Cut scope: drop the stop-sound window?
+
+**Blocking:** yes — cycle 10 with a question open; the cut changes scope.
+
+Cut AC8, the failure state "speech found only in the stop-sound window" of *Must never happen* 6, the `STOP_SOUND` constant and the range drop in `design.md` step 2, and the glossary's stop-sound window. AC7 (the speech check hears no speech in the stop sound alone) and AC9 stay, so the stop sound turning into words or growing the tail is still checked. The cut removes Q37. A new issue would bring the window back if a mic or speakers other than the probe's make the check hear the sound.
+
+- (a) Approve the cut.
+- (b) Decline it, and answer Q37.
+
+Recommendation: (b), answer Q37 with its option (b). The window costs a constant and one rule, and the owner chose to keep it in Q35.
+
 ## Answered
+
+### Q36: The pack still said 112 ms after Q35
+
+**Answer:** AC8, A10, `STOP_SOUND` in `design.md` (250 ms, 4000 samples at 16 kHz) and the glossary's stop-sound window now say 250 ms, as Q35's answer asks. AC8's sounds-off case now finishes between 400 and 520 ms, 160 ms of quiet after speech that ends at 250 ms. A10 records proof run 1 and stays probe needed for the main-thread hop the probe didn't have. (enrich)
 
 ### Q35: The stop-sound window misses the stop sound (proof A10)
 
