@@ -2,6 +2,16 @@
 
 ## Answered
 
+### Q40: The first reading could still drop speech going on
+
+**Answer:** A reading whose `latest` audio ends before the stop-sound window's end checks nothing and waits for the next step, so the first reading checks audio that runs to the window's end or past it, and a range drops only when it ends before the window's end. AC2 now runs with sounds on and the mic's audio 20 ms behind the clock, and the fake mic gets a `mic_lag`; AC8's speech ends at 200 ms, inside the window, so the test can't land on the window's edge. `design.md` step 2 says so. (enrich)
+
+Q37 puts the first reading at 250 ms "so the window never drops speech that is still going on". The design timed that reading by the clock, but the mic delivers its audio in buffers, so at 250 ms on the clock the audio may end 10 to 20 ms short of the window's end. A word still sounding then has a range that ends at that audio's end (`proof.md`, A2), inside the window, so it was dropped and the tail ended at 250 ms: the failure Q37 fixed. The fake mic had no lag, so AC2 could not catch it.
+
+### Q39: The pack still said 200 and 600 ms after Q37
+
+**Answer:** The summary, *What changes*, AC1, AC3, AC8, AC19 to AC23, AC29, A2, A8, A9, A11, `TAIL` and `TAIL_MAX` in `design.md`, the fakes, step 5, and the glossary's Tail now say 250 ms growing to at most 650 ms, as Q37's answer asks. `context.md` links Q37. Test names that said 600 ms now say 650 ms. (enrich)
+
 ### Q37: A 250 ms stop-sound window stops the tail from growing
 
 **Answer:** The owner's own option: the stop sound plays at the stop (the key let go in Hold mode, the tap that ends a locked dictation), and the mic records on in the background for 250 ms, which can grow up to 650 ms while speech goes on. The first speech check reading comes at 250 ms, when the stop-sound window has ended, so the window never drops speech that is still going on. This replaces Q8's 200 ms and 600 ms; the rest of Q8 (grow until 160 ms of quiet, the stop sound not counted as speech) stays, and Q9's "longest tail" is now 650 ms. (user)

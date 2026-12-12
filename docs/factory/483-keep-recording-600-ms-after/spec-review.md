@@ -1,3 +1,21 @@
+## Cycle 11
+
+2 gaps, 2 fixed by enrich, 0 open.
+
+### Goal, in my words
+
+- **Goal:** when a dictation stops to become text (letting go of the key, the press that ends a locked dictation, the menu bar's stop or its time limit), Myna keeps the mic open a short tail, 200 ms and up to 600 ms while speech goes on, so a last word still sounding at the stop reaches the pasted text. The stop sound and Writing still come at the stop, and a new press during the tail ends it, so each dictation pastes only its own words.
+- **Problem:** today the mic closes the instant a dictation stops, so a word spoken as the key goes up is cut.
+- **Not asked:** Tap mode, a setting for the tail, meeting notes, audio from before the press, Esc during the tail cancelling, moving `paste_ms`, keeping a dictation across a quit.
+- **Unsure:** none found in spec, design and context alone.
+
+Compared with Q1: no difference. Q1 names no numbers; the restatement's 200 and 600 ms came from the pack, which Q37 had replaced with 250 and 650 ms (the first gap below).
+
+### Gaps
+
+- Consistent: the pack still gave the tail as 200 ms growing to 600 ms, and Q9's longest tail as 600 ms, after the owner's Q37 answer made them 250 and 650 ms. Fixed in Q39.
+- *What changes* and Q37's "the window never drops speech that is still going on", a mic whose audio lags the clock: the first reading came at 250 ms on the clock, when the audio may end short of the stop-sound window's end, so a word still sounding was dropped as the stop sound and the tail ended at 250 ms. The fake mic had no lag, so no criterion caught it. Fixed in Q40.
+
 ## Cycle 10
 
 2 gaps, 1 fixed by enrich, 1 open and blocking.

@@ -3,7 +3,8 @@
 ## Decisions and ADRs
 
 - [Q1](questions.md#q1-the-goal-in-my-words): the goal the owner confirmed. It names the stops, the tail's place in the trace, and what a press during the tail does.
-- [Q8](questions.md#q8-a-fixed-tail-or-one-that-grows-while-you-still-talk): the growing tail, 200 ms to 600 ms, which replaces the issue's fixed 600 ms. It takes Hex's tail, so Hex's failure handling comes with it.
+- [Q8](questions.md#q8-a-fixed-tail-or-one-that-grows-while-you-still-talk): the growing tail, which replaces the issue's fixed 600 ms. It takes Hex's tail, so Hex's failure handling comes with it.
+- [Q37](questions.md#q37-a-250-ms-stop-sound-window-stops-the-tail-from-growing): the tail's numbers, 250 ms growing to at most 650 ms, which replace Q8's 200 and 600 ms; the first reading comes when the stop-sound window has ended.
 - [Hex research, audio](../../wiki/research/hex/03-audio.md): Hex's tail, lines 39 to 43. The source of the 160 ms of quiet, the 60 ms stop-sound margin, and "a stream failure inside the tail finishes with what was captured".
 - [ADR 0005](../../adr/0005-speech-to-text-on-transcribe-cpp.md): the speech check runs on transcribe.cpp's VAD, which returns ranges for a whole window, not a reading per frame. The tail's reading is built on those ranges (A2).
 
@@ -27,14 +28,14 @@
 
 ## Wiki pages
 
-- `docs/wiki/product/stories/04-dictation.md`: a *How it works today* line for the tail, the stop sound and Writing at the stop, and a press during the tail; the Esc and sounds line says Esc while recording has no tail; a *Decisions* line for the growing tail, with Q8's reason and link.
+- `docs/wiki/product/stories/04-dictation.md`: a *How it works today* line for the tail, the stop sound and Writing at the stop, and a press during the tail; the Esc and sounds line says Esc while recording has no tail; a *Decisions* line for the growing tail, with the reason and links of Q8 and Q37.
 
 ## Glossary
 
 | Word | Meaning |
 |---|---|
 | Stop | The moment a dictation stops recording so its clip can become text: letting go of the shortcut, the press that ends a locked dictation, the menu bar's stop, or the menu dictation's time limit. Esc, a drop and a discard are not stops. |
-| Tail | The audio the mic records after a stop: 200 ms, or longer while the speech check hears speech, until 160 ms of quiet and at most 600 ms after the stop. |
+| Tail | The audio the mic records after a stop: 250 ms, or longer while the speech check hears speech, until 160 ms of quiet and at most 650 ms after the stop. |
 | Clip | The audio of one dictation that reaches speech-to-text: everything from the mic's start up to the stop, then the tail. |
 | Quick tap | A dictation with less than 0.25 s of audio at its stop. It gives nothing and has no tail. Not the shortcut's tap, a press shorter than Count as a tap under, which a second press locks or which is dropped: `04-dictation.md` calls that one a quick tap (Q21). |
 | Speech check | The bundled Silero VAD in `vad.rs`. It finds the ranges of speech in a window of 16 kHz audio. |

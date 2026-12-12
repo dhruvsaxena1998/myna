@@ -15,8 +15,8 @@ In `session.rs`, beside `MIC_WAIT`:
 
 | Name | Value | Meaning |
 |---|---|---|
-| `TAIL` | 200 ms | The tail after every stop. |
-| `TAIL_MAX` | 600 ms | The tail never runs past this, from the stop. |
+| `TAIL` | 250 ms | The tail after every stop (Q37). |
+| `TAIL_MAX` | 650 ms | The tail never runs past this, from the stop (Q37). |
 | `TAIL_QUIET` | 160 ms | Quiet after the last speech that ends a growing tail. |
 | `TAIL_STEP` | 40 ms | How often the tail reads the speech check after `TAIL`. |
 | `TAIL_WINDOW` | 1 s | How much of the latest audio each reading checks. |
@@ -45,7 +45,7 @@ Every "`sounds` is on" below is the dictation's own `sounds` (`Active.sounds`, `
 3. The `TailCut` is already in the tail slot, put there under the recording slot's lock above.
 4. On the dictation's thread, run the tail:
    - Wait until `TAIL` after `stopped`, or until the cut is called.
-   - Then read every `TAIL_STEP`, while the time since `stopped` is under `TAIL_MAX`: run the speech check on the audio of `rec.latest(TAIL_WINDOW)`. A range's end in the stream is the window's end position minus the window's length plus the range's end; the stop's position is the `heard` read under the slot's lock. Drop each range that ends inside the stop-sound window, the `STOP_SOUND` (250 ms, 4000 samples at 16 kHz) after the stop's position, when the dictation's `sounds` is on. The tail ends when the last speech range ends `TAIL_QUIET` or more before the window's end, or when no range is left.
+   - Then read every `TAIL_STEP`, while the time since `stopped` is under `TAIL_MAX`. A reading whose `rec.latest` ends before the stop's position plus `STOP_SOUND` (4000 samples) checks nothing and waits for the next step, so the first reading checks audio that runs to the stop-sound window's end or past it, and a range of speech still going on, which ends at its window's end (`proof.md`, A2), is never dropped (Q37, Q40). Otherwise: run the speech check on the audio of `rec.latest(TAIL_WINDOW)`. A range's end in the stream is the window's end position minus the window's length plus the range's end; the stop's position is the `heard` read under the slot's lock. Drop each range that ends before the stop-sound window's end, the `STOP_SOUND` (250 ms, 4000 samples at 16 kHz) after the stop's position, when the dictation's `sounds` is on. The tail ends when the last speech range ends `TAIL_QUIET` or more before the window's end, or when no range is left.
    - Run each reading on a helper thread and wait for it with `recv_timeout` until `TAIL_MAX`. A reading that fails, or doesn't answer in time, lets the tail run to `TAIL_MAX` (Q9).
    - A cut ends the wait at once.
 5. Call this tail's own `TailCut`, then empty the tail slot when it still holds this dictation's token, then call `rec.finish()` and go on as today (AC30, Q18): `audio_ms` from the finished clip, the nothing-heard check on the whole clip, speech-to-text, rules, cleanup, paste. `paste_ms` still counts from `released`. A start that takes the tail slot after that finds it empty, or finds a clip that already ends, so its start sound can't reach the old clip while the mic closes.
@@ -74,18 +74,18 @@ Done when: AC10 and AC13 pass, and the existing Esc, drop and discard tests pass
 
 ## The fakes
 
-- `FakeRecording` gets a clock. `heard` is the scripted audio's length. After the stop, the tail grows by 16 samples per ms: `0.1` while the log's new `talk_after_stop: Duration` runs, `0.0` after it. A new `quiet_mic` flag adds no tail samples (AC21). `mic_fails` keeps `heard` at the scripted length, so `finish` fails after a tail (AC25); a new `mic_never_opened` flag makes `heard` 0 and `finish` fail (AC31). `latest` returns the scripted audio and tail so far with their length as its end position. `cut` freezes the tail at that moment, and the log records the instant of the cut, of `finish` and of the stop.
+- `FakeRecording` gets a clock. `heard` is the scripted audio's length. After the stop, the tail grows by 16 samples per ms, delivered `mic_lag` behind the clock (a new field, 0 by default; 20 ms in AC2): `0.1` while the log's new `talk_after_stop: Duration` runs, `0.0` after it. A new `quiet_mic` flag adds no tail samples (AC21). `mic_fails` keeps `heard` at the scripted length, so `finish` fails after a tail (AC25); a new `mic_never_opened` flag makes `heard` 0 and `finish` fail (AC31). `latest` returns the scripted audio and tail so far with their length as its end position. `cut` freezes the tail at that moment, and the log records the instant of the cut, of `finish` and of the stop.
 - The fake speech check finds a range for each run of samples that are not zero, unless `no_speech` is set. A new `check_fails` returns an error and a new `check_slow` sleeps 1 s, both only on readings during the tail.
 - Tail tests wait up to 2 s. `FakeMac::wait` stays at 1 s for the other tests; add a `wait_for(done, limit)`.
 - The fake log records each dictation clip's tail length at `finish`. Existing tests that assert a dictation clip's exact length or time change with the tail, and only these (Q20):
-  - `a_pasted_dictation_saves_its_trace` (`session.rs:974`): `audio_ms` is between 1200 and 1280, not 1000.
+  - `a_pasted_dictation_saves_its_trace` (`session.rs:974`): `audio_ms` is between 1250 and 1330, not 1000.
   - The `heard` asserts of `long_audio_reaches_apple_speech_in_pieces_and_whisper_whole` (1636), `two_dictations_in_a_row_paste_in_order_and_never_run_at_once` (1831), `dictations_paste_in_the_order_they_were_let_go` (1853), `each_load_is_followed_by_one_warm_up_before_any_other_run` (2157), `a_key_press_warms_the_model_again_after_a_minute_without_a_run` (2179), `letting_go_during_the_load_or_the_warm_up_waits_with_writing_and_pastes_once` (2218) and `a_failed_warm_up_shows_nothing_and_the_dictation_still_pastes` (2239) compare each dictation clip with its logged tail taken off, so their numbers stay as written. A clip cut in pieces carries its tail in its last piece. Warm-ups and meeting chunks keep their exact lengths.
   - `dictations_paste_in_the_order_they_were_let_go` waits 700 ms, not 20 ms, before it opens the first mic's gate, so the second dictation's tail has ended by then, as its comment says.
-- Existing tests that read the pill or the sounds keep their expected values, with one change: in `a_model_or_mic_failure_says_couldnt_add_your_words_with_the_reason` (`session.rs:1155`), the mic failure's pills become `[Pill::Writing, fails(…)]`, because Writing now shows at the stop, before `finish` fails (AC25, Q12). The same test's mic failure with `mic_never_opened` keeps today's `[fails(…)]` (AC31). `press` and `dictate` take 200 ms longer each.
+- Existing tests that read the pill or the sounds keep their expected values, with one change: in `a_model_or_mic_failure_says_couldnt_add_your_words_with_the_reason` (`session.rs:1155`), the mic failure's pills become `[Pill::Writing, fails(…)]`, because Writing now shows at the stop, before `finish` fails (AC25, Q12). The same test's mic failure with `mic_never_opened` keeps today's `[fails(…)]` (AC31). `press` and `dictate` take 250 ms longer each.
 
 ## Step 5: the record
 
-- `04-dictation.md`: add a *How it works today* line for the tail (it says "a stop with under 0.25 s of audio", not "quick tap", which the page uses for the shortcut's tap; Q21), change the Esc and sounds line, and add a *Decisions* line: "The tail grows while you still talk, as in Hex", with why (most stops wait 200 ms, a cut-off word gets up to 600 ms) and why not the fixed 600 ms, linking Q8.
+- `04-dictation.md`: add a *How it works today* line for the tail (it says "a stop with under 0.25 s of audio", not "quick tap", which the page uses for the shortcut's tap; Q21), change the Esc and sounds line, and add a *Decisions* line: "The tail grows while you still talk, as in Hex", with why (most stops wait 250 ms, a cut-off word gets up to 650 ms) and why not the issue's fixed 600 ms, linking Q8 and Q37.
 - `README.md`: one clause in the voice typing line, saying Myna keeps listening a moment after you let go, so the last word isn't cut.
 - `GLOSSARY.md`: a **Tail** entry beside Dictation session, with the meaning from `context.md`.
 
