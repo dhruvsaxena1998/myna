@@ -1,3 +1,61 @@
 ## Open
 
+### Q1: The goal, in my words
+
+**Blocking:** yes — the spec review compares its own reading with this entry.
+
+- **Goal:** with Parakeet TDT v3 GGUF active and a new switch on (on by default), a dictation of any length pastes about as soon after the release as a short one, and it never loses words it heard. The pill shows the finished text while the key is held.
+- **Problem:** today Myna transcribes only after the release, so the wait grows with the length of the recording: about 3 s after a 3-minute dictation. Until the end, the pill shows only Listening, so the user can't see if Myna hears them.
+- **Not asked:** meetings (#515), true streaming (#267), the switch on other models (#516), live text in the app, LLM cleanup during the hold, and long dictations with the switch off (#519).
+- **Unsure:** "wait about the same for any length" now includes the release tail (#541, merged today): see Q3.
+
+### Q2: Slice into tickets?
+
+**Blocking:** yes — it decides what this job builds.
+
+Every size signal is true. The issue has 40+ stories, so far more than 10 criteria. It changes several features: dictation, the pill, Voice settings, the trace and Stats for nerds. The pill lines need #517, which is still open. The cut and fallback are high risk, and the stats are low risk.
+
+1. **Chunks while you hold the key.** The switch and its model check, the model pinned at the press, one token per dictation, the cut during the hold, the last chunk at release and the joined text. Any chunk that fails, comes back empty with speech heard, or a failed speech check sends the dictation to today's path on the whole recording. Myna waits for queued chunks with no deadline. The trace gets `path`, `reason` and `model_ms`, and Stats for nerds reads `model_ms`. High risk. Blocked by nothing.
+2. **A faster fallback, and the real-model test.** The 1.5 s deadline, the fallback at the front of the speech queue, and a rerun of only the chunks with no text, so chunks with text keep it. Also the `#[ignore]` real-model test with the 5:40 fixture. High risk. Blocked by 1.
+3. **Lines in the pill.** The lines event, the dictation id on `Listening`, and the card with three lines and the dots. Medium risk. Blocked by 1 and #517.
+
+- (a) These three slices; this job builds slice 1.
+- (b) A change to them (merge, split, reorder).
+- (c) One job after all.
+
+Recommendation: (a). Slice 1 ships on its own: faster pastes, and today's path catches every failure, so no words are lost. Slice 2 makes the fallback cheaper, and slice 3 waits for the pill rework.
+
+### Q3: The release tail now exists
+
+**Blocking:** yes — it changes what happens at release and how long the user waits.
+
+The issue says "No release tail, that is #483". #483 merged today (#541): after the release, the mic records 250 ms more, up to 650 ms while it still hears speech. A press during the tail ends it, and the old dictation still pastes its own words first.
+
+- (a) Keep the tail with the switch on. The tail's audio is part of the last chunk, which is queued when the tail ends. The wait after release is the tail plus the last chunk, so about 0.35 to 0.95 s on Parakeet. A press during the tail works as today: the old dictation queues its last chunk and pastes first. The trace's `load_ms` and the deadline count from the end of the tail.
+- (b) No tail with the switch on: the last chunk is queued at the key-up.
+
+Recommendation: (a). The tail exists to catch the last word, and chunks don't change that risk. Its wait is one every dictation already has.
+
+### Q4: Quit during a chunked dictation
+
+**Blocking:** no — today a quit loses the recording too, and nothing is stored partway.
+
+A quit while the key is held, or while chunks are queued after the release.
+
+- (a) As a quit today: the dictation is lost, nothing pastes, and no trace is saved. Chunk texts live only in memory.
+- (b) Save the chunk texts so far to history on quit.
+
+Recommendation: (a). Nothing new is stored, so nothing can be left half-written.
+
+### Q5: Today's path already cuts long audio at 30 s
+
+**Blocking:** no — it changes wording and a follow-up, not what slice 1 builds.
+
+Since #490 (2026-12-08), Myna cuts audio over 30 s at pauses into pieces of at most 30 s before Parakeet GGUF reads it (`runtime::with_cut`). The measurement's "one go" fed the whole 5:40 to the model in one call. That isn't what the app does, so "today's path drops a sentence" may not be true for the app. #519 ("cut long dictations at pauses at release") may already be done.
+
+- (a) Keep the design. The spec calls the fallback "today's path (cut at 30 s pauses)", not "one go", and drops the claim that it loses sentences. The real-model test measures both paths as the app runs them. I comment on #519 that #490 may already cover it.
+- (b) Keep the issue's wording.
+
+Recommendation: (a). The pack must describe the code as it is. The real-model test settles the accuracy question with numbers.
+
 ## Answered
