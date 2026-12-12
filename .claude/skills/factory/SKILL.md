@@ -20,12 +20,8 @@ Every setting this skill takes from `config.md` (the tracker, the models, `auto_
 | `/factory <id>` | Continue the job: read its handoff when one exists (*Handoff*), then ask its open questions, resume a stage that stopped, or retry a `rounds-exhausted` job with the user's notes. |
 | `/factory approve <id>` | Merge a medium or high PR after the user's review (step 7). |
 | `/factory status` | One line per job from `factory/state/*/state.md` in the main checkout: id, title, stage, waiting, risk, round. |
-| `/factory status <id>` | Reconcile the job's files and its wiki pages with what is true now (*Status of one job*), then show its line and what changed. |
-| `/factory ask <query>` | Answer a "what", "why" or "why not" question from the wiki, with sources. Reads only (*Ask*). |
 
 Flags: `--model <stage>=<model>` (repeatable) beats the config.
-
-An argument whose first word is `ask` is the *Ask* command, never a request: *Intake* doesn't run for it.
 
 Free text in the chat that answers a job's open questions counts as answers: you don't need a command.
 
@@ -63,20 +59,13 @@ After an agent returns, decide what to do from its receipt alone. Open a file it
 
 ## Handoff
 
-`factory/state/<id>/handoff.md` in the main checkout keeps what lives only in this chat, so a session whose context shrank (auto-compact, `/clear`) or a new session can carry on the job.
+`factory/state/<id>/handoff.md` in the main checkout holds what a session that lost this chat (auto-compact, `/clear`, a new session) needs and can't find in the pack, `state.md` or the issue.
 
-- **When:** at every boundary of a job whose stage is not `done` or `abandoned`. A boundary is a change of `state.md` `stage`, or a stop on a `waiting` value. Write it after the step's usual `state.md` update and pack commit and push, and before you start the next stage or stop. Replace the whole file each time.
-- **What:** only what the pack, `state.md` and the issue don't already hold. Three sections, in this order, each `None.` when empty (format in [format.md](format.md#handoff-factorystateidhandoffmd)):
-  - `## Decisions made in chat`: what the user decided in this session that no pack file records yet.
-  - `## Preferences`: how the user wants this job run or reported.
-  - `## Work half done`: anything started and not finished, with enough to finish or undo it (a subagent still running, prototype code not yet deleted, child issues partly created).
-
-  A refresh drops whatever a pack file has recorded since the last one.
-- **Nothing waits on it:** writing it sets no `waiting` value. Carry on with the next stage as usual. Never restart a session, start another `claude` process, or open a terminal or pane for it: auto-compact is the only thing that shrinks the context.
-- **Local only:** it lives in the factory state folder (`factory/state/`), which is gitignored, and is never committed. Never copy the file, or text from it, into the pack, a commit message, a PR body or an issue.
-- **Delete it** in the step that sets `stage: done` or `stage: abandoned`. Until then it is only replaced.
-- **Read it:** `/factory <id>` and `/factory approve <id>` read the job's handoff, with `state.md` and the pack, before anything else they do for the job, and treat it as the record of what the user said in chat about the job. With no handoff, continue from the pack and `state.md` alone.
-- **After a compaction or `/clear`:** a `SessionStart` hook (`.claude/hooks/factory-resume.sh`) lists the active jobs, starting with the line `Factory jobs in progress. …`, each with the paths of its `state.md`, pack and handoff. If this session is the foreman of a listed job, read that job's `state.md`, pack and handoff before your next action on it. After `/clear` the session is no job's foreman until the user types `/factory <id>`.
+- **Write it only when there is something to hold:** a preference the owner gave for this job, or work half done (a subagent still running, a prototype not yet deleted, child issues partly created). A decision is not handoff material: record it in `questions.md` when it is made (*Every step*, *Questions*). With nothing to hold, delete the file.
+- **Format:** a plain list, at most 10 lines, each one fact. Replace the whole file each time. It is local and never committed: never copy it into the pack, a commit, a PR or an issue.
+- **Read it** at the start of `/factory <id>` and `/factory approve <id>`, with `state.md` and the pack.
+- **After a compaction or `/clear`:** the `SessionStart` hook (`.claude/hooks/factory-resume.sh`) lists the active jobs with their `state.md`, pack and handoff paths. If this session is the foreman of one, read them before your next action on it. After `/clear`, the session is no job's foreman until the owner types `/factory <id>`.
+- **Delete it** when the job is `done` or `abandoned`.
 
 ## Stages
 
@@ -94,7 +83,7 @@ Each stage's rules are in their own file. Read a stage's file when the job enter
 | 6. PR | `pr` | [stages/6-pr.md](stages/6-pr.md) |
 | 7. Merge | `pr` | [stages/7-merge.md](stages/7-merge.md) |
 
-Sections other rules name by title: *Diagnosis* is [stages/diagnosis.md](stages/diagnosis.md); *A failing gate at step 6.1 or 7.1* and *A changed answer* are in [stages/7-merge.md](stages/7-merge.md); *Status of one job* and *Changing a `verify.md` row* are [commands/status.md](commands/status.md); *Ask* is [commands/ask.md](commands/ask.md).
+Sections other rules name by title: *Diagnosis* is [stages/diagnosis.md](stages/diagnosis.md); *A failing gate at step 6.1 or 7.1* and *A changed answer* are in [stages/7-merge.md](stages/7-merge.md).
 
 ## Jobs that change no code
 

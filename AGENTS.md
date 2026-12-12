@@ -63,7 +63,6 @@ Code you write or change follows `CODE_STANDARDS.md`. The review's standards rev
 - Project settings (tracker, models per stage, the local gate, merge rules) live in `.claude/factory/config.md`.
 - One person's overrides of `config.md` for their machine go in `.claude/factory/config.local.md`: local, gitignored, read from the main checkout (rules: `config.md`, *Local overrides*).
 - The job files are defined in `.claude/skills/factory/format.md` and its `formats/` folder, one file per pack file.
-- `/factory ask <query>` answers "what", "why" and "why not" from the wiki and its links, with sources, and changes nothing.
 - Skills under `.claude/skills/` with a `SOURCE.md` are vendored: change them only as that file records, and reapply its changes on update.
 - A skill with a `SOURCES.md` is ours, built from other skills. A change to one of its rules updates the rule's row in the coverage table of `SOURCES.md`.
 

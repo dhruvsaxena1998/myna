@@ -70,15 +70,7 @@ models:                 # stage: model, effort, reason
 
 ## Handoff: `factory/state/<id>/handoff.md`
 
-Local and gitignored, never committed. Written by the foreman at every boundary of an active job (a `stage` change, or a stop on a `waiting` value), replacing the whole file; deleted when the job is `done` or `abandoned`. It holds only what the pack, `state.md` and the issue don't. Plain markdown, no frontmatter, these three sections in this order, a section with nothing to say holding the single word `None.`:
-
-```markdown
-## Decisions made in chat
-## Preferences
-## Work half done
-```
-
-Rules for writing and reading it: [SKILL.md](SKILL.md#handoff), *Handoff*.
+Local, never committed. A plain list of at most 10 lines, no frontmatter. Rules: [SKILL.md](SKILL.md#handoff), *Handoff*.
 
 ## `main` health: `factory/state/main.md`
 
