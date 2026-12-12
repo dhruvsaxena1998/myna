@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q41: Older answers still gave numbers and a list that later answers replaced
+
+**Answer:** Q13, Q20 and Q32 now end their headings with `[superseded by …]`: Q39 replaced Q13's A9 (600 ms) and Q20's `audio_ms` of 1200 to 1280, and Q33 replaced Q32's list of tails. Other answers keep a part that still holds, so they stay as they are, and these parts of them are replaced: Q10's, Q18's and Q26's "list of tails" is the one tail slot of Q33 and Q34; Q16's 112 ms window is Q36's 250 ms; Q19's `questions.md:59` for A9 is now `questions.md:23`, the line of Q37's answer, which this entry moved down from line 17; Q36's sounds-off finish of 400 to 520 ms is Q40's 360 to 480 ms. `spec.md` and `design.md` already say the newer values. (enrich)
+
+A builder who reads `questions.md` for the reasons met answers that disagree with the spec and design, with nothing to say which one holds.
+
 ### Q40: The first reading could still drop speech going on
 
 **Answer:** A reading whose `latest` audio ends before the stop-sound window's end checks nothing and waits for the next step, so the first reading checks audio that runs to the window's end or past it, and a range drops only when it ends before the window's end. AC2 now runs with sounds on and the mic's audio 20 ms behind the clock, and the fake mic gets a `mic_lag`; AC8's speech ends at 200 ms, inside the window, so the test can't land on the window's edge. `design.md` step 2 says so. (enrich)
@@ -64,7 +70,7 @@ The owner answered Q33 with one slot and said the design's list wording changes 
 
 The foreman proposed it after cycle 7: every gap of cycles 2 to 7 in this area (Q18, Q28 to Q32) was bookkeeping around a new press during a tail, and a list kept a case (more than one tail) that can't happen.
 
-### Q32: What the list of tails holds
+### Q32: What the list of tails holds [superseded by Q33]
 
 **Answer:** Each entry of the list of tails is the dictation's token and its `TailCut`, `Mutex<Vec<(Arc<()>, TailCut)>>`, and a tail that ends by itself removes only the entry with its own token (`Arc::ptr_eq`). `design.md` step 3 says so. (enrich)
 
@@ -134,7 +140,7 @@ During the tail `live` is false, so the meeting key sends only `Do::ToggleMeetin
 
 `docs/wiki/product/stories/04-dictation.md` uses "a quick tap" for a press shorter than Count as a tap under, which a second press locks or which is dropped (its *Decisions*, "A press starts at once, and a quick tap ends silently…"). That is `Do::Drop`, not the spec's quick tap, a stop with under `RATE / 4` samples. AC29 would have written the spec's meaning onto that page under the same words.
 
-### Q20: Existing tests whose clip lengths and times change
+### Q20: Existing tests whose clip lengths and times change [superseded by Q39]
 
 **Answer:** `design.md`'s fakes now name them. The fake logs each clip's tail at `finish`; `a_pasted_dictation_saves_its_trace` expects `audio_ms` between 1200 and 1280; seven tests' `heard` asserts compare each dictation clip with its tail taken off, so their numbers stay; and `dictations_paste_in_the_order_they_were_let_go` waits 700 ms, not 20 ms, before it opens the first mic's gate. (enrich)
 
@@ -174,7 +180,7 @@ The sound goes to the main thread first (`session.rs:687`), then through `NSSoun
 
 Nothing of a dictation is stored before its trace is saved, after the paste (`session.rs`, the end of `stop`'s thread).
 
-### Q13: A9 still said Q9 was open
+### Q13: A9 still said Q9 was open [superseded by Q39]
 
 **Answer:** A9 now records the owner's answer to Q9 (600 ms when the check fails or answers late), settled at `questions.md:5`. (enrich)
 
