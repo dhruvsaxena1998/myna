@@ -12,9 +12,20 @@ A gap is about what the spec promises: a criterion that is missing, unclear, unt
 
 How a step is coded is not a gap: a type or field name, a data structure, a line number, or the order of two steps when either order meets the criteria. The builder chooses these, and the frozen tests check the result. When you see a better choice, write it as a note for the builder (*Record*). A note doesn't fail the cycle and is not a fix.
 
+## Lenses (cycle 1)
+
+Cycle 1 runs as four lens reviewers in parallel, then one fixer. Your brief says which you are.
+
+- **`cycle 1, lens <name>`:** review only, fix nothing. Run the steps of your lens on the whole pack and write every gap you find to `<pack>/spec-review-<name>.md`, one line each (`### Gaps` form of `formats/spec-review.md`), and `No gaps.` when there are none. Find all of them: a gap you leave for a later cycle costs a whole cycle. Edit no other file. Your receipt's `counts` is the gaps found.
+  - `break`: step 3, and checks 10 (promises) and 11 (one source).
+  - `code`: checks 3 (consistent, with the code and the existing tests read line by line), 4 (compatible), 6 (risk) and 9 (design).
+  - `states`: step 1, check 2 (complete) over every new state the change creates, and every word against `GLOSSARY.md` and the feature's page.
+  - `format`: checks 1 (testable), 5 (sized), 7 (network calls), 8 (format), 12 (ADR) and 13 (labels).
+- **`cycle 1, fix`:** read the four lens files and nothing new: no review of your own. Merge the gaps, drop the duplicates, and decide all of them together in step 4, so one fix knows about the others. Write `## Cycle 1 (full)` with the merged gaps, each tagged with its lens, then delete the four lens files. Return `pass` only when every lens found no gap.
+
 ## Full or focused
 
-- **Full:** steps 1 to 3 on the whole pack. Cycle 1 is full, and so is every cycle after one that found no gap.
+- **Full:** steps 1 to 3 on the whole pack. Cycle 1 is full (as lenses), and so is every cycle after one that found no gap.
 - **Focused:** a cycle after one that found a gap. Find the commit of the last cycle (`git log -1 --format=%h -- <pack>/spec-review.md`) and read what changed in the pack since then (`git diff <commit> -- <pack>`). Run steps 2 and 3 only on what changed and on what it touches: each criterion, *Must never happen* item, design step and assumption that a changed line names or that names it. Skip step 1 unless *Summary* or *What changes* changed.
 - **A focused cycle that finds no gap goes on at once with a full check in the same run**, recorded as the same cycle. The cycle returns `pass` only when that full check also finds no gap.
 
@@ -50,9 +61,10 @@ Check:
 9. **Design:** `design.md` carries out the spec and only the spec: every output and step serves a criterion, and nothing in it changes what a criterion says. How a step is coded is the builder's (*What a gap is*).
 10. **Promises:** check every acceptance criterion against every *Must never happen* item. Flag a criterion that falls back to a default after an explicit user choice (a pick cleared, so a later step uses the default): it can break the item with no fault at all. Each item of class security or data loss has a criterion for a fault-matrix or property test across its failure states.
 11. **One source:** when a value is kept in more than one place (the database, a file, memory), `design.md` has a note naming the single point where a change to it takes effect, and the order of the writes, so every place names the old value or the new one in each failure state.
-12. **Labels:** every entry under `## Open` has a `**Blocking:**` line that matches the labelling rule in `.claude/skills/factory/formats/questions.md`, also the entries you did not write. Correct a wrong label and add a missing one. Leave a `**Blocking:** yes` line that ends with `(user)` as it is: the owner set it. Every open entry names one recommended option.
+12. **ADR:** `context.md` has a `## New ADR` section. When a decision in the pack passes the three tests of `.claude/skills/factory-domain/adr.md` and the section says `None.`, that is a gap.
+13. **Labels:** every entry under `## Open` has a `**Blocking:**` line that matches the labelling rule in `.claude/skills/factory/formats/questions.md`, also the entries you did not write. Correct a wrong label and add a missing one. Leave a `**Blocking:** yes` line that ends with `(user)` as it is: the owner set it. Every open entry names one recommended option.
 
-Done when: each of the 12 checks holds, or each way it fails is listed as a gap.
+Done when: each of the 13 checks holds, or each way it fails is listed as a gap.
 
 ## 3. Try to break it
 
@@ -66,8 +78,8 @@ Done when: each *Must never happen* item and each stored value has its list of w
 
 For each gap, decide:
 
-- **You can fix it** from the code, the docs or the user's recorded answers (wording, a missing edge state whose answer is clear, a wrong risk row): edit the pack, and record the fix under `## Answered` in `questions.md` as a `### Q<n>: <title>` entry whose first paragraph is `**Answer:** … (enrich)` (`formats/questions.md`). When your fix replaces an earlier answer, add ` [superseded by Q<n>]` to the end of that entry's heading.
-- **Only the user can decide it** (behaviour, scope, a trade-off, a difference from the confirmed goal): don't guess. Write it under `## Open` in `questions.md` as a `### Q<n>: <title>` entry, numbered after the highest `Q<n>` already in the file, with its `**Blocking:**` line (rule: `formats/questions.md`), the options and your recommendation, and no answer paragraph.
+- **You can fix it** from the code, the docs or the user's recorded answers (wording, a consistency fix, a design step, an assumption to list, a wrong risk row): edit the pack, and record the fix under `## Answered` in `questions.md` as a `### Q<n>: <title>` entry whose first paragraph is `**Answer:** … (enrich)` (`formats/questions.md`). When your fix replaces an earlier answer, add ` [superseded by Q<n>]` to the end of that entry's heading.
+- **Only the user can decide it** (behaviour, scope, a trade-off, a difference from the confirmed goal): don't guess. Behaviour is what the user sees or hears, and what happens to their data, in any state. In a state the change creates, it is always the owner's, even when "as today" looks clear: "as today" settles a gap only where the spec says that area doesn't change. When you are unsure which kind a gap is, ask. Write it under `## Open` in `questions.md` as a `### Q<n>: <title>` entry, numbered after the highest `Q<n>` already in the file, with its `**Blocking:**` line (rule: `formats/questions.md`), the options and your recommendation, and no answer paragraph.
 
 A split proposal is one more open question there, titled `Split into: …?`, naming each child and the ACs it takes, labelled `**Blocking:** yes`.
 

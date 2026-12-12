@@ -54,3 +54,5 @@ The decisions, ADRs, terms and code the job relies on, then a `## Glossary` sect
 
 - The section has at least one entry.
 - The builder updates these pages, and the review's spec reviewer checks them (factory skill, step 5).
+
+Above `## Wiki pages`, `context.md` has a `## New ADR` section: `None.`, or one item per decision that passes the three tests of `.claude/skills/factory-domain/adr.md`, as `- <title>: <the decision, and why, in one line> (Q<n>)`. A decision that changes more than one feature, or how two parts of the app talk, is the usual case. The builder writes each one as `docs/adr/NNNN-<slug>.md` in the same PR.

@@ -2,6 +2,7 @@
 
 Read for a feature or a change to one, before the interview ends. Ask about each topic that applies, or record in one line why it doesn't. The factory's spec review asks the same list, so a topic you skip comes back one stage later.
 
+- **New states:** each state or moment the change creates (a time window, a mode, something in progress). Ask every topic below inside each one, and what the user sees there. "As today" can't answer a state that doesn't exist today.
 - **States:** empty, loading, error, and first run.
 - **Partial failure:** one part fails and the rest goes on.
 - **Crash:** a crash or a quit partway through.

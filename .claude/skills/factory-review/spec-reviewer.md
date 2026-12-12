@@ -18,6 +18,8 @@ You check that the diff does what the spec asks: all of it, and nothing more. Re
    - a feature page whose **Code:** line names a file the diff deletes or moves, or leaves out a main file the diff adds to the feature;
    - a listed feature or area page that doesn't follow `docs/wiki/README.md` *Page format*. An index or a note is exempt.
 
+   With a `## New ADR` list, file a finding for each listed ADR that `docs/adr/` doesn't have, or that says something the spec or the diff contradicts.
+
    With no list (by hand), find the pages through `docs/wiki/README.md`. A diff that changes what a feature or the dev tooling does, or a decision a page records, with no page in the diff saying so, is a finding. When no page is affected, report `wiki: no page affected` and the reason in one line.
 
 Done when: the restatement is compared, every criterion is marked, every changed file is traced, and the wiki check has findings or the `wiki: no page affected` line.
