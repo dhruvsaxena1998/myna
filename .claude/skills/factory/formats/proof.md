@@ -16,4 +16,5 @@ A lead first: the number of probes and how many hold, are wrong or are unproven,
 
 - `**Result:**` is `holds`, `wrong` or `unproven`, as its own paragraph.
 - A `wrong` entry says what is true instead and names the criteria and *Must never happen* items it touches. An `unproven` entry says why no probe decided it and what would.
+- A later run carries an item that held and didn't change: its entry is the heading and `**Result:** holds (carried from Run <k>, unchanged)`, with no probe lines.
 - With nothing to probe, the file is the single line `Nothing to probe.`

@@ -10,7 +10,9 @@ Read first: `.claude/skills/factory/formats/spec.md`, `.claude/skills/factory/fo
 
 ## 1. Probe each assumption
 
-For each item of `spec.md` *Assumptions* marked `probe needed`, in order:
+**A later run.** With an earlier `proof.md`, find its commit (`git log -1 --format=%h -- <pack>/proof.md`) and read what changed in `spec.md` and `design.md` since then. Probe again only these items: one whose text changed, one new, one whose last result was `wrong` or `unproven`, and one whose criteria or design steps changed. Carry every other item that held: its entry in the new run is its heading and `**Result:** holds (carried from Run <k>, unchanged)`.
+
+For each item of `spec.md` *Assumptions* marked `probe needed` that this run probes, in order:
 
 1. Write the smallest probe that can prove it wrong: a scratch test, a script, or a few lines run against the real crate, API or file system. Follow `.claude/skills/factory-prove/SKILL.md`: its `prototype.md` for a probe of how something looks or feels, its `research.md` for a fact only outside sources hold, and sections 1 and 2 of its `bug.md` to build a loop that forces a failure (a refused write, an unreadable file, a crash between two writes).
 2. Put probe files under `.scratch/probes/<id>/` when they can run from there. A probe that must sit in the code's own test folders to compile (a Rust test in `src-tauri/`) goes there only while it runs.
@@ -19,7 +21,7 @@ For each item of `spec.md` *Assumptions* marked `probe needed`, in order:
 
 An item marked `settled` needs no probe. When you read its `file:line` and the code doesn't say what the item says, probe it as if it were `probe needed`.
 
-Done when: each `probe needed` item has an entry with a command you ran and its real output.
+Done when: each `probe needed` item has an entry: a command you ran in this run with its real output, or a carried result.
 
 ## 2. Results
 
@@ -41,7 +43,7 @@ Write the pack's `proof.md` in the format of `.claude/skills/factory/formats/pro
 
 ## Return
 
-A receipt, as defined in *Receipts* in [`.claude/skills/factory/SKILL.md`](../skills/factory/SKILL.md#receipts). `counts`: `<n> probes, <h> hold, <w> wrong, <u> unproven`.
+A receipt, as defined in *Receipts* in [`.claude/skills/factory/SKILL.md`](../skills/factory/SKILL.md#receipts). `counts`: `<n> probes, <c> carried, <h> hold, <w> wrong, <u> unproven`.
 
 - `pass`: every probe holds, or there was nothing to probe.
 - `fail`: at least one result is `wrong` or `unproven`. `needs: user decision (proof.md A<n>, …)` names them.
