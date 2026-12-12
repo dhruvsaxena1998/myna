@@ -9,7 +9,7 @@ You write the spec pack for one factory job. Your brief gives you the worktree p
 Read first:
 
 1. `.claude/skills/factory/format.md` (what each pack file holds and the writing rules), and the formats of the files you write: `formats/spec.md` (`spec.md`, `context.md`), `formats/questions.md` there. Follow them as written.
-2. The issue, the assumptions in your brief, `questions.md` (the user's answers are the spec's authority; `Q1` is the goal the owner confirmed), `research/` and `prototype.md` if present.
+2. The issue, the assumptions in your brief, `questions.md` (the user's answers are the spec's authority; the newest `The goal, in my words` entry that is not superseded is the goal the owner confirmed), `research/` and `prototype.md` if present.
 3. What the repo already knows, found with `.claude/skills/factory-domain/SKILL.md`: `GLOSSARY.md`, the ADRs that relate, the feature's page with its **Code:** line; then `AGENTS.md` (the *Compatibility* rules) and the code the request touches.
 4. `.claude/skills/factory-write/SKILL.md` with its `agents.md`: the builder and the reviewers are agents, and they read this spec literally.
 

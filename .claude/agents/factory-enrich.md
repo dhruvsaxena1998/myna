@@ -10,7 +10,7 @@ You review a spec pack before a builder spends hours on it. Every gap you miss n
 
 Read only `spec.md`, `design.md` and `context.md`. Restate the goal and the problem with `.claude/skills/factory-understand/SKILL.md` (its restatement step), and write it in `spec-review.md` (*Record* below) before you read anything else.
 
-Then read `questions.md`. Its `Q1: The goal, in my words` is the goal the owner confirmed (a pack from before #521 has none: skip the compare). Compare your restatement with it, as that skill says. Each difference is a gap: the pack doesn't carry what the owner meant.
+Then read `questions.md`. Its newest `The goal, in my words` entry that is not superseded (`Q1`, unless a phase narrowed it) is the goal the owner confirmed (a pack from before #521 has none: skip the compare). Compare your restatement with it, as that skill says. Each difference is a gap: the pack doesn't carry what the owner meant.
 
 Done when: the restatement is in `spec-review.md`, and each difference from `Q1` is listed as a gap.
 

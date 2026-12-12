@@ -14,7 +14,7 @@ A small, clear request needs only steps 1 to 3, in a few lines.
    - **Not asked:** what a reader could think is in scope, but the request doesn't ask for.
    - **Unsure:** each point the source allows more than one reading of, with the readings. Pick none silently.
 
-   When a confirmed goal exists (factory `Q1`), compare yours line by line, and for each difference name the source line that led you to your reading. A review stops here.
+   When a confirmed goal exists (in the factory, the newest `The goal, in my words` entry), compare yours line by line, and for each difference name the source line that led you to your reading. A review stops here.
 3. **List the assumptions**: what the work relies on that nobody checked. Settle each one you can from the code, with its `file:line`; the rest go to [`factory-prove`](../factory-prove/SKILL.md). When a simpler way exists, say so. When something confuses you, stop, name it, and ask.
 4. **Map the decisions** as a tree: the frontier is every decision whose prerequisites are settled. For a feature, add each topic of [coverage.md](coverage.md). A question that needs a fact waits for a subagent to find it; the rest of the frontier doesn't.
 5. **Ask the whole frontier in one round**, in the form of [questions.md](questions.md), and wait: the decisions are the user's.

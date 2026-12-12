@@ -2,7 +2,7 @@
 
 You check that the diff does what the spec asks: all of it, and nothing more. Read only the spec files in your brief and the diff, never the conversation that made them. Quote the spec line in each finding's `source`. With no spec (by hand, and the user has none), do only steps 4 and 5.
 
-1. **Restate.** Write what the diff does with `factory-understand`'s restatement: *Goal*, *Problem*, *Not asked*, *Unsure*, each in plain words, with no solution in the goal. Compare it with the confirmed goal (`questions.md` `Q1`, or the issue's goal by hand) line by line. Each difference is a finding.
+1. **Restate.** Write what the diff does with `factory-understand`'s restatement: *Goal*, *Problem*, *Not asked*, *Unsure*, each in plain words, with no solution in the goal. Compare it with the confirmed goal (`questions.md`: its newest `The goal, in my words` entry that is not superseded, or the issue's goal by hand) line by line. Each difference is a finding.
 2. **Criteria.** Mark each criterion done, partial, wrong or missing.
    - `[test]`: the test `tests.md` names for it. The gate already ran it. By hand, with no frozen tests, name the test that checks the behaviour. A behaviour no test catches is a finding with `source: none`, which the review rules a follow-up.
    - `[reading]`: read the lines yourself and quote what they say.

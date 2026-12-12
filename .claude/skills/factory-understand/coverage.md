@@ -8,4 +8,5 @@ Read for a feature or a change to one, before the interview ends. Ask about each
 - **Older data:** what happens to data an older Myna wrote, and what an older Myna does with the data this one writes (`AGENTS.md`, *Compatibility*).
 - **Second press:** a second press or a second run while the first is busy.
 - **Failure model:** when a guarantee is about security or data loss (audio sent to the cloud, a file lost), settle which failures the feature must survive and which may fail loudly and do nothing (a full disk, a refused write, a crash partway).
+- **Size:** whether the work is one cycle of spec, build and review, or phases: more than one outcome that ships on its own, more than one feature, about 10 or more criteria, groundwork first, or mixed risk. In the factory the foreman checks this (`factory/stages/2-spec.md`, *Size*); by hand, split it with `factory-plan`.
 - **Assumptions:** each thing the work relies on that nobody checked (`SKILL.md` step 3).
