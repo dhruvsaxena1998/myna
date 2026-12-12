@@ -1,6 +1,6 @@
 ---
-frozen:
-signed:
+frozen: d338014c0f746ba3a37d3aff246479cca2aea2b2
+signed: owner
 ---
 
 25 `[test]` criteria: 20 tests red, 5 `already true` (AC7, AC10, AC11, AC13, AC31). No row needs the owner.
