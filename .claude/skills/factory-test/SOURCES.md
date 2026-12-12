@@ -65,7 +65,7 @@ Every rule of every source, and where it went.
 | Never change a frozen test; when it looks wrong, stop and say why | kept | `SKILL.md` step 7 |
 | `[reading]`, `[screenshot]`, `[after apply]` criteria get no test | left in place | `factory-test-writer.md`: factory only |
 | The `tests.md` table, the commit message, the `events.md` line, the receipt | left in place | `factory-test-writer.md`; `SKILL.md` names the test writer |
-| Sign-off by owner or reviewer, the freeze commit, a ruling on a frozen test | left in place | `factory/SKILL.md` step 3c, `factory-test-writer.md` |
+| Sign-off by owner or reviewer, the freeze commit, a ruling on a frozen test | left in place | `factory/stages/3c-tests.md`, `factory-test-writer.md` |
 
 ### This repo's test facts
 
