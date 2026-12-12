@@ -2,6 +2,42 @@
 
 ## Answered
 
+### Q16: Assumptions the design relies on that the pack didn't list
+
+**Answer:** Added A10 (probe needed: the stop sound, as the mic records it, ends within the 112 ms stop-sound window) and A11 (settled at `vad.rs:19`: every speech check shares one lock, so a tail's reading during a meeting's check or a transcription's cut waits, and counts as a late answer under Q9). (enrich)
+
+The sound goes to the main thread first (`session.rs:687`), then through `NSSound`, the speakers and the mic's buffer, so its recorded end may fall later than 52 ms after the stop. Hex's 60 ms margin is meant for that, but nobody measured it on Myna.
+
+### Q15: The pill when a press comes during the tail
+
+**Answer:** Out of scope, as today: the old dictation's Cleaning, Added or error shows over the new dictation's Listening, as it does for a press during Writing. AC24 now says "Added shows after its paste, with Ask how it went off" instead of "its pill ends on Added", which a press state made unclear. (enrich)
+
+`session.rs:510` and `session.rs:540` show the pill with no check for a newer dictation. The tail makes the overlap more common (AC27 has the owner press within 200 ms), but it doesn't create it, and Q1 asked for nothing about it.
+
+### Q14: Quitting Myna during the tail
+
+**Answer:** Out of scope: the dictation is lost, as quitting during Writing loses it today. Added to *Out of scope*. (enrich)
+
+Nothing of a dictation is stored before its trace is saved, after the paste (`session.rs`, the end of `stop`'s thread).
+
+### Q13: A9 still said Q9 was open
+
+**Answer:** A9 now records the owner's answer to Q9 (600 ms when the check fails or answers late), settled at `questions.md:5`. (enrich)
+
+### Q12: Writing before a mic failure
+
+**Answer:** With Writing at the stop (Q1), a recording whose `finish` fails shows Writing, then "Couldn’t add your words". AC25 says so, and `design.md` names the one existing test whose expected pills change: `a_model_or_mic_failure_says_couldnt_add_your_words_with_the_reason` (`session.rs:1155`), which today expects no Writing for a mic failure. (enrich)
+
+### Q11: "Cut" already names #490's cut
+
+**Answer:** The term is now **Tail cut**, and the handle type is `TailCut`. `runtime::Cut` and the comments at `session.rs:74` and `session.rs:354` already use "the cut" for #490's cut of silence before speech-to-text. (enrich)
+
+### Q10: A start right after a stop could miss the tail
+
+**Answer:** `stop` puts the recording's `TailCut` in the list of tails before it releases the recording slot's lock, and `start` drains the list under that lock. `design.md` has a *One source* note with the order of the writes, and AC30 checks it by reading. (enrich)
+
+The design listed the tail only after `stop` had released the slot. A `start` that took the slot in between (the menu bar's start, on another thread) found an empty list, played its start sound into the old clip, and let the old tail run on over the new words: *Must never happen* 2.
+
 ### Q9: The tail when the speech check fails or answers late
 
 **Answer:** (a) 600 ms, the longest tail. Recommendation taken. (user)

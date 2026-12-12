@@ -10,7 +10,7 @@ created: 2026-12-12
 After a [stop](context.md#glossary), the mic records a [tail](context.md#glossary) of 200 ms, which grows up to 600 ms while the [speech check](context.md#glossary) still hears speech. The stop sound and the pill's Writing come at the stop.
 Esc while recording, a [quick tap](context.md#glossary), a drop and a discard get no tail.
 Out of scope: Tap mode (#538), a setting for the tail, meetings.
-Risk tier: high. 29 criteria: 24 by test, 2 by reading, 3 after apply.
+Risk tier: high. 30 criteria: 24 by test, 3 by reading, 3 after apply.
 
 ## Problem
 
@@ -43,6 +43,7 @@ How: [design.md](design.md).
    - a press during the first 200 ms of the tail: [AC14](#a-press-during-the-tail)
    - a press while the tail grows: [AC14](#a-press-during-the-tail)
    - the menu bar's start during the tail: [AC14](#a-press-during-the-tail)
+   - a start that takes the recording slot right after the stop, before the tail is listed (Q10): [AC30](#a-press-during-the-tail)
    - the real mic delivers samples after the cut: [AC16](#a-press-during-the-tail)
    - two mic streams overlap on the real device: [AC27](#on-the-mac)
 3. **A tail that doesn't end**, which leaves the pill on Writing and holds back the dictations after it (Q8). Failure states:
@@ -98,6 +99,7 @@ Times in these criteria count from the stop, the moment the Dictation session ha
 | AC16 | [test] | The real recording's sample store: after its cut, samples the mic delivers are not kept, and the 16 kHz clip that `finish` returns is as long as the audio delivered up to the cut. Proved by: `src-tauri/src/dictation.rs`, `samples_after_the_cut_are_not_in_the_clip`. |
 | AC17 | [test] | During the tail, `Session::recording()` is false, and a `Do::Cancel` sent 100 ms after the stop leaves the dictation to paste its words with the full tail. Proved by: `src-tauri/src/session.rs`, `esc_during_the_tail_does_not_cancel_the_dictation`. |
 | AC18 | [test] | During the tail, `Session::busy()` is true. Proved by: `src-tauri/src/session.rs`, `a_dictation_in_its_tail_is_busy`. |
+| AC30 | [reading] | In `Session::stop`, the recording's [tail cut](context.md#glossary) is in the session's list of tails before the lock on the recording slot is released, and `Session::start` drains that list while it holds the same lock, so a start that takes the slot right after a stop always finds the old tail and cuts it (Q10). |
 
 ### The trace
 
@@ -113,8 +115,8 @@ Times in these criteria count from the stop, the moment the Dictation session ha
 | AC21 | [test] | A mic that delivers no samples after the stop: the recording finishes no later than 680 ms after the stop, and the dictation pastes the words of the audio before the stop. Proved by: `src-tauri/src/session.rs`, `a_mic_that_goes_quiet_in_the_tail_still_ends_it_on_time`. |
 | AC22 | [test] | A speech check that returns an error during the tail: the recording finishes between 600 and 680 ms after the stop, and the dictation pastes its words (Q9). Proved by: `src-tauri/src/session.rs`, `a_failed_speech_check_in_the_tail_keeps_600_ms`. |
 | AC23 | [test] | A speech check that takes 1 s to answer during the tail: the recording finishes between 600 and 680 ms after the stop, and the dictation pastes its words (Q9). Proved by: `src-tauri/src/session.rs`, `a_slow_speech_check_never_holds_the_tail_past_600_ms`. |
-| AC24 | [test] | A fault matrix over six failure states, each alone: no samples after the stop, a speech check error, a speech check that takes 1 s, a shortcut press 100 ms after the stop, the menu bar's start 100 ms after the stop, and `Do::Cancel` 100 ms after the stop. In every state, the clip that reaches speech-to-text starts with every sample from before the stop, the dictation pastes its words once, and its pill ends on Added. Proved by: `src-tauri/src/session.rs`, `every_failure_in_the_tail_keeps_the_audio_before_the_stop`. |
-| AC25 | [test] | A recording whose `finish` returns an error after the tail: the pill says "Couldn’t add your words" with that error, nothing is pasted, and the next press starts a new dictation, as today. Proved by: `src-tauri/src/session.rs`, `a_mic_that_fails_after_the_tail_says_couldnt_add_your_words`. |
+| AC24 | [test] | A fault matrix over six failure states, each alone: no samples after the stop, a speech check error, a speech check that takes 1 s, a shortcut press 100 ms after the stop, the menu bar's start 100 ms after the stop, and `Do::Cancel` 100 ms after the stop. In every state, the clip that reaches speech-to-text starts with every sample from before the stop, the dictation pastes its words once, and Added shows after its paste, with Ask how it went off (Q15). Proved by: `src-tauri/src/session.rs`, `every_failure_in_the_tail_keeps_the_audio_before_the_stop`. |
+| AC25 | [test] | A recording whose `finish` returns an error after the tail: the pill shows Writing at the stop, then says "Couldn’t add your words" with that error (Q12), nothing is pasted, and the next press starts a new dictation, as today. Proved by: `src-tauri/src/session.rs`, `a_mic_that_fails_after_the_tail_says_couldnt_add_your_words`. |
 
 ### On the Mac
 
@@ -140,6 +142,8 @@ Times in these criteria count from the stop, the moment the Dictation session ha
 - Moving where `paste_ms` starts (Q6).
 - Speech-to-text while the user still talks, and cutting silence from the clip.
 - Keeping a dictation whose mic thread is gone. It fails as today (AC25).
+- Quitting Myna during the tail. The dictation is lost, as quitting during Writing loses it today: nothing of a dictation is stored before its trace (Q14).
+- The pill when a press comes during the tail. The old dictation's Cleaning, Added or error shows over the new dictation's Listening, as it does today for a press during Writing (`session.rs:510` and `session.rs:540` show the pill with no check for a newer dictation) (Q15).
 
 ## Risk
 
@@ -159,4 +163,6 @@ Tier: **high**.
 - A6: Esc during the tail goes on to the app with no new code, because `stop` clears `live` before the tail and the event tap reads `live`. settled: `src-tauri/src/session.rs:448`
 - A7: The failure model of *Must never happen* 1 is Hex's, which Q8 took: a stream failure inside the tail finishes with what was captured. settled: `docs/wiki/research/hex/03-audio.md:41`
 - A8: The speech thread's 10 s wait for a clip's audio still covers a stop plus a 600 ms tail. settled: `src-tauri/src/session.rs:99`
-- A9: The builder takes Q9's recommendation: when the speech check fails or answers late during the tail, the tail lasts 600 ms. Q9 is open and non-blocking.
+- A9: When the speech check fails or answers late during the tail, the tail lasts 600 ms. The owner answered Q9 with that option (Q13). settled: `docs/factory/483-keep-recording-600-ms-after/questions.md:5`
+- A10: The stop sound, as the mic records it, ends within the stop-sound window: 112 ms after the stop's sample position. The sound goes to the main thread first (`session.rs:687`), then through `NSSound`, the speakers and the mic's buffer, and each adds delay (Q16). probe needed: in the A1 recording, note the sample position of the stop and where the recorded stop sound ends, on the Mac's built-in speakers and mic.
+- A11: A tail's reading shares one lock with every other speech check: the dictation cut of #490 during a transcription, a meeting's windows and the nothing-heard check. A reading that waits on it counts as a late answer, so a tail during a meeting's check may last 600 ms (Q9, Q16). settled: `src-tauri/src/vad.rs:19`
