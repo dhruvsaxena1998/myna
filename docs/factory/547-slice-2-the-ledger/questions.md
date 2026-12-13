@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q43: How does step 7 delete an earlier `ledger.md` with no permission prompt?
 
-**Blocking:** yes — it changes the factory's permissions or what the script does, and a prompt at step 7 would hold up the merge of a job that merges itself (Q12).
+**Answer:** (a) A `pnpm factory:ledger <id> --remove` mode, allowed by `Bash(pnpm:*)`, removes the earlier `ledger.md`. (user)
 
 When a run fails and the branch holds an earlier `ledger.md`, AC22 has the foreman delete the file before it commits the deletion. The design picked `git add` over `git rm` because `git rm` is not in `.claude/settings.json`'s allow list and a prompt would stop a low-risk job that merges itself. But `rm` is not in that list either, so deleting the file asks for permission the same way, unless the factory's permission mode allows it (A17, probe needed). The merge then waits on the owner, which Q12 rules out.
 
@@ -11,8 +13,6 @@ When a run fails and the branch holds an earlier `ledger.md`, AC22 has the forem
 - (c) Keep the delete as written, and accept a prompt at step 7 when a run fails after an earlier one wrote a ledger. This is rare (a second step 7 and a failed run), but it holds the merge until the owner answers.
 
 Recommendation: (a). It needs no new permission, keeps every write of the ledger in one script that the tests check, and removes a killed run's temporary file in the same call.
-
-## Answered
 
 ### Q42: A killed run's temporary file at the ledger's removal
 
