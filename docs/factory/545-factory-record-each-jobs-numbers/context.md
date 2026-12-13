@@ -22,7 +22,7 @@ None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log**
 - [`.claude/settings.json`](../../../.claude/settings.json): where the four hook entries go, next to `SessionStart`; its `Bash(pnpm:*)` permission covers the new scripts.
 - [`.claude/skills/factory/SKILL.md`](../../../.claude/skills/factory/SKILL.md), *Commands* and *Every step*: where the claim rule goes.
 - [`.claude/skills/factory/stages/1-intake.md`](../../../.claude/skills/factory/stages/1-intake.md): step 3 writes `state.md`; the claim and the prices run after it.
-- [`.claude/skills/factory/format.md`](../../../.claude/skills/factory/format.md), *Ids* and *Runtime state*: the contract slice 2 reads; gains the log, `prices.md`, the sessions folder and the `prices` field.
+- [`.claude/skills/factory/format.md`](../../../.claude/skills/factory/format.md), *Ids* and *Runtime state*: the contract slice 2 reads; gains the log, the job's `session` file, `prices.md`, the sessions folder, the agents folder and the `prices` field (AC22).
 - [`.claude/factory/config.md`](../../../.claude/factory/config.md): gains `## Prices`, the rule and the source only.
 - [`.claude/agents/factory-builder.md`](../../../.claude/agents/factory-builder.md), *Network calls*: the timeout, retries and `caffeinate -i` guard the prices script uses.
 - [`package.json`](../../../package.json): `test:unit` runs `tests/*.node-test.mjs`; gains `factory:claim` and `factory:prices`.
@@ -35,7 +35,7 @@ None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log**
 ## Wiki pages
 
 - `docs/wiki/factory/overview.md`: under *How it works today*, a line that each job writes a job log of numbers through hooks, with the claim and the day's prices, and the line "Since the clean-up of 2026-12-12 the factory has no dashboard, usage records, …" no longer says usage records are gone without naming the job log. Under *Decisions*, the entry "No dashboard, usage records, notifications, `ask` or trial" says that numbers came back in #545 without a dashboard or a receiver, and a new entry for the hooks-and-transcripts choice with why (Q3, Q7) and why not OpenTelemetry.
-- `docs/wiki/factory/pack.md`: under *How it works today*, the job log `factory/state/<id>/log.jsonl`, the job's `factory/state/<id>/session`, `factory/state/prices.md`, `factory/state/sessions/`, and the `prices` field of `state.md`. Under *Requirements*, that the log holds no text and its fields are only added.
+- `docs/wiki/factory/pack.md`: under *How it works today*, the job log `factory/state/<id>/log.jsonl`, the job's `factory/state/<id>/session`, `factory/state/prices.md`, `factory/state/sessions/`, `factory/state/agents/` (each agent's start record and counted calls, [Q47](questions.md)), and the `prices` field of `state.md`. Under *Requirements*, that the log holds no text and its fields are only added.
 - `docs/wiki/factory/stages.md`: under *How it works today*, that intake claims the job and pins the day's prices, and that `/factory <id>` and `/factory approve <id>` claim the job first.
 
 ## Glossary

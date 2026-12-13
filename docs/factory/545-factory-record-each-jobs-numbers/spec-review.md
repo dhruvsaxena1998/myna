@@ -1,3 +1,23 @@
+## Cycle 13 (focused, then full)
+
+The focused part checked what cycle 12 changed (`git show 906039cf`; nothing changed in the pack since that commit): AC16's lock case for `SubagentStop` (Q52), the *A hook disturbs a session* failure state that names it, AC10, and design step 6's two locks. Only `Stop` takes the session's lock and only `SubagentStop` the agent's, so the swap leaves no event kind's lock case untested. It found no gap, so a full check ran, and found the gap below. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Goal, in my words
+
+- **Goal:** From the day this merges, each factory job keeps a local log of numbers with no text: each claim, each end of the foreman's turn with its token counts per model and the origins of the prompts it read, each message marked as the owner's or not, each run of a subagent from start to stop with its type and the token counts of its new calls, the job's stage and `waiting` reason at each of these, and the prices the job pinned at intake. One session holds a job at a time, jobs that run at once keep separate logs, and a failed claim or prices run never stops the job.
+- **Problem:** The factory records no numbers while a job runs, so the ledger of #547 has nothing to compute owner wait or cost from, and every job that runs before the log exists is lost.
+- **Not asked:** The ledger and deleting the log after the merge (#547), a report across jobs, logs for jobs that ended before the merge, marking numbers `partial`, OpenTelemetry, fast mode prices.
+- **Unsure:** Nothing the pack leaves open.
+- **Compared with Q9:** It matches Q9. The `waiting` reason comes from #546 *Shared decisions* (Q18), one session per job from Q22, a job in flight on the merge day from Q23, going on after a failed script from Q35, the origin from Q43, and agent runs from Q44 and Q45.
+
+### Gaps
+
+- Check 8 and 9, the wiki pages: `factory/state/agents/`, which design adds (Q47) and AC22 puts in `format.md`, was in no `## Wiki pages` entry, so AC23 would pass a `pack.md` that leaves it out; `context.md`'s *Code* line for `format.md` also left out the folder and the job's `session` file. Fixed in Q53.
+
+### Notes for the builder
+
+- When a `SubagentStart` finds `agents/<agent16>` there but empty or unreadable (a start that crashed between the exclusive create and the fill), writing nothing is the safe choice: the agent has no job yet, and its stops already write nothing (AC10).
+
 ## Cycle 12 (focused)
 
 Focused on what cycle 11 changed (`git show ea5b427c`; nothing changed in the pack since that commit): AC10's stale agent lock and damaged `agents/<agent16>.json` (Q50), AC16's 10 MB agent stop (Q51), the *Must never happen* failure states that name them, AC14, and design step 6 (`SubagentStop` and the `Stop` rule it borrows). Step 1 was skipped: *Summary* and *What changes* did not change. A gap was found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.

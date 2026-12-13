@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q53: The agents folder in the wiki and `format.md` entries
+
+**Answer:** `context.md` now names `factory/state/agents/` in the `docs/wiki/factory/pack.md` entry under `## Wiki pages`, next to the sessions folder, and its *Code* line for `format.md` lists the job's `session` file and the agents folder, as AC22 already does. Cycle 10 added the folder (Q47), but the wiki entry was not updated, so a `pack.md` that left the folder out would pass AC23 while the page no longer described what the factory writes (`AGENTS.md`, *Shipping*). (enrich)
+
 ### Q52: A `SubagentStop` that finds the agent's lock held
 
 **Answer:** AC16's fault matrix now runs `SubagentStop` with the agent's lock (`agents/<agent16>.lock`) held by another hook, as it runs the other events with the session's lock held: the hook exits 0, prints nothing and returns within 5 s. Cycle 10 added the agent's lock (Q47) and AC10 says the stop that finds it held appends `"tokens":{}`, but no criterion bounded how long that stop may take, so one that waited for the lock would pass AC10 and could still run long. *A hook disturbs a session* names both locks. (enrich)
