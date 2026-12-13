@@ -1,20 +1,33 @@
 ## Open
 
-### Q19: A turn whose end the log didn't record
+## Answered
 
-**Blocking:** yes — it decides how the ledger counts time the owner sees in owner wait and machine time.
+### Q22: Split into: the ledger script, and the trailer with step 7?
 
-When the foreman's turn ends with no `Stop` line, the log shows a `prompt` and then another `prompt` with no `stop` between. That happens when the `Stop` hook fails or is killed (it quits after 3 s), and, if Claude Code fires no `Stop` then (A13, probe needed), every time you stop a turn with Esc or an API error ends it. Today's design keeps the turn running until the next message, so the time you spent away after the turn stopped counts as machine time with no `partial` mark, and machine time is no longer a lower bound (Q13, Q18).
+**Answer:** (b) Keep one job. Recommendation taken. (user)
 
-- (a) The time from the first `prompt` to the next one is `unknown`, except where a subagent run with a start and a stop covers it, and owner wait and machine time are marked partial. Every turn you stop with Esc then makes those two numbers partial.
-- (b) Count that time as machine time with no mark, as if the turn ran until your next message.
-- (c) Count it as machine time up to the last line the log has from that turn (a subagent's stop, a claim), and as `unknown`, marked partial, after that.
+The spec has 24 criteria, more than about 15.
 
-Recommendation: (a). It is Q18's rule for time the log can't place, it is simple, and the `partial` mark tells the truth when a turn was cut short. AC7 and the design follow (a) until this is answered.
+- (a) Split into two jobs. Child 1, the script and its format: AC1 to AC20 and AC23. Child 2, the `Factory-Stage` trailer rule, the step 7 wiring and the docs: AC21, AC22 and AC24, based on child 1.
+- (b) Keep one job. The criteria are facets of one script, the trailer and step 7 are a few lines of rules, and neither half is useful alone: the script without step 7 never runs, and the trailer without the script is read by nothing.
+
+Recommendation: (b). A split adds a job and a PR for a few lines of rules, and child 2 would wait on child 1 anyway.
+
+### Q21: The ledger's commit or push fails
+
+**Answer:** (a) Push the job branch with `--force-with-lease` in the ledger step, with a new allow rule `Bash(git push --force-with-lease origin factory/:*)`. When the commit or the push still fails, merge anyway and tell the owner once that the merge carries no ledger, or an earlier run's. Recommendation taken. (user)
+
+Step 7.1 rebases onto `origin/main` when `main` moved, and nothing pushes that rebase today: `gh pr merge` squashes the remote branch. A plain `git push` of the ledger commit after such a rebase is rejected, and `.claude/settings.json` allows no `--force-with-lease`. A push can also fail on the network. The spec says nothing about either, so the job may merge an earlier run's `ledger.md` as its numbers, or merge with none and say nothing.
+
+- (a) Push the job branch with `--force-with-lease` in the ledger step (a new allow rule, `Bash(git push --force-with-lease origin factory/:*)`), so a rebase can't reject it. When the commit or the push still fails, merge anyway (Q12) and tell the owner once that the merge carries no ledger, or an earlier run's.
+- (b) As (a), but when the push fails and the remote branch holds an earlier `ledger.md`, stop before the merge and ask the owner, so old numbers never merge. This can hold up a merge, against Q12.
+- (c) No new permission: on a rejected push, skip the ledger and merge, telling the owner once.
+
+Recommendation: (a). The factory owns the job branch, the lease keeps the push from overwriting anyone else's work, and a failed push is shown to the owner rather than hidden.
 
 ### Q20: Lost lines the log can't show
 
-**Blocking:** yes — it limits what the promise "a number never shows as complete while events are missing" covers.
+**Answer:** (a) Accept them: list them under *Out of scope* as losses the log can't show, and keep AC9's "never more owner wait" clause only for drops the ledger can see. Recommendation taken. (user)
 
 Some losses leave no trace the ledger can see:
 
@@ -28,30 +41,17 @@ Some losses leave no trace the ledger can see:
 
 Recommendation: (a). The cases are rare, each moves a number by little, and (b) needs a change to the hook and its tests. AC9 follows (a) until this is answered.
 
-### Q21: The ledger's commit or push fails
+### Q19: A turn whose end the log didn't record
 
-**Blocking:** yes — it decides whether an earlier run's numbers can merge as the job's, and adds a permission.
+**Answer:** (a) The time from the first `prompt` to the next one is `unknown`, except where a subagent run with a start and a stop covers it, and owner wait and machine time are marked partial. Recommendation taken. (user)
 
-Step 7.1 rebases onto `origin/main` when `main` moved, and nothing pushes that rebase today: `gh pr merge` squashes the remote branch. A plain `git push` of the ledger commit after such a rebase is rejected, and `.claude/settings.json` allows no `--force-with-lease`. A push can also fail on the network. The spec says nothing about either, so the job may merge an earlier run's `ledger.md` as its numbers, or merge with none and say nothing.
+When the foreman's turn ends with no `Stop` line, the log shows a `prompt` and then another `prompt` with no `stop` between. That happens when the `Stop` hook fails or is killed (it quits after 3 s), and, if Claude Code fires no `Stop` then (A13, probe needed), every time you stop a turn with Esc or an API error ends it. Today's design keeps the turn running until the next message, so the time you spent away after the turn stopped counts as machine time with no `partial` mark, and machine time is no longer a lower bound (Q13, Q18).
 
-- (a) Push the job branch with `--force-with-lease` in the ledger step (a new allow rule, `Bash(git push --force-with-lease origin factory/:*)`), so a rebase can't reject it. When the commit or the push still fails, merge anyway (Q12) and tell the owner once that the merge carries no ledger, or an earlier run's.
-- (b) As (a), but when the push fails and the remote branch holds an earlier `ledger.md`, stop before the merge and ask the owner, so old numbers never merge. This can hold up a merge, against Q12.
-- (c) No new permission: on a rejected push, skip the ledger and merge, telling the owner once.
+- (a) The time from the first `prompt` to the next one is `unknown`, except where a subagent run with a start and a stop covers it, and owner wait and machine time are marked partial. Every turn you stop with Esc then makes those two numbers partial.
+- (b) Count that time as machine time with no mark, as if the turn ran until your next message.
+- (c) Count it as machine time up to the last line the log has from that turn (a subagent's stop, a claim), and as `unknown`, marked partial, after that.
 
-Recommendation: (a). The factory owns the job branch, the lease keeps the push from overwriting anyone else's work, and a failed push is shown to the owner rather than hidden.
-
-### Q22: Split into: the ledger script, and the trailer with step 7?
-
-**Blocking:** yes — a split changes the scope of this PR.
-
-The spec has 24 criteria, more than about 15.
-
-- (a) Split into two jobs. Child 1, the script and its format: AC1 to AC20 and AC23. Child 2, the `Factory-Stage` trailer rule, the step 7 wiring and the docs: AC21, AC22 and AC24, based on child 1.
-- (b) Keep one job. The criteria are facets of one script, the trailer and step 7 are a few lines of rules, and neither half is useful alone: the script without step 7 never runs, and the trailer without the script is read by nothing.
-
-Recommendation: (b). A split adds a job and a PR for a few lines of rules, and child 2 would wait on child 1 anyway.
-
-## Answered
+Recommendation: (a). It is Q18's rule for time the log can't place, it is simple, and the `partial` mark tells the truth when a turn was cut short. AC7 and the design follow (a) until this is answered.
 
 ### Q23: A run with no stop, a lost start, and a repeat stop
 
