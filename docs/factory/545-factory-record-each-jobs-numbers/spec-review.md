@@ -1,3 +1,26 @@
+## Cycle 6 (focused, then full)
+
+The focused part found nothing to check: the pack had no change since cycle 5's commit. The full check found 3 gaps, all fixed. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Goal, in my words
+
+- **Goal:** From the day this merges, each factory job keeps a local log of numbers with no text: each claim, each end of the foreman's turn with its token counts per model, each message marked as the owner's or not, each subagent's start and stop with its type and token counts, the job's stage and `waiting` reason at each of these, and the prices the job pinned at intake. One session holds a job at a time, jobs that run at once keep separate logs, and a failed claim or prices run never stops the job.
+- **Problem:** The factory records no numbers while a job runs, so the ledger of #547 has nothing to compute owner wait or cost from, and every job that runs before the log exists is lost.
+- **Not asked:** The ledger and deleting the log after the merge (#547), a report across jobs, logs for jobs that ended before the merge, marking numbers `partial`, OpenTelemetry, fast mode prices.
+- **Unsure:** Nothing the pack leaves open.
+- **Compared with Q9:** It matches Q9. The `waiting` reason comes from #546 *Shared decisions* (Q18), one session per job from Q22, a job in flight on the merge day from Q23, and going on after a failed script from Q35.
+
+### Gaps
+
+- Check 3, AC2 against design claim step 7: "a second claim of the same job" also read as a session that claimed A, then B (or failed a claim, AC3), then A again, whose calls in between AC2 kept and the design drops. Fixed in Q37.
+- Check 3, every word against `GLOSSARY.md`: the new `## Factory` entries speak of the job's agents, and `GLOSSARY.md` **Agent** is the coding-agent CLI Myna runs; nothing kept them apart. Fixed in Q38.
+- Assumption not listed: AC13 and slice 2 find a model's prices by the transcript's `message.model`, which must be the models.dev key; a different name loses `above` and the price in silence. Fixed in Q39 (A17).
+
+### Notes for the builder
+
+- The last failure state of the first *Must never happen* item (the A4 probe) names no criterion: the probe is the prover's, not the build's, and A4's text is its guard. The prover runs it as A4 says.
+- `<synthetic>` appears as `message.model` in local transcripts; the model pattern turns it into `unknown`, and its calls have zero usage, so it adds an `unknown` entry to a `stop` line. Skipping lines with that model is a fine choice.
+
 ## Cycle 5 (focused)
 
 Focused on what changed since cycle 4's commit (`git diff d4cbf2f5`): Q35's answer, and what it touches (AC3, AC20, AC22, design's claim and prices sections). Step 1 was skipped: *Summary* and *What changes* didn't change. A gap was found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.

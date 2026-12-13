@@ -2,6 +2,18 @@
 
 ## Answered
 
+### Q39: Transcript model names and models.dev keys
+
+**Answer:** A17 is added to `spec.md` *Assumptions*, probe needed: the `message.model` of a transcript call is the key models.dev uses for that model. AC13 finds a model's tiers in the job's `prices` by that name, and slice 2 prices each model by it, so a name that differs (a dated id, say) would leave the job with no `above` and no price, in silence. Local transcripts and the research name the same ids for Opus and Haiku 5.5; the prover checks every model. (enrich)
+
+### Q38: "Agent" in `GLOSSARY.md`
+
+**Answer:** `GLOSSARY.md` defines **Agent** as the coding-agent CLI Myna runs, and this job adds the first factory terms to the same file, where owner wait's entry speaks of the job's agents. `context.md` now defines a subagent and says the new entries use that word, and AC23 requires the `## Factory` entries to say subagent, apart from **Agent**. The factory wiki pages already say subagent. (enrich)
+
+### Q37: AC2 read two ways for a session that left the job and came back
+
+**Answer:** AC2 said a second claim of the same job keeps counting the calls between the two claims when no other session claimed the job in between. Read literally, that covers a session that claimed A, then B, then A again, or whose claim of A a failed claim removed (AC3); design claim step 7 starts such a session on A afresh, as Q10 and Q11 say. AC2 now keeps the calls only when the session's current claim already names the job, and says a session with no current claim counts from its new claim. (enrich)
+
 ### Q36: The foreman goes on after a failed claim or prices run
 
 **Answer:** Q35's answer was in no criterion or design step. AC26 now says the factory skill tells the foreman to go on with the job when `pnpm factory:claim` or `pnpm factory:prices` exits 1, and to show the owner the printed line once in its next message. `design.md` says the same under the claim and in *Order of steps* step 5, and *Summary* counts 26 criteria, 7 by reading. (enrich)

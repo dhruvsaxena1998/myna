@@ -13,7 +13,7 @@
 
 ## Glossary terms from `GLOSSARY.md`
 
-None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log** are app records; this job's log is neither, and the new entries keep the words apart.
+None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log** are app records; this job's log is neither, and the new entries keep the words apart. Its **Agent** is the coding-agent CLI Myna runs, not a subagent the foreman starts, so the new entries say subagent.
 
 ## Code
 
@@ -48,6 +48,7 @@ None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log**
 | Event | One line of the job log: `claim`, `stop`, `prompt`, `agent-start` or `agent-stop`. New in `GLOSSARY.md`, apart from a **Trace**, whose entry avoids the word. |
 | Session | A Claude Code session, known by its session id. Not a dictation or meeting session of the app. |
 | Session hash | The first 8 hex characters of the SHA-256 of a Claude Code session id. The log never holds the full id. |
+| Subagent | An agent the foreman starts with Claude Code's Agent tool, such as the builder or a reviewer. Its hook events are `SubagentStart` and `SubagentStop`. Not an **Agent** of `GLOSSARY.md`, the coding-agent CLI Myna runs. The pack says agent for short. |
 | Agent hash | The same for an agent id. |
 | Token counts | Per model, the sums of an API call's `input`, `output`, `cache_read`, 5-minute and 1-hour cache writes, and the number of calls, each `message.id` counted once. |
 | Price tier | A higher price a model has above a prompt size, such as Haiku 5.5 above 100,000 tokens. Calls above it are summed apart as `above`. |
