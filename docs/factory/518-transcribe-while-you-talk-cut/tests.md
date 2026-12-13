@@ -1,6 +1,6 @@
 ---
-frozen: 0dfa945a70a084f1cd75b5d4324fef446ad8cbdd
-signed: owner
+frozen:
+signed:
 ---
 
 59 criteria are `[test]`: 53 tests are red and 6 are `already true` (AC7, AC8, AC11, AC53, AC55, AC57). No row needs the owner.
@@ -17,7 +17,7 @@ The stubs leave dead-code warnings in the non-test build until the builder uses 
 | AC2 | [test] | `src-tauri/src/voice.rs`, `saving_writes_every_key_as_text_and_an_unset_key_as_empty` | `voice::set` doesn't write `voice_live` |
 | AC3 | [test] | `src-tauri/src/runtime.rs`, `only_parakeet_gguf_can_transcribe_while_you_talk` | `runtime::live` is a stub (`todo!()`) |
 | AC4 | [test] | `src-tauri/src/models.rs`, `the_model_list_says_which_models_can_transcribe_while_you_talk` | `list` calls `runtime::live`, a stub (`todo!()`), and never sets `live` |
-| AC5 | [test] | `tests/voice.spec.ts`, `transcribe while you talk is greyed out for a model that can't use it` | Listen has no Transcribe while you talk row |
+| AC5 | [test] | `tests/voice.spec.ts`, `transcribe while you talk is on Understand and greyed out for a model that can't use it` | the switch is still on Listen's Shortcuts: Understand's Speech-to-text section has no Transcribe while you talk row. Rewritten for Q45: Understand, not Listen; hidden with voice typing off; no switch when `models_list` fails; none on Listen. Passes against the row moved to Understand |
 | AC6 | [screenshot] | – | – |
 | AC7 | [test] | `src-tauri/src/session.rs`, `with_the_switch_off_a_dictation_takes_todays_path` | already true |
 | AC8 | [test] | `src-tauri/src/session.rs`, `a_model_that_cant_use_the_switch_takes_todays_path` | already true |
