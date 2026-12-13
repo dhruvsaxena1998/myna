@@ -1,8 +1,11 @@
 ## Open
 
+## Answered
+
 ### Q43: A scheduled task's prompt has no tag (proof A4 wrong)
 
-**Blocking:** yes — without a change, a scheduled task's prompt is logged as the owner's message and ends an owner wait that hasn't ended.
+**Answer:** The `prompt` line keeps the hash of `prompt_id`. At the next `Stop`, the hook finds the transcript's user line with that `promptId` and writes its `turnOrigin`, a fixed value and never text, as the `prompt` line's origin. The tag check (the three prefixes) stays as the value at the time of the hook, for a turn with no later `Stop`. AC8 changes to test both. Recommendation taken. (user)
+
 
 The probe (`proof.md`, A4) found that a scheduled task, and so a `/loop` iteration, reaches `UserPromptSubmit` as plain text with the same input keys as a typed message. The other cases do have tags, at the start: `<agent-message `, `<task-notification>` and `<cross-session-message `. Two of them carry an attribute, so the hook must match prefixes. A pasted typed message starts with `<pasted_content`, so "starts with `<`" alone would mark the owner's paste as not typed. After the turn, the transcript's user line holds `turnOrigin`: `human` for a typed message, `peer`, `task_notification` or `scheduled` for the others. That value isn't there yet when `UserPromptSubmit` runs. This touches AC8, and Q4 and Q7 through the `owner` value slice 2 reads.
 
@@ -14,7 +17,8 @@ Recommendation: (a). It is exact for every case, the paste included. It reads on
 
 ### Q44: An agent can stop more than once and gain calls (proof A12 wrong)
 
-**Blocking:** yes — AC9, AC10, AC11 and AC14 count an agent once at its first stop, which loses calls.
+**Answer:** Replace the `.done` marker with a record per agent of the counted message ids, hashed, as `main.json` does for the main session. Each `SubagentStop` counts only the calls not counted before, and reads every `agent-<id>.jsonl` of that agent in the project's session folders. Each stop with new calls writes an `agent-stop` line with only those calls. Recommendation taken. (user)
+
 
 The probe (`proof.md`, A12) found that one agent fired `SubagentStop` four times, with 4, 5, 6 and then 7 calls in its transcript, so its first stop missed 3 calls. An agent that runs across a `/clear` writes two transcript files, one in each session's folder, and the stop after the `/clear` names only the new one.
 
@@ -25,7 +29,8 @@ Recommendation: (a). It counts each call once, which is the *Must never happen* 
 
 ### Q45: A finished agent can start again (proof A13 wrong)
 
-**Blocking:** yes — the spec treats a second stop as a repeat, and owner wait (Q4) reads the agent's start and stop lines as "an agent runs".
+**Answer:** Treat each `SubagentStart` to the next `SubagentStop` of an agent as one run. A start writes an `agent-start` line each time. A stop whose agent has a start record writes an `agent-stop` line with its new calls (Q44). A stop with no start record and no readable transcript writes nothing, as AC10 already says. Slice 2 reads "an agent runs" from start to stop, per run. Recommendation taken. (user)
+
 
 The probe (`proof.md`, A13) found that a finished agent starts again with the same `agent_id`: when its own background command finishes, which nobody asked for, and when the parent sends it a message. A repeat `SubagentStop` can also come with no `SubagentStart` before it. After almost every `Stop`, a `SubagentStop` fired with no start, no type and a transcript path that can't be read: 24 times in the run.
 
@@ -33,9 +38,6 @@ The probe (`proof.md`, A13) found that a finished agent starts again with the sa
 - (b) Log only the first start and the last stop of an agent.
 
 Recommendation: (a). The probe showed an agent working again after its first stop, and in that time the factory isn't waiting on the owner.
-
-
-## Answered
 
 ### Q42: Keep the spec review's fixes?
 
