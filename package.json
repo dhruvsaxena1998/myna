@@ -15,6 +15,8 @@
     "test:extension": "node --test tests/extension/*.node-test.mjs",
     "test:unit": "node --test tests/*.node-test.mjs",
     "gate": "scripts/gate.sh",
+    "factory:claim": "node scripts/factory-claim.mjs",
+    "factory:prices": "node scripts/factory-prices.mjs",
     "coverage:ui": "rm -rf coverage/ui && MYNA_COVERAGE=1 playwright test; s=$?; nyc report --temp-dir coverage/ui/raw --report-dir coverage/ui --reporter=text --reporter=lcovonly --exclude-after-remap=false; exit $s",
     "coverage:unit": "node --test --experimental-test-coverage --test-coverage-include='src/**' tests/*.node-test.mjs",
     "coverage:rust": "mkdir -p coverage/rust && cargo llvm-cov --manifest-path src-tauri/Cargo.toml --lcov --output-path coverage/rust/lcov.info && cargo llvm-cov report --manifest-path src-tauri/Cargo.toml --summary-only"
