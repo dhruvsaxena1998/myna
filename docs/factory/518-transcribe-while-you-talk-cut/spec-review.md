@@ -1,3 +1,25 @@
+## Cycle 4 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** with the new switch on (on by default) and Parakeet TDT v3 GGUF active at the press, a held, locked or menu dictation is cut into chunks at pauses while it records, and each chunk is transcribed then on the model pinned at the press. So at the release only the last chunk is left, and the wait to the paste no longer grows with the length. No word it heard is lost: a failed chunk, an empty chunk with speech in it, or a failed speech check sends the dictation to today's path on the whole recording. A mic, load or reader crash fails loudly, as today's failures do. The chunk texts go to the pill as data, not drawn yet.
+- **Problem:** Myna transcribes only after the release, so anyone who dictates for more than a few seconds on the default model waits longer the longer they talk: 2.8 s after a 3-minute dictation, 5.4 s of model time after 5:40.
+- **Not asked:** drawing the lines (#517), the 1.5 s deadline, the faster fallback and the real-model test (#543), today's cut past 30 s (#519), meetings (#515), other models (#516), true streaming (#267), saving chunk texts on a quit, keeping Myna open after a crash in the shipped app (#544).
+- **Unsure:** none.
+
+Difference from Q1: none. Q1 says "while the key is held"; the pack also sends lines for locked and menu dictations, which Q29 settled.
+
+### Gaps
+
+No gaps.
+
+The focused check covered the one change since cycle 3: Q41 was answered "Declined", which changes nothing in the pack. The full check then found no gap.
+
+### Notes for the builder
+
+- In step 8.4, join the reader's thread after setting `closed`, every time and not only when `Live.cut` is poisoned, before reading `Runs.crashed`. Then a crash anywhere in the reader is read before the plan. AC66 passes either way.
+- The reader takes `rec.new_audio()` under the `recording` lock (step 6.1). A panic in the resampler there poisons `recording` in dev builds and tests. Keep the resampling cheap and free of panics: no indexing that can go out of bounds and no `unwrap` on the format.
+
 ## Cycle 3 (focused)
 
 ### Gaps
