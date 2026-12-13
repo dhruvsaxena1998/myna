@@ -1,0 +1,61 @@
+# Context
+
+## Decisions and ADRs
+
+- [questions.md](questions.md) Q1: the confirmed goal. Q8: stage times from a `Factory-Stage` trailer on each step commit. Q9: which gaps are owner wait, and machine time as the rest. Q10: owner wait beside each stage's minutes. Q11: the file's form and its add-only version. Q12: one run in step 7, a failed run doesn't stop the merge. Q13: a lower bound marked partial, never a guess. Q14: the log stays. Q15: the size without the pack. Q16: tokens and cost per stage, model and subagent type. Q17: the question counts. Q18 (open): machine time when owner wait is partial. Q2 to Q7: the shared decisions of #546.
+- [#546](https://github.com/dhruvsaxena1998/myna/issues/546) *Shared decisions*: the rules both slices keep: no text, owner wait by reason, only while no subagent of the job runs, a failed hook makes numbers partial, prices pinned per job.
+- [`docs/adr/0006-factory-numbers-from-hooks-and-transcripts.md`](../../adr/0006-factory-numbers-from-hooks-and-transcripts.md): slice 1's decision. Its *Consequences* promise that the ledger marks numbers partial for a lost event; this job keeps that promise.
+- [`docs/adr/0004-software-factory.md`](../../adr/0004-software-factory.md): the factory this job changes; step 7 and the pack committed with the job.
+- [Slice 1's pack](../545-factory-record-each-jobs-numbers/design.md), *One source for each value*: a prompt's origin from a later `stop`, else its `owner` value; a claim ends an owner wait. [questions.md Q43 to Q45](../545-factory-record-each-jobs-numbers/questions.md): origins, an agent that stops more than once, and a run as one start to the next stop. [proof.md A17](../545-factory-record-each-jobs-numbers/proof.md): the model names match the price keys.
+- [`AGENTS.md`](../../../AGENTS.md), *Compatibility*: keys are added, never renamed or given a new meaning; `ledger.md` keeps this with `v: 1`.
+
+## Glossary terms from `GLOSSARY.md`
+
+- **Job log**, **Claim**, **Owner wait** and **Event** (`## Factory`): the ledger reads the job log's events and computes owner wait as that entry defines it, until the owner's next message or a claim.
+- **Step**: a dictation's step, whose `_Avoid_` line names stage. The new entry *step commit* names a factory step and keeps it apart.
+- **Agent**: the coding-agent CLI Myna runs. The ledger's *subagent type* is the type of a subagent the foreman starts, as the **Event** entry says.
+
+## Code
+
+- [`.claude/skills/factory/format.md`](../../../.claude/skills/factory/format.md), *Runtime state* and *Job log*: the shape of `prices` and of each log line, the contract the script reads. *Pack* gains `ledger.md`.
+- [`.claude/hooks/factory-log.mjs`](../../../.claude/hooks/factory-log.mjs): how `tokens` and `above` are summed (lines 285 to 293) and when `time` is taken (line 152).
+- [`scripts/factory-claim.mjs`](../../../scripts/factory-claim.mjs): the `claim` line, which ends an owner wait.
+- [`scripts/factory-prices.mjs`](../../../scripts/factory-prices.mjs): writes the pinned `prices` line the cost reads.
+- [`scripts/factory-state.mjs`](../../../scripts/factory-state.mjs): `mainCheckout`, `frontmatter`, `field`, `STAGES`, `WAITING`, `NAME` and `writeAtomic`, which the script reuses.
+- [`tests/factory-log-fixtures.mjs`](../../../tests/factory-log-fixtures.mjs): the temporary repository with a linked worktree that the new tests can reuse.
+- [`.claude/skills/factory/SKILL.md`](../../../.claude/skills/factory/SKILL.md), *Every step*, *Commit and push*: where the trailer rule goes.
+- [`.claude/skills/factory/stages/7-merge.md`](../../../.claude/skills/factory/stages/7-merge.md): where the ledger step goes, between the gate of 7.1 and `gh pr merge`.
+- [`.claude/skills/factory/formats/`](../../../.claude/skills/factory/formats/): `spec-review.md`, `build.md`, `review.md` and `questions.md` give the headings and frontmatter the pack counts read; `ledger.md` is new.
+- [`package.json`](../../../package.json): `test:unit` runs `tests/*.node-test.mjs`; gains `factory:ledger`.
+- [`.githooks/pre-push`](../../../.githooks/pre-push): gates only pushes to `main`, so the push of the ledger commit to the PR branch runs no gate.
+
+## New ADR
+
+- A factory job's numbers are a committed ledger computed at the merge: `ledger.md` in the pack, made once in step 7 from the step commits' `Factory-Stage` trailers, the job log and the pack, with every number from missing events a lower bound marked partial and a format whose keys are only added; chosen over a ledger at PR time, a `ledger.json`, and stage times from the log, because git keeps the times when the log is lost and one final file per job merges with the change (Q8, Q11, Q12, Q13).
+
+## Wiki pages
+
+- `docs/wiki/factory/overview.md`: under *How it works today*, a line after the job log line that each job's numbers become a ledger, `ledger.md` in its pack, at the merge. Under *Decisions*, an entry for the committed ledger with why (Q8, Q12, Q13) and why not a run when the PR opens or a ledger that stops the merge.
+- `docs/wiki/factory/pack.md`: under *How it works today*, `ledger.md` in the pack list and what it holds. Under *Requirements*, that the ledger holds numbers only, marks a number from missing events partial, and only adds keys (Q2, Q11, Q13). Under *Decisions*, the entry "No `events.md`" stays true, and a new entry: the stage times come from step commit trailers, why not from the log (Q8).
+- `docs/wiki/factory/stages.md`: under *How it works today*, that every step commit carries a `Factory-Stage` trailer, and that step 7 runs `pnpm factory:ledger <id>` after the gate passes and commits the ledger before the merge, which goes on when the script fails (Q8, Q12).
+
+## Glossary
+
+| Word | Meaning |
+|---|---|
+| Ledger | A factory job's numbers, `ledger.md` in its pack: minutes per stage, owner wait, machine time, tokens and cost, pack counts and the size of the change. Computed by `pnpm factory:ledger <id>` in step 7 and committed before the merge. Numbers only. New in `GLOSSARY.md`. |
+| Step commit | A commit the foreman makes on the job branch after a factory step, with the pack and a `Factory-Stage: <stage>` trailer. Builder, test-writer and diagnosis commits are not step commits. Not a **Step** of a dictation. New in `GLOSSARY.md`. |
+| Stage minutes | The minutes from a step commit to the next one, by author date, added up per stage named in the earlier commit's trailer. |
+| Gap | A stretch of a job in which the foreman's turn has ended and no subagent run of the job is open. It ends with the next message, claim or subagent start. |
+| Owner wait | A gap that ends with a message the owner typed or with a claim, with its reason and stage from the `stop` that started it (`GLOSSARY.md`). |
+| Machine time | The time of a job the log shows as the factory's own work: the foreman's turns, the subagent runs, and the gaps that end with a message the owner didn't type or a subagent start. With Q18 open, the spec follows its option (b). New in `GLOSSARY.md`. |
+| Unknown | Time of a job the log can't place in owner wait or machine time, because events are missing. |
+| Whole job | From the author date of the job branch's oldest commit to the ledger run. |
+| Partial | A mark on a ledger number whose events are not all recorded: the number is the sum of what was recorded, a lower bound, never a guess. New in `GLOSSARY.md`. |
+| Subagent type | The `agent_type` of an `agent-stop` line, such as `factory-builder`; `foreman` in the ledger for the foreman's own `stop` lines, `other` when it is not a name. |
+| Subagent run | One `agent-start` of a subagent to its next `agent-stop` (#545 Q45). |
+| Origin | The transcript's `turnOrigin` of a prompt, from a later `stop` line: `human` when the owner typed it (#545 Q43). |
+| Pinned prices | The `prices` line of a job's `state.md`, copied at intake; the ledger's cost uses only these. |
+| Price tier | A higher price a model has above a prompt size; a line's `above` counts the calls above each tier. |
+| Stage | A factory stage, the `stage` of `state.md`. Not a **Step**. |
+| Main checkout | The repository's first worktree, which holds `factory/state/`. |

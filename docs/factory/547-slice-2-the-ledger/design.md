@@ -1,0 +1,163 @@
+# Design
+
+One Node script that uses only Node's built-in modules and the helpers of `scripts/factory-state.mjs`, one test file, and rule and doc changes. Words are defined in [context.md](context.md#glossary). Where Q18 is still open, this design follows its recommended option (b); with option (a), only the *Machine time* rules below and the `unknown` key change.
+
+## Outputs
+
+| File | What |
+|---|---|
+| `scripts/factory-ledger.mjs` | `pnpm factory:ledger <id>`. Reads the job's log and `state.md` in the main checkout, git and the pack in the worktree it runs from, and writes the pack's `ledger.md`. |
+| `tests/factory-ledger.node-test.mjs` | The tests the spec names. `pnpm test:unit` runs them. It may reuse `tests/factory-log-fixtures.mjs` for the temporary repository and the linked worktree. |
+| `package.json` | `"factory:ledger": "node scripts/factory-ledger.mjs"`. `Bash(pnpm:*)` is already allowed. |
+| `.claude/skills/factory/formats/ledger.md` | The format of `ledger.md` (AC23), with the keys below. |
+| `.claude/skills/factory/format.md` | A `ledger.md` row in the *Pack* table. |
+| `.claude/skills/factory/SKILL.md` | *Every step*, *Commit and push*: the trailer (AC21). |
+| `.claude/skills/factory/stages/7-merge.md` | The ledger step between 7.1 and 7.2 (AC22). |
+| Docs | The three wiki pages, `GLOSSARY.md` and the ADR, as `context.md` lists them (AC24). |
+
+## The script: `scripts/factory-ledger.mjs <id>`
+
+1. Check `<id>` is all digits. Find the worktree root with `git rev-parse --show-toplevel` from the current folder, and the main checkout with `mainCheckout` from `factory-state.mjs`. Read `factory/state/<id>/state.md` there. Find the pack: the one folder matching `docs/factory/<id>-*` under the worktree root. Check `origin/main` resolves (`git rev-parse --verify origin/main`). Any check that fails: print one line, `ledger: <what is missing>`, and exit 1, having written nothing (AC16).
+2. Set `now` to `FACTORY_LEDGER_NOW` (milliseconds) when set, else `Date.now()`. The variable exists only for tests.
+3. Read the inputs: the step commits (*Stage minutes*), the log (*The log*), the pinned prices (*Cost*), the pack counts and the size. Hold no text beyond a single parse: every value the script keeps is a number, a hash it only compares, or a name that matches `NAME` from `factory-state.mjs`.
+4. Compute every number and the `partial` list.
+5. Render the file (*The file*) and write it with `writeAtomic` from `factory-state.mjs`, a temporary file named with the process id beside `ledger.md` and a rename (AC19). Print `ledger: wrote docs/factory/<id>-<slug>/ledger.md`. Exit 0.
+
+Wrap steps 3 to 5 in one `try`. A `catch`, and `uncaughtException` and `unhandledRejection` handlers, print a fixed line, `ledger: failed at <step name>`, remove the temporary file if it is there, and exit 1. They never print the error's message or stack, which can hold a path or a line of input (AC17, AC19).
+
+Git commands, each with `spawnSync` and arguments as a list, never through a shell, all read only:
+
+- Commits: `git log --reverse --format=%H%x00%at%x00%(trailers:key=Factory-Stage,valueonly,separator=%x2C) origin/main..HEAD`.
+- The paths each commit changes: `git diff-tree --no-commit-id --name-only -r -z <sha>`, kept only as "all under the pack" or not.
+- The merge base: `git merge-base origin/main HEAD`.
+- The size: `git diff --numstat -z <merge-base> HEAD -- . ":(exclude)docs/factory/<id>-<slug>"`.
+
+## Stage minutes
+
+- A trailer commit is a commit in `origin/main..HEAD` whose `Factory-Stage` trailer value, trimmed, is one of `STAGES` from `factory-state.mjs`. With more than one value, the last one counts.
+- Sort the trailer commits by author date, keeping git's order for equal dates. Each one starts its stage; the stage ends at the next trailer commit's author date, the last one at `now`. A stage's minutes are the sum of its spans.
+- Commits with no valid trailer end no stage. Such a commit marks `stage_minutes` partial when every path it changes is under the job's pack (a step commit that lacks its trailer, A7), or when it is the oldest commit of the branch. With no trailer commit at all, every stage has 0 and `stage_minutes` is partial (AC2).
+- The job starts at the author date of the oldest commit in `origin/main..HEAD` (A9). The whole job is `now` minus that start.
+
+## The log
+
+- Read `factory/state/<id>/log.jsonl` in the main checkout, if it is there. Keep a line when it parses as a JSON object with `v` an integer of at least 1, `time` an integer, `event` one of `claim`, `stop`, `prompt`, `agent-start` and `agent-stop`, and `stage` one of `STAGES`. Every other line is skipped and marks the log numbers partial: `owner_wait`, `machine_minutes`, `tokens` and `cost` (AC8).
+- Keep only these fields of a line: `time`, `event`, `session`, `stage`, `waiting` (one of `WAITING`, else `null`), `owner` (a boolean), `prompt` (16 hex characters, else none), `origins` (only entries whose key is 16 hex characters and whose value matches `NAME`), `agent` (8 hex characters), `agent_type` (matches `NAME`, else `other`) and `tokens` (*Tokens*).
+- Sort by `time`, then by line number. Ignore lines with `time` after `now`.
+- No log file, or a log whose first kept line is after the job start: the log numbers are partial.
+
+## Owner wait and machine time
+
+Walk the sorted lines once and put each moment from the job start to `now` in one of three buckets: owner wait, machine time or `unknown`. Lines dated before the job start, such as intake's `claim`, change the state below and add no time; a gap that starts before the job start counts only from the start.
+
+State:
+
+- `turn`: whether the foreman's turn runs. It starts as running. A `prompt` or a `claim` sets it running; a `stop` sets it ended.
+- `runs`: per agent hash, the open run's start. An `agent-start` opens a run. When that agent already has an open run, the old run's end was lost: it counts as open up to this start and is marked unbounded (AC7). An `agent-stop` closes the agent's open run. An `agent-stop` of an agent with no open run closes nothing.
+- `lastStop`: the `stage` and `waiting` of the last `stop` line.
+- Origins: before the walk, collect every `stop` line's `origins` into one map from prompt hash to origin. A `prompt` is typed by the owner when the map gives `human`; when the map gives another value, it is not; when the map has no entry, its `owner` value decides (AC6, #545 design *One source for each value*).
+
+The buckets:
+
+- Before the first kept line, when it comes after the job start: `unknown`.
+- While `turn` runs, or any run that is not unbounded is open: machine time.
+- While `turn` has ended and only unbounded runs are open: `unknown`, and the two numbers are partial.
+- A gap starts when `turn` has ended and no run is open: at a `stop` with no open run, or at the `agent-stop` that closes the last open run after a `stop`. It ends at the next line that is one of these, and its time goes to:
+  - a `prompt` the owner typed, or a `claim`: owner wait, with the reason `lastStop.waiting` (`none` when `null`) and the stage `lastStop.stage` (A10);
+  - a `prompt` the owner did not type, or an `agent-start`: machine time;
+  - a `stop` (the message line of the turn was lost), or an `agent-stop` of an agent with no open run (a run whose start was lost): `unknown`, and the two numbers are partial;
+  - no such line before `now`: `unknown`, and the two numbers are partial.
+- Owner wait, machine time and `unknown` add up to the whole job (AC7, AC9). The owner wait per reason and per stage are sums of the same gaps.
+
+## Tokens
+
+- From each kept `stop` and `agent-stop` line, take `tokens`: per model key (matches `NAME`, else `unknown`), the six counts `input`, `output`, `cache_read`, `cache_write_5m`, `cache_write_1h` and `calls`, each a non-negative integer or else 0, and `above`, per threshold key that parses as a positive integer, the same six counts.
+- Add each line's counts to the total, to its stage, to its model, and to its subagent type: `foreman` for a `stop`, the line's `agent_type` for an `agent-stop`. Keep `above` per model and per line for the cost; the ledger doesn't show `above`.
+
+## Cost
+
+- The pinned prices are the `prices` value of `state.md`, parsed as JSON, with a `fetched` date and `models`. `none`, no line, or a value that doesn't parse: no prices, `prices: none` in the ledger, and `cost` is partial whenever any priced count is above 0 (AC12). `factory/state/prices.md` is never read (AC11).
+- The cost of one line's counts for one model, with tiers `t1 < t2 < … < tk` in the pinned table for that model: base prices on the total minus `above[t1]`; the prices of `ti` on `above[ti]` minus `above[t(i+1)]`; the prices of `tk` on `above[tk]` (A3). Each part is the sum over `input`, `output`, `cache_read`, `cache_write_5m` and `cache_write_1h` of the count times the price per million tokens, divided by 1,000,000. A line with no `above` for a tier the table lists for its model: all its counts at base prices, and `cost` is partial (A8).
+- A model with no prices and a priced count above 0: no cost for it, and `cost` is partial. Counts that are all 0 cost 0 and mark nothing.
+- Compute per line, then add the line's cost to the total, its stage, its model and its subagent type, so every breakdown adds up to the same total before rounding.
+
+## Pack counts and size
+
+- `spec_review_cycles`: lines of `spec-review.md` that match `^## Cycle \d+`.
+- `build_rounds`: lines of `build.md` that match `^## Round \d+`.
+- `blocking_findings`: for each `review-<n>.md`, the number of items in its frontmatter `blocking:` list, written as a flow list (`[F2, F5]`, `[]`). No frontmatter or no such list: no entry for round `n`, and `blocking_findings` is partial.
+- `questions`: the `### Q<n>:` headings of `questions.md`. `open` counts those under `## Open`. Each answered entry's answerer is the last parenthesis of its `**Answer:**` paragraph: `(user)` is `owner`, `(enrich)` is `spec_review`, `(from #<n>)` is `parent`, anything else is `other`. `superseded` counts headings that end in `[superseded by Q<n>]`.
+- `size`: from the `--numstat` output, `files` is the number of entries, `added` and `removed` the sums; a binary file (`-` counts) adds a file and no lines.
+- Only these numbers leave the parse; no heading, title or path is kept.
+
+## The file: `ledger.md`
+
+Frontmatter values other than `v`, `id` and `partial` are one line of JSON each, which is valid YAML, as `state.md`'s `prices` is. Keys, in this order:
+
+```yaml
+---
+v: 1
+id: 547
+computed: "2026-12-14T09:12:00.000Z"
+started: "2026-12-13T10:43:31.000Z"
+prices: "2026-12-13"
+partial: [owner_wait, machine_minutes]
+minutes: {"total":1708.5,"owner_wait":1200.2,"machine":480.1,"unknown":28.2}
+stages: {"spec":{"minutes":120.4,"owner_wait":60.1},"enrich":{"minutes":30,"owner_wait":0},"proof":{"minutes":0,"owner_wait":0},"tests":{"minutes":0,"owner_wait":0},"build":{"minutes":200,"owner_wait":0},"review":{"minutes":20,"owner_wait":0},"pr":{"minutes":1338.1,"owner_wait":1140.1}}
+owner_wait: {"questions":60.1,"tests":0,"spec-change":0,"high-risk-start":0,"verify":0,"permission":0,"approve":1140.1,"rounds-exhausted":0,"apply":0,"none":0}
+tokens: {"total":{"input":24,"output":21736,"cache_read":944160,"cache_write_5m":0,"cache_write_1h":39200,"calls":11},"stages":{…},"models":{…},"subagent_types":{…}}
+cost: {"total":5.4321,"stages":{…},"models":{…},"subagent_types":{…}}
+counts: {"spec_review_cycles":3,"build_rounds":1,"blocking_findings":{"1":0},"questions":{"total":18,"owner":15,"spec_review":0,"parent":6,"other":0,"open":0,"superseded":0}}
+size: {"files":7,"added":1210,"removed":14}
+---
+```
+
+- `computed` is `now` and `started` the job start, as UTC ISO times. `prices` is the pinned `fetched` date or `none`.
+- Minutes have one decimal, dollars four. Each number is rounded on its own from the unrounded sums, so a breakdown adds up to its total within 0.1 minutes or 0.0001 dollars per row (AC10).
+- `stages` has every stage of `STAGES` and `owner_wait` every reason of `WAITING` plus `none`, zeros included, so a reader finds every key in every ledger. `tokens` and `cost` list only the stages, models and subagent types that have counts.
+- `partial` lists, in this order, those of `stage_minutes`, `owner_wait`, `machine_minutes`, `tokens`, `cost` and `blocking_findings` that are partial.
+- Keys are sorted inside each object (stages in `STAGES` order, reasons in `WAITING` order then `none`, others by name), so the same inputs give the same bytes (AC15).
+
+The body, below the frontmatter, made from the same rounded numbers:
+
+```markdown
+# Ledger
+
+1708.5 minutes in total: 1200.2 waiting on the owner, 480.1 machine time, 28.2 unknown. Cost $5.43. Partial: owner wait, machine time.
+
+## Stages
+| Stage | Minutes | Owner wait | Tokens in | Tokens out | Cost |
+
+## Owner wait by reason
+| Reason | Minutes |
+
+## Tokens and cost by model
+| Model | Input | Output | Cache read | Cache write 5m | Cache write 1h | Calls | Cost |
+
+## Tokens and cost by subagent type
+| Subagent type | Input | Output | Cache read | Cache write 5m | Cache write 1h | Calls | Cost |
+
+## Counts
+| Count | Value |
+
+## Size
+| Files | Lines added | Lines removed |
+```
+
+- "Tokens in" is `input` plus `cache_read` plus both cache writes. Tables show dollars with two decimals.
+- A partial number has ` (partial)` after it in every table cell that shows it, and in the lead line.
+- The lead line follows `format.md`'s *Writing rules*: the counts first.
+
+## The rules
+
+- `SKILL.md`, *Every step*, *Commit and push*: `git -C <worktree> add docs/factory && git -C <worktree> commit -m "<subject>" --trailer "Factory-Stage: <stage>" && git push -u origin <branch>`, where `<stage>` is the `stage` `state.md` holds right after the step. One line on why: the ledger reads each stage's minutes from these trailers, and a step commit without one makes them partial.
+- `stages/7-merge.md`: a new step after 7.1, numbered so that 7.2 stays `gh pr merge` or with the steps renumbered and every reference to them updated (`SKILL.md` *Stages* names "step 7.1" and "7.6"). Its text is AC22. The foreman runs the script with the Bash tool's default time limit; the script takes a few seconds (AC20).
+- `format.md`: a *Pack* row, `ledger.md` | foreman, with `pnpm factory:ledger` | the job's numbers: [formats/ledger.md](formats/ledger.md). The *Job log* line "The ledger (#547) reads it" stays.
+- `formats/ledger.md`: the frontmatter keys above with their units, the meaning of `partial` (the sum of what was recorded, a lower bound) and of `unknown`, the body's tables, and the rule that later versions only add keys and never rename one or change its meaning (`AGENTS.md`, *Compatibility*). A reader skips a key it doesn't know.
+
+## Order of steps
+
+1. The script's parts that read: the commits and stage minutes (AC1 to AC3), the log and the three buckets (AC4 to AC9), tokens and cost (AC10 to AC12), the pack counts and size (AC13, AC14).
+2. The file and the run: rendering, the write, the failures and the faults (AC15 to AC20), then the `package.json` script.
+3. The rules: `SKILL.md`, `stages/7-merge.md`, `format.md`, `formats/ledger.md` (AC21 to AC23).
+4. The wiki pages, `GLOSSARY.md` and the ADR (AC24).
