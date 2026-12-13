@@ -1,6 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q35: A reader panic in the shipped app ends Myna, not only the reader
+
+**Answer:** Neither option as asked. A crash in the reader fails the dictation loudly: the pill shows the error message, nothing is pasted, and there is no fallback and no `reader_failed` reason. A crash ending the whole app is a bug of its own, filed as #544. Today the shipped app still closes on that crash; once #544 is fixed, look at this answer again and change it if needed. (user)
 
 **Blocking:** yes — Q34's answer was given on the reading that a panic ends only the reader's thread; it decides a stored `reason` value and what *Must never happen* 1 promises.
 
@@ -11,8 +15,6 @@ Q34 chose a fallback to today's path with `reason: "reader_failed"` when a panic
 - (c) Build the shipped app with `panic = "unwind"`, so Q34's fallback works there too. That changes every thread of the app, so it is a job of its own.
 
 Recommendation: (b). The fallback could never run for a user, no other thread of Myna guards against its own panics, and it keeps a `reason` value out of the stored trace that no shipped build would write.
-
-## Answered
 
 ### Q39: The switch with no active model, as Q33 answered
 
@@ -30,7 +32,7 @@ Recommendation: (b). The fallback could never run for a user, no other thread of
 
 **Answer:** *What changes* and *Must never happen* 1 and 3 name the pinned model deleted before it loaded, or after a failed run freed it, as a state that fails loudly with the load error. AC64 checks the delete before the load; AC41 already checks the load failing after a failed run. AC40's delete is now the one after the model has loaded, so the two don't read as each other. Design steps 8.5.2 and 8.5.5 fail the dictation with the load error, as today's release does (`src-tauri/src/session.rs:522`). (enrich)
 
-### Q34: The reader thread ends partway
+### Q34: The reader thread ends partway [superseded by Q35]
 
 **Answer:** (a) Fall back to today's path on the whole clip, with a new `reason: "reader_failed"`. Recommendation taken. (user)
 
