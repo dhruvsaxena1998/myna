@@ -44,7 +44,7 @@ Recommendation: (a).
 
 ### Q49: The proof's results in *Assumptions*
 
-**Answer:** A4, A12 and A13 now state what the proof found, `settled` with their `proof.md` lines, and name the question that changed the design (Q43, Q44, Q45). A18 is new and `probe needed`: the design of Q43 relies on the transcript's user line of a prompt carrying `promptId`, `turnOrigin` and a `timestamp` by the next `Stop` or a later one. The proof saw the first two (`proof.md:35`), and a count over this repo's local transcripts saw a `timestamp` on every such line, but no probe has checked them from a `Stop` hook. (enrich)
+**Answer:** A4, A12 and A13 now state what the proof found, `settled` with their `proof.md` lines, and name the question that changed the design (Q43, Q44, Q45). A18 is new and `probe needed`: the design of Q43 relies on the transcript's user line of a prompt carrying `promptId`, `turnOrigin` and a `timestamp` by the next `Stop` or a later one. The proof saw the first two (`proof.md:129`), and a count over this repo's local transcripts saw a `timestamp` on every such line, but no probe has checked them from a `Stop` hook. (enrich)
 
 ### Q48: The last call before a `/clear`
 

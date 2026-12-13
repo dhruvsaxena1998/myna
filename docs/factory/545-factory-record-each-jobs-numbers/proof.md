@@ -1,4 +1,98 @@
-13 probes: 10 hold, 3 wrong, 0 unproven. The owner and the spec review need to decide on A4 (a scheduled task's prompt has no tag), A12 and A13 (an agent can stop more than once and gain calls after its first stop).
+Run 2: 4 probes and 7 items carried. All 11 hold, and none is wrong or unproven, so nothing needs the owner. Run 1 had 13 probes, and 3 were wrong (A4, A12, A13). Q43, Q44 and Q45 changed the spec for those 3, and the spec now marks them settled.
+
+## Run 2
+
+This run reprobed A18, which is new. It also reprobed A2, A3 and A16, because Q44, Q45 and Q47 changed the criteria they back (AC9, AC10 and AC11) and design step 4. Every other `probe needed` item kept its text and criteria, so it is carried. A4, A12 and A13 are now `settled`. Their citations (proof.md:37, :96, :98 and :110), and proof.md:35 in A18, still say what the items say. They pointed at Run 1, which now starts lower in this file because Run 2 sits above it. Run 1's text is unchanged.
+
+The live probes ran in two throwaway Claude Code sessions (v2.1.346, Haiku 5.5) in a private tmux server (`tmux -L probe545`) in the worktree. The receiving session was `claude --settings .scratch/probes/live/probe-settings.json --model haiku --name probe-recv-545`. The sending session, used for the message from another session, was `claude --model haiku --name probe-send-545`. Only the receiving session had the test hook, `hook.mjs`. It ran on `SessionStart`, `UserPromptSubmit`, `Stop`, `SubagentStart` and `SubagentStop` and wrote one JSON line per event to `.scratch/probes/live/events.jsonl`. Each line held the event name, the time and the 8-character hashes of `session_id` and `agent_id`. It also held `agent_type` when that was a name, and the input's key names.
+
+- For a prompt, the line held the leading tag as in Run 1 (`other` when the prompt doesn't start with `<`) and the 16-character hash of `prompt_id`. It also held the number of transcript lines whose `promptId` equals the `prompt_id` (`lineAtHook`).
+- For a `Stop`, the line counted the transcript lines that carry a `promptId`. It grouped them by the hash of that id, the line `type`, `turnOrigin` and `promptSource` (when each is a name), whether the content holds a `tool_result` (read by its `type` field only), and whether `timestamp` parses.
+- For a `SubagentStop`, the line held the number of `<project>/*/subagents/agent-<agent_id>.jsonl` files, with the hash of each one's session folder. It also held whether `agent_transcript_path` is one of those files, whether its file name is `agent-<agent_id>.jsonl`, and how many distinct assistant `message.id`s the files hold.
+
+The only typed messages were the probe's own fixed prompts:
+
+1. a Bash hash of `CLAUDE_CODE_SESSION_ID`;
+2. a background agent that runs `sleep 20`;
+3. `sleep 10` with `run_in_background` true;
+4. a one-shot `CronCreate` task;
+5. from the sending session, a `SendMessage` to `probe-recv-545`;
+6. a background agent that runs `ping -c 20 127.0.0.1` twice, with `/clear` typed 14 s after it started, then the Bash hash again.
+
+Both sessions were stopped with `tmux -L probe545 kill-server`, and `pgrep` found none left. Claude Code made a transcript folder for the worktree under `~/.claude/projects/`. Its three session files hashed to `30672a14` and `bb794b71`, the receiving session before and after `/clear`, and to `9f1cecad`, the sending session. The folder was then deleted.
+
+### A2: `SubagentStart` and `SubagentStop` carry the parent session's `session_id`, the one the foreman's claim used
+
+**Result:** holds
+
+- Probe: prompt 1 wrote the hash of `CLAUDE_CODE_SESSION_ID` to `bashhash1.txt`, and prompt 2 started a background agent. After `/clear`, prompt 6 wrote `bashhash2.txt`.
+- Command: `cat .scratch/probes/live/bashhash1.txt; grep -E '"a":"eca8e8b7"' .scratch/probes/live/events.jsonl`
+- Output: `30672a14`, then `{"ev":"SubagentStart","s":"30672a14","a":"eca8e8b7","at":"general-purpose",…}` and `{"ev":"SubagentStop","s":"30672a14","a":"eca8e8b7","at":"general-purpose",…}`. After `/clear`, `bashhash2.txt` was `bb794b71`, the session id of the next `SessionStart` (`"src":"clear"`) and of the later prompts and stops.
+
+### A3: `SubagentStop` fires for a background agent that finishes after the parent's turn has ended
+
+**Result:** holds
+
+- Probe: prompt 2's agent, started with `run_in_background` true, with the parent told to end its turn at once.
+- Command: `grep -E '"a":"eca8e8b7"|"t":1797153527334' .scratch/probes/live/events.jsonl`
+- Output: `{"t":1797153526669,"ev":"SubagentStart",…,"a":"eca8e8b7"}`, `{"t":1797153527334,"ev":"Stop","s":"30672a14",…}`, `{"t":1797153549022,"ev":"SubagentStop","s":"30672a14","a":"eca8e8b7",…,"files":[{"folder":"30672a14","isAtr":true}],"ids":2}`. The agent's stop came 21.7 s after the parent's `Stop`.
+
+### A5: The transcript may lag at `Stop`, and a call missing at one `Stop` is in the file at the next one with the same `message.id`
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A6: Concurrent appends of single lines under 1 KB to one file from separate processes don't interleave on macOS APFS
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A7: `node` is on the path of the processes Claude Code starts for hooks in this repo
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A10: An assistant line in a transcript has a `timestamp` that the hook can compare with the claim time
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A11: The exact shape of a models.dev `tiers` entry (its threshold field and its cost fields)
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A14: Every transcript line of one `message.id` carries the call's final `usage`, so counting any one line of a call is right
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A16: `SubagentStart` and `SubagentStop` carry the same `agent_id` for one agent, also when a `/clear` comes between them
+
+**Result:** holds
+
+- Probe: prompt 6's background agent, with `/clear` typed while it ran. The hook also tried the design's lookup of the agent's files, `<project>/*/subagents/agent-<agent_id>.jsonl`, where `<project>` is the folder of `transcript_path` (design step 6, `SubagentStop`).
+- Command: `grep '"a":"76c63db7"' .scratch/probes/live/events.jsonl`
+- Output: `{"t":1797153785993,"ev":"SubagentStart","s":"30672a14","a":"76c63db7","at":"general-purpose",…}`, then `{"t":1797153799730,"ev":"SessionStart","s":"bb794b71","src":"clear"}`, then `{"t":1797153828488,"ev":"SubagentStop","s":"bb794b71","a":"76c63db7","at":"general-purpose","atrExists":true,"atrNameMatches":true,"files":[{"folder":"bb794b71","isAtr":true},{"folder":"30672a14","isAtr":false}],"ids":2}`.
+- The agent hash is the same at start and stop, and the stop carries the new session id. The lookup found the agent's file in both session folders, and `agent_transcript_path` named only the new one, as A12 says. All 13 `SubagentStop` inputs of the run had an `agent_transcript_path` whose file name is `agent-<agent_id>.jsonl` (`"atrNameMatches":true`).
+- Also seen, as in Run 1: after each of the 11 `Stop`s, a `SubagentStop` fired whose `agent_type` was not a name and whose `agent_transcript_path` didn't exist (`"atrExists":false`, no files found). The `SubagentStop` input also has a `prompt_id` key.
+
+### A17: The `message.model` of a call in a transcript is the key models.dev uses for that model under `anthropic.models`
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A18: After a turn, the main transcript holds a user line for its prompt whose `promptId` is the hook input's `prompt_id`, with a `turnOrigin` and a `timestamp`; the line is not there yet when `UserPromptSubmit` runs
+
+**Result:** holds
+
+- Probe: the test hook recorded each prompt's hashed `prompt_id` and `lineAtHook`, and each `Stop`'s grouped `promptId` lines. After the sessions ended, `a18.mjs` matched each `UserPromptSubmit` with the first later `Stop` of the same session id that held a line with that `promptId` and a `turnOrigin`. It also matched each prompt with the final transcripts, and printed only hashes, fixed values and counts.
+- Command: `node .scratch/probes/live/a18.mjs <project transcripts folder> .scratch/probes/live/events.jsonl`
+- Output, one line per prompt (11 prompts, 2 session ids):
+  - typed, 6 prompts: `"tag":"other","lineAtHook":0,"seenAtStop":"next","finalOrigin":"human","linesWithOrigin":1,"tsParses":true,"sameSession":true`. The session's first prompt had `"lineAtHook":"unreadable"`, because the transcript file didn't exist yet.
+  - background agent reporting back, twice (before and after `/clear`): `"tag":"<agent-message",…,"finalOrigin":"peer",…`
+  - background command finished: `"tag":"<task-notification>",…,"finalOrigin":"task_notification",…`
+  - message from another session: `"tag":"<cross-session-message",…,"finalOrigin":"peer",…`
+  - scheduled task: `"tag":"other","lineAtHook":0,"seenAtStop":"next","finalOrigin":"scheduled","linesWithOrigin":1,"tsParses":true,"sameSession":true`
+- For every prompt, the line was not there at `UserPromptSubmit`. It was there at the next `Stop` of the same session, it was the only line of that `promptId` with a `turnOrigin`, and its `timestamp` parsed. In this run no prompt's user line lagged to a later `Stop`. AC8 still covers that case.
+- Also seen:
+  - The tool-result user lines of a turn carry the same `promptId` with no `turnOrigin` (`…|user|absent|absent|tr|ts`), and design step 6 skips those.
+  - A `promptId` with no `UserPromptSubmit` (`a5f6a330…`) appeared with two user lines that have no `turnOrigin`. One has `promptSource` `system`.
+  - In the sending session, which had no hook, the typed prompt's line had `turnOrigin` `human`.
+- This run's tags match A4 as settled: the three prefixes for agent reports, notices and messages from other sessions, and no tag for a scheduled task.
 
 ## Run 1
 
