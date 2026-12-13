@@ -2,6 +2,14 @@
 
 ## Answered
 
+### Q39: The ledger in a job that changes no code
+
+**Answer:** AC22, the *Summary* and the `stages.md` wiki entry ran the ledger step only after the gate of 7.1 passes, while a job that changes no code skips that gate (`SKILL.md`, *Jobs that change no code*), so the pack allowed two readings: no ledger for such a job, or a ledger after 7.1. Q1 asks for a ledger for each factory job, and *Out of scope* already describes the ledger of a job that changes no code, so the step now runs after 7.1 also when the gate is skipped. (enrich)
+
+### Q38: A failed claim of another job
+
+**Answer:** When the session whose line started the running turn claims another job and that claim fails before its `claim` line is written, `pnpm factory:claim` has already removed the session's earlier claim (A16), so the turn's `stop` reaches no log, no other job's log holds a `claim` for AC7 to find, and the job's log shows only the session's later claim of this job, which AC7 reads as a normal claim: the time between counts as machine time with no mark. No log shows this loss, so, as Q20 answers for the losses the log can't show, *Out of scope* now lists it, and the *Must never happen* line for such losses names it. (enrich)
+
 ### Q37: Q35's answer carried into the pack
 
 **Answer:** Q35 was answered (a), but *Out of scope* and the design's `formats/ledger.md` rule did not say so yet. *Out of scope* now lists the calls of the turn that runs the ledger, and of subagent runs still open then, as left out of tokens and cost with no mark, and AC23 and the design's `formats/ledger.md` rule say the format states it. (enrich)

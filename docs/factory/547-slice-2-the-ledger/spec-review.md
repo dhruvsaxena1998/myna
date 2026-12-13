@@ -1,3 +1,24 @@
+## Cycle 7 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack holds `ledger.md`, numbers only, about how the job went: minutes per stage with the owner wait inside each, owner wait by reason, machine time and `unknown`, tokens and cost in total and per stage, model and subagent type at the job's pinned prices, spec review cycles, build rounds, blocking findings per round, questions by who answered them, and the size of the change without the pack. A number that rests on missing events is a lower bound marked partial, never a guess, so the owner can compare jobs and see whether a change to the factory made them faster, cheaper or lighter on the owner.
+- **Problem:** Slice 1 logs each job's raw events, but nothing turns them into numbers, and step commits carry no stage a script can read.
+- **Not asked:** a report across jobs, any UI, ledgers for past or abandoned jobs, deleting the log.
+- **Compared with Q1:** no difference. Where the pack goes past Q1 (the run in step 7, the breakdowns, `unknown`, reading other jobs' claims), Q12, Q16, Q18 and Q34 answered it.
+
+### Gaps
+
+- *A number shows as complete while events behind it are missing*: a claim of another job that fails before its line is written removes the session's claim first, so the turn's `stop` reaches no log, no other log holds a `claim`, and the session's later claim of this job reads as normal, leaving the stretch as machine time with no mark and no *Out of scope* line. Fixed in Q38 (*Out of scope*, the *Must never happen* line, A16).
+- Consistent, AC22 against *Jobs that change no code*: the ledger step ran only after the gate of 7.1 passes, while such a job skips the gate, so the pack allowed two readings (no ledger, or a ledger after 7.1). Fixed in Q39 (AC22, *Summary*, the `stages.md` wiki entry).
+
+The focused part had no change to check: the pack is unchanged since cycle 6's commit, and cycle 6's change (AC7, AC8, AC17 to AC20, the three *Must never happen* items, the design's *The log* and `turn`, A15, the Turn row, AC23 and *Out of scope*) holds against Q34, Q35 and the hook. The gaps above come from the full check.
+
+### Notes for the builder
+
+- Logs are kept after every merge (Q14), so the other jobs' logs grow with each job: read them as a stream or split once per file, and keep only the `claim` lines' `time` and `session` of the sessions that start turns in this job's log.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 6 (focused)
 
 ### Gaps
