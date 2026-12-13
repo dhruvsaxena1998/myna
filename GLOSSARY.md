@@ -56,6 +56,10 @@ _Avoid_: summary, compaction, memory
 The part of Myna that runs one dictation, from the shortcut to the paste: the checks before recording, the recording, transcription, rules cleanup, the paste and what the pill shows. It also keeps the speech model loaded between dictations and frees it after the idle time. It reaches the Mac only through one port, so tests run it with a fake.
 _Avoid_: dictation flow, dictation handler
 
+**Dictation chunk**:
+A part of one dictation's audio, cut while the dictation records (the key held, or a locked or menu dictation running), at a pause or, with no pause, 30 s after its first speech, and transcribed on its own while you talk. The last chunk runs from the last cut to the end of the tail and is transcribed at the release. Only Parakeet TDT v3 (GGUF), with Transcribe while you talk on (#518).
+_Avoid_: chunk notes (a meeting's), piece (today's cut of audio over 30 s), segment
+
 **Tail**:
 The audio the mic records after a dictation stops to become text: 250 ms, or longer while the speech check hears speech, until 160 ms of quiet and at most 650 ms after the stop. Esc while recording and a stop with under 0.25 s of audio have none. A press during the tail ends it.
 _Avoid_: hangover, post-roll
