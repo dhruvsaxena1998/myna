@@ -16,6 +16,8 @@ pub struct Recording {
     level: Arc<AtomicU32>,
     /// What the mic delivered, up to the tail cut (#483).
     samples: Arc<Samples>,
+    /// The mic thread's message, when `new_audio` took it before `finish` (#518).
+    mic: Mutex<Option<Result<(), String>>>,
 }
 
 pub fn record() -> Recording {
@@ -53,7 +55,7 @@ pub fn record() -> Recording {
         };
         let _ = done_tx.send(run());
     });
-    Recording { stop, done, level, samples }
+    Recording { stop, done, level, samples, mic: Mutex::new(None) }
 }
 
 /// The mic's raw samples, shared by the cpal callback and the recording, and the tail cut that ends them (#483).
@@ -65,11 +67,21 @@ pub(crate) struct Samples {
     channels: AtomicU32,
     /// The frames the clip keeps: all until the cut sets it.
     limit: AtomicUsize,
+    /// What `new_audio` gave so far (#518).
+    stream: Mutex<Stream>,
+}
+
+/// The audio `new_audio` gave: the raw frames it took, its resampler and its 16 kHz output (#518).
+#[derive(Default)]
+struct Stream {
+    taken: usize,
+    resampler: Option<To16k>,
+    given: Vec<f32>,
 }
 
 impl Samples {
     pub(crate) fn new() -> Self {
-        Samples { buf: Mutex::new(Vec::new()), rate: AtomicU32::new(0), channels: AtomicU32::new(0), limit: AtomicUsize::new(usize::MAX) }
+        Samples { buf: Mutex::new(Vec::new()), rate: AtomicU32::new(0), channels: AtomicU32::new(0), limit: AtomicUsize::new(usize::MAX), stream: Mutex::new(Stream::default()) }
     }
 
     /// The stream's format, known only once it opens on the cpal thread.
@@ -121,7 +133,19 @@ impl Samples {
 
     /// The new 16 kHz mono audio since the last call, resampled on the caller's thread (#518).
     pub(crate) fn new_audio(&self) -> Vec<f32> {
-        todo!()
+        let (rate, ch) = self.format();
+        if rate == 0 {
+            return vec![];
+        }
+        let mut stream = self.stream.lock().unwrap();
+        let buf = self.buf.lock().unwrap();
+        let end = (buf.len() / ch).min(self.limit.load(Ordering::SeqCst)).max(stream.taken);
+        let copy = buf.get(stream.taken * ch..end * ch).map(<[f32]>::to_vec).unwrap_or_default();
+        drop(buf);
+        stream.taken = end;
+        let out = stream.resampler.get_or_insert_with(|| To16k::new(rate, ch as u16)).push(&copy);
+        stream.given.extend_from_slice(&out);
+        out
     }
 
     /// The clip up to the cut, as 16 kHz mono: what `finish` returns. It empties the store.
@@ -129,8 +153,22 @@ impl Samples {
         let (rate, ch) = self.format();
         let mut raw = std::mem::take(&mut *self.buf.lock().unwrap());
         // The cut is the one point where the clip ends (Q31).
-        raw.truncate(self.limit.load(Ordering::SeqCst).saturating_mul(ch).min(raw.len()));
-        if rate == 0 { vec![] } else { to_16k_mono(&raw, rate, ch as u16) }
+        let limit = self.limit.load(Ordering::SeqCst);
+        raw.truncate(limit.saturating_mul(ch).min(raw.len()));
+        if rate == 0 {
+            return vec![];
+        }
+        let mut stream = self.stream.lock().unwrap();
+        let Some(mut resampler) = stream.resampler.take() else { return to_16k_mono(&raw, rate, ch as u16) };
+        // What `new_audio` gave, then the rest through the same resampler (#518).
+        let mut out = std::mem::take(&mut stream.given);
+        if limit < stream.taken {
+            out.truncate(limit * RATE as usize / rate as usize);
+            return out;
+        }
+        out.extend(resampler.push(raw.get(stream.taken * ch..).unwrap_or_default()));
+        out.extend(resampler.finish());
+        out
     }
 }
 
@@ -143,14 +181,23 @@ pub fn loudness(samples: &[f32]) -> f32 {
 impl Recording {
     /// A recording over a mic thread that stops on `stop` and says how it ended on `done` (#518).
     pub(crate) fn from_parts(stop: Sender<()>, done: Receiver<Result<(), String>>, samples: Arc<Samples>) -> Self {
-        let _ = (stop, done, samples);
-        todo!()
+        Recording { stop, done, level: Arc::new(AtomicU32::new(0)), samples, mic: Mutex::new(None) }
     }
 
     /// The new 16 kHz mono audio since the last call, resampled on the caller's thread. Err once the mic's thread has
     /// ended with an error (#518).
     pub fn new_audio(&self) -> Result<Vec<f32>, String> {
-        todo!()
+        // Before `finish`, a message from the mic's thread is always its error: it sends only after `stop` or a
+        // failed start (A16). Kept, so `finish` reads it too.
+        let mut mic = self.mic.lock().unwrap();
+        if mic.is_none() {
+            *mic = self.done.try_recv().ok();
+        }
+        if let Some(Err(e)) = &*mic {
+            return Err(e.clone());
+        }
+        drop(mic);
+        Ok(self.samples.new_audio())
     }
 
     /// The mic's current loudness, 0 to 1.
@@ -161,7 +208,8 @@ impl Recording {
     /// Stops the mic and returns what it heard as 16 kHz mono, up to the tail cut.
     pub fn finish(self) -> Result<Vec<f32>, String> {
         let _ = self.stop.send(());
-        self.done.recv().map_err(|_| "The microphone stopped unexpectedly.")??;
+        let kept = self.mic.lock().unwrap().take();
+        kept.map_or_else(|| self.done.recv(), Ok).map_err(|_| "The microphone stopped unexpectedly.")??;
         Ok(self.samples.clip())
     }
 
