@@ -1,8 +1,11 @@
 ## Open
 
+## Answered
+
 ### Q10: Which of the foreman's calls count for a job?
 
-**Blocking:** no — it changes which calls a `stop` line counts, not the log's format, and a later change is one comparison in the hook.
+**Answer:** Count the calls dated at or after the session's first claim. The calls of a session before it worked on any job are never counted, and the foreman runs the claim as its first action. (user)
+
 
 A session can work on other things before its first claim, and the turn of `/factory <id>` makes a few calls (reading the skill) before the claim runs. The `Stop` hook must decide which of the main transcript's calls belong to the job.
 
@@ -11,8 +14,6 @@ A session can work on other things before its first claim, and the turn of `/fac
 - (c) Count from the start of the turn in which the claim ran. The hook would need to know when that turn started, which an unclaimed session doesn't record.
 
 Recommendation: (a). It never charges a job for unrelated work, and the calls it misses are a handful per session. `spec.md` AC6 is written to (a).
-
-## Answered
 
 ### Q9: The goal, in my words (slice 1)
 
