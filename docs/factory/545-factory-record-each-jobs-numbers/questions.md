@@ -1,6 +1,22 @@
 ## Open
 
+### Q35: What does the foreman do when the claim or the prices script exits 1?
+
+**Blocking:** yes — whether a job stops or goes on unlogged is behaviour the owner sees, and no criterion says it.
+
+AC3 and AC20 make `pnpm factory:claim` and `pnpm factory:prices` print one line and exit 1 (a job with no `state.md` or an unknown stage, a write that fails, a damaged `prices` line). AC22 has the foreman run them at intake and on `/factory <id>` and `/factory approve <id>`, but no criterion says what it does next. A failed claim leaves the job unlogged from then on; a failed prices run leaves the job with no pin, so slice 2 can't price it.
+
+- (a) Go on with the job, and show the owner the printed line once in the foreman's next message. The numbers never stop a job, as a failed hook doesn't (Q6) and a failed fetch doesn't (Q8).
+- (b) Stop the job and ask the owner, as for any failed step.
+- (c) Go on in silence.
+
+Recommendation: (a). The log serves the ledger, not the job, and Q6 and Q8 already let numbers be lost before work stops; the one line lets the owner fix a damaged `state.md` while it still matters.
+
 ## Answered
+
+### Q34: The `claim` lines are not the record of who holds a job
+
+**Answer:** `design.md` *One source for each value* said which session holds a job is also in the log's `claim` lines. A claim whose write of `<id>/session` fails after its line is appended (AC3) leaves a line that names the new session while the job stays with the earlier one, whose events still reach the log. The note now says the `claim` lines record each claim that reached its append, and the two files are the only record of who holds the job. (enrich)
 
 ### Q33: The overview page's "no usage records" line, and old agent files
 

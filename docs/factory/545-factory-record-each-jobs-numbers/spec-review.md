@@ -1,3 +1,16 @@
+## Cycle 4 (focused)
+
+Focused on what cycle 3 changed (`git diff 400a3ce2^ 400a3ce2`): AC3, AC4, AC6, AC8, AC16, AC20, AC22, AC24, A4, the *Must never happen* items they name, design claim steps 6 and 7, hook step 4, prices steps 2 and 6, and the `overview.md` entry and *Out of scope* line. The pack had no change since cycle 3's commit. Step 1 was skipped: *Summary* and *What changes* didn't change. A gap was found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Gaps
+
+- Check 11, one source, which session holds a job: the note said the `claim` lines also record the holder, but a claim whose `<id>/session` write fails after its append (AC3's new case) leaves a line naming the new session while the earlier session keeps the job and keeps logging. Fixed in Q34.
+- Check 2, the error state AC3 and AC20 create: the claim and the prices script exit 1, and no criterion says whether the foreman stops the job, goes on and tells the owner, or goes on in silence. Asked in Q35.
+
+### Notes for the builder
+
+- AC16 bounds the first `Stop` after a claim at 20 MB; above what the 3 s timer allows, a `Stop` that writes no `main.json` makes every later `Stop` read the file again. Lines dated before `since` never count, so the first `Stop` can record its progress (or start near the end) without reading the whole file each time.
+
 ## Cycle 3 (focused, then full)
 
 The focused part found nothing to check: the pack had no change since cycle 2's commit. The full check found 11 gaps, all fixed. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
