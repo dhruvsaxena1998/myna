@@ -1,8 +1,11 @@
 ## Open
 
+## Answered
+
 ### Q35: What does the foreman do when the claim or the prices script exits 1?
 
-**Blocking:** yes — whether a job stops or goes on unlogged is behaviour the owner sees, and no criterion says it.
+**Answer:** Go on with the job, and show the owner the printed line once in the foreman's next message. (user)
+
 
 AC3 and AC20 make `pnpm factory:claim` and `pnpm factory:prices` print one line and exit 1 (a job with no `state.md` or an unknown stage, a write that fails, a damaged `prices` line). AC22 has the foreman run them at intake and on `/factory <id>` and `/factory approve <id>`, but no criterion says what it does next. A failed claim leaves the job unlogged from then on; a failed prices run leaves the job with no pin, so slice 2 can't price it.
 
@@ -11,8 +14,6 @@ AC3 and AC20 make `pnpm factory:claim` and `pnpm factory:prices` print one line 
 - (c) Go on in silence.
 
 Recommendation: (a). The log serves the ledger, not the job, and Q6 and Q8 already let numbers be lost before work stops; the one line lets the owner fix a damaged `state.md` while it still matters.
-
-## Answered
 
 ### Q34: The `claim` lines are not the record of who holds a job
 
