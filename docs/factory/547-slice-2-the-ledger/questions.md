@@ -1,5 +1,45 @@
 ## Open
 
+### Q54: A push right before the merge (proof A4 unproven)
+
+**Blocking:** yes — it decides whether the ledger can miss the merge, and changes the merge command in step 7.
+
+**Impact:** a job merges without its ledger on `main`, though the ledger is on the branch — the owner — rare (GitHub would have to merge the head from before the push) — one flag in step 7.
+
+`main` has no protection and no rulesets, so no check holds the merge (`proof.md`, A4). Whether `gh pr merge` right after a push always merges the pushed commit needs a throwaway PR on the repo, which the proof doesn't make.
+
+- (a) Merge with `gh pr merge <pr> --squash --delete-branch --match-head-commit <sha of the ledger commit>`. GitHub then refuses a merge whose head is not the pushed commit; on a refusal, the foreman runs the same merge once more, and if that is refused too, merges without the flag and tells the owner once.
+- (b) Accept it as a known risk, named in *Risk*.
+- (c) Run the probe: a throwaway PR on the repo, pushed and merged at once, then closed and its branch deleted.
+
+Recommendation: (a). It makes the case impossible rather than unlikely, at the cost of one flag.
+
+### Q55: `Stop` on Esc or an API error (proof A13 unproven)
+
+**Blocking:** yes — an unproven assumption is accepted or probed before the build (step 3b).
+
+**Impact:** none on the numbers' honesty: if `Stop` doesn't fire, the turn is `unknown` and partial (Q19); if it does, the turn ends normally — the owner — after one fault — no change.
+
+The probe stopped at Claude Code's folder trust prompt, which only the owner can accept (`proof.md`, A13).
+
+- (a) Accept it as a known risk, named in *Risk*: the design gives an honest number either way.
+- (b) The owner runs the probe: start `claude` in a scratch folder with logging hooks, accept the trust prompt, press Esc mid-turn, and read which hooks fired.
+
+Recommendation: (a). Both outcomes already give a number that is right or marked partial.
+
+### Q56: A `!` command of the owner's shows as a `stop` with no `prompt`
+
+**Blocking:** yes — it changes how owner wait is counted in normal use.
+
+**Impact:** owner wait shows smaller and `partial` whenever the owner runs a `!` command while the factory waits — the owner — normal use — one rule in the walk.
+
+#547's own log shows it twice: an owner's `!` command (such as `! zed .`) fires no `UserPromptSubmit`, but its turn ends with a `Stop`. The log then has a `stop` right after a `stop`. The design reads that as a turn whose message was lost, so the wait before it becomes `unknown` and partial.
+
+- (a) A `stop` with no `prompt` or `claim` since the last `stop` ends the gap as owner wait at that `stop`'s time, with the reason the earlier `stop` gave: the owner typed the command. The turn it closes is a few seconds and counts as machine time.
+- (b) Keep it `unknown` and partial.
+
+Recommendation: (a). A `!` command is always the owner's, and a lost `prompt` line (a failed hook) is the rarer cause.
+
 ## Answered
 
 ### Q53: Keep the spec review's fixes?
