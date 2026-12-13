@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q31: A lost `Stop` in a turn a claim started
+
+**Answer:** Q19's rule now covers a turn that a `claim` started. A new session's first turn logs no `prompt`, since the hook logs only for a session that holds the claim (.claude/hooks/factory-log.mjs:76 to 79), so the turn starts at the claim. When its `Stop` is lost, the log shows a `claim` and then a `prompt` with no `stop` between, and the design counted that time as machine time with no mark. A turn now starts at the first `prompt` or `claim` after the last `stop`, and the time from that start to a later `prompt` with no `stop` between is `unknown`, apart from what a subagent run with a start and a stop covers, with owner wait and machine time partial, as Q19 and Q18 answer. AC7, *Must never happen* and the design say so. (enrich)
+
 ### Q30: The data-loss failure model carries Q21's answer
 
 **Answer:** The failure model of *Must never happen* "The ledger run changes or deletes the job log, `state.md` or a pack file other than `ledger.md`" said the foreman always merges without a ledger after a failed run. Under Q21's answer, a failed commit or push of the earlier `ledger.md`'s removal lets that earlier ledger merge, with the owner told once. The failure model now says so, as AC22 and its failure-state line already do. (enrich)

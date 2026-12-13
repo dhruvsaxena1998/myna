@@ -1,3 +1,26 @@
+## Cycle 4 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack gains `ledger.md`, numbers only: minutes per stage with the owner wait inside each, owner wait by reason, machine time and `unknown`, tokens and cost in total and per stage, model and subagent type at the job's pinned prices, spec review cycles, build rounds, blocking findings per round, questions by who answered, and the size of the change without the pack. A number that rests on missing events is a lower bound marked partial, never a guess, so the owner can compare jobs and see whether a change to the factory made them faster, cheaper or lighter on the owner.
+- **Problem:** Slice 1 logs raw events but nothing turns them into a job's numbers, and step commits carry no stage a script can read.
+- **Not asked:** a report across jobs, any UI, ledgers for past or abandoned jobs, deleting the log.
+- **Compared with Q1:** no difference. Where the pack goes beyond Q1 (the run in step 7, the breakdowns, `unknown`), Q12, Q16 and Q18 answered it.
+
+### Gaps
+
+- *A number shows as complete while events behind it are missing*, a lost `Stop` in a turn a `claim` started (a new session's first turn, whose `prompt` the hook doesn't log): AC7 and the design made only a `prompt` after a `prompt` `unknown`, so the time from the claim to the next `prompt` counted as machine time with no mark. Fixed in Q31.
+
+The focused part (Q30's change to the data-loss failure model, against AC18, AC19, AC22 and the design's *One source* note) found no gap.
+
+### Notes for the builder
+
+- Capture git's stdout and stderr (`spawnSync`'s default pipes); never inherit them, or a failing git's message reaches the script's stderr (AC17).
+- AC18 lowers the git time limit for one test: an environment variable read like `FACTORY_LEDGER_NOW`, used only by tests, is enough.
+- AC20: one `git log --name-only -z` over `origin/main..HEAD` gives every commit's paths in one call, instead of a `git diff-tree` per commit.
+- `formats/review.md` shows `blocking: [F2]` with a trailing `# …` comment; strip a comment before parsing the flow list, as `field` in `factory-state.mjs` does.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 3 (focused)
 
 ### Gaps
