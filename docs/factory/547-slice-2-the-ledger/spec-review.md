@@ -1,0 +1,50 @@
+## Cycle 1 (full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack holds a record of numbers about how that job went: the time spent in each stage, the time it sat waiting on the owner (and why), the time the machine worked, the tokens and dollars it used, how many review cycles, build rounds, blocking findings and questions it had, and how big the change was. A number that rests on missing records says so and is never guessed, so the owner can compare jobs and see whether a change to the factory made jobs faster, cheaper or lighter on them.
+- **Problem:** Slice 1 records each job's raw events, but nothing turns them into numbers, and the step commits carry no stage a script can read, so the owner can't see per-stage time, how long a job waited on them, or what it cost.
+- **Not asked:** a report or comparison across jobs, any UI, numbers for jobs that ended before slice 1 or were abandoned, deleting the raw log after the merge.
+- **Compared with Q1:** no difference. Where the pack goes beyond Q1 (step 7 rather than "after the PR opens", per model and per subagent type, the question split, `unknown`), Q12, Q16, Q17 and Q18 answered it.
+
+### Gaps
+
+- A lost or never-fired `Stop` (failed hook, Esc, an API error): a `prompt` after a `prompt` with no `stop` between keeps the turn running, so the owner's time away counts as machine time with no mark, and *Assumptions* doesn't say when `Stop` fires. Asked in Q19 (A13 added). [break]
+- Lost lines the log can't show (a `prompt` before a `claim`, a restart's `agent-start`, hooks that stop writing, lock-held `tokens: {}` lines moving tokens between stages): no criterion or *Out of scope* line, and AC9's "never more owner wait" clause is false for them (claim example). Asked in Q20 (A14 added). [break] [code]
+- The ledger's commit or push fails, or is rejected after 7.1's rebase with no `--force-with-lease` allowed: AC22 doesn't say whether the merge goes on or which `ledger.md` merges. Asked in Q21. [break] [code] [states]
+- Sized: 24 criteria and no split proposed. Asked in Q22. [format]
+- AC7 against the design: a run that never stops and never starts again was machine time, not unbounded. Fixed in Q23. [code] [states]
+- The design: after an `agent-stop` whose start was lost, the time to the next message fell in no bucket. Fixed in Q23. [code]
+- AC7 against the hook: a repeat `agent-stop`, normal per #545 Q44 and Q45, was read as a lost start and cut owner wait. Fixed in Q23. [code]
+- Security item: `state.md`'s `prices` (`fetched`, model keys, prices) was copied or summed unchecked, with no canary in AC17. Fixed in Q24. [break] [code]
+- *The ledger holds up a merge*: no rule for exit codes other than 0 and 1, and no time limit on git calls. Fixed in Q25. [break] [format]
+- AC22: `git rm` is not in the allow list, so a self-merging job would stop at a prompt. Fixed in Q25. [code]
+- A run killed before its rename leaves `ledger.md.tmp-<pid>`, which `git add docs/factory` would commit. Fixed in Q25. [break]
+- One source, the ledger (worktree, branch, remote): no note on where a new ledger takes effect or the order of writes. Fixed in Q25. [break]
+- Testable, AC4: no job start or run time, so `unknown` and machine time had no expected numbers. Fixed in Q26. [format]
+- Testable, AC8: a line with `v: 2` was skipped by the criterion and kept by the design. Fixed in Q26. [format] [states]
+- Testable, AC18: the unreadable log had two outcomes, and no fault named its outcome. Fixed in Q26. [format]
+- Testable, AC17 and AC18: "a git command that fails" named no command and no way to force it. Fixed in Q26. [format]
+- AC12 against the design: `cost` partial with no priced tokens. Fixed in Q26. [code] [states]
+- Complete, empty branch: no commit in `origin/main..HEAD` had no criterion. Fixed in Q26. [states]
+- Complete, answers by `other` or with no answer paragraph: no criterion. Fixed in Q26. [states]
+- A torn last log line read while a hook appends: unlisted assumption that marked numbers partial with no event missing. Fixed in Q26 (A12 added). [break]
+- AC21: the freeze commit of step 3c carried no trailer and would mark the stage minutes partial. Fixed in Q27. [code]
+- A7 against *Jobs that change no code*: builder commits can be pack-only. Fixed in Q27. [code]
+- One source, the stage (`state.md`, trailer, log line): no note on which wins or the order of writes, and no word on owner wait above a stage's minutes. Fixed in Q27. [break] [states]
+- Format: the spec links Job log and Claim to `context.md#glossary`, which had no rows for them. Fixed in Q28. [format]
+- Glossary: **Owner wait** in `GLOSSARY.md` says "the owner's next message", against Q9. Fixed in Q28 (AC24). [states]
+- Glossary: Stage minutes, Gap (two meanings, wrong ends) and Machine time didn't match the criteria. Fixed in Q28. [states]
+- Two readings of the security item: the output line carried the pack folder's name, which holds the issue title. Fixed in Q28. [break]
+- Unlisted assumption: git trailer support. Fixed in Q28 (A11 added). [break]
+
+### Notes for the builder
+
+- Run every git command with `-C <worktree root>`, so `-- .` counts the whole diff from any subfolder.
+- Use `Number.isSafeInteger` for log counts: `1e300` passes `Number.isInteger`, and the sum becomes `Infinity`, which `JSON.stringify` writes as `null`.
+- `field` (`scripts/factory-state.mjs`) cuts a value at ` #`, so a `prices` JSON string with ` #` no longer parses: `prices: none` and a partial cost, safe but worth knowing.
+- Stage minutes can take every commit's paths in one `git log --reverse --name-only -z --format=… origin/main..HEAD` instead of one `git diff-tree` per commit, which keeps AC20's 200 commits well inside 5 s.
+- Run `git diff --numstat -z` with `--no-renames`: a rename prints an empty path field and two paths under `-z`.
+- `writeAtomic` already removes its temporary file on a failed write or rename (scripts/factory-state.mjs:64-72); the top-level handler only needs it after a crash outside that call.
+- A merge or empty commit has no paths from `git diff-tree -r`; treat a commit with no paths as not pack-only.
+- A subagent whose `agent_type` is literally `foreman` would merge into the foreman's row; consider mapping it to `other`.

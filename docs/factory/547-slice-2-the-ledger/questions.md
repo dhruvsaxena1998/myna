@@ -1,6 +1,83 @@
 ## Open
 
+### Q19: A turn whose end the log didn't record
+
+**Blocking:** yes — it decides how the ledger counts time the owner sees in owner wait and machine time.
+
+When the foreman's turn ends with no `Stop` line, the log shows a `prompt` and then another `prompt` with no `stop` between. That happens when the `Stop` hook fails or is killed (it quits after 3 s), and, if Claude Code fires no `Stop` then (A13, probe needed), every time you stop a turn with Esc or an API error ends it. Today's design keeps the turn running until the next message, so the time you spent away after the turn stopped counts as machine time with no `partial` mark, and machine time is no longer a lower bound (Q13, Q18).
+
+- (a) The time from the first `prompt` to the next one is `unknown`, except where a subagent run with a start and a stop covers it, and owner wait and machine time are marked partial. Every turn you stop with Esc then makes those two numbers partial.
+- (b) Count that time as machine time with no mark, as if the turn ran until your next message.
+- (c) Count it as machine time up to the last line the log has from that turn (a subagent's stop, a claim), and as `unknown`, marked partial, after that.
+
+Recommendation: (a). It is Q18's rule for time the log can't place, it is simple, and the `partial` mark tells the truth when a turn was cut short. AC7 and the design follow (a) until this is answered.
+
+### Q20: Lost lines the log can't show
+
+**Blocking:** yes — it limits what the promise "a number never shows as complete while events are missing" covers.
+
+Some losses leave no trace the ledger can see:
+
+- a `prompt` line lost just before a `claim`: the gap ends at the claim a minute later, so owner wait grows by that minute with no mark (AC9's last clause, as written, is false for this);
+- a restart's `agent-start` lost: the agent's next stop looks like a repeat stop, so the gap runs on as owner wait;
+- hooks that stop writing with no error: the log just ends, and the time after its last line counts as the turn that the ledger run is part of;
+- a `Stop` or `SubagentStop` that finds the hook's lock held writes `tokens: {}`, and its calls are counted on a later line, maybe in a later stage, so the totals stay whole but the split per stage moves (A14).
+
+- (a) Accept them: list them under *Out of scope* as losses the log can't show, and keep AC9's "never more owner wait" clause only for drops the ledger can see (a `stop`, an `agent-stop`, an agent's only `agent-start`).
+- (b) Make them visible: change slice 1's hook to number each session's lines, so the ledger can see a missing line and mark the numbers partial. This grows the job into slice 1's code.
+
+Recommendation: (a). The cases are rare, each moves a number by little, and (b) needs a change to the hook and its tests. AC9 follows (a) until this is answered.
+
+### Q21: The ledger's commit or push fails
+
+**Blocking:** yes — it decides whether an earlier run's numbers can merge as the job's, and adds a permission.
+
+Step 7.1 rebases onto `origin/main` when `main` moved, and nothing pushes that rebase today: `gh pr merge` squashes the remote branch. A plain `git push` of the ledger commit after such a rebase is rejected, and `.claude/settings.json` allows no `--force-with-lease`. A push can also fail on the network. The spec says nothing about either, so the job may merge an earlier run's `ledger.md` as its numbers, or merge with none and say nothing.
+
+- (a) Push the job branch with `--force-with-lease` in the ledger step (a new allow rule, `Bash(git push --force-with-lease origin factory/:*)`), so a rebase can't reject it. When the commit or the push still fails, merge anyway (Q12) and tell the owner once that the merge carries no ledger, or an earlier run's.
+- (b) As (a), but when the push fails and the remote branch holds an earlier `ledger.md`, stop before the merge and ask the owner, so old numbers never merge. This can hold up a merge, against Q12.
+- (c) No new permission: on a rejected push, skip the ledger and merge, telling the owner once.
+
+Recommendation: (a). The factory owns the job branch, the lease keeps the push from overwriting anyone else's work, and a failed push is shown to the owner rather than hidden.
+
+### Q22: Split into: the ledger script, and the trailer with step 7?
+
+**Blocking:** yes — a split changes the scope of this PR.
+
+The spec has 24 criteria, more than about 15.
+
+- (a) Split into two jobs. Child 1, the script and its format: AC1 to AC20 and AC23. Child 2, the `Factory-Stage` trailer rule, the step 7 wiring and the docs: AC21, AC22 and AC24, based on child 1.
+- (b) Keep one job. The criteria are facets of one script, the trailer and step 7 are a few lines of rules, and neither half is useful alone: the script without step 7 never runs, and the trailer without the script is read by nothing.
+
+Recommendation: (b). A split adds a job and a PR for a few lines of rules, and child 2 would wait on child 1 anyway.
+
 ## Answered
+
+### Q23: A run with no stop, a lost start, and a repeat stop
+
+**Answer:** The design now follows AC7: a run whose `agent-start` has no later `agent-stop` of the same agent is unbounded even when no later start comes, found before the walk. An `agent-stop` of an agent with no `agent-start` in the log ends a gap as `unknown` and starts the next one, so every moment lands in a bucket. An `agent-stop` of an agent that had a run and has none open is a repeat stop, which #545 Q44 and Q45 make normal: it closes nothing, changes no bucket and marks nothing. (enrich)
+
+The design marked a run unbounded only when the same agent started again, left the time after an orphan stop in no bucket, and read every repeat stop as a lost start, which cut owner wait for an ordinary event.
+
+### Q24: The pinned prices are checked
+
+**Answer:** A `prices` value whose `fetched` is not a `YYYY-MM-DD` date counts as no prices; a model key that is not a name is dropped; a price that is not a finite number of at least 0 is no price for that field. AC12 and AC17 test them, the canary included. As `scripts/factory-prices.mjs` already checks when it reads `prices.md`. (enrich)
+
+### Q25: Step 7's failures, and the run's leftovers
+
+**Answer:** Any exit code other than 0 is a failed run, with the printed line or the exit code shown once. An earlier `ledger.md` is removed by deleting it and `git add docs/factory`, since `git rm` is not allowed and a prompt would stop a job that merges itself. Each git call has a 30 s limit and counts as a failed git command past it. A run removes a `ledger.md.tmp-<pid>` a killed run left, so no later `git add docs/factory` commits it. The design names where a new ledger takes effect (the push before `gh pr merge`) and the order of the writes. AC18 and AC22 say so. (enrich)
+
+### Q26: Criteria with one pass or fail
+
+**Answer:** AC4 gives the job start (09:30), the ledger run (12:30) and the expected whole job, machine time and `unknown`. AC8 reads a line with any integer `v` of at least 1, as the log only adds fields, and treats an unreadable log as a missing one. AC12 marks `cost` partial only when a priced count is above 0, as the design does. AC13 counts `other` answers and answered entries with no answer paragraph. AC16 fails a branch with no commit. AC17 and AC18 force `git diff` to fail with a `git` on `PATH`, and AC18 gives each fault one outcome. (enrich)
+
+### Q27: The trailer on every foreman commit, and jobs with no code
+
+**Answer:** The trailer goes on every commit the foreman makes on the job branch, the freeze of step 3c included, so a freeze commit doesn't mark the stage minutes partial. In a job that changes no code, a builder commit of its artefact is pack-only and marks the stage minutes partial: that is listed under *Out of scope*, since the numbers stay a lower bound, and A7 now says "in a job that changes code". The design names `state.md` as the one source of the stage, and the order of `state.md`, the commit and the `stop`. (enrich)
+
+### Q28: Words and the output line
+
+**Answer:** `context.md`'s glossary gains Job log and Claim, and its Stage minutes, Gap and Machine time rows match the criteria; the spec calls `spec-review.md`'s items entries, not gaps. AC24 updates `GLOSSARY.md`'s **Owner wait** to Q9's "a message the owner typed". The script prints `ledger: wrote ledger.md for job <id>`, without the pack folder's name, which holds the issue title. A11 to A14 list the git version, a half-written last line, when `Stop` fires and the lock-held token lines. (enrich)
 
 ### Q18: What does machine time show when owner wait is partial?
 

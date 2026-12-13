@@ -17,15 +17,15 @@ One Node script that uses only Node's built-in modules and the helpers of `scrip
 
 ## The script: `scripts/factory-ledger.mjs <id>`
 
-1. Check `<id>` is all digits. Find the worktree root with `git rev-parse --show-toplevel` from the current folder, and the main checkout with `mainCheckout` from `factory-state.mjs`. Read `factory/state/<id>/state.md` there. Find the pack: the one folder matching `docs/factory/<id>-*` under the worktree root. Check `origin/main` resolves (`git rev-parse --verify origin/main`). Any check that fails: print one line, `ledger: <what is missing>`, and exit 1, having written nothing (AC16).
+1. Check `<id>` is all digits. Find the worktree root with `git rev-parse --show-toplevel` from the current folder, and the main checkout with `mainCheckout` from `factory-state.mjs`. Read `factory/state/<id>/state.md` there. Find the pack: the one folder matching `docs/factory/<id>-*` under the worktree root. Check `origin/main` resolves (`git rev-parse --verify origin/main`) and `origin/main..HEAD` holds at least one commit. Any check that fails: print one line, `ledger: <what is missing>`, and exit 1, having written nothing (AC16).
 2. Set `now` to `FACTORY_LEDGER_NOW` (milliseconds) when set, else `Date.now()`. The variable exists only for tests.
 3. Read the inputs: the step commits (*Stage minutes*), the log (*The log*), the pinned prices (*Cost*), the pack counts and the size. Hold no text beyond a single parse: every value the script keeps is a number, a hash it only compares, or a name that matches `NAME` from `factory-state.mjs`.
 4. Compute every number and the `partial` list.
-5. Render the file (*The file*) and write it with `writeAtomic` from `factory-state.mjs`, a temporary file named with the process id beside `ledger.md` and a rename (AC19). Print `ledger: wrote docs/factory/<id>-<slug>/ledger.md`. Exit 0.
+5. Remove any `ledger.md.tmp-<pid>` in the pack whose process is not running (left by a killed run, AC18). Render the file (*The file*) and write it with `writeAtomic` from `factory-state.mjs`, a temporary file named with the process id beside `ledger.md` and a rename (AC19). Print `ledger: wrote ledger.md for job <id>`: no part of the pack folder's name, which holds the issue title (AC15, AC17). Exit 0.
 
 Wrap steps 3 to 5 in one `try`. A `catch`, and `uncaughtException` and `unhandledRejection` handlers, print a fixed line, `ledger: failed at <step name>`, remove the temporary file if it is there, and exit 1. They never print the error's message or stack, which can hold a path or a line of input (AC17, AC19).
 
-Git commands, each with `spawnSync` and arguments as a list, never through a shell, all read only:
+Git commands, each with `spawnSync` and arguments as a list, never through a shell, all read only, and each with a time limit (30 s; a call past it is a git command that fails, AC18). Run each with `-C <worktree root>`.
 
 - Commits: `git log --reverse --format=%H%x00%at%x00%(trailers:key=Factory-Stage,valueonly,separator=%x2C) origin/main..HEAD`.
 - The paths each commit changes: `git diff-tree --no-commit-id --name-only -r -z <sha>`, kept only as "all under the pack" or not.
@@ -41,7 +41,7 @@ Git commands, each with `spawnSync` and arguments as a list, never through a she
 
 ## The log
 
-- Read `factory/state/<id>/log.jsonl` in the main checkout, if it is there. Keep a line when it parses as a JSON object with `v` an integer of at least 1, `time` an integer, `event` one of `claim`, `stop`, `prompt`, `agent-start` and `agent-stop`, and `stage` one of `STAGES`. Every other line is skipped and marks the log numbers partial: `owner_wait`, `machine_minutes`, `tokens` and `cost` (AC8).
+- Read `factory/state/<id>/log.jsonl` in the main checkout, if it is there. A log that is there but can't be read counts as no log (AC8, AC18). A last line with no newline after it is skipped and marks nothing (A12). Keep a line when it parses as a JSON object with `v` an integer of at least 1, `time` an integer, `event` one of `claim`, `stop`, `prompt`, `agent-start` and `agent-stop`, and `stage` one of `STAGES`. Every other line is skipped and marks the log numbers partial: `owner_wait`, `machine_minutes`, `tokens` and `cost` (AC8).
 - Keep only these fields of a line: `time`, `event`, `session`, `stage`, `waiting` (one of `WAITING`, else `null`), `owner` (a boolean), `prompt` (16 hex characters, else none), `origins` (only entries whose key is 16 hex characters and whose value matches `NAME`), `agent` (8 hex characters), `agent_type` (matches `NAME`, else `other`) and `tokens` (*Tokens*).
 - Sort by `time`, then by line number. Ignore lines with `time` after `now`.
 - No log file, or a log whose first kept line is after the job start: the log numbers are partial.
@@ -52,8 +52,8 @@ Walk the sorted lines once and put each moment from the job start to `now` in on
 
 State:
 
-- `turn`: whether the foreman's turn runs. It starts as running. A `prompt` or a `claim` sets it running; a `stop` sets it ended.
-- `runs`: per agent hash, the open run's start. An `agent-start` opens a run. When that agent already has an open run, the old run's end was lost: it counts as open up to this start and is marked unbounded (AC7). An `agent-stop` closes the agent's open run. An `agent-stop` of an agent with no open run closes nothing.
+- `turn`: whether the foreman's turn runs. It starts as running. A `prompt` or a `claim` sets it running; a `stop` sets it ended. A `prompt` that comes while `turn` runs since an earlier `prompt`, with no `stop` between, means that turn's end was not recorded (A13): the time from the earlier `prompt` to this one is `unknown`, minus any part a run that is not unbounded covers, and owner wait and machine time are partial ([Q19](questions.md), open; this follows its recommendation). A `claim` inside a running turn is normal: the foreman claims in the turn the owner's message started.
+- `runs`: per agent hash, the open run's start. An `agent-start` opens a run. A run whose `agent-start` has no `agent-stop` of the same agent before the agent's next `agent-start`, or before the end of the log, lost its end: it counts as open up to that next start or the end of the log, and is unbounded from its start (AC7). Find these before the walk, from the agent's lines. An `agent-stop` closes the agent's open run. An `agent-stop` of an agent with no open run closes nothing: when the agent had an `agent-start` earlier in the log, it is a repeat stop (#545 Q44, Q45) and changes nothing else; when it had none, its start was lost (below).
 - `lastStop`: the `stage` and `waiting` of the last `stop` line.
 - Origins: before the walk, collect every `stop` line's `origins` into one map from prompt hash to origin. A `prompt` is typed by the owner when the map gives `human`; when the map gives another value, it is not; when the map has no entry, its `owner` value decides (AC6, #545 design *One source for each value*).
 
@@ -62,10 +62,10 @@ The buckets:
 - Before the first kept line, when it comes after the job start: `unknown`.
 - While `turn` runs, or any run that is not unbounded is open: machine time.
 - While `turn` has ended and only unbounded runs are open: `unknown`, and the two numbers are partial.
-- A gap starts when `turn` has ended and no run is open: at a `stop` with no open run, or at the `agent-stop` that closes the last open run after a `stop`. It ends at the next line that is one of these, and its time goes to:
+- A gap starts at every line after which `turn` has ended and no run is open: a `stop` with no open run, the `agent-stop` that closes the last open run after a `stop`, and an `agent-stop` whose start was lost, which ends one gap and starts the next. A repeat stop neither ends nor starts a gap. A gap ends at the next line that is one of these, and its time goes to:
   - a `prompt` the owner typed, or a `claim`: owner wait, with the reason `lastStop.waiting` (`none` when `null`) and the stage `lastStop.stage` (A10);
   - a `prompt` the owner did not type, or an `agent-start`: machine time;
-  - a `stop` (the message line of the turn was lost), or an `agent-stop` of an agent with no open run (a run whose start was lost): `unknown`, and the two numbers are partial;
+  - a `stop` (the message line of the turn was lost), or an `agent-stop` of an agent with no `agent-start` before it in the log (a run whose start was lost): `unknown`, and the two numbers are partial;
   - no such line before `now`: `unknown`, and the two numbers are partial.
 - Owner wait, machine time and `unknown` add up to the whole job (AC7, AC9). The owner wait per reason and per stage are sums of the same gaps.
 
@@ -76,9 +76,9 @@ The buckets:
 
 ## Cost
 
-- The pinned prices are the `prices` value of `state.md`, parsed as JSON, with a `fetched` date and `models`. `none`, no line, or a value that doesn't parse: no prices, `prices: none` in the ledger, and `cost` is partial whenever any priced count is above 0 (AC12). `factory/state/prices.md` is never read (AC11).
+- The pinned prices are the `prices` value of `state.md`, parsed as JSON, with a `fetched` date and `models`. `none`, no line, a value that doesn't parse, or a `fetched` that doesn't match `^\d{4}-\d{2}-\d{2}$`: no prices, `prices: none` in the ledger, and `cost` is partial whenever any priced count is above 0 (AC12). `factory/state/prices.md` is never read (AC11).
 - The cost of one line's counts for one model, with tiers `t1 < t2 < … < tk` in the pinned table for that model: base prices on the total minus `above[t1]`; the prices of `ti` on `above[ti]` minus `above[t(i+1)]`; the prices of `tk` on `above[tk]` (A3). Each part is the sum over `input`, `output`, `cache_read`, `cache_write_5m` and `cache_write_1h` of the count times the price per million tokens, divided by 1,000,000. A line with no `above` for a tier the table lists for its model: all its counts at base prices, and `cost` is partial (A8).
-- A model with no prices and a priced count above 0: no cost for it, and `cost` is partial. Counts that are all 0 cost 0 and mark nothing.
+- A model key that doesn't match `NAME` is dropped, as is a price that is not a finite number of at least 0 (as `scripts/factory-prices.mjs` checks when it reads `prices.md`). A model with no prices, or a field with no price, and a priced count above 0: no cost for it, and `cost` is partial. Counts that are all 0 cost 0 and mark nothing.
 - Compute per line, then add the line's cost to the total, its stage, its model and its subagent type, so every breakdown adds up to the same total before rounding.
 
 ## Pack counts and size
@@ -86,7 +86,7 @@ The buckets:
 - `spec_review_cycles`: lines of `spec-review.md` that match `^## Cycle \d+`.
 - `build_rounds`: lines of `build.md` that match `^## Round \d+`.
 - `blocking_findings`: for each `review-<n>.md`, the number of items in its frontmatter `blocking:` list, written as a flow list (`[F2, F5]`, `[]`). No frontmatter or no such list: no entry for round `n`, and `blocking_findings` is partial.
-- `questions`: the `### Q<n>:` headings of `questions.md`. `open` counts those under `## Open`. Each answered entry's answerer is the last parenthesis of its `**Answer:**` paragraph: `(user)` is `owner`, `(enrich)` is `spec_review`, `(from #<n>)` is `parent`, anything else is `other`. `superseded` counts headings that end in `[superseded by Q<n>]`.
+- `questions`: the `### Q<n>:` headings of `questions.md`. `open` counts those under `## Open`. Each answered entry's answerer is the last parenthesis of its `**Answer:**` paragraph: `(user)` is `owner`, `(enrich)` is `spec_review`, `(from #<n>)` is `parent`, anything else, or an answered entry with no `**Answer:**` paragraph, is `other`. `superseded` counts headings that end in `[superseded by Q<n>]`.
 - `size`: from the `--numstat` output, `files` is the number of entries, `added` and `removed` the sums; a binary file (`-` counts) adds a file and no lines.
 - Only these numbers leave the parse; no heading, title or path is kept.
 
@@ -150,10 +150,15 @@ The body, below the frontmatter, made from the same rounded numbers:
 
 ## The rules
 
-- `SKILL.md`, *Every step*, *Commit and push*: `git -C <worktree> add docs/factory && git -C <worktree> commit -m "<subject>" --trailer "Factory-Stage: <stage>" && git push -u origin <branch>`, where `<stage>` is the `stage` `state.md` holds right after the step. One line on why: the ledger reads each stage's minutes from these trailers, and a step commit without one makes them partial.
-- `stages/7-merge.md`: a new step after 7.1, numbered so that 7.2 stays `gh pr merge` or with the steps renumbered and every reference to them updated (`SKILL.md` *Stages* names "step 7.1" and "7.6"). Its text is AC22. The foreman runs the script with the Bash tool's default time limit; the script takes a few seconds (AC20).
+- `SKILL.md`, *Every step*, *Commit and push*, for every commit the foreman makes on the job branch, the freeze of step 3c included: `git -C <worktree> add docs/factory && git -C <worktree> commit -m "<subject>" --trailer "Factory-Stage: <stage>" && git push -u origin <branch>`, where `<stage>` is the `stage` `state.md` holds right after the step. One line on why: the ledger reads each stage's minutes from these trailers, and a step commit without one makes them partial.
+- `stages/7-merge.md`: a new step after 7.1, numbered so that 7.2 stays `gh pr merge` or with the steps renumbered and every reference to them updated (`SKILL.md` *Stages* names "step 7.1" and "7.6"). Its text is AC22. The foreman runs the script with the Bash tool's default time limit; the script takes a few seconds (AC20). Any exit code other than 0 is a failed run. To remove an earlier `ledger.md`, the foreman deletes the file and stages it with `git add docs/factory`: `git rm` is not in `.claude/settings.json`'s allow list, and a prompt would stop a low-risk job that merges itself.
 - `format.md`: a *Pack* row, `ledger.md` | foreman, with `pnpm factory:ledger` | the job's numbers: [formats/ledger.md](formats/ledger.md). The *Job log* line "The ledger (#547) reads it" stays.
 - `formats/ledger.md`: the frontmatter keys above with their units, the meaning of `partial` (the sum of what was recorded, a lower bound) and of `unknown`, the body's tables, and the rule that later versions only add keys and never rename one or change its meaning (`AGENTS.md`, *Compatibility*). A reader skips a key it doesn't know.
+
+## One source for each value
+
+- **The stage.** It is kept in `state.md`, in each step commit's trailer and in each log line's `stage`. `state.md` is the single source: the hooks copy it into each line at append time, and the trailer copies it at the commit. Order within a step: the step's work, then `state.md`'s new stage, then the step commit with that stage's trailer, then the turn's `stop`. So a gap's `stop` names the stage of the commit before it, and a stage's owner wait is never more than its minutes unless a trailer is missing, which marks `stage_minutes` partial (*Out of scope*).
+- **The ledger.** It is kept in the worktree file, in the branch commit and on the remote branch. It takes effect at the push before `gh pr merge`, which merges the remote head. Order: the run writes the file, the foreman commits it, pushes, then merges; on a failed run with an earlier ledger: delete, commit, push, merge. In each failure state the remote branch names the earlier ledger or the new one (or none), never a mix, because each push is one commit; which one merges when the commit or push fails follows [Q21](questions.md) (open).
 
 ## Order of steps
 

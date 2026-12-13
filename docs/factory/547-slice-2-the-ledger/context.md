@@ -11,7 +11,7 @@
 
 ## Glossary terms from `GLOSSARY.md`
 
-- **Job log**, **Claim**, **Owner wait** and **Event** (`## Factory`): the ledger reads the job log's events and computes owner wait as that entry defines it, until the owner's next message or a claim.
+- **Job log**, **Claim**, **Owner wait** and **Event** (`## Factory`): the ledger reads the job log's events and computes owner wait as Q9 defines it, until a message the owner typed or a claim; AC24 updates the **Owner wait** entry to say so.
 - **Step**: a dictation's step, whose `_Avoid_` line names stage. The new entry *step commit* names a factory step and keeps it apart.
 - **Agent**: the coding-agent CLI Myna runs. The ledger's *subagent type* is the type of a subagent the foreman starts, as the **Event** entry says.
 
@@ -43,12 +43,14 @@
 
 | Word | Meaning |
 |---|---|
+| Job log | A factory job's local record of events, `factory/state/<id>/log.jsonl` in the main checkout (`GLOSSARY.md`). The ledger reads it and never changes it. |
+| Claim | The foreman's statement that its session works on a job, `pnpm factory:claim <id>`, which writes a `claim` line; a claim ends an owner wait (`GLOSSARY.md`). |
 | Ledger | A factory job's numbers, `ledger.md` in its pack: minutes per stage, owner wait, machine time, tokens and cost, pack counts and the size of the change. Computed by `pnpm factory:ledger <id>` in step 7 and committed before the merge. Numbers only. New in `GLOSSARY.md`. |
 | Step commit | A commit the foreman makes on the job branch after a factory step, with the pack and a `Factory-Stage: <stage>` trailer. Builder, test-writer and diagnosis commits are not step commits. Not a **Step** of a dictation. New in `GLOSSARY.md`. |
-| Stage minutes | The minutes from a step commit to the next one, by author date, added up per stage named in the earlier commit's trailer. |
-| Gap | A stretch of a job in which the foreman's turn has ended and no subagent run of the job is open. It ends with the next message, claim or subagent start. |
+| Stage minutes | The minutes from a trailer commit (a commit whose `Factory-Stage` trailer names a stage) to the next one, by author date, and from the last one to the ledger run, added up per stage named in the earlier commit's trailer. |
+| Gap | A stretch of a job in which the foreman's turn has ended and no subagent run of the job is open. It ends with the next message, claim or subagent start, or, when events were lost, with a `stop`, a subagent stop whose start the log lacks, or the ledger run. Not an entry of `spec-review.md`. |
 | Owner wait | A gap that ends with a message the owner typed or with a claim, with its reason and stage from the `stop` that started it (`GLOSSARY.md`). |
-| Machine time | The time of a job the log shows as the factory's own work: the foreman's turns, the subagent runs, and the gaps that end with a message the owner didn't type or a subagent start. With Q18 settled option (b). New in `GLOSSARY.md`. |
+| Machine time | The time of a job the log shows as the factory's own work: the foreman's turns, the subagent runs with a start and a stop, and the gaps that end with a message the owner didn't type or a subagent start. With Q18 settled option (b). New in `GLOSSARY.md`. |
 | Unknown | Time of a job the log can't place in owner wait or machine time, because events are missing. |
 | Whole job | From the author date of the job branch's oldest commit to the ledger run. |
 | Partial | A mark on a ledger number whose events are not all recorded: the number is the sum of what was recorded, a lower bound, never a guess. New in `GLOSSARY.md`. |
