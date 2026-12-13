@@ -1,5 +1,17 @@
 ## Open
 
+### Q42: Keep the spec review's fixes?
+
+**Blocking:** yes — the fixes set rules the build follows, and the owner hasn't seen them.
+
+The spec review passed in cycle 9. Its answers, marked `(enrich)`, are Q11 to Q20 and Q24 to Q41. Each one is listed in the foreman's message of this round with what it settled.
+
+- (a) Keep them all.
+- (b) Keep them all except the ones the owner names.
+
+Recommendation: (a).
+
+
 ## Answered
 
 ### Q41: "Stage" and "event" in `GLOSSARY.md`
