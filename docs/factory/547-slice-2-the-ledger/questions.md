@@ -1,5 +1,18 @@
 ## Open
 
+### Q53: Keep the spec review's fixes?
+
+**Blocking:** yes — the review step before the proof (factory step 3, *On pass*).
+
+**Impact:** a fix the owner disagrees with gets built into the ledger — the owner — normal use — a changed answer reruns the spec review.
+
+The spec review settled these from the recorded answers, without asking: Q23 to Q33, Q36 to Q41, Q49 and Q52 (Q42 to Q47 were superseded by Q48).
+
+- (a) Keep them all.
+- (b) Overturn the ones named.
+
+Recommendation: (a).
+
 ## Answered
 
 ### Q52: Q50's answer carried into the pack
