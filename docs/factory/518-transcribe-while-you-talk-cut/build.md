@@ -1,5 +1,63 @@
 # Build
 
+## Round 2
+
+Review round 1 had no blocking findings. This round moves the switch to Understand, as the owner ruled in Q45.
+
+### What changed
+
+- `src/routes/settings/+page.svelte`: Transcribe while you talk is the last row of Understand's Speech-to-text list, after Unload model when idle, shown while voice typing is on. `can` is the active voice typing model's `live`. A change saves `{ ...voice, live }` with `voice_set`; a failed save puts the old value back and shows the error under the list.
+- `src/lib/VoiceShortcut.svelte`: the row and the `can` prop are gone from Listen's Shortcuts. Only `live?: boolean` on `Voice` stays.
+- `exhibits/`: AC6's four screenshots retaken on Understand (`understand-transcribe-while-you-talk-{gguf,apple-speech}-{light,dark}.png`), taken with Playwright and the faked backend. The four Listen screenshots are removed.
+- `README.md`, `docs/wiki/product/stories/04-dictation.md`: the switch is on Understand, after Unload model when idle; with the model list failing, Understand shows its error and no switch (Q45).
+
+### Gate
+
+`pnpm gate` on the clean tree of commit affe3dab (recorded as a pass for tree d2932aa4):
+
+- app builds: pass, 16 s
+- Rust tests: pass, 64 s: 808 passed, 0 failed, 13 ignored
+- clippy: pass, 14 s: 13 warnings, the same ones as round 1, all on lines this branch doesn't change
+- frontend types: pass, 6 s: 0 errors, 0 warnings
+- unit tests: pass, 30 s: 69 passed
+- extension tests: pass, 0 s: 30 passed
+- UI tests: pass, 95 s: 500 passed
+
+Tests before the round: 1 red (the AC5 test rewritten for Q45). After: 0 red.
+
+<details><summary>Rust tests and clippy, last lines</summary>
+
+```
+test result: ok. 808 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 32.96s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+warning: `myna` (lib) generated 9 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+```
+
+</details>
+
+<details><summary>frontend types, unit tests, extension tests and UI tests, last lines</summary>
+
+```
+COMPLETED 303 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+ℹ tests 69
+ℹ pass 69
+ℹ fail 0
+ℹ tests 30
+ℹ pass 30
+ℹ fail 0
+  500 passed (1.6m)
+UI tests: pass (95s)
+gate passed
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 1
 
 Run twice. The first run was blocked on two frozen tests, AC38 and AC61 (below). The owner ruled both wrong (Q44), the test writer gave them 150 ms runs and cleared three clippy warnings in test code, and the tests were frozen again. The second run changed no code: every frozen test passes and the gate passes.
