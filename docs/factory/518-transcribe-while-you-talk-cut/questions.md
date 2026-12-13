@@ -1,52 +1,10 @@
 ## Open
 
-### Q30: The pinned model deleted before it could load, or after a failed run freed it
-
-**Blocking:** yes — it decides whether a dictation's words are lost in a state this change creates, and *Must never happen* 1 and 3 pull opposite ways.
-
-A chunks-path dictation pins its model. When the user deletes that model while it isn't loaded (the press's load waits behind an earlier dictation or a meeting chunk), or after a failed chunk run freed it, the model can't load: `model_delete` removes the files before it calls `deleted` (`src-tauri/src/lib.rs:252` to `:255`). The fallback can't load it either, so the dictation pastes nothing. Today's path would paste it with the model that takes over, because today's release reads the active model.
-
-- (a) Fail loudly: "Couldn’t add your words" with the load error, nothing pasted, as AC41 does for a load that fails. Add this state to *Must never happen* 1 as one that fails loudly, with a criterion.
-- (b) Fall back to the model that takes over, for the fallback only. *Must never happen* 3 then allows a dictation on two models in this one state.
-- (c) Refuse to delete a model while a dictation pins it, with a message in Settings.
-
-Recommendation: (a). It needs a delete during a dictation of a model that isn't loaded, which is rare, and it fails loudly rather than mixing models.
-
-### Q31: Lines events after a failure while the dictation still records
-
-**Blocking:** no — the pill draws nothing in this slice, so the user sees no difference, and the change is one condition in the reader.
-
-Once a chunk fails, a chunk comes back empty, or the speech check fails, `off` is set and no more chunks are cut, but the reader keeps reading until the stop. The pack doesn't say what the lines event does then: `more` would stay true with no chunk coming, and the texts sent so far won't be pasted (the fallback pastes the whole clip's text).
-
-- (a) Send no more lines events for that dictation once `off` is set.
-- (b) Send one last lines event with the texts so far and `more: false`, then none.
-- (c) Keep sending as now.
-
-Recommendation: (a). The texts are no longer what will be pasted, and #517 can decide what the pill shows in that state.
-
-### Q32: A last chunk of 2 s or more with no speech in it
-
-**Blocking:** yes — it changes what is pasted: a model can hear a word in room noise.
-
-*What changes* skips a last chunk under 2 s with no speech. After a cut 0.3 s into a pause, a user who waits 2 s or more before letting go has a last chunk of silence plus the tail, and it goes to the model. Today's code never sends a clip with no speech in it, because "a model hears a word in a short clip of room noise" (`src-tauri/src/session.rs:562`). AC24 tests only 1.5 s.
-
-- (a) Skip a last chunk with no speech in it, whatever its length.
-- (b) Keep the pack: transcribe a silent last chunk of 2 s or more, so a quiet word the speech check missed still reaches the model.
-
-Recommendation: (a). It keeps today's guard against made-up words; words the speech check missed are not words it heard.
-
-### Q33: The switch with no active voice typing model
-
-**Blocking:** no — a small UI detail in a rare state, and a later change is one condition.
-
-The design shows the switch disabled with "Not available for this model" when no voice typing model is active, or when the model list fails to load. No criterion covers it.
-
-- (a) As the design: disabled, with "Not available for this model".
-- (b) Hide the row until a voice typing model is active.
-
-Recommendation: (a). The row stays where the user expects it, and the text is true for no model too.
+## Answered
 
 ### Q34: The reader thread ends partway
+
+**Answer:** (a) Fall back to today's path on the whole clip, with a new `reason: "reader_failed"`. Recommendation taken. (user)
 
 **Blocking:** yes — it decides what happens to a dictation's words, and adds or reuses a stored `reason` value.
 
@@ -58,7 +16,59 @@ A panic in the reader (in the speech check or the cut) ends its thread and poiso
 
 Recommendation: (a). It keeps the words, and the trace says what really failed.
 
-## Answered
+### Q33: The switch with no active voice typing model
+
+**Answer:** (a) As the design: disabled, with "Not available for this model". Recommendation taken. (user)
+
+**Blocking:** no — a small UI detail in a rare state, and a later change is one condition.
+
+The design shows the switch disabled with "Not available for this model" when no voice typing model is active, or when the model list fails to load. No criterion covers it.
+
+- (a) As the design: disabled, with "Not available for this model".
+- (b) Hide the row until a voice typing model is active.
+
+Recommendation: (a). The row stays where the user expects it, and the text is true for no model too.
+
+### Q32: A last chunk of 2 s or more with no speech in it
+
+**Answer:** (a) Skip a last chunk with no speech in it, whatever its length. Recommendation taken. (user)
+
+**Blocking:** yes — it changes what is pasted: a model can hear a word in room noise.
+
+*What changes* skips a last chunk under 2 s with no speech. After a cut 0.3 s into a pause, a user who waits 2 s or more before letting go has a last chunk of silence plus the tail, and it goes to the model. Today's code never sends a clip with no speech in it, because "a model hears a word in a short clip of room noise" (`src-tauri/src/session.rs:562`). AC24 tests only 1.5 s.
+
+- (a) Skip a last chunk with no speech in it, whatever its length.
+- (b) Keep the pack: transcribe a silent last chunk of 2 s or more, so a quiet word the speech check missed still reaches the model.
+
+Recommendation: (a). It keeps today's guard against made-up words; words the speech check missed are not words it heard.
+
+### Q31: Lines events after a failure while the dictation still records
+
+**Answer:** (a) Send no more lines events for that dictation once `off` is set. Recommendation taken. (user)
+
+**Blocking:** no — the pill draws nothing in this slice, so the user sees no difference, and the change is one condition in the reader.
+
+Once a chunk fails, a chunk comes back empty, or the speech check fails, `off` is set and no more chunks are cut, but the reader keeps reading until the stop. The pack doesn't say what the lines event does then: `more` would stay true with no chunk coming, and the texts sent so far won't be pasted (the fallback pastes the whole clip's text).
+
+- (a) Send no more lines events for that dictation once `off` is set.
+- (b) Send one last lines event with the texts so far and `more: false`, then none.
+- (c) Keep sending as now.
+
+Recommendation: (a). The texts are no longer what will be pasted, and #517 can decide what the pill shows in that state.
+
+### Q30: The pinned model deleted before it could load, or after a failed run freed it
+
+**Answer:** (a) Fail loudly: "Couldn’t add your words" with the load error, nothing pasted. Recommendation taken. (user)
+
+**Blocking:** yes — it decides whether a dictation's words are lost in a state this change creates, and *Must never happen* 1 and 3 pull opposite ways.
+
+A chunks-path dictation pins its model. When the user deletes that model while it isn't loaded (the press's load waits behind an earlier dictation or a meeting chunk), or after a failed chunk run freed it, the model can't load: `model_delete` removes the files before it calls `deleted` (`src-tauri/src/lib.rs:252` to `:255`). The fallback can't load it either, so the dictation pastes nothing. Today's path would paste it with the model that takes over, because today's release reads the active model.
+
+- (a) Fail loudly: "Couldn’t add your words" with the load error, nothing pasted, as AC41 does for a load that fails. Add this state to *Must never happen* 1 as one that fails loudly, with a criterion.
+- (b) Fall back to the model that takes over, for the fallback only. *Must never happen* 3 then allows a dictation on two models in this one state.
+- (c) Refuse to delete a model while a dictation pins it, with a message in Settings.
+
+Recommendation: (a). It needs a delete during a dictation of a model that isn't loaded, which is rare, and it fails loudly rather than mixing models.
 
 ### Q29: Words: the chunk's definition, the two slots and the pill strings
 
