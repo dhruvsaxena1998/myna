@@ -4,7 +4,7 @@
 
 ### Q43: The test table in the PR body
 
-**Answer:** The PR body lists every criterion's test with its result after the build (passed, or still failing), not only the reason it was red before the build, so a reader doesn't take a passing test for a failing one. The table goes in a collapsible `<details>` block. (user)
+**Answer:** The PR body lists every criterion's test with its result after the build (passed, or still failing), not only the reason it was red before the build, so a reader doesn't take a passing test for a failing one. The table goes in a collapsible `<details>` block. Then, at the owner's request, this became the factory's rule for every PR (`stages/6-pr.md` step 2), shipped in this PR. (user)
 
 **Blocking:** no — the PR body's form only.
 
