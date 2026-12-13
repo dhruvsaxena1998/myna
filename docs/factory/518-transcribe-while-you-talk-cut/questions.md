@@ -1,6 +1,34 @@
 ## Open
 
+### Q35: A reader panic in the shipped app ends Myna, not only the reader
+
+**Blocking:** yes — Q34's answer was given on the reading that a panic ends only the reader's thread; it decides a stored `reason` value and what *Must never happen* 1 promises.
+
+Q34 chose a fallback to today's path with `reason: "reader_failed"` when a panic in the reader ends its thread. But the release build sets `panic = "abort"` (`src-tauri/Cargo.toml:62`), so in the app users run, a panic anywhere ends Myna at once, and the dictation is lost as on a quit (Q4). A panic ends only the thread in `pnpm tauri dev` and in `cargo test`. `catch_unwind` can't catch it under `abort`. So the fallback Q34 asked for could run only in dev builds and tests, and its criterion would prove nothing about the shipped app.
+
+- (a) Keep Q34: build the `reader_failed` fallback, with its criterion in AC35, and say in *Must never happen* 1 that in the shipped app a reader panic ends Myna and loses the dictation, as a quit does (Q4).
+- (b) Drop `reader_failed`: a reader panic is a bug like a panic anywhere else in Myna, which ends the app in the shipped build. *Must never happen* 1 names it beside the quit, with no criterion, and no new `reason` value is stored.
+- (c) Build the shipped app with `panic = "unwind"`, so Q34's fallback works there too. That changes every thread of the app, so it is a job of its own.
+
+Recommendation: (b). The fallback could never run for a user, no other thread of Myna guards against its own panics, and it keeps a `reason` value out of the stored trace that no shipped build would write.
+
 ## Answered
+
+### Q39: The switch with no active model, as Q33 answered
+
+**Answer:** *What changes* says the switch is greyed out with "Not available for this model" also with no active voice typing model, or when the model list fails to load. AC5 checks both cases. Design step 3's `can={!!sttPick?.live}` already gives it. (enrich)
+
+### Q38: A silent last chunk is never transcribed, as Q32 answered
+
+**Answer:** *What changes* and design step 8.4 skip a last chunk with no speech in it, whatever its length. AC24 adds a 3 s silent last chunk. (enrich)
+
+### Q37: No lines event after a failure, as Q31 answered
+
+**Answer:** *What changes* and design step 6.7: once `off` is set, the reader sends no lines event for that dictation. AC65 checks it after a failed chunk, an empty chunk with speech in it, and a failed speech check. (enrich)
+
+### Q36: A pinned model that can't load fails loudly, as Q30 answered
+
+**Answer:** *What changes* and *Must never happen* 1 and 3 name the pinned model deleted before it loaded, or after a failed run freed it, as a state that fails loudly with the load error. AC64 checks the delete before the load; AC41 already checks the load failing after a failed run. AC40's delete is now the one after the model has loaded, so the two don't read as each other. Design steps 8.5.2 and 8.5.5 fail the dictation with the load error, as today's release does (`src-tauri/src/session.rs:522`). (enrich)
 
 ### Q34: The reader thread ends partway
 

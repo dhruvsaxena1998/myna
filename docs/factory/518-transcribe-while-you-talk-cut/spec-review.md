@@ -1,3 +1,19 @@
+## Cycle 2 (focused)
+
+### Gaps
+
+- Q30's answer was recorded but not carried into the pack: no *Must never happen* state, criterion or design step for a pinned model that can't load because it was deleted before it loaded, and AC40's delete read as that case too. fixed in Q36
+- Q31's answer was not carried into the pack: the reader still sent lines events once `off` was set, with no criterion. fixed in Q37
+- Q32's answer was not carried into the pack: *What changes*, AC24 and step 8.4 still skipped only a silent last chunk under 2 s. fixed in Q38
+- Q33's answer was not carried into the pack: no criterion for the switch with no active model or a failed model list. fixed in Q39
+- Q34's answer rests on a panic ending only the reader's thread, but the release profile sets `panic = "abort"` (`src-tauri/Cargo.toml:62`), so the `reader_failed` fallback can never run in the shipped app. Not applied until the owner decides. asked in Q35
+- Assumptions: the effect of `panic = "abort"` on a reader panic was not listed. fixed as A19 (settled), recorded in Q35
+
+### Notes for the builder
+
+- AC64 needs the fake model's load to fail once its model is marked deleted; the press's load job must wait behind a held job so the delete lands before the load.
+- For AC65, check `off` in step 6.7 under the `recording` lock right before `world.lines`, so a failure that lands between working out the lines and sending them still sends nothing.
+
 ## Cycle 1 (full)
 
 ### Goal, in my words

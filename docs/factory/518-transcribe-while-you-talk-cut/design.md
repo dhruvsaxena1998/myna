@@ -120,7 +120,7 @@ struct Live {
 - The unload timer (`schedule_unload`): when it fires with `models` not empty, it frees nothing. The dictation's end calls `schedule_unload` as today.
 - `impl meeting::Stt`: the shared slot is used only when `active_stt() == id` and `pins.models` is empty or holds `id`. Otherwise the chunk runs on `meeting_transcriber` on the meeting's thread, and `meeting_transcriber` isn't freed (AC42, A12).
 
-Done when: AC40 to AC42 pass.
+Done when: AC40 to AC42 and AC64 pass.
 
 ## Step 5: the press
 
@@ -144,7 +144,7 @@ One thread per chunks-path dictation. Each `READ`:
 4. When `off` is set, skip to 7.
 5. Append the new audio to the cut state's audio. Run the speech check on the new audio with the `OVERLAP` before it. On `Err`: set `check_failed` and `off` (AC33).
 6. Pass the ranges to `Cutter::read`. For each chunk it returns: add a run to `Live.runs`, copy its audio, and queue a chunk job (step 7) with `on_speech_later`. Drop the audio before the new chunk's start, keeping `OVERLAP` of it.
-7. Let `Live.cut` go. Work out the lines: the last three non-empty texts of done chunks, in order, and `more`, which is true when a run with speech has no result yet or the cutter has speech after the last cut. When either changed since the last send, lock `recording`, and when the slot still holds this token, call `world.lines(id, &lines, more)` under that lock, as the level loop calls `world.level`. So no lines event comes after the stop (AC46).
+7. Let `Live.cut` go. When `off` is set, send nothing and go to the next read (AC65, Q31). Else work out the lines: the last three non-empty texts of done chunks, in order, and `more`, which is true when a run with speech has no result yet or the cutter has speech after the last cut. When either changed since the last send, lock `recording`, and when the slot still holds this token, call `world.lines(id, &lines, more)` under that lock, as the level loop calls `world.level`. So no lines event comes after the stop (AC46).
 
 ## Step 7: a chunk job
 
@@ -168,20 +168,20 @@ On the speech thread:
    - Else run the speech check on the clip from the last read's end, with `OVERLAP`, and call `Cutter::rest`. An `Err` gives `Whole("check_failed")` (A9).
    - No speech in the whole recording: "Didn't hear anything", as today, with no input sent, so no model runs (AC25).
    - `failed` in `runs`: `Whole("chunk_failed")`. `empty` in `runs`: `Whole("empty")`.
-   - Else `Chunks(last)`, where `last` is `None` for a last chunk under `MIN_CHUNK` with no speech in it (AC24).
+   - Else `Chunks(last)`, where `last` is `None` for a last chunk with no speech in it, whatever its length (AC24, Q32).
 5. Send the clip, the plan and the prompt to the release job. It runs on the speech thread after every chunk job queued before the stop:
    1. Every chunk job queued before the stop has run by now (A17). Read `runs` again: `failed` turns a `Chunks` plan into `Whole("chunk_failed")`, and `empty` into `Whole("empty")`, so a chunk that failed or came back empty while it was still queued at the release is caught (AC31, Q10).
-   2. `ready(slot, &live.model, false)`; in `runs`, set `wait_start` when unset.
+   2. `ready(slot, &live.model, false)`; in `runs`, set `wait_start` when unset. A load error fails the dictation with that error, as today's release does (`session.rs:522`): the pinned model deleted before it loaded can't load on any path (AC64, Q30).
    3. `Chunks(last)`: run each run not taken yet, in order, marking each taken (a read that ended after the stop queued it behind this job). Then run `last`. A failure in any of them goes to 5 with `"chunk_failed"`.
    4. When a text from a run with speech in it is empty once trimmed, go to 5 with `"empty"` (Q9).
-   5. `Whole(reason)`: set `off`, so queued chunk jobs do nothing. `ready` again (a failed run frees the slot), then `run(slot, |m| { m.bias(&prompt); dictation::text(m, &clip) })`, timed. This is today's path: the loaded model's cut reads a clip over 30 s in pieces at pauses. Its error fails the dictation, as today (AC34).
+   5. `Whole(reason)`: set `off`, so queued chunk jobs do nothing. `ready` again (a failed run frees the slot); a load error fails the dictation with that error (AC41, AC64). Then `run(slot, |m| { m.bias(&prompt); dictation::text(m, &clip) })`, timed. This is today's path: the loaded model's cut reads a clip over 30 s in pieces at pauses. Its error fails the dictation, as today (AC34).
    6. Return the wait start, the texts, `path`, `reason` and `model_ms`.
 6. On the dictation thread: `load_ms = wait_start − tail_end`. The text is the texts trimmed, the empty ones skipped, joined with one space. Push the speech-to-text step with `ms` from `wait_start` to now and `settings: {"path", "reason", "model_ms"}`. `model_ms` is the sum of the model times of the chunk runs and the last chunk, or the whole run alone after a fallback. Then rules cleanup, LLM cleanup and the paste, as today. `trace.model` is the pinned id.
 7. The guard calls `Live::end`, so the pin goes, any pending `preload` runs, and queued chunk jobs do nothing.
 
 Today's path (`Active.live` is `None`) keeps today's code and writes `settings: None` on the step (AC7, AC8, A11).
 
-Done when: AC7 to AC11, AC16, AC20 to AC39, AC43 to AC46 and AC61 to AC63 pass.
+Done when: AC7 to AC11, AC16, AC20 to AC39, AC43 to AC46, AC61 to AC63 and AC65 pass.
 
 ## One source
 
