@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q30: The data-loss failure model carries Q21's answer
+
+**Answer:** The failure model of *Must never happen* "The ledger run changes or deletes the job log, `state.md` or a pack file other than `ledger.md`" said the foreman always merges without a ledger after a failed run. Under Q21's answer, a failed commit or push of the earlier `ledger.md`'s removal lets that earlier ledger merge, with the owner told once. The failure model now says so, as AC22 and its failure-state line already do. (enrich)
+
 ### Q29: The pack carries the answers to Q19, Q20 and Q21
 
 **Answer:** AC7, AC9, AC22, *Must never happen* and the design no longer call Q19, Q20 and Q21 open. AC22 and the design push the ledger commit, and the commit that removes an earlier ledger, with `git push --force-with-lease origin <branch>`; when a commit or push of the step fails, the job goes on to 7.2 and the owner is told once that the merge carries no ledger, or an earlier run's. The design's outputs add `.claude/settings.json` with `Bash(git push --force-with-lease origin factory/:*)`, *Risk* names it, and the `stages.md` wiki entry says so. *Out of scope* lists the four losses the log can't show (Q20). (enrich)

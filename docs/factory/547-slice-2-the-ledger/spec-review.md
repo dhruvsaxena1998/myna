@@ -1,3 +1,14 @@
+## Cycle 3 (focused)
+
+### Gaps
+
+- *Must never happen*, the data-loss item, against Q21's answer and AC22: its failure model said a failed run always merges without a ledger, while a failed commit or push of the earlier `ledger.md`'s removal now merges that earlier ledger, with the owner told once. Fixed in Q30.
+
+### Notes for the builder
+
+- The ledger step's push may run from the main checkout or the worktree: both share the branch ref and its remote-tracking ref, so the lease checks the same value. Write the command in `7-merge.md` as `git push --force-with-lease origin <branch>` with no `-C`, so it matches the new allow rule.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 2 (focused)
 
 ### Gaps
