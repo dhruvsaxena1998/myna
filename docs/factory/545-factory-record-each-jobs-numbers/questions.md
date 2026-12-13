@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q54: "Transcript" in the pack and in `GLOSSARY.md`
+
+**Answer:** `context.md` defines a transcript as a Claude Code transcript, the JSONL file of a session's or an agent's messages and API calls, apart from a meeting's transcript, and AC23 requires a `## Factory` entry of `GLOSSARY.md` that names a transcript to say Claude Code transcript. `GLOSSARY.md` uses transcript for the text Myna makes from a meeting (its first line, **Transcript tools**, **Chunk notes**), and the pack uses it for Claude Code's files without saying so, as Q38 and Q41 found for agent, stage and event. (enrich)
+
 ### Q53: The agents folder in the wiki and `format.md` entries
 
 **Answer:** `context.md` now names `factory/state/agents/` in the `docs/wiki/factory/pack.md` entry under `## Wiki pages`, next to the sessions folder, and its *Code* line for `format.md` lists the job's `session` file and the agents folder, as AC22 already does. Cycle 10 added the folder (Q47), but the wiki entry was not updated, so a `pack.md` that left the folder out would pass AC23 while the page no longer described what the factory writes (`AGENTS.md`, *Shipping*). (enrich)

@@ -13,7 +13,7 @@
 
 ## Glossary terms from `GLOSSARY.md`
 
-None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log** are app records; this job's log is neither, and the new entries keep the words apart. Its **Agent** is the coding-agent CLI Myna runs, not a subagent the foreman starts, so the new entries say subagent. Its **Step** avoids the word stage, which the factory uses for a job's stage, and its **Add-on event** is the browser add-on's, so the new entries keep both apart.
+None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log** are app records; this job's log is neither, and the new entries keep the words apart. Its **Agent** is the coding-agent CLI Myna runs, not a subagent the foreman starts, so the new entries say subagent. Its **Step** avoids the word stage, which the factory uses for a job's stage, and its **Add-on event** is the browser add-on's, so the new entries keep both apart. Its first line and **Transcript tools** use transcript for a meeting's text, while this job reads Claude Code's transcript files, so the pack and the new entries say which one they mean (Q54).
 
 ## Code
 
@@ -49,6 +49,7 @@ None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log**
 | Stage | A factory stage, the `stage` of a job's `state.md`: `spec`, `enrich`, `proof`, `tests`, `build`, `review`, `pr`, `done` or `abandoned`. Not a **Step** of `GLOSSARY.md`, whose entry avoids the word. |
 | Session | A Claude Code session, known by its session id. Not a dictation or meeting session of the app. |
 | Session hash | The first 8 hex characters of the SHA-256 of a Claude Code session id. The log never holds the full id. |
+| Transcript | A Claude Code transcript: the JSONL file in which Claude Code records a session's or an agent's messages and API calls, which the hooks read in memory for numbers only. Not a meeting's transcript, the text Myna makes from a recording (`GLOSSARY.md`, **Transcript tools**). |
 | Subagent | An agent the foreman starts with Claude Code's Agent tool, such as the builder or a reviewer. Its hook events are `SubagentStart` and `SubagentStop`. Not an **Agent** of `GLOSSARY.md`, the coding-agent CLI Myna runs. The pack says agent for short. |
 | Agent hash | The same for an agent id. |
 | Agent run | One `SubagentStart` of an agent to its next `SubagentStop`. A finished agent can start again with the same id, when its background command finishes or the foreman sends it a message, so one agent can have several runs, each with its own `agent-start` and `agent-stop` line ([Q45](questions.md)). |

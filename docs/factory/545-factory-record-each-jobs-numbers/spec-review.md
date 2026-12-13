@@ -1,3 +1,24 @@
+## Cycle 14 (focused, then full)
+
+The focused part checked what cycle 13 changed (`git show 4c3ebcb2`; nothing changed in the pack since that commit): the `docs/wiki/factory/pack.md` entry under `## Wiki pages`, which now names `factory/state/agents/` (Q53), the *Code* line for `format.md`, and AC22 and AC23, which they serve. The entry matches the design's files table and AC22, and the page exists with the sections the entry names. It found no gap, so a full check ran, and found the gap below. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Goal, in my words
+
+- **Goal:** From the day this merges, each factory job keeps a local log of numbers with no text, written by hooks once a session claims the job: each claim, each end of the foreman's turn with its token counts per model and the origins of the prompts it read, each message marked as the owner's or not, each run of a subagent from start to stop with its type and the token counts of its new calls, and at each line the job's stage and `waiting` reason. At intake the job pins the day's prices from models.dev. One session holds a job at a time, jobs that run at once keep separate logs, each API call counts once, and a failed hook, claim or prices run never disturbs the session or stops the job.
+- **Problem:** The factory records no numbers while a job runs, so the ledger of #547 has nothing to compute owner wait or cost from, and every job that runs before the log exists is lost.
+- **Not asked:** The ledger and deleting the log after the merge (#547), a report across jobs, logs for jobs that ended before the merge, marking numbers `partial`, OpenTelemetry, fast mode prices, removing old session and agent files.
+- **Unsure:** Nothing the pack leaves open.
+- **Compared with Q9:** It matches Q9. The `waiting` reason comes from #546 *Shared decisions* (Q18), one session per job from Q22, a job in flight on the merge day from Q23, going on after a failed script from Q35, the origin from Q43, and agent runs from Q44 and Q45.
+
+### Gaps
+
+- Check 3, `GLOSSARY.md`: the pack uses transcript for Claude Code's JSONL files without defining it, while `GLOSSARY.md` uses it for the text Myna makes from a meeting (its first line, **Transcript tools**, **Chunk notes**), and AC23 did not keep the new `## Factory` entries apart from that meaning, as it does for agent, stage and event. Fixed in Q54.
+
+### Notes for the builder
+
+- Proof A11 found the tier threshold in `tier.size`, with `tier.type` `"context"`: read the threshold from there (design step 5 of the prices).
+- The *Must never happen* failure state about the A4 probe names no criterion because it is a rule of the proof, which has already run (`proof.md:37`); nothing in the build can break it.
+
 ## Cycle 13 (focused, then full)
 
 The focused part checked what cycle 12 changed (`git show 906039cf`; nothing changed in the pack since that commit): AC16's lock case for `SubagentStop` (Q52), the *A hook disturbs a session* failure state that names it, AC10, and design step 6's two locks. Only `Stop` takes the session's lock and only `SubagentStop` the agent's, so the swap leaves no event kind's lock case untested. It found no gap, so a full check ran, and found the gap below. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
