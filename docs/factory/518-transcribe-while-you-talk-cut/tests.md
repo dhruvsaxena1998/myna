@@ -1,6 +1,6 @@
 ---
-frozen: 1ee8f791eb526a827563d373cd52271ae9e32a0d
-signed: owner
+frozen:
+signed:
 ---
 
 59 criteria are `[test]`: 53 tests are red and 6 are `already true` (AC7, AC8, AC11, AC53, AC55, AC57). No row needs the owner.
@@ -53,12 +53,12 @@ The stubs leave dead-code warnings in the non-test build until the builder uses 
 | AC66 | [test] | `src-tauri/src/session.rs`, `a_crash_in_the_reader_fails_the_dictation_loudly` | the reader isn't built: no read takes audio during the hold, so no read's check runs, so none crashes |
 | AC36 | [test] | `src-tauri/src/session.rs`, `esc_discard_or_drop_stops_every_queued_chunk` | the reader isn't built: no read takes audio during the hold, so no chunk runs or is queued |
 | AC37 | [test] | `src-tauri/src/session.rs`, `a_chunk_running_at_esc_is_thrown_away` | the reader isn't built: no read takes audio during the hold, so no chunk runs at Esc |
-| AC38 | [test] | `src-tauri/src/session.rs`, `a_second_dictation_never_gets_the_firsts_chunks_or_lines` | the reader isn't built: no read takes audio during the hold, so the reads never take the audio |
+| AC38 | [test] | `src-tauri/src/session.rs`, `a_second_dictation_never_gets_the_firsts_chunks_or_lines` | the reader isn't built: no read takes audio during the hold, so the reads never take the audio. Rewritten for Q44: model runs take 150 ms, so the first dictation still has chunks queued when the check runs. Passes on the round 1 build |
 | AC39 | [test] | `src-tauri/src/session.rs`, `a_mic_that_fails_to_start_queues_no_chunk_and_fails_at_release` | no reader: `new_audio` is never called |
 | AC40 | [test] | `src-tauri/src/session.rs`, `the_pinned_model_is_neither_freed_nor_swapped_until_the_dictation_ends` | the reader isn't built: no read takes audio during the hold, so no chunk runs on the pinned model |
 | AC41 | [test] | `src-tauri/src/session.rs`, `a_pinned_model_that_cant_load_again_fails_the_dictation_with_the_load_error` | the reader isn't built: no read takes audio during the hold, so no chunk runs, so none fails |
 | AC64 | [test] | `src-tauri/src/session.rs`, `a_pinned_model_deleted_before_it_loads_fails_the_dictation_with_the_load_error` | the reader isn't built: no read takes audio during the hold, so the reads never take the audio |
-| AC61 | [test] | `src-tauri/src/session.rs`, `a_second_dictation_on_another_model_waits_for_the_firsts_model` | the reader isn't built: no read takes audio during the hold, so the reads never take the audio |
+| AC61 | [test] | `src-tauri/src/session.rs`, `a_second_dictation_on_another_model_waits_for_the_firsts_model` | the reader isn't built: no read takes audio during the hold, so the reads never take the audio. Rewritten for Q44: model runs take 150 ms, so the first dictation still has chunks queued when the check runs. Passes on the round 1 build |
 | AC42 | [test] | `src-tauri/src/session.rs`, `a_meeting_chunk_on_another_model_never_swaps_the_pinned_model_out` | the reader isn't built: no read takes audio during the hold, so no chunk runs |
 | AC43 | [test] | `src-tauri/src/session.rs`, `every_chunk_gets_the_words_to_remember` | the reader isn't built: no read takes audio during the hold, so no chunk runs |
 | AC44 | [test] | `src-tauri/src/session.rs`, `listening_carries_the_dictations_id` | no reader takes the audio, and `Listening` carries an id of 0 |

@@ -4231,7 +4231,7 @@ mod tests {
         for k in 1..=30 {
             let to = sec(0.5 * k as f64);
             let from = (to - sec(0.5)).saturating_sub(sec(1.0));
-            let found: Vec<(usize, usize)> = ranges.iter().filter_map(|&(a, b)| (a.max(from) < b.min(to)).then(|| (a.max(from) - from, b.min(to) - from))).collect();
+            let found: Vec<(usize, usize)> = ranges.iter().filter(|&&(a, b)| a.max(from) < b.min(to)).map(|&(a, b)| (a.max(from) - from, b.min(to) - from)).collect();
             want.extend(cutter.read(from, to, &found).into_iter().map(|c| c.1));
         }
         s.run(Do::Start { clean: false });
@@ -4315,10 +4315,13 @@ mod tests {
         }
     }
 
+    /// A case name, the speech ranges in seconds, the recording's length in seconds, and the lines it must give.
+    type Case = (&'static str, &'static [(f64, f64)], f64, &'static str);
+
     // AC24 (Q32)
     #[test]
     fn a_short_silent_last_chunk_is_not_transcribed() {
-        let cases: [(&str, &[(f64, f64)], f64, &str); 3] = [
+        let cases: [Case; 3] = [
             ("1.5 s of silence", &[(0.0, 3.0)], 4.55, "r0to47999"),
             ("3 s of silence", &[(0.0, 3.0)], 6.05, "r0to47999"),
             ("1.5 s with speech", &[(0.0, 3.0), (3.8, 4.3)], 4.55, "r0to47999 r60800to68799"),
@@ -4853,7 +4856,7 @@ mod tests {
         let (s, mac, _tmp) = live_session();
         {
             let mut l = mac.0.lock().unwrap();
-            (l.audios, l.run_hold) = ([talk(4, 0.0), talk(3, 1e6)].into(), Duration::from_millis(100));
+            (l.audios, l.run_hold) = ([talk(4, 0.0), talk(3, 1e6)].into(), Duration::from_millis(150));
         }
         s.run(Do::Start { clean: false });
         all_read(&mac, 0);
@@ -5103,7 +5106,7 @@ mod tests {
             let (s, mac, _tmp) = live_session();
             {
                 let mut l = mac.0.lock().unwrap();
-                (l.audios, l.run_hold) = ([talk(4, 0.0), talk(2, 1e6)].into(), Duration::from_millis(100));
+                (l.audios, l.run_hold) = ([talk(4, 0.0), talk(2, 1e6)].into(), Duration::from_millis(150));
             }
             s.run(Do::Start { clean: false });
             all_read(&mac, 0);

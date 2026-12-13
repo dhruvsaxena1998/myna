@@ -251,7 +251,7 @@ mod tests {
     /// Speech ranges from 0 to 120 s: short words and long runs of speech, with pauses short, medium and long, never
     /// under 0.15 s, so the speech check never joins two of them.
     fn layout(rng: &mut Rng) -> Vec<(usize, usize)> {
-        let mut t = if rng.next() % 3 == 0 { rng.between(0.0, 25.0) } else { 0.0 };
+        let mut t = if rng.next().is_multiple_of(3) { rng.between(0.0, 25.0) } else { 0.0 };
         let mut out = vec![];
         while t < 120.0 {
             let talk = match rng.next() % 6 {
