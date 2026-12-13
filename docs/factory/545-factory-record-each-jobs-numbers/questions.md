@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q40: AC2 and a job whose `session` file is missing
+
+**Answer:** AC2 kept the calls between two claims of the same job when no other session claimed it in between. A job whose `session` file is missing or unreadable, with no other claim, fits that reading, while design claim step 7 keeps `since` only when the file read in step 4 named the session. AC24 already says such a job gets no line from the session's hooks, so the session doesn't hold it, and a session that takes a job back counts from that claim (AC24, Q22). AC2 now keeps the calls only while the job's `session` file still names the session, and lists when a session doesn't hold the job. (enrich)
+
 ### Q39: Transcript model names and models.dev keys
 
 **Answer:** A17 is added to `spec.md` *Assumptions*, probe needed: the `message.model` of a transcript call is the key models.dev uses for that model. AC13 finds a model's tiers in the job's `prices` by that name, and slice 2 prices each model by it, so a name that differs (a dated id, say) would leave the job with no `above` and no price, in silence. Local transcripts and the research name the same ids for Opus and Haiku 5.5; the prover checks every model. (enrich)

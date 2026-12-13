@@ -1,3 +1,15 @@
+## Cycle 7 (focused)
+
+Focused on what cycle 6 changed (`git diff 3f14fcd6 30b73aca`; nothing changed since cycle 6's commit): AC2 (Q37), AC23 and the *Subagent* entry of `context.md` (Q38), A17 (Q39), and what they touch (AC3, AC6, AC24, design claim step 7, the `## Factory` entries, AC13). Step 1 was skipped: *Summary* and *What changes* didn't change. A gap was found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Gaps
+
+- Check 3, AC2 against design claim step 7 and AC24: a session whose claim names job A, while A's `session` file is missing or unreadable and no other session claimed A, re-claims A. AC2 ("no other session's claim in between") keeps the calls since the first claim; step 7 starts afresh, as AC24's take-back does. Fixed in Q40.
+
+### Notes for the builder
+
+- The AC2 test can cover the new case by deleting `factory/state/<id>/session` between two claims of the same session and checking that the next `stop` counts only calls at or after the second claim.
+
 ## Cycle 6 (focused, then full)
 
 The focused part found nothing to check: the pack had no change since cycle 5's commit. The full check found 3 gaps, all fixed. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
