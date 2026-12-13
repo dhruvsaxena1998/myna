@@ -2,7 +2,7 @@
 
 ## Round 1
 
-Blocked: two frozen tests, AC38 and AC61, check a precondition that no build can meet. Every other test passes. The owner decides (below).
+Run twice. The first run was blocked on two frozen tests, AC38 and AC61 (below). The owner ruled both wrong (Q44), the test writer gave them 150 ms runs and cleared three clippy warnings in test code, and the tests were frozen again. The second run changed no code: every frozen test passes and the gate passes.
 
 ### What changed
 
@@ -24,54 +24,103 @@ Blocked: two frozen tests, AC38 and AC61, check a precondition that no build can
 
 Any build that runs a chunk when it is cut, as AC9 needs, fails this given. Both tests fail in every run (3 of 3 full runs). With `run_hold` at 150 ms in a scratch copy of the two tests, not committed, every assert of both passed in 3 of 3 runs.
 
-needs: user decision. Fix: give the two tests a longer `run_hold` (150 ms), or sleep less after the stop, so the given holds. The tests are frozen, so this build doesn't change them.
+Ruled wrong in Q44. The test writer raised `run_hold` to 150 ms in both tests (commit 0dfa945a).
 
 ### Notes for the review
 
 - The reader runs the speech check on every read, also after a failure, and only stops cutting. The design's step 6.4 skips the check once `off` is set, but the fake's `all_read` waits for every read's check, and AC65 needs reads after the failure.
 - Step 8.4 joins the reader only when `Live.cut` is poisoned, as the design says. The builder note to join it every time was not followed: the reader sleeps 0.5 s between reads in the app, so a join could add up to 0.5 s to the wait after the tail.
-- Three new clippy warnings sit in frozen test code: `chunks.rs:254` (`is_multiple_of`), `session.rs:4234` (`bool::then` in `filter_map`) and `session.rs:4321` (complex type). None is in the lines this build wrote.
+- The three clippy warnings the first run found in frozen test code (`chunks.rs:254`, `session.rs:4234`, `session.rs:4321`) were cleared by the test writer under Q44.
 
 ### Gate
 
-- app builds: pass, 88 s
-- Rust tests: fail, 72 s: 806 passed, 2 failed (AC38, AC61), 13 ignored
-- clippy, frontend types, unit tests, extension tests, UI tests: not run as gate checks, since the gate stops at the first failure. Outside the gate: `pnpm check` passed with 0 errors and 0 warnings; `tests/voice.spec.ts` AC5, `tests/stats.spec.ts` and `tests/traces.spec.ts` passed (42 tests); clippy has no warnings in the lines this build wrote.
+Second run, `pnpm gate` on the clean tree of commit 84d912d5 (recorded as a pass for tree 5eadf100):
 
-Tests before: 51 Rust tests and 2 UI tests red (tests.md: 53 red). After: 2 Rust tests red, both from the precondition above.
+- app builds: pass, 18 s
+- Rust tests: pass, 61 s: 808 passed, 0 failed, 13 ignored
+- clippy: pass, 15 s: 13 warnings, all on lines this branch doesn't change (the same as on `main`)
+- frontend types: pass, 5 s: 0 errors, 0 warnings
+- unit tests: pass, 30 s: 69 passed
+- extension tests: pass, 0 s: 30 passed
+- UI tests: pass, 91 s: 500 passed
+
+Tests before the build: 53 red (tests.md: 51 Rust, 2 UI). After: 0 red. The first run had ended with 2 Rust tests red, AC38 and AC61.
 
 <details><summary>Rust tests, last lines</summary>
 
 ```
----- session::tests::a_second_dictation_never_gets_the_firsts_chunks_or_lines stdout ----
-
-thread 'session::tests::a_second_dictation_never_gets_the_firsts_chunks_or_lines' panicked at src/session.rs:4863:9:
-given: the first still has chunks queued
-
----- session::tests::a_second_dictation_on_another_model_waits_for_the_firsts_model stdout ----
-
-thread 'session::tests::a_second_dictation_on_another_model_waits_for_the_firsts_model' panicked at src/session.rs:5112:13:
-switch true: given: the first still has chunks queued
-
-failures:
-    session::tests::a_second_dictation_never_gets_the_firsts_chunks_or_lines
-    session::tests::a_second_dictation_on_another_model_waits_for_the_firsts_model
-
-test result: FAILED. 806 passed; 2 failed; 13 ignored; 0 measured; 0 filtered out; finished in 34.45s
-
-error: test failed, to rerun pass `--lib`
+test result: ok. 808 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 34.06s
+     Running unittests src/main.rs (src-tauri/target/debug/deps/myna-…)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests myna_lib
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 ```
+
+</details>
+
+<details><summary>clippy, last lines</summary>
+
+```
+warning: unnecessary use of `clone` to create a slice from a reference
+   --> src/markdown.rs:436:9
+    |
+436 |         assert_eq!(files(&vault), [name.clone()]);
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+warning: `myna` (lib) generated 9 warnings (run `cargo clippy --fix --lib -p myna -- ` to apply 6 suggestions)
+warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.05s
+```
+
+The 13 are in `ai.rs`, `lib.rs`, `agent.rs`, `echo.rs`, `folders.rs`, `markdown.rs`, `rules.rs` and `download.rs`; `git blame` puts each on a line from before the branch.
 
 </details>
 
 <details><summary>app builds, last lines</summary>
 
 ```
-   Compiling tauri-plugin-updater v2.14.1
+  Wrote site to "build"
+  ✔ done
+   Compiling tauri v2.12.5
    Compiling tauri-plugin-global-shortcut v2.4.1
-   Compiling myna v0.0.2-beta.30
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 21s
+   Compiling tauri-plugin-updater v2.14.1
+   Compiling myna v0.0.2-beta.30 (src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.93s
        Built application at: src-tauri/target/debug/myna
+```
+
+</details>
+
+<details><summary>frontend types, unit tests and extension tests, last lines</summary>
+
+```
+COMPLETED 303 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+
+ℹ tests 69
+ℹ pass 69
+ℹ fail 0
+ℹ duration_ms 30040.513
+
+ℹ tests 30
+ℹ pass 30
+ℹ fail 0
+ℹ duration_ms 270.443791
+```
+
+</details>
+
+<details><summary>UI tests, last lines</summary>
+
+```
+  ✓  494 tests/voice.spec.ts:786:1 › transcribe while you talk is greyed out for a model that can't use it (1.8s)
+  ✓  495 tests/pill.spec.ts:181:1 › hold mode never counts down (9.6s)
+  ✓  496 tests/pill.spec.ts:197:1 › Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows (291ms)
+  ✓  500 tests/pill.spec.ts:256:1 › the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go (455ms)
+
+  500 passed (1.5m)
+UI tests: pass (91s)
+gate passed
 ```
 
 </details>
