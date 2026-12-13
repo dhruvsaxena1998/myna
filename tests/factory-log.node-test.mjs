@@ -274,10 +274,19 @@ test("AC8: a prompt line says whether the owner typed it, and a later stop gives
   append(s.transcript, userLine("p-sched", "scheduled", t));
   append(s.transcript, userLine("p-odd", "turn origin/with spaces", t));
   append(s.transcript, userLine(undefined, "human", t));
+  // A user line with no turnOrigin whose promptId no other line gives an origin adds nothing.
+  append(s.transcript, userLine("p-notice", undefined, t));
   hook(root, stopIn(s, root));
   let stop = last(logLines(root, 7));
   assert.equal(stop.event, "stop");
   assert.deepEqual(stop.origins, { [h16("p-typed")]: "human", [h16("p-sched")]: "scheduled", [h16("p-odd")]: "other" });
+
+  // A stop that takes in only a user line with no turnOrigin has no origins field.
+  append(s.transcript, userLine("p-peer", undefined, Date.now()));
+  hook(root, stopIn(s, root));
+  stop = last(logLines(root, 7));
+  assert.equal(stop.event, "stop");
+  assert.ok(!("origins" in stop), `a user line with no turnOrigin added origins: ${JSON.stringify(stop)}`);
 
   // A user line that lags past the next Stop is in a later stop line.
   append(s.transcript, userLine("p-paste", "human", Date.now()));

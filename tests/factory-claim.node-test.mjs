@@ -147,6 +147,16 @@ test("AC3: a claim of a missing, finished or unsafe job writes nothing and clear
   job(root, 13, { stage: "shipping" });
   const s = session(tempDir("claude projects-"), "sess-ac3");
 
+  // Every stage of a running job can be claimed: only a stage outside these seven is refused.
+  for (const [n, stage] of ["spec", "enrich", "proof", "tests", "build", "review", "pr"].entries()) {
+    const id = 20 + n;
+    job(root, id, { stage });
+    const r = claim(root, id, s.id);
+    assert.equal(r.status, 0, `claim at ${stage}: ${r.out}`);
+    const lines = logLines(root, id);
+    assert.deepEqual(lines.map((l) => [l.event, l.stage]), [["claim", stage]], `claim at ${stage} logs one claim line`);
+  }
+
   const refused = ["9", "10", "11", "12", "13", "7a", "../8", "8/../8"];
   for (const id of refused) {
     mustClaim(root, 8, s.id);
