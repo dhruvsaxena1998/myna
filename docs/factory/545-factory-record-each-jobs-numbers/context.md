@@ -51,6 +51,8 @@ None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log**
 | Session hash | The first 8 hex characters of the SHA-256 of a Claude Code session id. The log never holds the full id. |
 | Subagent | An agent the foreman starts with Claude Code's Agent tool, such as the builder or a reviewer. Its hook events are `SubagentStart` and `SubagentStop`. Not an **Agent** of `GLOSSARY.md`, the coding-agent CLI Myna runs. The pack says agent for short. |
 | Agent hash | The same for an agent id. |
+| Agent run | One `SubagentStart` of an agent to its next `SubagentStop`. A finished agent can start again with the same id, when its background command finishes or the foreman sends it a message, so one agent can have several runs, each with its own `agent-start` and `agent-stop` line ([Q45](questions.md)). |
+| Origin | The transcript's `turnOrigin` of a prompt: `human` when the owner typed it, `peer`, `task_notification` or `scheduled` otherwise. Written into a later `stop` line, because it is not in the transcript yet when `UserPromptSubmit` runs ([Q43](questions.md)). |
 | Token counts | Per model, the sums of an API call's `input`, `output`, `cache_read`, 5-minute and 1-hour cache writes, and the number of calls, each `message.id` counted once. |
 | Price tier | A higher price a model has above a prompt size, such as Haiku 5.5 above 100,000 tokens. Calls above it are summed apart as `above`. |
 | Day's prices | `factory/state/prices.md`: the Anthropic prices fetched from models.dev, at most once a day, with the fetch date. |

@@ -2,6 +2,28 @@
 
 ## Answered
 
+### Q49: The proof's results in *Assumptions*
+
+**Answer:** A4, A12 and A13 now state what the proof found, `settled` with their `proof.md` lines, and name the question that changed the design (Q43, Q44, Q45). A18 is new and `probe needed`: the design of Q43 relies on the transcript's user line of a prompt carrying `promptId`, `turnOrigin` and a `timestamp` by the next `Stop` or a later one. The proof saw the first two (`proof.md:35`), and a count over this repo's local transcripts saw a `timestamp` on every such line, but no probe has checked them from a `Stop` hook. (enrich)
+
+### Q48: The last call before a `/clear`
+
+**Answer:** It goes to *Out of scope* as a lost call. The proof (A5) found that the last call of a turn usually lags past its `Stop`; before a `/clear`, that call stays in the old session's transcript, which no later `Stop` reads, because the session then has a new id and transcript. It is lost, never counted twice: the loss Q6 accepts for a failed event and Q11 accepts for the turn that switches jobs. (enrich)
+
+### Q47: Carrying Q44 and Q45 into the spec
+
+**Answer:** AC9, AC10, AC11 and AC14 now follow Q44 and Q45, and design step 6 replaces the `.done` marker with `agents/<agent16>.json`, the agent's counted message ids. To keep the answers and the earlier criteria together:
+
+- An agent's job is fixed at its first start that writes a line, in `agents/<agent16>`, which is never changed. Every later start and stop of the agent goes to that job, also after the session claimed another job or another session took it: Q12 and AC11 already send an agent's stop to the job it started under, and a later start is the same agent's work. AC3 and AC24 now say that only the `SubagentStart` of an agent with no start record follows the claim.
+- The record keeps the time of that first start, and a stop counts only the agent's calls dated at or after it: Q10's rule, so an agent that started before the claim and starts again after it doesn't charge the job for its earlier calls.
+- Every stop of an agent with a record writes an `agent-stop` line, with `"tokens":{}` when it has no new call. Q44 says each stop with new calls writes a line with only those calls; Q45 says slice 2 reads each run from its start to its stop, which needs a stop line for every run.
+- Two `SubagentStop` hooks of one agent can run at once (the proof saw two stops 2.4 s apart, inside a hook's 3 s), so the agent's stop takes a lock by the `Stop` hook's rule, and AC10 tests it.
+- The hook finds the agent's files as `<project>/*/subagents/agent-<agent id>.jsonl`, with `<project>` the folder of `transcript_path`. An `agent_id` that is not a plain name writes nothing, so it can't name another file, and AC15 tests it. (enrich)
+
+### Q46: Carrying Q43 into the spec
+
+**Answer:** AC8 now follows Q43. The log is append only (*Must never happen*: an earlier log line rewritten by a later append), so the origin can't be written into the `prompt` line. The `prompt` line gets `prompt`, the 16-character hash of `prompt_id`, and the `stop` line whose read of the transcript takes in the user line gets `origins`, which maps that hash to `turnOrigin`. Because a transcript line can lag (A5), that may be a later `stop` than the next one. A `turnOrigin` that is not a name is written as `other`, and a user line dated before the session started on the job adds nothing, as for calls (Q10). The tag check uses the three prefixes the proof found, so a pasted message, which starts with `<pasted_content`, stays the owner's. AC15 adds `prompt_id`, `promptId` and `turnOrigin` to its canary fields. (enrich)
+
 ### Q43: A scheduled task's prompt has no tag (proof A4 wrong)
 
 **Answer:** The `prompt` line keeps the hash of `prompt_id`. At the next `Stop`, the hook finds the transcript's user line with that `promptId` and writes its `turnOrigin`, a fixed value and never text, as the `prompt` line's origin. The tag check (the three prefixes) stays as the value at the time of the hook, for a turn with no later `Stop`. AC8 changes to test both. Recommendation taken. (user)

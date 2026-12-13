@@ -1,3 +1,32 @@
+## Cycle 10 (full)
+
+Full, because cycle 9 found no gap. Since then the proof ran (`proof.md`, run 1) and the owner answered Q42 to Q45, but `spec.md` and `design.md` had not changed: the gaps below carry those answers into the pack. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Goal, in my words
+
+- **Goal:** From the day this merges, each factory job keeps a local log of numbers with no text: each claim, each end of the foreman's turn with its token counts per model, each message marked as the owner's or not and, from a later stop, its origin, each run of a subagent from start to stop with its type and the token counts of its new calls, the job's stage and `waiting` reason at each of these, and the prices the job pinned at intake. One session holds a job at a time, jobs that run at once keep separate logs, and a failed claim or prices run never stops the job.
+- **Problem:** The factory records no numbers while a job runs, so the ledger of #547 has nothing to compute owner wait or cost from, and every job that runs before the log exists is lost.
+- **Not asked:** The ledger and deleting the log after the merge (#547), a report across jobs, logs for jobs that ended before the merge, marking numbers `partial`, OpenTelemetry, fast mode prices.
+- **Unsure:** Nothing the pack leaves open.
+- **Compared with Q9:** It matches Q9. The `waiting` reason comes from #546 *Shared decisions* (Q18), one session per job from Q22, a job in flight on the merge day from Q23, going on after a failed script from Q35, the origin from Q43, and agent runs from Q44 and Q45.
+
+### Gaps
+
+- Check 3, the pack against the owner's answers: AC8 and design step 6 still relied on a tag for every case, which the proof found wrong for a scheduled task, and Q43's origin had no field, while an append-only log can't add it to the `prompt` line. Fixed in Q46.
+- Check 3, the pack against the owner's answers: AC9 to AC11, AC14 and the `.done` marker counted an agent once at its first stop, against Q44 and Q45; Q44 ("each stop with new calls writes a line") and Q45 (each run read from start to stop) read two ways for a stop with no new call. Fixed in Q47.
+- Way to break "An API call is counted twice": two `SubagentStop` hooks of one agent at once (the proof saw two 2.4 s apart) had no lock and no criterion. Fixed in Q47.
+- Way to break "One job's events go to another job's log": an agent that starts again after the session claimed another job, or after another session took the job, had no rule, and AC3 and AC24 sent every `SubagentStart` through the claim. Fixed in Q47.
+- Way to break "An API call is counted twice": an agent's calls in two transcript files across a `/clear` had no criterion. Fixed in Q47.
+- Way to break "Text … is stored": `prompt_id`, `promptId`, `turnOrigin` and an `agent_id` used to name files were new inputs that AC15 didn't cover. Fixed in Q46 and Q47.
+- Check 2, a quit partway: the last call before a `/clear`, which lags past its `Stop` (proof A5), is lost, and no criterion or *Out of scope* line said so. Fixed in Q48.
+- Step 3, assumptions: A4, A12 and A13 still read as the probe's guesses after the proof found them wrong, and Q43's reliance on the transcript's user line (`promptId`, `turnOrigin`, `timestamp`) was not listed. Fixed in Q49 (A18, probe needed).
+
+### Notes for the builder
+
+- The `turnOrigin` count over local transcripts also found `sdk`; it is a name, so it is written as is.
+- Tool-result user lines share their prompt's `promptId` but carry no `turnOrigin`; taking only lines with a string `turnOrigin` keeps one entry per prompt.
+- The proof saw 24 `SubagentStop` events with no start in one run, all on the no-record path; checking the record before reading any transcript keeps them cheap.
+
 ## Cycle 9 (focused, then full)
 
 The focused part checked what cycle 8 changed (`git diff c076a023^ c076a023`; nothing changed since that commit): AC23 and the `context.md` glossary (Q41), against `GLOSSARY.md` **Step**, **Trace** and **Add-on event**, the `stage` list of `format.md` *Runtime state*, and design order step 6 and the log line's `stage`. It found no gap. The full check found no gap either.
