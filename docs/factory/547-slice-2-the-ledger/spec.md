@@ -6,7 +6,7 @@ created: 2026-12-13
 ---
 ## Summary
 
-`pnpm factory:ledger <id>` computes the job's [ledger](context.md#glossary), `ledger.md` in its pack, from the [step commits](context.md#glossary) of the job branch, the [job log](context.md#glossary) and the pack. The foreman runs it in step 7, after the gate of 7.1 passes, and commits it to the PR branch right before the merge. Each step commit gets a `Factory-Stage` trailer. A report across jobs, ledgers for past or abandoned jobs and any UI stay out. Low risk, 24 criteria: 19 by test, 5 by reading. Q18 is open and blocking: its answer decides how [machine time](context.md#glossary) reads when the log has gaps (AC4, AC7, AC8, AC9).
+`pnpm factory:ledger <id>` computes the job's [ledger](context.md#glossary), `ledger.md` in its pack, from the [step commits](context.md#glossary) of the job branch, the [job log](context.md#glossary) and the pack. The foreman runs it in step 7, after the gate of 7.1 passes, and commits it to the PR branch right before the merge. Each step commit gets a `Factory-Stage` trailer. A report across jobs, ledgers for past or abandoned jobs and any UI stay out. Low risk, 24 criteria: 19 by test, 5 by reading. Time the log can't place is `unknown`, apart from owner wait and [machine time](context.md#glossary) ([Q18](questions.md)).
 
 ## Problem
 
@@ -18,7 +18,7 @@ Slice 1 (#545) writes each job's raw events to its job log, but nothing turns th
 - Each stage row has its minutes from the step commits and, beside them, the owner wait in that stage from the job log ([Q8](questions.md), [Q10](questions.md)).
 - Tokens and cost are shown in total, per stage, per model and per [subagent type](context.md#glossary), at the job's [pinned prices](context.md#glossary) ([Q16](questions.md), [Q6](questions.md)).
 - Owner wait counts only a [gap](context.md#glossary) that ends with a message the owner typed or with a claim. Its reason is the `waiting` value at the `stop` that started it, or `none` ([Q9](questions.md), [Q3](questions.md), [Q4](questions.md)).
-- A number that missing events make incomplete is the sum of what was recorded, marked [partial](context.md#glossary) ([Q13](questions.md)). With Q18's recommended answer, time the log can't place shows as `unknown`.
+- A number that missing events make incomplete is the sum of what was recorded, marked [partial](context.md#glossary) ([Q13](questions.md)). Time the log can't place shows as `unknown` ([Q18](questions.md)).
 - `ledger.md` has YAML frontmatter with every number and `v: 1`, then tables made from the same numbers. Later versions only add keys ([Q11](questions.md)).
 - Every step commit the foreman makes has a `Factory-Stage: <stage>` trailer ([Q8](questions.md)).
 - When the script exits 1, the job still merges, and the foreman shows the owner the printed line once ([Q12](questions.md)). The job log stays after the merge ([Q14](questions.md)).

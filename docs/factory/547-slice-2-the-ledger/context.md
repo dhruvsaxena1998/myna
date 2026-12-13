@@ -2,7 +2,7 @@
 
 ## Decisions and ADRs
 
-- [questions.md](questions.md) Q1: the confirmed goal. Q8: stage times from a `Factory-Stage` trailer on each step commit. Q9: which gaps are owner wait, and machine time as the rest. Q10: owner wait beside each stage's minutes. Q11: the file's form and its add-only version. Q12: one run in step 7, a failed run doesn't stop the merge. Q13: a lower bound marked partial, never a guess. Q14: the log stays. Q15: the size without the pack. Q16: tokens and cost per stage, model and subagent type. Q17: the question counts. Q18 (open): machine time when owner wait is partial. Q2 to Q7: the shared decisions of #546.
+- [questions.md](questions.md) Q1: the confirmed goal. Q8: stage times from a `Factory-Stage` trailer on each step commit. Q9: which gaps are owner wait, and machine time as the rest. Q10: owner wait beside each stage's minutes. Q11: the file's form and its add-only version. Q12: one run in step 7, a failed run doesn't stop the merge. Q13: a lower bound marked partial, never a guess. Q14: the log stays. Q15: the size without the pack. Q16: tokens and cost per stage, model and subagent type. Q17: the question counts. Q18: time the log can't place is `unknown`, apart from owner wait and machine time. Q2 to Q7: the shared decisions of #546.
 - [#546](https://github.com/dhruvsaxena1998/myna/issues/546) *Shared decisions*: the rules both slices keep: no text, owner wait by reason, only while no subagent of the job runs, a failed hook makes numbers partial, prices pinned per job.
 - [`docs/adr/0006-factory-numbers-from-hooks-and-transcripts.md`](../../adr/0006-factory-numbers-from-hooks-and-transcripts.md): slice 1's decision. Its *Consequences* promise that the ledger marks numbers partial for a lost event; this job keeps that promise.
 - [`docs/adr/0004-software-factory.md`](../../adr/0004-software-factory.md): the factory this job changes; step 7 and the pack committed with the job.
@@ -48,7 +48,7 @@
 | Stage minutes | The minutes from a step commit to the next one, by author date, added up per stage named in the earlier commit's trailer. |
 | Gap | A stretch of a job in which the foreman's turn has ended and no subagent run of the job is open. It ends with the next message, claim or subagent start. |
 | Owner wait | A gap that ends with a message the owner typed or with a claim, with its reason and stage from the `stop` that started it (`GLOSSARY.md`). |
-| Machine time | The time of a job the log shows as the factory's own work: the foreman's turns, the subagent runs, and the gaps that end with a message the owner didn't type or a subagent start. With Q18 open, the spec follows its option (b). New in `GLOSSARY.md`. |
+| Machine time | The time of a job the log shows as the factory's own work: the foreman's turns, the subagent runs, and the gaps that end with a message the owner didn't type or a subagent start. With Q18 settled option (b). New in `GLOSSARY.md`. |
 | Unknown | Time of a job the log can't place in owner wait or machine time, because events are missing. |
 | Whole job | From the author date of the job branch's oldest commit to the ledger run. |
 | Partial | A mark on a ledger number whose events are not all recorded: the number is the sum of what was recorded, a lower bound, never a guess. New in `GLOSSARY.md`. |

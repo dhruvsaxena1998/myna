@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q18: What does machine time show when owner wait is partial?
 
-**Blocking:** yes — it changes a number the ledger stores, and Q9 and Q13 give two different answers for it.
+**Answer:** (b) Machine time is the time the log places as machine time: the foreman's turns, subagent runs with a start and a stop, and gaps that end with a message the owner didn't type. Time the log can't place goes in a third number, `unknown`. Owner wait, machine time and `unknown` add up to the whole job, and both `partial` numbers are lower bounds. Recommendation taken. (user)
 
 Q9 makes machine time the whole job minus owner wait. Q13 makes every `partial` number a lower bound. When the log has a gap that can't be bounded (a subagent run with no stop, a lost message line, a log that starts late), owner wait adds nothing for it and is a lower bound. Machine time then gets that time, so it is an upper bound, and its `partial` mark means the opposite of what Q13 says.
 
@@ -10,8 +12,6 @@ Q9 makes machine time the whole job minus owner wait. Q13 makes every `partial` 
 - (b) Machine time is the time the log shows as machine time: the foreman's turns, the subagent runs with a start and a stop, and the gaps that end with a message the owner didn't type. Time the log can't place goes in neither number but in a third one, `unknown`. Then owner wait, machine time and `unknown` add up to the whole job, and both `partial` numbers are lower bounds. With no gap in the log, `unknown` is 0 and the result is the same as (a).
 
 Recommendation: (b). Every `partial` number keeps the one meaning Q13 gave it, and `unknown` shows how much of the job the log missed. The spec's criteria AC4, AC7, AC8 and AC9 follow (b) until this is answered.
-
-## Answered
 
 ### Q8: How does the script tell which stage a step commit belongs to?
 

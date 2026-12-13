@@ -1,6 +1,6 @@
 # Design
 
-One Node script that uses only Node's built-in modules and the helpers of `scripts/factory-state.mjs`, one test file, and rule and doc changes. Words are defined in [context.md](context.md#glossary). Where Q18 is still open, this design follows its recommended option (b); with option (a), only the *Machine time* rules below and the `unknown` key change.
+One Node script that uses only Node's built-in modules and the helpers of `scripts/factory-state.mjs`, one test file, and rule and doc changes. Words are defined in [context.md](context.md#glossary). Where Q18 settled option (b): time the log can't place is `unknown`.
 
 ## Outputs
 
