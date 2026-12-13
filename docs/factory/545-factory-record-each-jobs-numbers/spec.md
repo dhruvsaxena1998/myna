@@ -6,7 +6,7 @@ created: 2026-12-13
 ---
 ## Summary
 
-Each factory job gets a [job log](context.md#glossary): one JSON line per event, written by hooks into `factory/state/<id>/log.jsonl` in the main checkout. A session [claims](context.md#glossary) its job, and from then on its stops, the owner's messages, and its agents' starts, ends and [token counts](context.md#glossary) go to that job's log. At intake each job [pins the day's prices](context.md#glossary) from models.dev. The log holds numbers, times and names, never text. The ledger that reads the log is slice 2 (#547) and stays out. Low risk, 23 criteria: 18 by test, 5 by reading.
+Each factory job gets a [job log](context.md#glossary): one JSON line per event, written by hooks into `factory/state/<id>/log.jsonl` in the main checkout. A session [claims](context.md#glossary) its job, and from then on its stops, the owner's messages, and its agents' starts, ends and [token counts](context.md#glossary) go to that job's log. At intake each job [pins the day's prices](context.md#glossary) from models.dev. The log holds numbers, times and names, never text. The ledger that reads the log is slice 2 (#547) and stays out. Low risk, 25 criteria: 19 by test, 6 by reading.
 
 ## Problem
 
@@ -17,7 +17,8 @@ The factory records no numbers about a job while it runs. The clean-up of 2026-1
 - After `/factory <id>`, `/factory approve <id>`, or a new job's intake, the session's events for that job appear as lines in `factory/state/<id>/log.jsonl` in the main checkout.
 - Each line has a format version, a Unix time, the event kind, the 8-character hash of the session id, and the job's stage and `waiting` reason at that moment. The event kinds are `claim`, `stop`, `prompt`, `agent-start` and `agent-stop`.
 - A `stop` line has the foreman's token counts per model for the API calls not counted before. An `agent-stop` line has the agent's token counts per model. A `prompt` line says only whether the owner typed the message.
-- A session that claimed no job, or whose job is `done` or `abandoned`, writes nothing. Sessions that work on other things see no output and no delay they can notice.
+- One session holds a job at a time: a claim takes the job from every other session that claimed it, and their later events go to no log ([Q22](questions.md)).
+- A session that claimed no job, whose job another session claimed since, or whose job is `done` or `abandoned`, writes nothing. Sessions that work on other things see no output and no delay they can notice.
 - `factory/state/prices.md` holds the day's Anthropic prices from models.dev with the date they were fetched. Each job's `state.md` has a `prices` field with the table its intake used, or `none`.
 - `format.md`, the factory skill, `config.md`, the three factory wiki pages and `GLOSSARY.md` describe the log, the claim and the prices.
 
@@ -41,7 +42,10 @@ How: [design.md](design.md).
   - an agent started under one job stops after the session claimed another, after its claim was removed, or after `/clear` gave the session a new id: [AC11](#the-hooks) ([Q12](questions.md));
   - an agent with no start record (its `SubagentStart` found no claim, or failed): [AC10](#the-hooks) ([Q12](questions.md));
   - two sessions on two jobs at once: [AC12](#the-hooks);
-  - a claim that names a path instead of a job id: [AC3](#the-claim).
+  - a claim that names a path instead of a job id: [AC3](#the-claim);
+  - a crash in a claim between its writes, when the session had claimed another job before: [AC25](#the-claim) ([Q24](questions.md));
+  - a second session claims the job while the first stays open, so the first session's later messages and calls would land in the job's log: [AC24](#the-claim) ([Q22](questions.md), [Q24](questions.md));
+  - two sessions claim one job at the same moment: [AC24](#the-claim) ([Q24](questions.md)).
 - **An API call is counted twice.** Token counts by `message.id` ([Q3](questions.md)), only calls of the session's time on the job ([Q10](questions.md)). Class: correctness. Failure states:
   - the transcript lags, so a call appears only after the stop: [AC7](#the-hooks);
   - a call written as several transcript lines: [AC6](#the-hooks);
@@ -68,9 +72,11 @@ How: [design.md](design.md).
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC1 | [test] | Given a job whose `state.md` has stage `build` and `waiting: null`, and `CLAUDE_CODE_SESSION_ID` set, `pnpm factory:claim <id>` run from the job's linked worktree appends to the main checkout's `factory/state/<id>/log.jsonl` exactly one line, `{"v":1,"time":<ms>,"event":"claim","session":"<hash>","stage":"build","waiting":null}`, and then writes the session's claim in the main checkout's `factory/state/sessions/<hash>/claim`. `<hash>` is the first 8 hex characters of the SHA-256 of the session id and `<ms>` is the Unix time in milliseconds. Proved by: tests/factory-claim.node-test.mjs, "AC1: a claim from a worktree maps the session to the job in the main checkout and logs one claim line". |
-| AC2 | [test] | A second claim of the same job appends a second `claim` line, and the session's next `stop` still counts the calls dated between the first and the second claim. A claim of job B by a session that claimed job A moves the session to B: the session's next `stop` goes to B's log and counts only calls dated at or after B's claim; a call dated before B's claim that no `stop` counted goes to no log, and no later `stop` counts it; A's log gets no new line. Proved by: tests/factory-claim.node-test.mjs, "AC2: claiming twice is safe and a claim of another job moves the session". |
+| AC1 | [test] | Given a job whose `state.md` has stage `build` and `waiting: null`, and `CLAUDE_CODE_SESSION_ID` set, `pnpm factory:claim <id>` run from the job's linked worktree appends to the main checkout's `factory/state/<id>/log.jsonl` exactly one line, `{"v":1,"time":<ms>,"event":"claim","session":"<hash>","stage":"build","waiting":null}`, then writes `<hash>` in the main checkout's `factory/state/<id>/session`, and then writes the session's claim in `factory/state/sessions/<hash>/claim`. `<hash>` is the first 8 hex characters of the SHA-256 of the session id and `<ms>` is the Unix time in milliseconds. Proved by: tests/factory-claim.node-test.mjs, "AC1: a claim from a worktree maps the session to the job in the main checkout and logs one claim line". |
+| AC2 | [test] | A second claim of the same job, with no other session's claim of it in between, appends a second `claim` line, and the session's next `stop` still counts the calls dated between the first and the second claim. A claim of job B by a session that claimed job A moves the session to B: the session's next `stop` goes to B's log and counts only calls dated at or after B's claim; a call dated before B's claim that no `stop` counted goes to no log, and no later `stop` counts it; A's log gets no new line. Proved by: tests/factory-claim.node-test.mjs, "AC2: claiming twice is safe and a claim of another job moves the session". |
 | AC3 | [test] | A claim of a job with no `state.md`, with a `stage` that is missing or not one of `spec`, `enrich`, `proof`, `tests`, `build`, `review` and `pr` (`done` and `abandoned` included), or with an id that is not all digits, writes no log line anywhere, removes the session's earlier claim, prints one line saying why, and exits 1. A claim whose log line can't be appended (the job's folder read-only) removes the session's earlier claim, prints one line, and exits 1. A claim with no `CLAUDE_CODE_SESSION_ID` writes nothing, prints one line, and exits 1. Proved by: tests/factory-claim.node-test.mjs, "AC3: a claim of a missing, finished or unsafe job writes nothing and clears the session". |
+| AC24 | [test] | Given session S1 that claimed job A, a claim of A by session S2 writes S2's hash in `factory/state/A/session`. After it, S1's `Stop`, `UserPromptSubmit` and `SubagentStart` events write nothing in any log, and S2's go to A's log. An agent that S1 started under A before S2's claim still has its `agent-stop` line in A's log (AC11). When S1 claims A again, it takes A back, and its next `stop` counts only calls dated at or after that claim. Two claims of A by S1 and S2 started at once leave exactly one of the two sessions whose later events reach A's log. A job whose `session` file is missing or unreadable gets no line from a hook. Proved by: tests/factory-claim.node-test.mjs, "AC24: a claim takes the job from every other session". |
+| AC25 | [reading] | In the claim script, the session's earlier claim file is removed before the `claim` line is appended, the job's `session` file is written after that line, and the session's claim file last, each file through a temporary file and a rename. A crash at any point leaves the session unclaimed, or claimed by the job its last `claim` line names. |
 
 ### The hooks
 
@@ -109,13 +115,13 @@ How: [design.md](design.md).
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC22 | [reading] | The factory skill tells the foreman to run `pnpm factory:claim <id>` as its first action on `/factory <id>` and `/factory approve <id>`, and whenever it turns to another job in the same session, and its *State* rule says the foreman's writes of `state.md` keep the `prices` line as it is. Intake (`stages/1-intake.md`) runs the claim and then `pnpm factory:prices <id>` after step 4 has written `models`. `format.md` names the log, `prices.md`, the sessions folder and the agents folder in its *Ids* table, adds `prices` to *Runtime state*, and has a section for the job log that gives each event's fields, the format version and the rule that fields are only added. `config.md` has a `## Prices` section with the source and the rule, and no price. |
+| AC22 | [reading] | The factory skill tells the foreman to run `pnpm factory:claim <id>` as its first action on `/factory <id>` and `/factory approve <id>`, and whenever it turns to another job in the same session, and its *State* rule says the foreman's writes of `state.md` keep the `prices` line as it is. Intake (`stages/1-intake.md`) runs the claim and then `pnpm factory:prices <id>` after step 4 has written `models`. `format.md` names the log, the job's `session` file, `prices.md`, the sessions folder and the agents folder in its *Ids* table, adds `prices` to *Runtime state*, and has a section for the job log that gives each event's fields, the format version and the rule that fields are only added. `config.md` has a `## Prices` section with the source and the rule, and no price. |
 | AC23 | [reading] | `docs/wiki/factory/overview.md`, `pack.md` and `stages.md` carry the changes `context.md` lists under `## Wiki pages`. `GLOSSARY.md` has the terms job log, claim, owner wait and event under a `## Factory` heading, each with an `_Avoid_` line, and the job log's and the event's keep them apart from **Trace** and **AI log**. The ADR that `context.md` lists under `## New ADR` is in `docs/adr/`. |
 
 ## Out of scope
 
 - The ledger: computing owner wait, cost, minutes per stage and counts, committing `ledger.md`, and deleting the log after the merge (#547, [Q2](questions.md)).
-- Any report across jobs, and logs for jobs that ran before this merges ([Q1](questions.md), #546).
+- Any report across jobs, and logs for jobs that ended before this merges ([Q1](questions.md), #546). A job in flight on the merge day is logged from its next claim, gets no pinned prices and so no `above`, and slice 2 marks its numbers `partial` ([Q23](questions.md)).
 - Marking numbers `partial`: slice 2 does that from gaps in the log ([Q6](questions.md)).
 - A turn that ends with an API error (`StopFailure`) or an interrupt: Claude Code runs no `Stop` hook, so no `stop` line is written. Its calls are counted at the next `stop`.
 - Fast mode and the US-only price multiplier: the log doesn't record them, and the prices are the standard ones.

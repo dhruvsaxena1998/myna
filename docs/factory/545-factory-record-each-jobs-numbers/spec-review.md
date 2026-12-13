@@ -1,3 +1,17 @@
+## Cycle 2 (focused)
+
+### Gaps
+
+- Check 2 and check 9, Q22's answer (one session per job): no criterion or design step took the job from the session that claimed it before. Fixed in Q24.
+- Check 3, AC2 against Q22: a session that claims its job again after another session took it kept its first `since`, so its calls from the time it didn't hold the job counted for the job. Fixed in Q24.
+- One job's events go to another job's log, a crash in the claim after the `claim` line and before the claim file, when the session claimed another job before: the old claim file stayed, so the hooks logged to the earlier job. Fixed in Q24 (AC25).
+- Check 11, one source, which session holds a job: the new value is in each session's claim file, the job's `session` file and the log, with no note on where a claim takes effect or the order of the writes. Fixed in Q24.
+- Check 3, *Out of scope* against Q23: "logs for jobs that ran before this merges" also read as the jobs in flight that Q23 logs. Fixed in Q25.
+
+### Notes for the builder
+
+- AC24's race case: start both claims as child processes at once and repeat it a few times; assert on which session's later `stop` lands, not on the order of the two `claim` lines.
+
 ## Cycle 1 (full)
 
 ### Goal, in my words

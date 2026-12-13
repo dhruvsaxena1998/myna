@@ -2,6 +2,14 @@
 
 ## Answered
 
+### Q25: A job in flight on the merge day, in *Out of scope*
+
+**Answer:** *Out of scope* said logs for jobs that "ran before this merges" are out, which also reads as the jobs in flight that Q23 logs. It now says jobs that ended before the merge, and that a job in flight is logged from its next claim, with no pinned prices and so no `above`, and slice 2 marks it `partial` (Q23). (enrich)
+
+### Q24: Carrying Q22 into the spec: one session per job
+
+**Answer:** AC24 (test): a claim of job A by session S2 writes S2's hash in `factory/state/A/session`; S1's later stops, prompts and agent starts write nothing, an agent S1 started under A still stops into A's log, S1 takes A back with a new claim that counts only calls from then on, two claims at once leave exactly one session logging, and a missing or unreadable `session` file gets no line. AC25 (reading): the claim removes the session's earlier claim file, appends its line, writes the job's `session`, then the session's claim file, so a crash never leaves the session claimed by another job than its last line names; the old order left the earlier job's claim file in place after a crash between the line and the file. AC1 names the `session` file, AC2 keeps `since` only with no other session's claim in between, AC22 adds the file to `format.md` *Ids*. `design.md` adds the file, the check in hook step 4, the claim's new steps and the one-source note; `context.md` adds it to *Claim* and the `pack.md` wiki entry. (enrich)
+
 ### Q21: Split into: the job log, and the prices?
 
 **Answer:** Keep one job. Recommendation taken. (user)

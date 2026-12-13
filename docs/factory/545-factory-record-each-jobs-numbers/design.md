@@ -21,6 +21,7 @@ Three Node scripts that use only Node's built-in modules, one shell wrapper, thr
 | Path | Written by | Contents |
 |---|---|---|
 | `<id>/log.jsonl` | claim, hooks | The job log: one line per event, append only. |
+| `<id>/session` | claim | The hash of the one session that holds the job (Q22). |
 | `sessions/<hash>/claim` | claim | JSON `{"v":1,"job":"<id>","since":<ms>,"time":<ms>}`. `since` is when the session started on this job: a claim of the same job keeps it, a claim of another job sets it to this claim's time. `time` is this claim's time. |
 | `sessions/<hash>/main.json` | `Stop` hook | JSON `{"v":1,"offset":<bytes>,"counted":["<16 hex>",…]}`: how far the main transcript was read, and the first 16 hex characters of the SHA-256 of each message id counted. A message id is never written as read. |
 | `agents/<agent16>` | `SubagentStart` hook | The job id the agent started under. Outside `sessions/`, so a stop that carries another session id (after `/clear`) finds it. |
@@ -32,7 +33,7 @@ Three Node scripts that use only Node's built-in modules, one shell wrapper, thr
 
 ### One source for each value
 
-- **The claim.** The session's job is in `sessions/<hash>/claim`, which the hooks read, and in the `claim` lines of the log, which slice 2 reads. The claim appends the line first and writes the file second. A failed append removes the session's claim file, so the hooks write nothing rather than log to the earlier job; a crash after the line and before the file leaves the session unclaimed, and its events are lost (Q6) until the foreman claims again. The file is the record of which job the session works on.
+- **The claim.** Which job a session works on is in `sessions/<hash>/claim`; which session holds a job is in `<id>/session`; both are in the `claim` lines of the log, which slice 2 reads. A hook logs only when both files agree: the session's claim names the job and the job's `session` names the session. That check is the single point where a claim takes effect. The order of the writes: remove the session's earlier claim file, append the `claim` line, write `<id>/session`, write the session's claim file (AC25). A failed append stops after the removal, so the hooks write nothing rather than log to the earlier job. A crash after the removal leaves the session unclaimed; a crash after `<id>/session` leaves the job held by no claimed session. Either way the events are lost (Q6) until the foreman claims again, and none goes to another job. Two claims of one job at once: the last rename of `<id>/session` wins, and only that session logs (AC24).
 - **What a `Stop` counted.** In `main.json` and in the `stop` lines. `main.json` is written first and is the record: a crash before the append loses the event and never counts it twice (AC14).
 - **The agent's job.** Only in `agents/<agent16>`, written before the `agent-start` line.
 - **The price table.** In `prices.md` and in each job's `state.md` `prices`. `prices.md` is written first, then `state.md`. The job's `state.md` pin is the one its cost uses; `prices.md` only feeds the next pin. A crash between the two leaves a new `prices.md` and a `state.md` with no `prices`, and a re-run pins it (AC19).
@@ -67,8 +68,10 @@ Rules:
 1. Read `CLAUDE_CODE_SESSION_ID`. Missing: print `claim: no session id`, exit 1.
 2. Find the main checkout: the first `worktree` of `git worktree list --porcelain`, from the current folder (as `factory-resume.sh` does).
 3. Check `<id>` is all digits and `factory/state/<id>/state.md` exists with a `stage` in the list of the log line's `stage`. When not: remove `sessions/<hash>/claim` if present, print one line saying why, exit 1.
-4. Append the `claim` line to `<id>/log.jsonl`. When the append fails: remove `sessions/<hash>/claim` if present, print one line, exit 1.
-5. Write `sessions/<hash>/claim` through a temporary file and a rename, keeping `since` when the existing claim names the same job. Print `claimed <id>`. Exit 0.
+4. Read the session's claim and the job's `session`, then remove `sessions/<hash>/claim` if present.
+5. Append the `claim` line to `<id>/log.jsonl`. When the append fails: print one line, exit 1.
+6. Write `<hash>` to `<id>/session` through a temporary file and a rename. This takes the job from any other session (Q22).
+7. Write `sessions/<hash>/claim` through a temporary file and a rename. Keep the old `since` only when the old claim named the same job and the job's `session` read in step 4 was this session's hash; else `since` is this claim's time (AC2, AC24). Print `claimed <id>`. Exit 0.
 
 The foreman runs it as its first action on `/factory <id>` and `/factory approve <id>`, at intake once `state.md` is written, and before acting on another job in the same session. A claim ends an owner wait in the ledger (slice 2): an approval can come days later in a new session, whose first message comes before the claim and so is not logged.
 
@@ -89,7 +92,7 @@ The script, for each event:
 1. Start a 3 s timer that exits the process with code 0, so the hook ends well inside AC16's 5 s. Wrap everything in one `try`; a `catch` exits 0 and writes nothing. Install `process.on("uncaughtException")` and `unhandledRejection` handlers that do the same, so no stack trace with input is printed even if the wrapper's redirect is missing.
 2. Read stdin and parse it. Keep only `hook_event_name`, `session_id`, `agent_id`, `agent_type`, `transcript_path`, `agent_transcript_path` and, for `UserPromptSubmit`, the result of the tag check on `prompt`. Drop the parsed object before any write.
 3. Find the main checkout from `CLAUDE_PROJECT_DIR`, else `cwd`. No `factory/state/` folder: exit 0.
-4. The job: for `SubagentStop`, the contents of `agents/<agent16>`; missing or unreadable: exit 0 (AC10). For every other event, the `job` of `sessions/<hash>/claim`; missing, unreadable, or not all digits: exit 0.
+4. The job: for `SubagentStop`, the contents of `agents/<agent16>`; missing or unreadable: exit 0 (AC10). For every other event, the `job` of `sessions/<hash>/claim`; missing, unreadable, or not all digits: exit 0. Then read `<job>/session`; missing, unreadable, or not this session's hash: exit 0 (AC24).
 5. Read the job's `state.md` `stage` and `waiting`. No `stage`, unreadable, `done`, `abandoned` or not in the list: exit 0.
 6. Per event:
    - `UserPromptSubmit`: `owner` is `false` when `prompt` starts with a tag in `NOT_OWNER_TAGS`, else `true`. `NOT_OWNER_TAGS` is a constant at the top of the script, filled from the proof of A4.
@@ -135,7 +138,7 @@ Dollars per million tokens. `Above` is the prompt size the row applies above; `0
 ## Order of steps
 
 1. `scripts/factory-state.mjs` and its helpers.
-2. The claim and its tests (AC1 to AC3).
+2. The claim and its tests (AC1 to AC3, AC24, AC25).
 3. The hook script, the wrapper and their tests (AC4 to AC17), then the `settings.json` entries.
 4. The prices script and its tests (AC18 to AC21).
 5. The rules: `SKILL.md` (*Commands* or *Every step*: the claim; *State*: keep the `prices` line), `stages/1-intake.md` (after step 4: claim, then prices), `format.md` (*Ids*, *Runtime state*, a `## Job log` section with the line table above), `config.md` (`## Prices`: source models.dev, fetched at most once a day into `factory/state/prices.md`, each job pins it at intake, the 1-hour cache write is 2 times input).

@@ -35,7 +35,7 @@ None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log**
 ## Wiki pages
 
 - `docs/wiki/factory/overview.md`: under *How it works today*, a line that each job writes a job log of numbers through hooks, with the claim and the day's prices. Under *Decisions*, the entry "No dashboard, usage records, notifications, `ask` or trial" says that numbers came back in #545 without a dashboard or a receiver, and a new entry for the hooks-and-transcripts choice with why (Q3, Q7) and why not OpenTelemetry.
-- `docs/wiki/factory/pack.md`: under *How it works today*, the job log `factory/state/<id>/log.jsonl`, `factory/state/prices.md`, `factory/state/sessions/`, and the `prices` field of `state.md`. Under *Requirements*, that the log holds no text and its fields are only added.
+- `docs/wiki/factory/pack.md`: under *How it works today*, the job log `factory/state/<id>/log.jsonl`, the job's `factory/state/<id>/session`, `factory/state/prices.md`, `factory/state/sessions/`, and the `prices` field of `state.md`. Under *Requirements*, that the log holds no text and its fields are only added.
 - `docs/wiki/factory/stages.md`: under *How it works today*, that intake claims the job and pins the day's prices, and that `/factory <id>` and `/factory approve <id>` claim the job first.
 
 ## Glossary
@@ -43,7 +43,7 @@ None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log**
 | Word | Meaning |
 |---|---|
 | Job log | A factory job's local record of events, `factory/state/<id>/log.jsonl` in the main checkout: one JSON line per event with numbers, times and names, never text. New in `GLOSSARY.md`. |
-| Claim | The foreman's statement that its session works on a job, made with `pnpm factory:claim <id>`. Until a session claims a job, the hooks write nothing for it. A claim of another job moves the session: its calls from then on count for the new job. New in `GLOSSARY.md`. |
+| Claim | The foreman's statement that its session works on a job, made with `pnpm factory:claim <id>`. Until a session claims a job, the hooks write nothing for it. A claim of another job moves the session: its calls from then on count for the new job. One session holds a job at a time: a claim takes the job from every other session that claimed it. New in `GLOSSARY.md`. |
 | Owner wait | Time a factory job waits on the owner: the foreman's turn has ended and no agent of the job runs, until the owner's next message or a claim. Broken down by reason, the job's `waiting` value (#546 *Shared decisions*). Slice 2 computes it from the job log. New in `GLOSSARY.md`. |
 | Event | One line of the job log: `claim`, `stop`, `prompt`, `agent-start` or `agent-stop`. New in `GLOSSARY.md`, apart from a **Trace**, whose entry avoids the word. |
 | Session | A Claude Code session, known by its session id. Not a dictation or meeting session of the app. |
