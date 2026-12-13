@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q52: Q50's answer carried into the pack
+
+**Answer:** Q50 was answered (a), but the pack still promised that every earlier run's ledger that merges is marked stale, with AC23's rule of a later commit that changes another file. Now the stale rule is: a ledger is stale when its `head` is not the parent of the commit that last changed `ledger.md` (a rebase or a later commit), or when a commit after that one changes a file other than `ledger.md`. An earlier run's ledger committed with no work after it (a merge that failed, then a run that failed) is not marked, its numbers miss only the time after its `computed`, and the foreman tells the owner once that the merge carries an earlier run's ledger. *Summary*, *What changes*, the data-loss item and its failure states, AC22, AC23, the design's step 7 text, `formats/ledger.md` rule and *One source*, and `context.md`'s Q list, new ADR, `pack.md` and `stages.md` wiki entries and the glossary's Ledger say "stale when the branch moved past it". No criterion was added or removed. (enrich)
+
 ### Q51: Stop the spec review here?
 
 **Answer:** (a) Stop. One last cycle carries Q50 into the pack, fixes only, and returns `pass`; any gap left goes to the builder as a note. (user)

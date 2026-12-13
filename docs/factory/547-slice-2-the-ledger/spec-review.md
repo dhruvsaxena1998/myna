@@ -1,3 +1,18 @@
+## Cycle 16 (final)
+
+No review ran: the owner stopped the spec review at the cycle limit (Q51). This cycle carried Q50's answer into the pack (Q52).
+
+### Gaps
+
+- Q50's answer (user) was recorded but not carried: the pack still promised that every earlier run's ledger that merges is marked stale, by AC23's later-commit rule. Fixed in Q52 (*Summary*, *What changes*, the data-loss item, AC22, AC23, the design, `context.md`).
+
+### Notes for the builder
+
+- The stale rule reads the PR branch's commits (the commit that last changed `ledger.md` and its parent). The repo squash-merges, so `main` holds one commit per PR and none of the branch's hashes; `formats/ledger.md` should say to apply the rule to the PR's commits (`gh pr view <n> --json commits`, or the branch before it is deleted), not to `main`'s history.
+- `writeAtomic` (`scripts/factory-state.mjs:64`) puts its temporary file beside the target and removes it with `recursive: true`, so the ledger's write needs its own `writeFileSync` to `factory/state/<id>/ledger.md.tmp-<pid>` and `renameSync` into the pack, removing only that file (never recursively) when either throws.
+- `docs/adr/` already has two files numbered `0006`. Give the new ADR the next free number, `0007`.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 15 (focused, then full)
 
 ### Goal, in my words
