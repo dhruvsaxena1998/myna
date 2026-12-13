@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q49: Q48's answer carried into the pack
+
+**Answer:** Q48 was answered, but no criterion, design step or assumption carried it: the pack still had the `--remove` mode, AC25, the temporary file in the pack, and the removal, commit and push after a failed run. Now the temporary file is `factory/state/<id>/ledger.md.tmp-<pid>`, renamed into the pack only when the ledger is whole (AC19, the design's step 5, A20); a failed run stages, commits, pushes and deletes nothing, and the foreman tells the owner once which ledger the merge carries (AC22); the frontmatter has `head`, the full hash of `HEAD` at the run, beside `computed` (AC15, the design's *The file*); `formats/ledger.md` gives the stale rule, a ledger whose merged PR has a later commit that changes another file (AC23). AC18 tests `factory/state/<id>/` read-only and a killed run's file there. AC25 is gone, with no other id changed, and *Summary* says 24 criteria, 19 by test. The security and data-loss items, the *holds up a merge* item, *What changes*, *Risk*, the design's *Rules*, *One source* and *Order of steps*, the `pack.md` and `stages.md` wiki entries, the new ADR and the glossary's Ledger say the same. A17 to A19 backed the removal and are no longer used; Q42 to Q47 are superseded by Q48. (enrich)
+
 ### Q48: Simplify what step 7 does when a ledger run fails?
 
 **Answer:** (a) Simplify: the temporary file lives in `factory/state/<id>/` and is renamed into the pack only when the ledger is ready; a failed run touches nothing in the pack or on the branch, and the foreman merges and tells the owner once; each ledger records the head commit and the time it was computed, so an earlier run's ledger shows itself as stale. The `--remove` mode, AC25 and the clean-up rules of Q42 and Q44 to Q47 go. (user)
@@ -14,23 +18,23 @@ Since cycle 9, five fixes in a row (Q42, Q44, Q45, Q46, Q47) patched one promise
 
 Recommendation: (a). It removes the failure paths instead of patching them, and an earlier ledger that merges is labelled stale rather than hidden.
 
-### Q47: The run the Bash tool's time limit ends
+### Q47: The run the Bash tool's time limit ends [superseded by Q48]
 
 **Answer:** AC22 counts the Bash tool's time limit as a failed run and then runs `--remove`, which deletes every `ledger.md.tmp-*` on the ground that the run it follows has ended. Nothing in the pack proved that the time limit ends the script's `node` process and not only the shell or `pnpm` above it. A run still going could rename its file into place after the removal, and the foreman would then commit that `ledger.md` while telling the owner the merge carries no ledger. A19 now lists the assumption, with a probe. No criterion changes. (enrich)
 
-### Q46: `--remove` after a run that failed for a folder at `ledger.md`
+### Q46: `--remove` after a run that failed for a folder at `ledger.md` [superseded by Q48]
 
 **Answer:** Since Q45, the foreman runs `--remove` after every failed run, and AC18 lists a folder where `ledger.md` goes as one cause of a failed run. Nothing said what `--remove` does with that folder: a recursive delete would remove the files inside it, which are pack files other than `ledger.md` (the data-loss item, class data loss), and no test covered it. AC19 already says `--remove` deletes only the `ledger.md` and `ledger.md.tmp-*` files, and the design treats a delete that fails as exit 1, which AC22 handles by telling the owner once. So AC25 now tests a folder named `ledger.md` that holds a file: one fixed line, exit 1, the folder and its file unchanged; the data-loss item's `--remove` failure state names it, and the design's `--remove` mode deletes files only. (enrich)
 
-### Q45: A killed run's temporary file after a return to build
+### Q45: A killed run's temporary file after a return to build [superseded by Q48]
 
 **Answer:** The data-loss item listed a killed run's `ledger.md.tmp-<pid>`, which a later `git add docs/factory` would commit, as covered by AC18 and by AC22 when no run comes after it. But AC22 ran `--remove` only when the branch held an earlier `ledger.md`, and AC18's later run removes the file only when it gets to its write. With no earlier ledger, the file stayed in the worktree; after a merge that failed and a return to build, the build's step commit committed it before any later run, and the merge could carry it. AC22 now runs `--remove` after every failed run, and stages, commits and pushes the removal only when the branch holds an earlier `ledger.md`; *Summary*, the failure model and its failure state, the design's rule and *One source*, and the `stages.md` wiki entry say the same. A18 lists that `git add <path>` stages a deleted file's removal. (enrich)
 
-### Q44: Q43's removal mode in the criteria and the design
+### Q44: Q43's removal mode in the criteria and the design [superseded by Q48]
 
 **Answer:** Q43 chose `pnpm factory:ledger <id> --remove`, but AC22, AC19, the design and A17 still had the foreman delete `ledger.md` with no allowed command, and no criterion tested what the new mode deletes. AC25 (new, by test) now covers it with AC18's checks, the outputs Q43 (a) names, and a run with `state.md`, the log and `origin/main` missing, since a removal follows a run that may have failed for any of them. AC22 calls `--remove`, and a removal that fails goes on to 7.2 with the owner told once, as Q21 does for a commit or push. AC19, the data loss and *holds up a merge* items, *Summary* (25 criteria, 20 by test), the design's script, rules, *One source* and *Order of steps* say the same. A17 is settled: `Bash(pnpm:*)` and `Bash(git add:*)` are allowed. (enrich)
 
-### Q43: How does step 7 delete an earlier `ledger.md` with no permission prompt?
+### Q43: How does step 7 delete an earlier `ledger.md` with no permission prompt? [superseded by Q48]
 
 **Answer:** (a) A `pnpm factory:ledger <id> --remove` mode, allowed by `Bash(pnpm:*)`, removes the earlier `ledger.md`. (user)
 
@@ -42,7 +46,7 @@ When a run fails and the branch holds an earlier `ledger.md`, AC22 has the forem
 
 Recommendation: (a). It needs no new permission, keeps every write of the ledger in one script that the tests check, and removes a killed run's temporary file in the same call.
 
-### Q42: A killed run's temporary file at the ledger's removal
+### Q42: A killed run's temporary file at the ledger's removal [superseded by Q48]
 
 **Answer:** AC22 staged the removal of an earlier `ledger.md` with `git add docs/factory`. When the run that failed was killed (a signal, the Bash tool's time limit) after writing its `ledger.md.tmp-<pid>` and before its rename, no handler removes that file and no later run comes before the merge to remove it (AC18 covers only a later run), so `git add docs/factory` committed it and the merge carried it. AC22, the *Must never happen* failure state and the design now stage `docs/factory/<id>-<slug>/ledger.md` alone. (enrich)
 

@@ -1,3 +1,17 @@
+## Cycle 14 (focused)
+
+### Gaps
+
+- Q48's answer (user) was recorded, but no criterion, design step or assumption carried it: AC22 still ran `--remove` and committed a removal after a failed run, AC25 and the design's `--remove` mode were still there, the temporary file still lived in the pack (AC19, the design's step 5), no criterion put the head commit in the ledger or said how a stale ledger shows, and the data-loss item still promised that a failed run's earlier ledger never merges. Fixed in Q49 (*Summary*, *What changes*, the security, data-loss and *holds up a merge* items, AC15, AC18, AC19, AC22, AC23, AC25 removed, *Risk*, A17 to A19 retired, A20, the design, `context.md`'s wiki entries, new ADR and glossary).
+
+The focused part checked Q48 against the whole pack, since it changes the failure path that AC15, AC18, AC19, AC22, AC23, AC25, the data-loss and *holds up a merge* items, *One source* and A17 to A19 rest on. Because this cycle found a gap, the full check waits for cycle 15.
+
+### Notes for the builder
+
+- `writeAtomic` (`scripts/factory-state.mjs:64`) puts its temporary file beside the target, so the ledger's write needs its own two calls: `writeFileSync` to `factory/state/<id>/ledger.md.tmp-<pid>`, then `renameSync` into the pack, removing the temporary file when either throws.
+- `docs/adr/` already has two files numbered `0006`. Give the new ADR the next free number, `0007`.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 13 (focused, then full)
 
 ### Goal, in my words
