@@ -111,10 +111,10 @@ impl Cutter {
         }
         // The pauses after `first`: (start, end, closed). The last one is open at `end`.
         let mut pauses: Vec<(usize, usize, bool)> = self.ranges[at..].windows(2).map(|w| (w[0].1, w[1].0, true)).collect();
-        if let Some(&(_, b)) = self.ranges.last() {
-            if b < end {
-                pauses.push((b, end, false));
-            }
+        if let Some(&(_, b)) = self.ranges.last()
+            && b < end
+        {
+            pauses.push((b, end, false));
         }
         // 1: the first pause of `PAUSE` or more that leaves a chunk of `MIN_CHUNK`.
         if let Some(&(a, _, _)) = pauses.iter().find(|&&(a, b, _)| b - a >= PAUSE && a + CUT_INTO >= start + MIN_CHUNK && a + CUT_INTO <= first + HARD) {
