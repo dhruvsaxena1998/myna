@@ -1,3 +1,19 @@
+## Cycle 11 (focused)
+
+Focused on what cycle 10 changed (`git diff 6ba4e2f8^ 6ba4e2f8`; nothing changed in the pack since that commit): AC8 and the `origins` field (Q46), AC3, AC9 to AC11, AC14, AC15 and AC24, the agent record, its counted ids and its lock in design step 6 (Q47), the *Out of scope* line of Q48, A4, A12, A13 and A18 (Q49), the `Agent run` and `Origin` rows of `context.md`, and the *Must never happen* failure states that name them. Step 1 was skipped: *Summary* and *What changes* changed only to carry Q43 to Q45, which cycle 10's restatement already holds. Gaps were found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Gaps
+
+- Way to break "An API call is counted twice": the agent's lock that cycle 10 added, left by a killed hook and found stale by two `SubagentStop` hooks at once, had no criterion; AC7 tests this only for the session's lock. Fixed in Q50.
+- Way to break "An API call is counted twice": an `agents/<agent16>.json` that is not valid JSON had no criterion; design step 6 handles it, AC7 tests only `main.json`. Fixed in Q50.
+- Way to break "A hook disturbs a session", and Q31 for agents: since Q44 every stop of an agent reads all its files whole, agent files here reach 7.4 MB, and no criterion bounds that read inside the 3 s timer, so a killed stop would be read again at every later stop and the agent's calls never counted. Fixed in Q51.
+
+### Notes for the builder
+
+- `agents/<agent16>` is made with exclusive create and then filled, so a second `SubagentStart` or a crash can find it empty. Writing a temporary file and `fs.linkSync` to the record's name (which fails when it exists) makes the record appear whole.
+- Agent files are read whole at every stop: skip lines that don't contain `"assistant"` before `JSON.parse`, as the main `Stop` can, to keep AC16's 2 s.
+- Research (hook-token-usage.md:16) lists `prompt_id` as a common input field, so AC8's `prompt` hash has its input on every `UserPromptSubmit`.
+
 ## Cycle 10 (full)
 
 Full, because cycle 9 found no gap. Since then the proof ran (`proof.md`, run 1) and the owner answered Q42 to Q45, but `spec.md` and `design.md` had not changed: the gaps below carry those answers into the pack. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.

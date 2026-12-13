@@ -2,6 +2,14 @@
 
 ## Answered
 
+### Q51: An agent's stop over large transcript files
+
+**Answer:** AC16 adds a no-fault case: a `SubagentStop` of an agent with a start record, whose transcript files hold 10 MB that no stop counted, appends its `agent-stop` line within 2 s, and *A hook disturbs a session* lists the failure state. Since Q44 the hook reads every file of the agent whole at each of its stops, and agent files in this repo reach 7.4 MB (138 are over 1 MB). A stop killed by the hook's 3 s timer writes no `agents/<agent16>.json`, so every later stop would read the same files again and the agent's calls would never be counted: the case Q31 settled for the main transcript. (enrich)
+
+### Q50: An agent's stale lock and a damaged record of its counted calls
+
+**Answer:** AC10 now tests both, as AC7 does for the session: given an agent's lock older than 30 s, two `SubagentStop` hooks of the agent started at once count each call once between them; given an `agents/<agent16>.json` that is not valid JSON, the next stop appends `"tokens":{}` and no later stop counts a call that was in the agent's files then. *An API call is counted twice* lists both failure states. Design step 6 already handles them by the `Stop` rule (Q47); only the criteria were missing. (enrich)
+
 ### Q49: The proof's results in *Assumptions*
 
 **Answer:** A4, A12 and A13 now state what the proof found, `settled` with their `proof.md` lines, and name the question that changed the design (Q43, Q44, Q45). A18 is new and `probe needed`: the design of Q43 relies on the transcript's user line of a prompt carrying `promptId`, `turnOrigin` and a `timestamp` by the next `Stop` or a later one. The proof saw the first two (`proof.md:35`), and a count over this repo's local transcripts saw a `timestamp` on every such line, but no probe has checked them from a `Stop` hook. (enrich)
