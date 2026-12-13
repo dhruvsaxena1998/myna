@@ -1,3 +1,25 @@
+## Cycle 15 (focused, then full)
+
+The focused part checked what cycle 14 changed (`git show e89720f6`; nothing changed in the pack since that commit): the `Transcript` row of `context.md`'s glossary, its sentence under *Glossary terms from `GLOSSARY.md`* (Q54), and AC23's sentence on a Claude Code transcript. They agree with each other and with `GLOSSARY.md`'s first line and **Transcript tools**, and the pack's other uses of transcript all mean Claude Code's files. It found no gap, so a full check ran, and found the gaps below. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Goal, in my words
+
+- **Goal:** From the day this merges, each factory job keeps a local log of numbers with no text, written by hooks once a session claims the job: each claim, each end of the foreman's turn with its token counts per model and the origins of the prompts it read, each message marked as the owner's or not, each run of a subagent from start to stop with its type and the token counts of its new calls, and at each line the job's stage and `waiting` reason. At intake the job pins the day's prices from models.dev. One session holds a job at a time, jobs that run at once keep separate logs, each API call counts once, and a failed hook, claim or prices run never disturbs the session or stops the job.
+- **Problem:** The factory records no numbers while a job runs, so the ledger of #547 has nothing to compute owner wait or cost from, and every job that runs before the log exists is lost.
+- **Not asked:** The ledger and deleting the log after the merge (#547), a report across jobs, logs for jobs that ended before the merge, marking numbers `partial`, OpenTelemetry, fast mode prices, removing old session and agent files.
+- **Unsure:** Nothing the pack leaves open.
+- **Compared with Q9:** It matches Q9. The `waiting` reason comes from #546 *Shared decisions* (Q18), one session per job from Q22, a job in flight on the merge day from Q23, going on after a failed script from Q35, the origin from Q43, and agent runs from Q44 and Q45.
+
+### Gaps
+
+- Way to break "One job's events go to another job's log" and the promise that each job pins its prices, a session or intake run from a linked worktree: only the claim was tested from a worktree (AC1); no criterion required the hooks or the prices script to use the main checkout's `factory/state/`, and design's prices steps did not say where they read `state.md`, so a script that used its own folder would find no state and write nothing with every test passing. Fixed in Q55.
+- Check 3, `GLOSSARY.md`: its **Dictation session** and **Meeting session** use session for parts of the app, while the claim's new entry names the foreman's Claude Code session, and AC23 did not keep them apart as it does for agent, stage, event and transcript. Fixed in Q56.
+
+### Notes for the builder
+
+- A hook can share the claim's way of finding the main checkout (`scripts/factory-state.mjs`); AC6's worktree case runs the hook with `CLAUDE_PROJECT_DIR` set to a `git worktree add` of the test repository, as `tests/factory-resume.node-test.mjs` builds one.
+- Under Q22, the owner's message that switches a claimed session to another job (such as `/factory approve <id>` while it holds a different job) lands as a `prompt` line in the job it held, because the claim runs after `UserPromptSubmit`. That is the rule AC2 and AC8 give; keep it, and don't move the line.
+
 ## Cycle 14 (focused, then full)
 
 The focused part checked what cycle 13 changed (`git show 4c3ebcb2`; nothing changed in the pack since that commit): the `docs/wiki/factory/pack.md` entry under `## Wiki pages`, which now names `factory/state/agents/` (Q53), the *Code* line for `format.md`, and AC22 and AC23, which they serve. The entry matches the design's files table and AC22, and the page exists with the sections the entry names. It found no gap, so a full check ran, and found the gap below. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.

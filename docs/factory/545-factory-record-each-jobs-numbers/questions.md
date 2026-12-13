@@ -2,6 +2,14 @@
 
 ## Answered
 
+### Q56: "Session" in the pack and in `GLOSSARY.md`
+
+**Answer:** AC23 requires a `## Factory` entry of `GLOSSARY.md` that names a session to call it a Claude Code session, apart from **Dictation session** and **Meeting session**, and `context.md` names both entries. `GLOSSARY.md` uses session for those two parts of the app, and the claim's entry must name the foreman's session, the same clash Q38, Q41 and Q54 settled for agent, stage, event and transcript. (enrich)
+
+### Q55: The hooks and the prices script run from a linked worktree
+
+**Answer:** AC6 now requires a `Stop` whose `CLAUDE_PROJECT_DIR` is the job's linked worktree to append to the main checkout's log, and AC18 runs the prices script from the job's linked worktree and requires it to write the main checkout's `prices.md` and `state.md`. Design step 2 of the prices finds the main checkout as the claim does. `factory/state/` exists only in the main checkout (`AGENTS.md`, *Worktrees*), and only the claim (AC1) was tested from a worktree, so a hook or a prices script that used its own folder would find no state and write nothing, with no test failing. (enrich)
+
 ### Q54: "Transcript" in the pack and in `GLOSSARY.md`
 
 **Answer:** `context.md` defines a transcript as a Claude Code transcript, the JSONL file of a session's or an agent's messages and API calls, apart from a meeting's transcript, and AC23 requires a `## Factory` entry of `GLOSSARY.md` that names a transcript to say Claude Code transcript. `GLOSSARY.md` uses transcript for the text Myna makes from a meeting (its first line, **Transcript tools**, **Chunk notes**), and the pack uses it for Claude Code's files without saying so, as Q38 and Q41 found for agent, stage and event. (enrich)
