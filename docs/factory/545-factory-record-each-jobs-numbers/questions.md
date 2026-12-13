@@ -22,6 +22,18 @@ Recommendation: (a). Data starts to collect from the day slice 1 merges, and eve
 
 Recommendation: (a). The research (`research/hook-token-usage.md`) confirms it works. `SubagentStop` gives the agent's type and transcript path. Each API call in that file has the model and the token counts, with cache writes split by 5-minute and 1-hour lifetime, which the prices need. The script counts each `message.id` once, because a call is written once per content block. The main session's file holds no subagent calls, so the two sums don't overlap. The `SubagentStop` input also carries the agent's last message as text, and the hook must never store it.
 
+### Q8: Where does the day's price table live?
+
+**Blocking:** yes — it decides whether the factory edits a committed file every day.
+
+Q5 says the foreman updates the price table with the day's date. `.claude/factory/config.md` is committed. An edit in the main checkout leaves `main` with a changed file until someone commits and pushes it. A job's worktree reads its own copy from its branch, so it doesn't see the edit.
+
+- (a) The day's table is a local file in the factory state folder, `factory/state/prices.md`, with the fetch date. `config.md` holds only the rule and the source, models.dev. Each job copies the table into its `state.md` at intake, and its ledger records the prices it used.
+- (b) The foreman edits `config.md`, commits it and pushes it to `main` once a day, before the job starts.
+- (c) The foreman edits `config.md` in the main checkout and never commits it.
+
+Recommendation: (a). It keeps the pinned price per job and the daily fetch, and makes no commit to `main`.
+
 ### Q7: How does the hook tell the owner's message from an agent's report?
 
 **Blocking:** yes — without it, owner wait is wrong for every job that runs background agents.
@@ -43,15 +55,6 @@ Recommendation: (a). It is the same in-memory rule as Q3 (a). The proof stage ch
 
 Recommendation: (a). When the foreman stops while a builder runs, the factory is working, not waiting.
 
-### Q5: Where do model prices come from?
-
-**Blocking:** no — the tokens are stored either way, and a price is one table row.
-
-- (a) A price table per model in `.claude/factory/config.md`, edited by hand. The ledger stores the tokens per model and the cost computed with the table of that day.
-- (b) Store tokens only and compute cost in the later report.
-
-Recommendation: (a). The owner asked for cost in the ledger.
-
 ### Q6: What happens when a hook fails?
 
 **Blocking:** no — the hook must never block a turn, and the rest is wording.
@@ -62,3 +65,10 @@ Recommendation: (a). The owner asked for cost in the ledger.
 Recommendation: (a). A warning in every session would interrupt work that has nothing to do with the job.
 
 ## Answered
+
+### Q5: Where do model prices come from?
+
+**Answer:** From models.dev. At the start of each job, the foreman uses the prices fetched that day. When none were fetched that day, it fetches them and updates the price table with the date, so the whole day uses one price. Each job keeps the prices of its start day, so a later price change doesn't change the cost of a job already done. (user)
+
+The fetch follows the network rules of #384: a timeout, bounded retries, and a safe re-run. A check on 2026-12-13 found every model the factory uses on models.dev, with `input`, `output`, `cache_read` and one `cache_write` price per million tokens, and a `tiers` list for a higher price above a context size (Haiku 5.5, above 100,000 tokens). models.dev has no price for 1-hour cache writes, which the transcripts count apart. Anthropic prices them at 2 times input, so the script derives that price and `spec.md` lists it as an assumption. Where the table lives is Q8.
+
