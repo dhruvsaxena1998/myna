@@ -5,6 +5,8 @@ export type Model = {
   repo: string; revision: string; files: unknown[]; system: boolean; sdk?: boolean; runtime: boolean; installed: boolean; needs: string | null;
   /** Added under Advanced: its runtime (one of ENGINES), and its file or folder when it's kept on this Mac. */
   engine?: string; path?: string;
+  /** It can transcribe while you talk (#518); left out when it can't. */
+  live?: boolean;
 };
 /** The runtimes a model added under Advanced can run on, per list (models.rs ENGINES). */
 export const ENGINES: Record<"stt" | "diar", [string, string][]> = {

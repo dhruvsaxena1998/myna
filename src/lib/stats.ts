@@ -1,5 +1,5 @@
 /** Stats for nerds' Overview: every number, computed from the stored traces (`traces_all`). Definitions: #105 and #73. */
-import { KINDS, type Edit, type Trace } from "./trace";
+import { KINDS, type Edit, type Stt, type Trace } from "./trace";
 
 export type Period = "today" | "7" | "30" | "all";
 export const PERIODS: [Period, string][] = [["today", "Today"], ["7", "7 days"], ["30", "30 days"], ["all", "All"]];
@@ -29,6 +29,11 @@ const share = (part: number, n: number): Cell => ({ n, v: n ? part / n : 0 });
 /** "Not pasted" counts as failed in the split; the list badge still says "Not pasted". */
 export const outcome = (t: Trace): Outcome => (t.outcome === "pasted" || t.outcome === "nothing_heard" ? t.outcome : "failed");
 const stt = (t: Trace) => t.steps.find((s) => s.kind === "speech-to-text");
+/** The model's own time on a dictation: `model_ms` on the chunks path, where the step's `ms` is only the wait after the tail (#518). */
+const modelMs = (t: Trace) => {
+  const s = stt(t), set = s?.settings as Partial<Stt> | null | undefined;
+  return typeof set?.model_ms === "number" ? set.model_ms : (s?.ms ?? 0);
+};
 const rules = (t: Trace) => t.steps.find((s) => s.kind === "rules");
 const cleanup = (t: Trace) => t.steps.find((s) => s.kind === "cleanup");
 /** Words speech to text heard, before cleanup. */
@@ -102,7 +107,7 @@ export function overview(traces: Trace[], o: Opts) {
     return [...c].sort((a, b) => b[1].length - a[1].length);
   };
   const models = count((t) => t.model ?? "").map(([name, g]) => {
-    const r = summary(g), audio = r.pasted.reduce((a, t) => a + t.audio_ms, 0), sttMs = r.pasted.reduce((a, t) => a + (stt(t)?.ms ?? 0), 0);
+    const r = summary(g), audio = r.pasted.reduce((a, t) => a + t.audio_ms, 0), sttMs = r.pasted.reduce((a, t) => a + modelMs(t), 0);
     return { name, ...r, speed: { n: r.pasted.length, v: sttMs ? audio / sttMs : 0 }, cold: share(g.filter(cold).length, g.length),
       nothing: share(r.split.nothing_heard, g.length), failed: share(r.split.failed, g.length), words: { n: g.length, v: quantile(g.map(words), 0.5) },
       steps: { n: r.pasted.length, v: STEPS.map((_, i) => quantile(r.pasted.map((t) => steps(t)[i]), 0.5)) } };
