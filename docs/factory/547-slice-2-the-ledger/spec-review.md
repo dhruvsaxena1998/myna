@@ -1,3 +1,24 @@
+## Cycle 15 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack holds `ledger.md`, numbers only, about how the job went: minutes per stage with the owner wait inside each, owner wait by reason, machine time and `unknown`, tokens and cost in total and per stage, model and subagent type at the job's pinned prices, spec review cycles, build rounds, blocking findings per round, questions by who answered them, and the size of the change without the pack. A number that rests on missing events the log shows is a lower bound marked partial, never a guess, so the owner can compare jobs and see whether a change to the factory made them faster, cheaper or lighter on the owner. A failed run never holds up the merge and changes nothing in the pack or on the branch; each ledger records the head commit it came from, so an earlier run's ledger that merges shows itself as stale.
+- **Problem:** Slice 1 logs each job's raw events, but nothing turns them into numbers, and step commits carry no stage a script can read.
+- **Not asked:** a report across jobs, any UI, ledgers for past or abandoned jobs, deleting the log.
+- **Compared with Q1:** no difference. Where the pack goes past Q1 (the run in step 7, the breakdowns, `unknown`, reading other jobs' claims, losses the log can't show, the stale `head`), Q12, Q16, Q18, Q20, Q34 and Q48 answered it.
+
+### Gaps
+
+- *The ledger run changes or deletes … a pack file* and AC22, a run that fails while the branch holds an earlier run's `ledger.md`: the pack promises that the earlier ledger's `head` marks it stale, but AC23's rule (a later commit that changes a file other than `ledger.md`) calls it current when no work came after it (run 1 committed, `gh pr merge` failed, run 2 failed), and says nothing when 7.1's rebase rewrote its `head`. Asked in Q50.
+
+The focused part had no change to check since cycle 14's commit, so it checked cycle 14's own fix (Q49) against the pack: the temporary file in `factory/state/<id>/`, AC15's `head`, AC18's new faults, AC19, AC22 and *One source* agree, and AC25 is gone with the counts in *Summary* right (19 by test, 5 by reading). The gap above comes from that check and holds in the full check, which found no other.
+
+### Notes for the builder
+
+- `writeAtomic` (`scripts/factory-state.mjs:64`) puts its temporary file beside the target and removes it with `recursive: true`, so the ledger's write needs its own `writeFileSync` to `factory/state/<id>/ledger.md.tmp-<pid>` and `renameSync` into the pack, removing only that file (never recursively) when either throws.
+- `docs/adr/` already has two files numbered `0006`. Give the new ADR the next free number, `0007`.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 14 (focused)
 
 ### Gaps

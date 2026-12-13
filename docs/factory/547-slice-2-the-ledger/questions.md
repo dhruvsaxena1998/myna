@@ -1,5 +1,20 @@
 ## Open
 
+### Q50: An earlier ledger that the stale rule doesn't mark
+
+**Blocking:** no — the stale rule is text in `formats/ledger.md` and in the foreman's message, which no code computes; the builder can take (a), and a later change is a few lines.
+
+AC22, *What changes* and the data-loss item promise that an earlier run's ledger that merges after a failed run is marked stale by its `head`. AC23's rule marks a ledger stale only when the merged PR has a commit after its `head` that changes a file other than `ledger.md`. Two cases break the promise:
+
+- No new work: run 1 passes and its commit (which changes only `ledger.md`) is pushed, `gh pr merge` fails, the job comes back to step 7, `main` has not moved, and run 2 fails. No commit after run 1's `head` changes another file, so the rule calls the earlier ledger current, though it lacks the time from its `computed` to the merge. Git can't tell this case from a ledger that ran right before a merge that passed.
+- A rebase: 7.1 rebases the branch when `main` moved, so the earlier ledger's `head` is no longer one of the PR's commits, and the rule doesn't say whether a commit is then "after" it.
+
+- (a) The rule marks a ledger stale when its `head` is not the parent of the commit that last changed `ledger.md` (a rebase or a later commit), or when a commit after that changes a file other than `ledger.md`. In the no-new-work case the earlier ledger is not marked stale: its numbers miss only the time after its `computed`, which the file shows, and the foreman tells the owner once that the merge carries an earlier run's ledger. AC22, *What changes*, the data-loss item, AC23, the design's *Rules* and *One source*, the glossary's Ledger and the `pack.md` and `stages.md` wiki entries say "stale when the branch moved past it".
+- (b) As (a), and the foreman also writes a PR comment on a failed run saying the merged ledger is an earlier run's, so the merged PR keeps the record of the no-new-work case.
+- (c) Also mark a ledger stale when its `computed` is more than a set time before the merge. This needs a threshold and the merge time, which the ledger doesn't hold.
+
+Recommendation: (a). It keeps Q48's design with no new step, and it says plainly the one case git can't show.
+
 ## Answered
 
 ### Q49: Q48's answer carried into the pack
