@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q29: The pack carries the answers to Q19, Q20 and Q21
+
+**Answer:** AC7, AC9, AC22, *Must never happen* and the design no longer call Q19, Q20 and Q21 open. AC22 and the design push the ledger commit, and the commit that removes an earlier ledger, with `git push --force-with-lease origin <branch>`; when a commit or push of the step fails, the job goes on to 7.2 and the owner is told once that the merge carries no ledger, or an earlier run's. The design's outputs add `.claude/settings.json` with `Bash(git push --force-with-lease origin factory/:*)`, *Risk* names it, and the `stages.md` wiki entry says so. *Out of scope* lists the four losses the log can't show (Q20). (enrich)
+
 ### Q22: Split into: the ledger script, and the trailer with step 7?
 
 **Answer:** (b) Keep one job. Recommendation taken. (user)

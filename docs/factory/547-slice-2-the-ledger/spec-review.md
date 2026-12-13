@@ -1,3 +1,15 @@
+## Cycle 2 (focused)
+
+### Gaps
+
+- AC22, the design and *Risk* against Q21's answer: no `--force-with-lease` push, no allow rule in `.claude/settings.json` among the outputs, and no rule that the merge goes on with the owner told once when the commit or push fails. Fixed in Q29.
+- *Out of scope* against Q20's answer: the losses the log can't show were not listed, and AC9 still pointed at an open question. Fixed in Q29.
+- AC7, *Must never happen* and the design still called Q19, Q20 and Q21 open, against `questions.md`, where all three are answered. Fixed in Q29.
+
+### Notes for the builder
+
+- With no expected value, `--force-with-lease` compares the remote head with the local remote-tracking ref. Don't fetch the job branch between 7.1's rebase and the ledger push: a fetch moves that ref, and the lease would then overwrite a remote head someone else moved.
+
 ## Cycle 1 (full)
 
 ### Goal, in my words
