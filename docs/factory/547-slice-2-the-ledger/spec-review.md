@@ -1,3 +1,16 @@
+## Cycle 10 (focused)
+
+### Gaps
+
+- Q43's answer (a) was recorded, but no criterion, design step or assumption carried it: AC22 and the design still had the foreman delete `ledger.md` with no allowed command (*The ledger holds up a merge*), A17 still rested on `rm`, and no criterion tested what `--remove` deletes (*changes or deletes a pack file other than `ledger.md`*, class data loss) or that it works after a run that failed for a missing `state.md`, log or `origin/main`. Fixed in Q44 (AC25, AC22, AC19, the two *Must never happen* items, *Summary*, the design, A17).
+
+The focused part checked Q43's change against AC16 to AC19, AC22, the data loss and *holds up a merge* items, A17 and `.claude/settings.json:16` and `:18`. Because this cycle found a gap, the full check waits for cycle 11.
+
+### Notes for the builder
+
+- `--remove` deletes every `ledger.md.tmp-*`, not only stale ones: the foreman runs it only after the run it follows has ended, so no live run's file is there.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 9 (focused, then full)
 
 ### Goal, in my words

@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q44: Q43's removal mode in the criteria and the design
+
+**Answer:** Q43 chose `pnpm factory:ledger <id> --remove`, but AC22, AC19, the design and A17 still had the foreman delete `ledger.md` with no allowed command, and no criterion tested what the new mode deletes. AC25 (new, by test) now covers it with AC18's checks, the outputs Q43 (a) names, and a run with `state.md`, the log and `origin/main` missing, since a removal follows a run that may have failed for any of them. AC22 calls `--remove`, and a removal that fails goes on to 7.2 with the owner told once, as Q21 does for a commit or push. AC19, the data loss and *holds up a merge* items, *Summary* (25 criteria, 20 by test), the design's script, rules, *One source* and *Order of steps* say the same. A17 is settled: `Bash(pnpm:*)` and `Bash(git add:*)` are allowed. (enrich)
+
 ### Q43: How does step 7 delete an earlier `ledger.md` with no permission prompt?
 
 **Answer:** (a) A `pnpm factory:ledger <id> --remove` mode, allowed by `Bash(pnpm:*)`, removes the earlier `ledger.md`. (user)
