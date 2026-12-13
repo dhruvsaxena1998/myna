@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q52: A `SubagentStop` that finds the agent's lock held
+
+**Answer:** AC16's fault matrix now runs `SubagentStop` with the agent's lock (`agents/<agent16>.lock`) held by another hook, as it runs the other events with the session's lock held: the hook exits 0, prints nothing and returns within 5 s. Cycle 10 added the agent's lock (Q47) and AC10 says the stop that finds it held appends `"tokens":{}`, but no criterion bounded how long that stop may take, so one that waited for the lock would pass AC10 and could still run long. *A hook disturbs a session* names both locks. (enrich)
+
 ### Q51: An agent's stop over large transcript files
 
 **Answer:** AC16 adds a no-fault case: a `SubagentStop` of an agent with a start record, whose transcript files hold 10 MB that no stop counted, appends its `agent-stop` line within 2 s, and *A hook disturbs a session* lists the failure state. Since Q44 the hook reads every file of the agent whole at each of its stops, and agent files in this repo reach 7.4 MB (138 are over 1 MB). A stop killed by the hook's 3 s timer writes no `agents/<agent16>.json`, so every later stop would read the same files again and the agent's calls would never be counted: the case Q31 settled for the main transcript. (enrich)

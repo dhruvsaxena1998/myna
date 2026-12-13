@@ -1,3 +1,15 @@
+## Cycle 12 (focused)
+
+Focused on what cycle 11 changed (`git show ea5b427c`; nothing changed in the pack since that commit): AC10's stale agent lock and damaged `agents/<agent16>.json` (Q50), AC16's 10 MB agent stop (Q51), the *Must never happen* failure states that name them, AC14, and design step 6 (`SubagentStop` and the `Stop` rule it borrows). Step 1 was skipped: *Summary* and *What changes* did not change. A gap was found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Gaps
+
+- Way to break "A hook disturbs a session": a `SubagentStop` that finds the agent's lock held. AC10 fixes what it appends but not how long it takes, and AC16's fault matrix holds only the session's lock, so a stop that waited on the agent's lock would pass both. Fixed in Q52.
+
+### Notes for the builder
+
+- The stale agent lock follows the `Stop` rule: rename `agents/<agent16>.lock` to a per-process name and let only the hook whose rename succeeds remove it and `mkdir` again. AC10's stale-lock case sets the lock folder's mtime more than 30 s back with `fs.utimesSync`.
+
 ## Cycle 11 (focused)
 
 Focused on what cycle 10 changed (`git diff 6ba4e2f8^ 6ba4e2f8`; nothing changed in the pack since that commit): AC8 and the `origins` field (Q46), AC3, AC9 to AC11, AC14, AC15 and AC24, the agent record, its counted ids and its lock in design step 6 (Q47), the *Out of scope* line of Q48, A4, A12, A13 and A18 (Q49), the `Agent run` and `Origin` rows of `context.md`, and the *Must never happen* failure states that name them. Step 1 was skipped: *Summary* and *What changes* changed only to carry Q43 to Q45, which cycle 10's restatement already holds. Gaps were found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
