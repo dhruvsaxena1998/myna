@@ -2,6 +2,14 @@
 
 ## Answered
 
+### Q43: The test table in the PR body
+
+**Answer:** The PR body lists every criterion's test with its result after the build (passed, or still failing), not only the reason it was red before the build, so a reader doesn't take a passing test for a failing one. The table goes in a collapsible `<details>` block. (user)
+
+**Blocking:** no — the PR body's form only.
+
+The owner asked for this at the test sign-off: `tests.md` shows only why each test was red before the build.
+
 ### Q42: Keep the spec review's fixes?
 
 **Answer:** (a) Keep them all. Recommendation taken. (user)
