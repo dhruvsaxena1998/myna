@@ -1,3 +1,24 @@
+## Cycle 13 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack holds `ledger.md`, numbers only, about how the job went: minutes per stage with the owner wait inside each, owner wait by reason, machine time and `unknown`, tokens and cost in total and per stage, model and subagent type at the job's pinned prices, spec review cycles, build rounds, blocking findings per round, questions by who answered them, and the size of the change without the pack. A number that rests on missing events the log shows is a lower bound marked partial, never a guess, so the owner can compare jobs and see whether a change to the factory made them faster, cheaper or lighter on the owner. A failed run never holds up the merge, and never lets an earlier run's numbers merge as the job's.
+- **Problem:** Slice 1 logs each job's raw events, but nothing turns them into numbers, and step commits carry no stage a script can read.
+- **Not asked:** a report across jobs, any UI, ledgers for past or abandoned jobs, deleting the log.
+- **Compared with Q1:** no difference. Where the pack goes past Q1 (the run in step 7, the breakdowns, `unknown`, reading other jobs' claims, losses the log can't show, the `--remove` mode), Q12, Q16, Q18, Q20, Q34, Q43 and Q45 answered it.
+
+### Gaps
+
+- Assumption not listed, *The ledger run changes or deletes a pack file other than `ledger.md`* and AC22's message to the owner, for a run that the Bash tool's time limit ends: `--remove` deletes every `ledger.md.tmp-*` because the run it follows has ended, but nothing proved that the time limit ends the script's `node` process and not only the shell or `pnpm` above it. A run still going could rename a new `ledger.md` into place after the removal, which the foreman's `git add` would then commit while it tells the owner the merge carries no ledger. Fixed in Q47 (A19, probe needed).
+
+The focused part had no change to check: the pack is unchanged since cycle 12's commit, and cycle 12's change (Q46: AC25, the data-loss item's `--remove` failure state, the design's `--remove` mode) holds against AC18, AC19, AC22 and `writeAtomic` (`scripts/factory-state.mjs:64` to `:70`, whose rename onto a folder fails, so AC18's fault exits 1). The gap above comes from the full check.
+
+### Notes for the builder
+
+- `docs/adr/` already has two files numbered `0006`. Give the new ADR the next free number, `0007`.
+- `pnpm factory:ledger <id> --remove` passes `--remove` on to the script (pnpm 12.6.0, checked on 2026-12-13), although the tests run the script with `node`.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 12 (focused)
 
 ### Gaps
