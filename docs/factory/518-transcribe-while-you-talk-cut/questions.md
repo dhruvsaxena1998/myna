@@ -1,6 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q41: Cut scope: the data for the pill?
+
+**Answer:** Declined. "b": keep the data for the pill in this job, as Q2 decided. (user)
 
 **Blocking:** yes — it changes scope: which criteria this job builds.
 
@@ -10,8 +14,6 @@ This is the spec review's third cycle with a gap, so it asks once whether part o
 - (b) Keep it, as Q2 decided.
 
 Recommendation: (b). You kept this data in slice 1 in Q2, and Q1's goal names it. Cycles 2 and 3 found answers not yet carried into the pack, not trouble in this part, and the cut saves 6 of 66 criteria.
-
-## Answered
 
 ### Q40: A crash in the reader fails the dictation loudly, as Q35 answered
 
