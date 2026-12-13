@@ -1,3 +1,25 @@
+## Cycle 9 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack holds `ledger.md`, numbers only, about how the job went: minutes per stage with the owner wait inside each, owner wait by reason, machine time and `unknown`, tokens and cost in total and per stage, model and subagent type at the job's pinned prices, spec review cycles, build rounds, blocking findings per round, questions by who answered them, and the size of the change without the pack. A number that rests on missing events the log shows is a lower bound marked partial, never a guess, so the owner can compare jobs and see whether a change to the factory made them faster, cheaper or lighter on the owner.
+- **Problem:** Slice 1 logs each job's raw events, but nothing turns them into numbers, and step commits carry no stage a script can read.
+- **Not asked:** a report across jobs, any UI, ledgers for past or abandoned jobs, deleting the log.
+- **Compared with Q1:** no difference. Where the pack goes past Q1 (the run in step 7, the breakdowns, `unknown`, reading other jobs' claims, losses the log can't show), Q12, Q16, Q18, Q20 and Q34 answered it.
+
+### Gaps
+
+- Consistent, ADR 0006 and `format.md` *Job log*: both say the ledger marks the numbers of a lost event partial, and `context.md` said this job keeps that promise, while Q20 leaves the losses the log can't show unmarked; nothing in the pack updated the record. Fixed in Q41 (`context.md`, the new ADR entry, AC23, the design's `format.md` rule).
+- *The ledger run changes or deletes a pack file other than `ledger.md`*, a run killed before its rename with no later run: AC22's removal of an earlier `ledger.md` staged `git add docs/factory`, which commits the killed run's `ledger.md.tmp-<pid>`; AC18 covers only a later run. Fixed in Q42 (AC22, the *Must never happen* failure state, the design).
+- Design against Q12 (*The ledger holds up a merge*): AC22's removal deletes `ledger.md`, but `.claude/settings.json` allows no `rm`, the same reason the design gives for not using `git rm`, so the delete may stop a job that merges itself at a prompt. Asked in Q43 (blocking); A17 lists the assumption.
+
+The focused part checked Q40's change (*Out of scope*, the *Must never happen* line, A16) against AC7, `scripts/factory-claim.mjs:68` to `:87` and the hook's claim check (`.claude/hooks/factory-log.mjs:76` to `:78`): it holds. A claim of this job that fails at the job's `session` file while another session holds the job leaves the claim line in the log, which AC7 reads as a claim by another session and marks, so that case is not a silent loss. The gaps above come from the full check.
+
+### Notes for the builder
+
+- `spawnSync` git calls should keep `stdio` as pipes (the default) and drop the output of a failed call, so a git error that names the pack path never reaches stderr (AC17).
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 8 (focused)
 
 ### Gaps

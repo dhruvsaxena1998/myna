@@ -1,6 +1,26 @@
 ## Open
 
+### Q43: How does step 7 delete an earlier `ledger.md` with no permission prompt?
+
+**Blocking:** yes — it changes the factory's permissions or what the script does, and a prompt at step 7 would hold up the merge of a job that merges itself (Q12).
+
+When a run fails and the branch holds an earlier `ledger.md`, AC22 has the foreman delete the file before it commits the deletion. The design picked `git add` over `git rm` because `git rm` is not in `.claude/settings.json`'s allow list and a prompt would stop a low-risk job that merges itself. But `rm` is not in that list either, so deleting the file asks for permission the same way, unless the factory's permission mode allows it (A17, probe needed). The merge then waits on the owner, which Q12 rules out.
+
+- (a) The script deletes it: `pnpm factory:ledger <id> --remove` deletes the pack's `ledger.md` and any `ledger.md.tmp-*` there, and nothing else, prints one line and exits 0, or 1 when it can't. `Bash(pnpm:*)` already allows it. AC22 calls it in place of the delete, and a test covers it with AC18's checks (no other file changes).
+- (b) A new allow rule for `rm` of the ledger in a job's worktree. Allow rules match a command's prefix, so the rule would have to name the worktree's absolute path, which differs per job, or allow `rm` of more than the ledger.
+- (c) Keep the delete as written, and accept a prompt at step 7 when a run fails after an earlier one wrote a ledger. This is rare (a second step 7 and a failed run), but it holds the merge until the owner answers.
+
+Recommendation: (a). It needs no new permission, keeps every write of the ledger in one script that the tests check, and removes a killed run's temporary file in the same call.
+
 ## Answered
+
+### Q42: A killed run's temporary file at the ledger's removal
+
+**Answer:** AC22 staged the removal of an earlier `ledger.md` with `git add docs/factory`. When the run that failed was killed (a signal, the Bash tool's time limit) after writing its `ledger.md.tmp-<pid>` and before its rename, no handler removes that file and no later run comes before the merge to remove it (AC18 covers only a later run), so `git add docs/factory` committed it and the merge carried it. AC22, the *Must never happen* failure state and the design now stage `docs/factory/<id>-<slug>/ledger.md` alone. (enrich)
+
+### Q41: Lost lines and ADR 0006
+
+**Answer:** ADR 0006 (factory numbers from hooks) says the ledger marks the numbers of a lost event partial, and `format.md`'s *Job log* rule *A failed hook* says the ledger reads a gap as partial numbers, while `context.md` said this job keeps that promise. Q20's answer leaves the losses the log can't show unmarked (*Out of scope*). `context.md` now says so, the new ADR records that it narrows ADR 0006's consequence, and AC23 and the design have `format.md`'s rule say which losses are marked. (enrich)
 
 ### Q40: A failed claim of this job
 
