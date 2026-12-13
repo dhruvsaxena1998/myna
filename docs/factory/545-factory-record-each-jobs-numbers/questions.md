@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q41: "Stage" and "event" in `GLOSSARY.md`
+
+**Answer:** `GLOSSARY.md` **Step** lists stage under `_Avoid_`, for the steps a dictation's text passes through, and **Add-on event** is what the browser add-on reports. The new `## Factory` entries speak of the job's stage, and add a plain **Event**, and AC23 kept them apart only from **Trace**, **AI log** and **Agent**. AC23 now requires the entries to call the job's stage a factory stage, apart from **Step**, and the event's entry to keep it apart from **Add-on event**; `context.md` defines Stage and says the same. (enrich)
+
 ### Q40: AC2 and a job whose `session` file is missing
 
 **Answer:** AC2 kept the calls between two claims of the same job when no other session claimed it in between. A job whose `session` file is missing or unreadable, with no other claim, fits that reading, while design claim step 7 keeps `since` only when the file read in step 4 named the session. AC24 already says such a job gets no line from the session's hooks, so the session doesn't hold it, and a session that takes a job back counts from that claim (AC24, Q22). AC2 now keeps the calls only while the job's `session` file still names the session, and lists when a session doesn't hold the job. (enrich)

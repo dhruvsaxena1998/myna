@@ -1,3 +1,23 @@
+## Cycle 8 (focused, then full)
+
+The focused part checked what cycle 7 changed (`git diff 1f7dd15a^ 1f7dd15a`; nothing changed since that commit): AC2 (Q40), against design claim steps 4 and 7, AC3, AC6, AC24 and AC25. It found no gap. The full check found 1 gap, fixed. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Goal, in my words
+
+- **Goal:** From the day this merges, each factory job keeps a local log of numbers with no text: each claim, each end of the foreman's turn with its token counts per model, each message marked as the owner's or not, each subagent's start and stop with its type and token counts, the job's stage and `waiting` reason at each of these, and the prices the job pinned at intake. One session holds a job at a time, jobs that run at once keep separate logs, and a failed claim or prices run never stops the job.
+- **Problem:** The factory records no numbers while a job runs, so the ledger of #547 has nothing to compute owner wait or cost from, and every job that runs before the log exists is lost.
+- **Not asked:** The ledger and deleting the log after the merge (#547), a report across jobs, logs for jobs that ended before the merge, marking numbers `partial`, OpenTelemetry, fast mode prices.
+- **Unsure:** Nothing the pack leaves open.
+- **Compared with Q9:** It matches Q9. The `waiting` reason comes from #546 *Shared decisions* (Q18), one session per job from Q22, a job in flight on the merge day from Q23, and going on after a failed script from Q35.
+
+### Gaps
+
+- Check 3, every word against `GLOSSARY.md`: **Step** lists stage under `_Avoid_` and **Add-on event** is the browser add-on's, while the new `## Factory` entries speak of the job's stage and add a plain **Event**; AC23 kept them apart only from **Trace**, **AI log** and **Agent**. Fixed in Q41.
+
+### Notes for the builder
+
+- After `/clear` the session has a new id and so no claim; the factory skill already says the session is no job's foreman until the owner types `/factory <id>`, which claims. The events between the two are lost, as Q6 allows.
+
 ## Cycle 7 (focused)
 
 Focused on what cycle 6 changed (`git diff 3f14fcd6 30b73aca`; nothing changed since cycle 6's commit): AC2 (Q37), AC23 and the *Subagent* entry of `context.md` (Q38), A17 (Q39), and what they touch (AC3, AC6, AC24, design claim step 7, the `## Factory` entries, AC13). Step 1 was skipped: *Summary* and *What changes* didn't change. A gap was found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
