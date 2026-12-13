@@ -1,8 +1,21 @@
 ## Open
 
+### Q51: Stop the spec review here?
+
+**Blocking:** yes — the cycle limit (`max_enrich_cycles`, 5) is passed: this is cycle 15.
+
+**Impact:** a gap the review would still find becomes a builder note instead of a criterion — the owner, through a ledger number — rare, since every cycle since 9 found a gap that needs two faults together — a later fix is one change to the script.
+
+- (a) Stop. One last cycle carries Q50 into the pack, fixes only, and returns `pass`; any gap left goes to the builder as a note.
+- (b) Run 5 more cycles.
+
+Recommendation: (a). The open gaps are rare ones, none is a likely data loss or security failure, and the tier is low.
+
+## Answered
+
 ### Q50: An earlier ledger that the stale rule doesn't mark
 
-**Blocking:** no — the stale rule is text in `formats/ledger.md` and in the foreman's message, which no code computes; the builder can take (a), and a later change is a few lines.
+**Answer:** (a) A ledger is stale when its `head` is not the parent of the commit that last changed `ledger.md`, or when a later commit changes another file; the no-new-work case is not marked stale, and the pack says "stale when the branch moved past it". (user)
 
 AC22, *What changes* and the data-loss item promise that an earlier run's ledger that merges after a failed run is marked stale by its `head`. AC23's rule marks a ledger stale only when the merged PR has a commit after its `head` that changes a file other than `ledger.md`. Two cases break the promise:
 
@@ -14,8 +27,6 @@ AC22, *What changes* and the data-loss item promise that an earlier run's ledger
 - (c) Also mark a ledger stale when its `computed` is more than a set time before the merge. This needs a threshold and the merge time, which the ledger doesn't hold.
 
 Recommendation: (a). It keeps Q48's design with no new step, and it says plainly the one case git can't show.
-
-## Answered
 
 ### Q49: Q48's answer carried into the pack
 
