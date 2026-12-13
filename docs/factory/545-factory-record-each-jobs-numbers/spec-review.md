@@ -1,3 +1,24 @@
+## Cycle 9 (focused, then full)
+
+The focused part checked what cycle 8 changed (`git diff c076a023^ c076a023`; nothing changed since that commit): AC23 and the `context.md` glossary (Q41), against `GLOSSARY.md` **Step**, **Trace** and **Add-on event**, the `stage` list of `format.md` *Runtime state*, and design order step 6 and the log line's `stage`. It found no gap. The full check found no gap either.
+
+### Goal, in my words
+
+- **Goal:** From the day this merges, each factory job keeps a local log of numbers with no text: each claim, each end of the foreman's turn with its token counts per model, each message marked as the owner's or not, each subagent's start and stop with its type and token counts, the job's stage and `waiting` reason at each of these, and the prices the job pinned at intake. One session holds a job at a time, jobs that run at once keep separate logs, and a failed claim or prices run never stops the job.
+- **Problem:** The factory records no numbers while a job runs, so the ledger of #547 has nothing to compute owner wait or cost from, and every job that runs before the log exists is lost.
+- **Not asked:** The ledger and deleting the log after the merge (#547), a report across jobs, logs for jobs that ended before the merge, marking numbers `partial`, OpenTelemetry, fast mode prices.
+- **Unsure:** Nothing the pack leaves open.
+- **Compared with Q9:** It matches Q9. The `waiting` reason comes from #546 *Shared decisions* (Q18), one session per job from Q22, a job in flight on the merge day from Q23, and going on after a failed script from Q35.
+
+### Gaps
+
+No gaps.
+
+### Notes for the builder
+
+- The `Stage` row of `context.md` is a pack word, not a fifth `GLOSSARY.md` term: AC23 asks only that the `## Factory` entries say factory stage where they name a job's stage, apart from **Step**.
+- Intake step 3 writes `state.md` and step 4 writes `models`; the claim and the prices run go after step 4 (AC22), so `factory/state/<id>/state.md` exists when the claim checks it.
+
 ## Cycle 8 (focused, then full)
 
 The focused part checked what cycle 7 changed (`git diff 1f7dd15a^ 1f7dd15a`; nothing changed since that commit): AC2 (Q40), against design claim steps 4 and 7, AC3, AC6, AC24 and AC25. It found no gap. The full check found 1 gap, fixed. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
