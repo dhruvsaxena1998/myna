@@ -43,7 +43,7 @@
 - `src-tauri/src/dictation.rs`, `Samples` (line 60), `clip` (line 123), `Recording::finish` (line 145), `To16k` (line 179): the stream resampler moves into `new_audio`, and `clip` adds the rest.
 - `src-tauri/src/dictation.rs`, `a_stream_in_pieces_comes_out_as_the_whole_does` (line 484): the existing proof that `To16k` in pieces equals the whole, which AC49 builds on.
 - `src-tauri/src/dictation.rs`, `text` (line 277): the model's segments joined into one line, for a chunk and for today's path alike.
-- `src-tauri/src/runtime.rs`, `engine` (line 38), `with_cut` (line 96), `pieces` (line 106), `Cut::transcribe` (line 148): `live` reads `engine`; a chunk of at most 30 s is one call; `pieces` doesn't change.
+- `src-tauri/src/runtime.rs`, `engine` (line 38), `with_cut` (line 96), `pieces` (line 106), `Cut::transcribe` (line 147): `live` reads `engine`; a chunk of at most 30 s is one call; `pieces` doesn't change.
 - `src-tauri/src/runtime.rs`, `Ggml::bias` (line 257): a no-op unless Whisper, so Parakeet GGUF takes no words.
 - `src-tauri/src/vad.rs`, `JOIN_GAP` (line 16) and `speech`: the speech check on one window, with gaps under 140 ms joined.
 - `src-tauri/src/meeting.rs`, `OVERLAP` (line 487) and `Spoken::next` (line 640): the meeting's walker reads windows with 1 s of overlap and joins ranges, which the reader copies.
@@ -52,12 +52,12 @@
 - `src-tauri/src/pill.rs`, `listening` (line 155): the `listening` payload; `lines` goes beside `level`.
 - `src-tauri/src/trace.rs`, `Step` and `step_json` (line 168): the step's settings are stored and read as any JSON.
 - `src/lib/VoiceShortcut.svelte`: Listen's Shortcuts rows; the switch goes after Start and stop sounds.
-- `src/lib/stats.ts`, `overview` (line 106): the speed of a model.
+- `src/lib/stats.ts`, `overview` (line 77, the speed at line 104): the speed of a model.
 - `src/lib/Traces.svelte` (lines 78, 114): reads only the rules and cleanup steps' settings.
 
 ## New ADR
 
-None.
+- Dictation transcribes in chunks while it records: a chunks-path dictation is cut at pauses during the recording and its chunks run on the one speech thread with the model pinned for the whole dictation, and any failure falls back to today's whole-recording path, because the paste must not wait on the length and no word may be lost; not true streaming (#267), and no rerun of a failed chunk in this slice (#543) (Q2, Q6, Q24).
 
 ## Wiki pages
 
@@ -67,7 +67,7 @@ None.
 
 | Word | Meaning |
 |---|---|
-| Dictation chunk | A part of one dictation's audio, cut at a pause while the key is held and transcribed on its own. Not a meeting's chunk and not a piece. Goes into `GLOSSARY.md`. |
+| Dictation chunk | A part of one dictation's audio, cut while the dictation records (the key held, or a locked or menu dictation running), at a pause or, with no pause, 30 s after its first speech, and transcribed on its own. Not a meeting's chunk and not a piece. Goes into `GLOSSARY.md`. |
 | Last chunk | The audio from the last cut to the end of the clip, the tail included. Transcribed at the release. |
 | Chunks path | How a dictation with the switch on and a live model becomes text: dictation chunks during the hold, the last chunk at the release, the texts joined. The trace says `path: "chunks"`. |
 | Today's path | How a dictation becomes text today: the whole clip, after the release, through `runtime::with_cut`, which cuts audio over 30 s at pauses into pieces of at most 30 s. The trace says `path: "whole"` when a chunks-path dictation falls back to it. |
@@ -77,10 +77,12 @@ None.
 | Cut | The point where one dictation chunk ends and the next begins. Not the tail cut, which ends a clip early (#483), and not today's cut into pieces (`runtime::Cut`). |
 | Read | One step of the reader, every 0.5 s while recording: the new audio, the speech check on it with 1 s before it, and the cuts it gives. |
 | Speech check | The bundled Silero VAD in `vad.rs`: the ranges of speech in a window of 16 kHz audio. |
-| Token | The per-dictation `Live` that every chunk job holds. Once it has ended, a chunk job does nothing. |
+| Token | The per-dictation `Live` that every chunk job holds. Once it has ended, a chunk job does nothing. A fallback doesn't end it: it only stops the chunk work, and the token and its pin last until the dictation ends. |
 | Pinned model | The voice typing model's id at the press of a chunks-path dictation. Every chunk, the fallback and the trace use it. |
-| Fallback | Today's path on the whole clip, for a chunks-path dictation whose chunk failed, whose chunks were all empty with speech heard, or whose speech check failed. |
+| Fallback | Today's path on the whole clip, for a chunks-path dictation whose chunk failed, one of whose chunks with speech in it came back empty, or whose speech check failed. |
 | Lines event | `dictation-lines` to the pill: the dictation's id, the last three non-empty chunk texts, oldest first, and `more`. |
 | More | True while there is speech whose chunk has no text yet. |
-| Wait start | The moment the model is ready for this dictation's first job after the tail ends, or the end of the tail when one of its chunks is running then. `load_ms` ends here and the speech-to-text step's `ms` starts here. |
+| Wait start | The end of the tail when the pinned model is loaded then, whether a chunk is running or not; else the moment the pinned model's load ends after the tail. `load_ms` ends here and the speech-to-text step's `ms` starts here. |
+| Dictation slot | The session's `transcriber`: the one loaded voice typing model that dictations, and meeting chunks on the same model, run on. |
+| Meeting notes' own slot | The session's `meeting_transcriber`: the model a meeting chunk loads on the meeting's thread when its model isn't the one in the dictation slot. |
 | Release job | The job `stop` queues on the speech thread at the stop. On the chunks path it runs the last chunk, or the fallback. |

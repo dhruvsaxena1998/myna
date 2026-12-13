@@ -35,13 +35,15 @@ In `session.rs`: `READ`, the read interval, is `self.second / 2`, so 0.5 s in th
 
 ## Locks
 
-Every lock below is taken alone, except the two existing nestings: the recording slot's lock before `tail`, and the recording slot's lock before `db`. AC58 checks this.
+A lock is only ever taken after the ones before it in this order, so no two threads can wait on each other: `recording` → `Live.cut` is never taken under it, and the rest follow. AC58 checks this (Q16). The nestings, today's and the new ones:
 
-- `recording` (the slot): held only to check the token, call `rec.new_audio()` or `rec.level()`, call `world.level` or `world.lines`, take or fill the slot. Never while the speech check runs, never while waiting on the speech thread.
-- `Live.cut` (the reader's cut state): held by the reader for one read (the speech check and the queueing of its chunks), and by the dictation thread once after `finish`, to close it. Never taken while `recording` is held.
-- `Live.runs` (the chunk results and the wait start): a leaf. Held only to read or write its fields; nothing else is called under it.
+- Today's: `recording` before `tail` and before `db` (`start` holds `recording` through its setup); `transcriber` and `meeting_transcriber` before `db` (`ready`, `load`, `models::get`); `transcriber` before the speech check's `VAD` lock (`ready`'s warm-up); `db` before what `deleted` takes, because `model_delete` calls it while it holds `db` (`lib.rs:255`).
+- `recording` (the slot): may hold `tail`, `db`, `pins` (the press's pin) and the recording's own locks (`buf`, `stream`, `mic`, while `new_audio` or `level` runs). Never `Live.cut` or `Live.runs`. Never while the speech check runs, never while waiting on the speech thread.
+- `Live.cut` (the reader's cut state): held by the reader for one read, during which it takes the `VAD` lock (the speech check) and `Live.runs` (adding the read's runs). Held by the dictation thread once after `finish`, to close it, with the same two under it. Never taken while `recording`, `transcriber` or `db` is held.
+- `transcriber`: held only on the speech thread, as today. It may hold `db`, `VAD` and `Live.runs`.
+- `Live.runs` (the chunk results, the flags and the wait start): a leaf. Held only to read or write its fields.
 - `pins`: a leaf. `unpin` drops it before it calls `preload`.
-- `transcriber`: held only on the speech thread, as today.
+- `VAD`: a leaf.
 
 ## Step 1: the recording gives its audio while it runs
 
@@ -76,6 +78,8 @@ The cut of one chunk, starting at `start`, with `first` the start of its first s
 3. Past that: the first pause that starts after `first + LOOK` and whose end is known (the next range has started) gives the cut at its middle. A pause still open at `end` waits for the next read, unless rule 1 takes it.
 4. Once `end >= first + HARD` with no cut: the cut at `first + HARD`.
 
+Rules 1 and 3 give a cut only at or before `first + HARD`. A pause past it is left to rule 4, so no chunk but the last ends more than 30 s after its first speech, whatever the reads' sizes (AC15, Q15).
+
 Then the next chunk starts at the cut. The limits count from `first`, not from `start` (Q7). A last chunk longer than 30 s still reaches the model in pieces of at most 30 s, because the loaded model sits behind `runtime::with_cut` (`session.rs:375`, `runtime.rs:148`).
 
 Done when: AC12 to AC15 and AC17 to AC19 pass. AC15 is a property test over 500 seeded random layouts; print the seed on failure.
@@ -83,7 +87,7 @@ Done when: AC12 to AC15 and AC17 to AC19 pass. AC15 is a property test over 500 
 ## Step 3: the switch and the model check
 
 - `runtime::live(m)`: `engine(m) == "parakeet-gguf"`. #516 adds Parakeet Unified (English) GGUF here.
-- `models::Model` gets `#[serde(default)] pub live: bool`, set in `list` for every model of every speech-to-text task.
+- `models::Model` gets `#[serde(default)] pub live: bool`, set in `list` for every model of every speech-to-text task. The JSON `add` saves for a model added under Advanced leaves it out (such a model is never live), so `a_custom_model_is_saved_with_the_fields_an_older_myna_knows` passes unchanged (Q17).
 - `voice::Voice` gets `#[serde(default = "on")] pub live: bool`. `get` reads `voice_live` with `read_switch(…, true)`; `set` writes it with the other switches.
 - `VoiceShortcut.svelte`: `live?: boolean` on the voice type, a new prop `can: boolean`, and a row after Start and stop sounds:
   - name "Transcribe while you talk", id `voice-live`, a `role="switch"` checkbox checked by `voice.live ?? true`;
@@ -112,7 +116,7 @@ struct Live {
 
 - `Live::end(&self, s: &Session)`: sets `off`; when `ended.swap(true)` was false, calls `s.unpin(&self.model)`. Every way a dictation ends calls it: `end` (Esc, a discard, a drop), and a guard in the dictation thread of `stop` whose `Drop` calls it, so every early return of its `run` closure ends the token too.
 - `Session` gets `pins: Mutex<Pins>`, `Pins { models: Vec<String>, pending: bool }`. The press pushes the pinned id; `unpin` removes one copy and, with `models` empty and `pending` set, clears `pending`, lets the lock go, then calls `preload`.
-- `preload` and `deleted`: with `models` not empty, set `pending` and return before they queue anything. `downloaded` goes through `preload`.
+- `preload` and `deleted`: with `models` not empty, set `pending` and return before they queue anything. `downloaded` goes through `preload`. The job `preload` queues checks `models` again when it runs, and with it not empty sets `pending` and does nothing, so a preload queued before a press never loads or frees the dictation slot during the dictation (AC40, Q19).
 - The unload timer (`schedule_unload`): when it fires with `models` not empty, it frees nothing. The dictation's end calls `schedule_unload` as today.
 - `impl meeting::Stt`: the shared slot is used only when `active_stt() == id` and `pins.models` is empty or holds `id`. Otherwise the chunk runs on `meeting_transcriber` on the meeting's thread, and `meeting_transcriber` isn't freed (AC42, A12).
 
@@ -124,7 +128,7 @@ In `start` (`session.rs:414`), after today's checks:
 
 1. `pinned = active_stt()` (today's check already reads it). The dictation takes the chunks path when `v.live` and `runtime::live(&models::get(db, &pinned)?)`. A read error there takes today's path.
 2. For the chunks path: load the words (`rules::load`, `rules::prompt`), build `Live` with `id = started`, push the pin, and store `Some(Arc<Live>)` in a new `Active.live`. Today's path leaves it `None`.
-3. `Pill::Listening` gets `id: started`, on both paths.
+3. `Pill::Listening` gets `id: started`, on both paths. `started` is at least one more than the previous dictation's, so two dictations never share an id (AC44, Q28).
 4. The press's load or warm-up job loads `pinned` on the chunks path, `active_stt()` on today's path as today.
 5. For the chunks path, spawn the reader (step 6).
 
@@ -148,35 +152,43 @@ On the speech thread:
 
 1. When `off` is set, or the run is already taken, do nothing. Else mark it taken.
 2. Lock `transcriber`, `ready(slot, &live.model, false)`. A load error is a failed chunk.
-3. In `runs`: set `running`; when `tail_end` is set and `wait_start` isn't, set `wait_start` to now.
+3. In `runs`: set `running` and `loaded`; when `tail_end` is set and `wait_start` isn't, set `wait_start` to now. The press's load job sets `loaded` too once the pinned model is ready.
 4. `run(slot, |m| { m.bias(&live.prompt); dictation::text(m, &audio) })`, timed.
-5. In `runs`: clear `running`, store `Done(Ok(text, time))`, or `Done(Err)` and set `failed` and `off`.
+5. In `runs`: clear `running`, store `Done(Ok(text, time))`, or `Done(Err)` and set `failed`, clear `loaded` (a failed run frees the slot), then set `off`. A text that is empty once trimmed, from a chunk with speech in it, sets `empty` and then `off` (Q9).
 
 ## Step 8: the release on the chunks path
 
 `stop` (`session.rs:479`) keeps its order up to the tail. A quick tap ends as today, and calls `Live::end`. Then:
 
 1. At the stop, queue the release job with `on_speech_queued`, as today, so it keeps the stop's place in the speech queue and dictations paste in the order they were let go (A7, AC29). It waits up to `MIC_WAIT` for its input, as today.
-2. On the dictation thread, after the tail and its own cut: in `runs`, set `tail_end`; when `running` is set, set `wait_start` to `tail_end` too.
-3. `rec.finish()?` as today; a mic error fails the dictation as today.
+2. On the dictation thread, after the tail and its own cut: in `runs`, set `tail_end`; when `running` or `loaded` is set, set `wait_start` to `tail_end` too, so a model that is loaded and idle there gives `load_ms` 0 (AC30, Q18).
+3. `rec.finish()?` as today; a mic error fails the dictation as today. The chunks path never calls `s.active_stt()` at the release: the model is `Live.model`, so a pinned model deleted during the dictation, with no other to take over, doesn't fail it (AC40, Q19).
 4. Lock `Live.cut` and set `closed`. This waits for a read in progress, so its chunks are in `runs` before the plan (AC22). Then decide the plan:
    - `check_failed`: run today's nothing-heard check on the whole clip, as today's path does. Plan `Whole("check_failed")`.
    - Else run the speech check on the clip from the last read's end, with `OVERLAP`, and call `Cutter::rest`. An `Err` gives `Whole("check_failed")` (A9).
    - No speech in the whole recording: "Didn't hear anything", as today, with no input sent, so no model runs (AC25).
-   - `failed` in `runs`: `Whole("chunk_failed")`.
+   - `failed` in `runs`: `Whole("chunk_failed")`. `empty` in `runs`: `Whole("empty")`.
    - Else `Chunks(last)`, where `last` is `None` for a last chunk under `MIN_CHUNK` with no speech in it (AC24).
 5. Send the clip, the plan and the prompt to the release job. It runs on the speech thread after every chunk job queued before the stop:
-   1. `ready(slot, &live.model, false)`; in `runs`, set `wait_start` when unset.
-   2. `Chunks(last)`: run each run not taken yet, in order, marking each taken (a read that ended after the stop queued it behind this job). Then run `last`. A failure in any of them goes to 4 with `"chunk_failed"`.
-   3. When every text is empty and the cutter heard speech, go to 4 with `"empty"`.
-   4. `Whole(reason)`: set `off`, so queued chunk jobs do nothing. `ready` again (a failed run frees the slot), then `run(slot, |m| { m.bias(&prompt); dictation::text(m, &clip) })`, timed. This is today's path: the loaded model's cut reads a clip over 30 s in pieces at pauses. Its error fails the dictation, as today (AC34).
-   5. Return the wait start, the texts, `path`, `reason` and `model_ms`.
+   1. Every chunk job queued before the stop has run by now (A17). Read `runs` again: `failed` turns a `Chunks` plan into `Whole("chunk_failed")`, and `empty` into `Whole("empty")`, so a chunk that failed or came back empty while it was still queued at the release is caught (AC31, Q10).
+   2. `ready(slot, &live.model, false)`; in `runs`, set `wait_start` when unset.
+   3. `Chunks(last)`: run each run not taken yet, in order, marking each taken (a read that ended after the stop queued it behind this job). Then run `last`. A failure in any of them goes to 5 with `"chunk_failed"`.
+   4. When a text from a run with speech in it is empty once trimmed, go to 5 with `"empty"` (Q9).
+   5. `Whole(reason)`: set `off`, so queued chunk jobs do nothing. `ready` again (a failed run frees the slot), then `run(slot, |m| { m.bias(&prompt); dictation::text(m, &clip) })`, timed. This is today's path: the loaded model's cut reads a clip over 30 s in pieces at pauses. Its error fails the dictation, as today (AC34).
+   6. Return the wait start, the texts, `path`, `reason` and `model_ms`.
 6. On the dictation thread: `load_ms = wait_start − tail_end`. The text is the texts trimmed, the empty ones skipped, joined with one space. Push the speech-to-text step with `ms` from `wait_start` to now and `settings: {"path", "reason", "model_ms"}`. `model_ms` is the sum of the model times of the chunk runs and the last chunk, or the whole run alone after a fallback. Then rules cleanup, LLM cleanup and the paste, as today. `trace.model` is the pinned id.
 7. The guard calls `Live::end`, so the pin goes, any pending `preload` runs, and queued chunk jobs do nothing.
 
 Today's path (`Active.live` is `None`) keeps today's code and writes `settings: None` on the step (AC7, AC8, A11).
 
-Done when: AC7 to AC11, AC16, AC20 to AC39 and AC43 to AC46 pass.
+Done when: AC7 to AC11, AC16, AC20 to AC39, AC43 to AC46 and AC61 to AC63 pass.
+
+## One source
+
+Two values live in more than one place on the chunks path (Q11).
+
+- **Whether the dictation falls back, and why.** It lives in `Runs` (`failed`, `empty`), in the cut state (`check_failed`), in `off`, and in the plan. The single point where it takes effect is the release job's read of `runs` in step 8.5.1, after every earlier chunk job has run; the plan the dictation thread makes is only its first guess, and `off` only stops work, it never decides the path. The order of the writes: a chunk job stores its result and `failed` or `empty` under one `runs` lock, and only then sets `off`; the reader sets `check_failed` under `Live.cut`, then `off`. So in each failure state a reader of `off` that finds it set finds the reason already written, and a crash between the two writes leaves the reason with `off` unset, which the release job still reads.
+- **The dictation's model.** It lives in the saved pick, `Live.model`, `Pins.models` and the loaded slot. The single point is `Live.model`, written once at the press before the pin is pushed and before any job is queued. The saved pick is read only at the press, and again by the `preload` that `unpin` runs after the end. `Pins.models` only blocks slot changes. The slot is checked against `Live.model` by `ready` before every run, so a slot holding another model is loaded over, never used. The order at the end: `ended` is set, the pin is removed, then `preload` runs, so a preload never sees the pin of a dictation that has ended, and never misses one that hasn't.
 
 ## Step 9: the fakes and the session tests
 

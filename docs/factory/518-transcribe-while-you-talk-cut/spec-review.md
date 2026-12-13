@@ -1,0 +1,51 @@
+## Cycle 1 (full)
+
+### Goal, in my words
+
+- **Goal:** with the new switch on (on by default) and Parakeet TDT v3 GGUF active, the wait between letting go and the paste no longer grows with the length of the dictation, because most of the speech is already text when the key goes up. No dictation loses words it heard: any failure falls back to today's whole-recording transcription. While the dictation records, the finished chunk texts go to the pill as data, not drawn yet.
+- **Problem:** Myna transcribes only after the release, so everyone who dictates for more than a few seconds on the default model waits longer the longer they talk: 2.8 s after a 3-minute dictation, 5.4 s of model time after 5:40.
+- **Not asked:** drawing the lines in the pill (#517), the 1.5 s deadline, the faster fallback and the real-model test (#543), today's cut past 30 s (#519), meetings (#515), other models (#516), true streaming (#267), saving chunk texts on a quit.
+- **Unsure:** whether "a fallback ends the token" means the model is unpinned and lines stop at a failure during the hold, or only that no more chunks run; whether "while the key is held" includes locked and menu dictations.
+
+Difference from Q1: Q1 says a dictation "of any length" pastes about as soon after the release as a short one. The pack checked this on one dictation of about 60 s (AC59), not on the 3-minute and 5:40 cases its own *Problem* names.
+
+### Gaps
+
+- Goal compared with Q1: "any length" was checked only on one ~60 s dictation (AC59), not a several-minute one. fixed in Q21 [states]
+- Testable, AC59: "within about 1 s of letting go" had no number or start point. fixed in Q21 [format]
+- Testable, AC13: the read sizes weren't named, and with 0.5 s reads no read ends at 3.6 s. fixed in Q22 [format]
+- Testable, AC5: the enabled switch's description "Transcribes while you talk." (Q8) had no criterion. fixed in Q23 [format] [states]
+- ADR: `## New ADR` said `None.` for a decision that passes the three tests (chunks while recording, the pinned model, today's path as the fallback). fixed in Q24 [format]
+- Format, *Must never happen*: the items named their questions as plain text, not links. fixed in Q25 [format]
+- Promises, *Must never happen* 1 against AC26: one empty chunk with speech among chunks with text was skipped and its words lost; Q2's slice falls back on any such chunk. fixed in Q9 [break]
+- A chunk that fails while still queued at the release: the plan was made before it ran, so its `Done(Err)` landed in a `Chunks` plan. fixed in Q10 [break]
+- One source: no note named the single point for the fallback state and for the dictation's model, or the order of the writes. fixed in Q11 [break]
+- Promises, the token: "a fallback ends the token" against the design, which only sets `off` and unpins at the end; two readings. fixed in Q12 [break] [states]
+- Promises, *Must never happen* 5 and *What changes* against AC44: the id on `Listening` changes with the switch off too. fixed in Q13 [break]
+- Assumptions: the speech check called from several threads, the mic channel's message, the speech thread's order, and a loaded model whose files are deleted were not listed. fixed in Q14 [break]
+- Design, step 2 against AC15: rules 1 and 3 could cut up to 0.3 s past 30 s after the first speech with reads that don't line up. fixed in Q15 [code]
+- Consistent, *Locks* against the code and AC58: the list said every lock is taken alone, but today's code and the design nest `transcriber`, `db`, `VAD`, `recording`, `Live.cut` and `runs`. fixed in Q16 [code]
+- Compatible, `Model.live` against `a_custom_model_is_saved_with_the_fields_an_older_myna_knows`: the pack didn't say whether `live` stays out of the saved JSON. fixed in Q17 [code]
+- Consistent, the wait start with the model loaded and idle: `load_ms` would be 1 ms or more, and Stats for nerds counts that as a cold start; two readings of the wait start. fixed in Q18 [code]
+- Design, step 4 against AC40: a `preload` queued before the press could load the new pick over the pinned model. fixed in Q19 [code]
+- Design, step 8 against AC40: the release kept `s.active_stt()?`, which fails a dictation whose pinned model was deleted when no other takes over. fixed in Q19 [code] [break]
+- Risk: the Concurrency row left out the audio lifecycle work in `dictation.rs`, and Shared frontend state left out `src/lib/models.ts`. fixed in Q20 [code]
+- Complete, a second press on another model while the first still pins its model: no criterion. fixed in Q26 [states]
+- Complete, the switch turned off or the model changed during a chunks-path dictation: no criterion. fixed in Q26 [states]
+- Complete, the speech thread gone and the mic slow to stop on the chunks path: named as failing loudly, with no criterion. fixed in Q27 [states]
+- Complete, two dictations started in the same millisecond could share an id. fixed in Q28 [states]
+- Words: "while the key is held" left out locked and menu dictations, and the chunk's definition left out the 30 s hard cut. fixed in Q29 [states]
+- Words: "dictation slot" and "meeting notes' own slot" were not defined. fixed in Q29 [states]
+- Words: the pill strings used a straight apostrophe where the code uses ’. fixed in Q29 [states]
+- The pinned model deleted before it loads, or after a failed run freed it: the dictation can't load it, and *Must never happen* 1 and 3 pull opposite ways. asked in Q30 [break]
+- Lines events after a failure while the dictation still records: not decided. asked in Q31 [break] [states]
+- A silent last chunk of 2 s or more goes to the model, which today's code never does. asked in Q32 [code]
+- Complete, the switch with no active voice typing model: shown disabled with no criterion or decision. asked in Q33 [states]
+- Complete, the reader thread ends partway (a panic poisons `Live.cut`): no criterion and no `reason`. asked in Q34 [states]
+
+### Notes for the builder
+
+- `start` holds `recording` from its first line, so the pin nests `pins` under `recording`, as *Locks* now allows. Pushing the pin after `drop(rec)` is simpler still.
+- `Model.live` is filled by `list` from `runtime::live`; keep it out of what `add` saves, so a stale saved value never decides the path.
+- Most of today's session tests compare `listening(hold)` with `assert_eq!` (`session.rs:1249`, used at 1282, 1337, 1344, 1357, 2279, 2554 and 3013). Step 9's "gain `id: _`" fits only the `matches!` ones, at 1418, 1917, 1935 and 2644.
+- Have `Recording::new_audio` check `done.try_recv()` before `Samples` returns empty for a format it doesn't know yet, so a mic that never opened reports its error to the reader.

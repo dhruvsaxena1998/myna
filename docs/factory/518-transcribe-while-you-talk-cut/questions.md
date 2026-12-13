@@ -1,6 +1,148 @@
 ## Open
 
+### Q30: The pinned model deleted before it could load, or after a failed run freed it
+
+**Blocking:** yes — it decides whether a dictation's words are lost in a state this change creates, and *Must never happen* 1 and 3 pull opposite ways.
+
+A chunks-path dictation pins its model. When the user deletes that model while it isn't loaded (the press's load waits behind an earlier dictation or a meeting chunk), or after a failed chunk run freed it, the model can't load: `model_delete` removes the files before it calls `deleted` (`src-tauri/src/lib.rs:252` to `:255`). The fallback can't load it either, so the dictation pastes nothing. Today's path would paste it with the model that takes over, because today's release reads the active model.
+
+- (a) Fail loudly: "Couldn’t add your words" with the load error, nothing pasted, as AC41 does for a load that fails. Add this state to *Must never happen* 1 as one that fails loudly, with a criterion.
+- (b) Fall back to the model that takes over, for the fallback only. *Must never happen* 3 then allows a dictation on two models in this one state.
+- (c) Refuse to delete a model while a dictation pins it, with a message in Settings.
+
+Recommendation: (a). It needs a delete during a dictation of a model that isn't loaded, which is rare, and it fails loudly rather than mixing models.
+
+### Q31: Lines events after a failure while the dictation still records
+
+**Blocking:** no — the pill draws nothing in this slice, so the user sees no difference, and the change is one condition in the reader.
+
+Once a chunk fails, a chunk comes back empty, or the speech check fails, `off` is set and no more chunks are cut, but the reader keeps reading until the stop. The pack doesn't say what the lines event does then: `more` would stay true with no chunk coming, and the texts sent so far won't be pasted (the fallback pastes the whole clip's text).
+
+- (a) Send no more lines events for that dictation once `off` is set.
+- (b) Send one last lines event with the texts so far and `more: false`, then none.
+- (c) Keep sending as now.
+
+Recommendation: (a). The texts are no longer what will be pasted, and #517 can decide what the pill shows in that state.
+
+### Q32: A last chunk of 2 s or more with no speech in it
+
+**Blocking:** yes — it changes what is pasted: a model can hear a word in room noise.
+
+*What changes* skips a last chunk under 2 s with no speech. After a cut 0.3 s into a pause, a user who waits 2 s or more before letting go has a last chunk of silence plus the tail, and it goes to the model. Today's code never sends a clip with no speech in it, because "a model hears a word in a short clip of room noise" (`src-tauri/src/session.rs:562`). AC24 tests only 1.5 s.
+
+- (a) Skip a last chunk with no speech in it, whatever its length.
+- (b) Keep the pack: transcribe a silent last chunk of 2 s or more, so a quiet word the speech check missed still reaches the model.
+
+Recommendation: (a). It keeps today's guard against made-up words; words the speech check missed are not words it heard.
+
+### Q33: The switch with no active voice typing model
+
+**Blocking:** no — a small UI detail in a rare state, and a later change is one condition.
+
+The design shows the switch disabled with "Not available for this model" when no voice typing model is active, or when the model list fails to load. No criterion covers it.
+
+- (a) As the design: disabled, with "Not available for this model".
+- (b) Hide the row until a voice typing model is active.
+
+Recommendation: (a). The row stays where the user expects it, and the text is true for no model too.
+
+### Q34: The reader thread ends partway
+
+**Blocking:** yes — it decides what happens to a dictation's words, and adds or reuses a stored `reason` value.
+
+A panic in the reader (in the speech check or the cut) ends its thread and poisons `Live.cut`. The pack doesn't say what the dictation does at the release. *Summary* says any failure sends the dictation to today's path, but no `reason` names this one.
+
+- (a) Fall back to today's path on the whole clip, with a new `reason: "reader_failed"`, and add the state to *Must never happen* 1 and AC35.
+- (b) As (a), with `reason: "check_failed"`.
+- (c) Fail the dictation loudly.
+
+Recommendation: (a). It keeps the words, and the trace says what really failed.
+
 ## Answered
+
+### Q29: Words: the chunk's definition, the two slots and the pill strings
+
+**Answer:** *Summary*, *What changes* and the *Dictation chunk* definition say "while the dictation records" (the key held, or a locked or menu dictation running), as AC10 already does, and the definition names the hard cut 30 s after the first speech. The glossary defines *Dictation slot* and *Meeting notes' own slot*. The pill strings use the curly apostrophe the code and `04-dictation.md` use: "Didn’t hear anything", "Couldn’t add your words". (enrich)
+
+### Q28: Two dictations never share an id
+
+**Answer:** A dictation's `started`, which is its id, is at least one more than the previous dictation's, so a discard followed at once by a press can't give two dictations the same id. AC44 checks it. (enrich)
+
+### Q27: The speech thread gone, or the mic slow to stop, on the chunks path
+
+**Answer:** *Must never happen* 1 says both fail loudly as today. AC63 checks them on the chunks path, whose release job changes. (enrich)
+
+### Q26: A second press on another model, and the switch changed during a dictation
+
+**Answer:** By A8, the path and the model are decided at each press. AC61 checks a second dictation on another model while the first still pins its own: each runs on its own model, and the second's load waits for the first's release job. AC62 checks that turning the switch off, or picking another model, during a chunks-path dictation leaves it on the chunks path. (enrich)
+
+### Q25: Links in *Must never happen*
+
+**Answer:** Each *Must never happen* item links to the questions and the issue behind it, as `formats/spec.md` asks. (enrich)
+
+### Q24: An ADR for chunks while recording
+
+**Answer:** `context.md` *New ADR* names the decision: chunks cut while the dictation records, run on the one speech thread with the model pinned per dictation, and today's path as the fallback. It changes several features (dictation, model downloads and deletes, the unload timer, meeting notes' slot), the trace keys are stored for good and #543, #517, #516 and #515 build on it, and Q2, Q3 and Q6 weighed the alternatives. (enrich)
+
+### Q23: The switch's description when it applies
+
+**Answer:** AC5 checks the description "Transcribes while you talk." (Q8) when the active model is live. (enrich)
+
+### Q22: The read sizes of AC13
+
+**Answer:** AC13 names its reads: in 0.1 s reads the cut is made at 3.6 s, before the pause ends; in 0.5 s reads it is made at 4.0 s. Both cut at 3.3 s. (enrich)
+
+### Q21: A measurable wait in AC59, for long dictations too
+
+**Answer:** AC59 checks a dictation of about 60 s and one of about 3 minutes (the length of trace 163 in *Problem*): in each, `load_ms` plus the speech-to-text step's `ms` is at most 1.0 s, so the wait after the tail doesn't grow with the length, as Q1 asks. 1.0 s is Q3's estimate of the wait after the release (0.35 to 0.95 s, the tail included). (enrich)
+
+### Q20: Risk rows
+
+**Answer:** *Risk* adds the audio lifecycle work in `dictation.rs` (the `stream` and `mic` locks, and `new_audio` reading the mic thread's channel) to the Concurrency row, and `src/lib/models.ts` to the Shared frontend state row. The tier stays high. (enrich)
+
+### Q19: The pin holds against a queued preload, and the release reads the pinned id
+
+**Answer:** The job `preload` queues checks the pins when it runs, not only when it is queued, so a preload queued before the press can't load or free the dictation slot during the dictation. The chunks-path release never reads the active model: it uses the pinned id, so a pinned model deleted during the dictation, with no other model to take over, doesn't fail it. AC40 checks both. (enrich)
+
+### Q18: The wait start when the model is loaded and idle
+
+**Answer:** The wait start is the end of the tail whenever the pinned model is loaded then, running a chunk or not, else the moment its load ends. So a warm model gives `load_ms` 0, as today's path does (`src-tauri/src/session.rs:568`), and Stats for nerds, which counts `load_ms >= 1` as a cold start (`src/lib/stats.ts:39`), doesn't count every chunks-path dictation as cold. AC30 checks it. (enrich)
+
+### Q17: `live` stays out of a saved custom model
+
+**Answer:** The JSON saved for a model added under Advanced leaves `live` out, since such a model is never live (AC3). So `a_custom_model_is_saved_with_the_fields_an_older_myna_knows` (`src-tauri/src/models.rs:1118`, job 490) passes unchanged, and the model list still sends `live` to the app. AC56 and A14 say so. (enrich)
+
+### Q16: The lock order
+
+**Answer:** *Locks* in `design.md` lists every nesting, today's (`transcriber` before `db` and the speech check's lock, `db` before `deleted`, `recording` through the press) and the new ones (`Live.cut` before the speech check and `runs`, `transcriber` before `runs`, `recording` before `pins` and the recording's own locks), in one order with no cycle, so AC58 can be checked against it. (enrich)
+
+### Q15: The cut never goes past 30 s after the first speech
+
+**Answer:** Rules 1 and 3 of the cut give a cut only at or before `first + HARD`, and leave a later pause to rule 4. The 0.5 s reads don't line up with the first speech, so without this a pause seen after 30 s could end a chunk up to 0.3 s past it, against AC15. (enrich)
+
+### Q14: Assumptions the design relies on
+
+**Answer:** *Assumptions* adds A15 (the speech check is safe to call from several threads, `vad.rs:19`), A16 (a message on the mic's channel before `finish` is the mic's error, `dictation.rs:28` to `:54`), A17 (the speech thread runs jobs in order, `session.rs:186` to `:190`), and A18, a probe: a loaded Parakeet TDT v3 GGUF model keeps working after its files are deleted. (enrich)
+
+### Q13: The id is the one change with the switch off
+
+**Answer:** *What changes* and *Must never happen* 5 say that with the switch off, or with another model, the only change is the dictation's id on `Listening`, which the pill doesn't draw (AC44). (enrich)
+
+### Q12: A fallback stops the chunk work, and the pin lasts until the end
+
+**Answer:** A fallback doesn't end the token. It stops the chunk work at once (no more cuts, queued chunks do nothing), and the token and its pin last until the dictation ends, so the whole-clip run still uses the pinned model. *What changes* and the glossary's *Token* say so, as the design already does. (enrich)
+
+### Q11: One source for the fallback and the model
+
+**Answer:** `design.md` *One source* names the single point where each takes effect, and the order of the writes: the release job's read of the chunk results decides the fallback, and `Live.model`, written once at the press, is the dictation's model. (enrich)
+
+### Q10: A chunk that fails while still queued at the release
+
+**Answer:** The release job reads the chunk results again when it runs, after every chunk job queued before the stop, so a chunk that fails or comes back empty after the plan was made still sends the dictation to today's path. AC31 and AC35 add the case. (enrich)
+
+### Q9: A chunk with speech that comes back empty
+
+**Answer:** Any chunk with speech in it that comes back empty sends the dictation to today's path, with `reason: "empty"`, not only when every chunk is empty. This is the slice the owner chose in Q2 ("any chunk that fails, comes back empty with speech heard, or a failed speech check sends the dictation to today's path"), and slice 2 (#543) brings the rerun of only the empty chunks. Every chunk but the last holds speech (AC15), so an empty one is speech the model dropped. AC32 and AC35 cover it; AC26 tests the join alone, and AC45 uses texts with none empty. (enrich)
 
 ### Q8: The switch's help text, while the pill shows no words yet
 
