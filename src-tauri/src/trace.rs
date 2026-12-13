@@ -301,6 +301,36 @@ mod tests {
         assert_eq!((steps, left), (0, 1));
     }
 
+    // Job 518, AC53
+    #[test]
+    fn the_speech_to_text_step_keeps_its_path_reason_and_model_time() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        let settings = r#"{"path":"chunks","reason":null,"model_ms":812.5}"#;
+        let steps = vec![Step { kind: "speech-to-text", text: "One. Two.".into(), ms: 90.0, settings: Some(settings.into()), edits: None }];
+        let id = save(&conn, &Trace { started: 1, mode: "hold", model: Some("parakeet-tdt-v3-gguf".into()), outcome: "pasted", steps, ..Default::default() }).unwrap();
+        let want = serde_json::json!({ "path": "chunks", "reason": null, "model_ms": 812.5 });
+        assert_eq!(get(&conn, id).unwrap()["steps"][0]["settings"], want);
+        assert_eq!(all(&conn).unwrap()[0]["steps"][0]["settings"], want);
+    }
+
+    // Job 518, AC57: a newer build's keys in the step's settings don't stop this one reading the trace.
+    #[test]
+    fn step_settings_with_keys_this_build_doesnt_know_still_load() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        let settings = r#"{"path":"whole","reason":"chunk_failed","model_ms":1203.0,"deadline_ms":1500}"#;
+        let steps = vec![
+            Step { kind: "speech-to-text", text: "One two.".into(), ms: 1300.0, settings: Some(settings.into()), edits: None },
+            Step { kind: "rules", text: "One two.".into(), ms: 1.0, settings: Some(r#"{"language":"en","tidy":true}"#.into()), edits: Some("[]".into()) },
+        ];
+        let id = save(&conn, &Trace { started: 1, mode: "hold", outcome: "pasted", steps, ..Default::default() }).unwrap();
+        for t in [get(&conn, id).unwrap(), all(&conn).unwrap().remove(0)] {
+            assert_eq!((t["steps"][0]["settings"]["reason"].as_str(), t["steps"][0]["settings"]["deadline_ms"].as_i64()), (Some("chunk_failed"), Some(1500)));
+            assert_eq!(t["steps"][1]["text"], "One two.");
+        }
+    }
+
     #[test]
     fn all_traces_come_with_their_steps_and_keep_a_removed_model_and_a_missing_app() {
         let tmp = tempfile::tempdir().unwrap();

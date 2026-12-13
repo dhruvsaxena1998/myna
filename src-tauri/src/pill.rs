@@ -156,6 +156,18 @@ pub fn listening(app: &AppHandle, hold: bool, key: &str, limit: u64) {
     tell(app, serde_json::json!({ "state": "listening", "hold": hold, "key": key, "limit": limit }));
 }
 
+/// The `listening` payload: today's fields and the dictation's id (#518).
+pub fn listening_payload(hold: bool, key: &str, limit: u64, id: i64) -> serde_json::Value {
+    let _ = (hold, key, limit, id);
+    todo!()
+}
+
+/// The lines event's name and payload: the dictation's id, its last chunk texts and whether more speech waits (#518).
+pub fn lines_payload(id: i64, lines: &[String], more: bool) -> (&'static str, serde_json::Value) {
+    let _ = (id, lines, more);
+    todo!()
+}
+
 /// Shows an error: what went wrong, and what to do about it.
 pub fn error(app: &AppHandle, title: &str, hint: &str) {
     tell(app, serde_json::json!({ "state": "error", "title": title, "hint": hint }));
@@ -179,6 +191,18 @@ mod tests {
         assert!(inside(r, NSPoint::new(120.0, 130.0), frame)); // 20 in, 20 down
         assert!(!inside(r, NSPoint::new(120.0, 60.0), frame)); // near the bottom
         assert!(!inside(r, NSPoint::new(200.0, 130.0), frame)); // right of them
+    }
+
+    // Job 518, AC47: the payloads the pill window gets, as the page reads them.
+    #[test]
+    fn the_pill_payloads_add_the_id_and_the_lines() {
+        let listening = listening_payload(true, "Alt+Space", 300, 1_765_000_000_123);
+        assert_eq!(listening, serde_json::json!({ "state": "listening", "hold": true, "key": "Alt+Space", "limit": 300, "id": 1_765_000_000_123i64 }));
+        let lines = ["One.".to_string(), "Two.".into(), "Three.".into()];
+        let (event, payload) = lines_payload(1_765_000_000_123, &lines, true);
+        assert_eq!(event, "dictation-lines");
+        assert_eq!(payload, serde_json::json!({ "id": 1_765_000_000_123i64, "lines": ["One.", "Two.", "Three."], "more": true }));
+        assert_eq!(lines_payload(7, &[], false).1, serde_json::json!({ "id": 7, "lines": [], "more": false }));
     }
 
     #[test]

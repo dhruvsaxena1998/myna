@@ -89,6 +89,12 @@ pub fn reads_short_windows(m: &models::Model) -> bool {
     matches!(engine(m), "whisper" | "voz")
 }
 
+/// `m` can transcribe while you talk: its dictation is cut at pauses while it records (#518).
+pub fn live(m: &models::Model) -> bool {
+    let _ = m;
+    todo!()
+}
+
 /// Finds the speech in audio, as sample ranges: the bundled speech check in the app (`vad::speech`).
 pub type SpeechCheck = Box<dyn Fn(&[f32]) -> Result<Vec<(usize, usize)>, String> + Send>;
 
@@ -429,6 +435,23 @@ mod tests {
             assert!(!reads_short_windows(&custom(engine)), "{engine}");
         }
         assert!(!reads_short_windows(&models::Model { id: "a-model-from-later".into(), ..Default::default() }));
+    }
+
+    // Job 518, AC3
+    #[test]
+    fn only_parakeet_gguf_can_transcribe_while_you_talk() {
+        let catalog = |id: &str| models::find(id).unwrap();
+        assert!(live(&catalog("parakeet-tdt-v3-gguf")));
+        let whisper: Vec<String> = models::all().into_iter().map(|m| m.id).filter(|id| id.starts_with("whisper-")).collect();
+        assert!(whisper.len() >= 5, "given: the catalog's Whisper models: {whisper:?}");
+        for id in ["parakeet-tdt-v3", "parakeet-unified-en", "apple-speech", "voz"].into_iter().chain(whisper.iter().map(String::as_str)) {
+            assert!(!live(&catalog(id)), "{id}");
+        }
+        for (engine, ..) in models::ENGINES {
+            let custom = models::Model { id: format!("custom-{engine}"), name: "Mine".into(), engine: engine.into(), ..Default::default() };
+            assert!(!live(&custom), "added under Advanced on {engine}");
+        }
+        assert!(!live(&models::Model { id: "a-model-from-later".into(), ..Default::default() }));
     }
 
     const S: usize = RATE as usize;

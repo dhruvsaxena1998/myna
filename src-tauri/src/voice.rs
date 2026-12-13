@@ -120,6 +120,9 @@ pub struct Voice {
     /// A keyed shortcut: one press does nothing, two quick taps start a locked dictation.
     #[serde(default)]
     pub double_tap_only: bool,
+    /// Transcribe while you talk: a dictation on a model that can is cut at pauses while it records (#518).
+    #[serde(default)]
+    pub live: bool,
 }
 
 fn on() -> bool {
@@ -148,6 +151,7 @@ pub fn get(conn: &Connection) -> Result<Voice, String> {
             .map_or(200, |ms| ms.clamp(i64::from(*MIN_KEY_MS.start()), i64::from(*MIN_KEY_MS.end())) as u32),
         double_tap_lock: read_choice(conn, "voice_double_tap_lock", &["0", "1"], "1").map_err(err)? == "1",
         double_tap_only: read_switch(conn, "voice_double_tap_only", false).map_err(err)?,
+        live: true, // stub (#518): `voice_live` is not read yet
     })
 }
 
@@ -206,7 +210,7 @@ mod tests {
     fn defaults_to_on_holding_option_space_and_saves_only_valid_choices() {
         let tmp = tempfile::tempdir().unwrap();
         let conn = crate::storage::open(tmp.path()).unwrap();
-        let v = |on, key: &str, mode: &str| Voice { on, key: key.into(), clean: None, key2: None, clean2: None, mode: mode.into(), paste: "clipboard".into(), rate: false, sounds: true, min_key_ms: 200, double_tap_lock: true, double_tap_only: false };
+        let v = |on, key: &str, mode: &str| Voice { on, key: key.into(), clean: None, key2: None, clean2: None, mode: mode.into(), paste: "clipboard".into(), rate: false, sounds: true, min_key_ms: 200, double_tap_lock: true, double_tap_only: false, live: true };
         assert_eq!(get(&conn), Ok(v(true, "Alt+Space", "hold")));
         set(&conn, &v(false, "Ctrl+Shift+KeyD", "tap")).unwrap();
         assert_eq!(get(&conn), Ok(v(false, "Ctrl+Shift+KeyD", "tap")));
@@ -239,7 +243,7 @@ mod tests {
     fn fn_alone_is_a_shortcut() {
         let tmp = tempfile::tempdir().unwrap();
         let conn = crate::storage::open(tmp.path()).unwrap();
-        let fn_key = Voice { on: true, key: "Fn".into(), clean: None, key2: None, clean2: None, mode: "tap".into(), paste: "clipboard".into(), rate: false, sounds: true, min_key_ms: 200, double_tap_lock: true, double_tap_only: false };
+        let fn_key = Voice { on: true, key: "Fn".into(), clean: None, key2: None, clean2: None, mode: "tap".into(), paste: "clipboard".into(), rate: false, sounds: true, min_key_ms: 200, double_tap_lock: true, double_tap_only: false, live: true };
         set(&conn, &fn_key).unwrap();
         assert_eq!(get(&conn), Ok(fn_key));
     }
@@ -462,7 +466,21 @@ mod tests {
         set(&conn, &get(&conn).unwrap()).unwrap();
         let rows: Vec<(String, String)> = conn.prepare("SELECT key, value FROM setting ORDER BY key").unwrap()
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
-        let want = [("voice_double_tap_lock", "1"), ("voice_double_tap_only", "0"), ("voice_key", "Alt+Space"), ("voice_key_2", ""), ("voice_key_clean", ""), ("voice_key_clean_2", ""), ("voice_min_key_ms", "200"), ("voice_mode", "hold"), ("voice_on", "1"), ("voice_paste", "clipboard"), ("voice_rate", "0"), ("voice_sounds", "1")];
+        // Job 518, AC2: Transcribe while you talk under `voice_live`, beside the other switches.
+        let want = [("voice_double_tap_lock", "1"), ("voice_double_tap_only", "0"), ("voice_key", "Alt+Space"), ("voice_key_2", ""), ("voice_key_clean", ""), ("voice_key_clean_2", ""), ("voice_live", "1"), ("voice_min_key_ms", "200"), ("voice_mode", "hold"), ("voice_on", "1"), ("voice_paste", "clipboard"), ("voice_rate", "0"), ("voice_sounds", "1")];
         assert_eq!(rows, want.map(|(k, v)| (k.to_string(), v.to_string())));
+        set(&conn, &Voice { live: false, ..get(&conn).unwrap() }).unwrap();
+        assert_eq!(read_text(&conn, "voice_live").unwrap().as_deref(), Some("0"));
+    }
+
+    // Job 518, AC1
+    #[test]
+    fn transcribe_while_you_talk_is_on_unless_switched_off() {
+        let (conn, _tmp) = db();
+        assert!(get(&conn).unwrap().live, "no voice_live row: on");
+        conn.execute("INSERT INTO setting(key, value) VALUES ('voice_live', '0')", []).unwrap();
+        assert!(!get(&conn).unwrap().live, "stored off");
+        let old: Voice = serde_json::from_str(r#"{"on":true,"key":"Alt+Space","clean":null,"mode":"hold","paste":"clipboard"}"#).unwrap();
+        assert!(old.live, "a Voice with no live field, as a page from before the switch sends");
     }
 }

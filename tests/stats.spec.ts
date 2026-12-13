@@ -41,6 +41,19 @@ test("speed is audio over speech-to-text time, pasted dictations only", () => {
   expect(overview(ts, O()).models[0].speed.n).toBe(11);
 });
 
+// AC54: a chunked dictation's step `ms` is only the wait after the tail; `model_ms` is the model's whole time.
+test("speed uses the model's own time when the trace has it", () => {
+  const chunked = (audio_ms: number, ms: number, model_ms: number, path: "chunks" | "whole" = "chunks") => {
+    const t = T({ audio_ms, stt: ms });
+    t.steps[0].settings = { path, reason: path === "whole" ? "empty" : null, model_ms };
+    return t;
+  };
+  const ts = [...many(8, { audio_ms: 4000, stt: 100 }), chunked(20000, 50, 600), chunked(10000, 40, 400, "whole"), chunked(6000, 30, 200), T({ outcome: "failed", audio_ms: 99999, stt: 1 })];
+  const speed = overview(ts, O()).models[0].speed;
+  expect(speed.n).toBe(11);
+  expect(speed.v).toBeCloseTo((32000 + 36000) / (800 + 1200));
+});
+
 test("step medians: paste is what's left of let go → pasted after the other three", () => {
   expect(steps(T({ load_ms: 50, stt: 100, rules: 10, paste_ms: 200 }))).toEqual([50, 100, 10, 0, 40]);
   const ts = [...many(6, { stt: 100, paste_ms: 200 }), ...many(5, { stt: 300, paste_ms: 400 }), T({ outcome: "nothing_heard", stt: 999, paste_ms: null })];

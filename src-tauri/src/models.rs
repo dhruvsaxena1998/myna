@@ -74,6 +74,10 @@ pub struct Model {
     /// Whisper only: the language it's told it hears ("en" for a Hinglish fine-tune that writes Latin letters); empty, it detects.
     #[serde(default)]
     pub language: String,
+    /// It can transcribe while you talk: `runtime::live`, filled in by `list` (#518). Stub: kept out of every JSON for
+    /// now, so the custom model's saved fields stay those of beta.28 (Q17).
+    #[serde(default, skip_serializing)]
+    pub live: bool,
 }
 
 /// What macOS says about Apple Speech on this Mac.
@@ -1111,6 +1115,29 @@ mod tests {
                 }
             }
         }
+    }
+
+    // Job 518, AC4: every speech-to-text model of both lists, a model added under Advanced among them.
+    #[test]
+    fn the_model_list_says_which_models_can_transcribe_while_you_talk() {
+        let (tmp, conn) = db();
+        let models = tmp.path().join("models");
+        let db = locked(conn);
+        add(&db, &models, "whisper", "o/r", &|_| Ok(REPO.to_string()), &|_| Ok(())).unwrap();
+        let conn = db.lock().unwrap();
+        let tasks = list(&conn, &models, 26, &english(true)).unwrap();
+        let mut seen = 0;
+        for t in tasks.iter().filter(|t| t.id == "stt" || t.id == MEETING_STT) {
+            for m in &t.models {
+                assert_eq!(m.live, crate::runtime::live(m), "{}: {}", t.id, m.id);
+                seen += 1;
+            }
+            let row = |id: &str| t.models.iter().find(|m| m.id == id).unwrap().live;
+            assert!(row(GGUF), "{}: Parakeet TDT v3 GGUF", t.id);
+            assert!(!row("apple-speech"), "{}: Apple Speech", t.id);
+            assert!(t.models.iter().any(|m| !m.engine.is_empty()), "{}: given: the model added under Advanced is listed", t.id);
+        }
+        assert!(seen > 0);
     }
 
     // AC40: an older Myna reads a custom model this build saves, so `Model` has the fields of v0.0.2-beta.28 only.

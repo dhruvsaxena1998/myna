@@ -28,15 +28,16 @@ const SAMPLES = `(() => {
   ];
 })()`;
 
-async function open(page: Page, experimental = true) {
+// `samples`: the traces, as an expression; SAMPLES by default.
+async function open(page: Page, experimental = true, samples = SAMPLES) {
   await fakeTauri(page, `{
     storage_status: () => "/tmp/Myna", models_list: () => [],
     look_get: () => ({ theme: "auto", accent: "blue", glass: "clear", liquid: null, experimental: ${experimental}, nerds: true }),
     look_set: () => {}, traces_clear: () => {},
     rules_get: () => ({ settings: { language: "en", tidy: true, words: [{ spelling: "Postgres", heard: null }, { spelling: "Dhruv", heard: "Drove" }, { spelling: "Kubernetes", heard: null }, { spelling: "Desert Ant", heard: null }], keep: [] }, languages: [["en", "English"], ["de", "German"]] }),
-    traces_list: () => ${SAMPLES}.map((t) => ({ id: t.id, started: t.started, app: t.app, outcome: t.outcome, heard: t.steps[0]?.text ?? null })),
-    traces_all: () => ${SAMPLES}.map((t) => ({ ...t, app: t.app ?? "Unknown app" })),
-    trace_get: ({ id }) => ${SAMPLES}.find((t) => t.id === id),
+    traces_list: () => ${samples}.map((t) => ({ id: t.id, started: t.started, app: t.app, outcome: t.outcome, heard: t.steps[0]?.text ?? null })),
+    traces_all: () => ${samples}.map((t) => ({ ...t, app: t.app ?? "Unknown app" })),
+    trace_get: ({ id }) => ${samples}.find((t) => t.id === id),
   }`);
   await page.goto("/main");
   await page.getByRole("navigation", { name: "Sidebar" }).getByRole("button", { name: /^Voice typing history/ }).click(); // Meetings is the first view
@@ -132,6 +133,32 @@ test("a trace with many edits: nested ones show the outermost, chips switch rule
   await expect(page.locator(".tip")).toContainText("Contains filler word “uh”, removed first");
   await card.locator('.e[data-k="word"]').nth(1).hover();
   await expect(page.locator(".tip")).toContainText("matched by heard-as “Drove”");
+});
+
+// AC55: the chunks path's speech-to-text settings change nothing the trace view shows.
+test("a trace with a chunked speech-to-text step opens as any other", async ({ page }) => {
+  const raw = "So um the deck is ready. Ask Drove to check it.";
+  const chunked = `[{ id: 9, started: Date.now() - 3600e3, mode: "hold", app: "Slack", model: "Parakeet TDT 0.6B v3 (GGUF)", audio_ms: 24000, outcome: "pasted", rating: null, reason: null, load_ms: 0, paste_ms: 120,
+    steps: [
+      { kind: "speech-to-text", text: ${JSON.stringify(raw)}, ms: 95, settings: { path: "chunks", reason: null, model_ms: 2210 }, edits: null },
+      { kind: "rules", text: "So the deck is ready. Ask Dhruv to check it.", ms: 1, settings: { language: "en", tidy: true }, edits: [
+        { kind: "filler", start: 3, end: 6, to: "" },
+        { kind: "word", start: 29, end: 34, to: "Dhruv", matched: "heard", spelling: "Dhruv", heard: "Drove", unchanged: false },
+      ] },
+    ] }]`;
+  await open(page, true, chunked);
+  await go(page, 0);
+  await expect(page.getByRole("heading", { name: /^So um the deck/ })).toBeVisible();
+  const timing = page.getByLabel("Timing", { exact: true }).first();
+  await expect(timing).toContainText("24.0 s of audio");
+  await expect(timing).toContainText("Speech to text 95 ms");
+  const card = page.getByRole("region", { name: "What Myna changed" });
+  await expect(card).toContainText("2 edits · English · Tidy up on");
+  await expect(card.locator('.e[data-k="filler"] del')).toHaveText("um ");
+  await expect(card.locator(".words").locator(".w", { hasText: "Drove → Dhruv" })).toContainText("fixed");
+  await card.getByRole("button", { name: /Filler words/ }).click();
+  await expect(card.locator('.e[data-k="filler"]')).toHaveCount(0);
+  await expect(card).toContainText("Ask DroveDhruv to check it.");
 });
 
 test("a cold start shows the model load wait; Back returns to the list", async ({ page }) => {

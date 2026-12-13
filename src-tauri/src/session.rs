@@ -21,8 +21,9 @@ const HOLD: &str = "Hold the keys while you talk";
 /// What the pill shows.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Pill {
-    /// `hold`: let go of `key` to paste; otherwise press it again, before `limit` seconds run out.
-    Listening { hold: bool, key: String, limit: u64 },
+    /// `hold`: let go of `key` to paste; otherwise press it again, before `limit` seconds run out. `id`: the dictation's,
+    /// its trace's `started` (#518).
+    Listening { hold: bool, key: String, limit: u64, id: i64 },
     Writing,
     /// The LLM cleanup is running, after Writing.
     Cleaning,
@@ -58,6 +59,8 @@ pub trait Recording: Send {
     fn latest(&self, samples: usize) -> (Vec<f32>, usize);
     /// The handle that ends the clip: after it is called, `finish` returns the audio up to that call (#483).
     fn cut(&self) -> TailCut;
+    /// The new 16 kHz mono audio since the last call. Err once the mic's thread has ended with an error (#518).
+    fn new_audio(&self) -> Result<Vec<f32>, String>;
 }
 
 /// Everything the session needs from the Mac.
@@ -74,6 +77,8 @@ pub trait World: Send + Sync + 'static {
     fn show(&self, p: Pill);
     /// The mic loudness for the level bars, 0 to 1.
     fn level(&self, level: f32);
+    /// Dictation `id`'s last three chunk texts, oldest first, and whether speech still waits for its text (#518).
+    fn lines(&self, id: i64, lines: &[String], more: bool);
     /// Moves the pill to "bottom", "top-right", ... on the screen the user is typing on.
     fn place(&self, place: String);
     fn sound(&self, s: Sound);
@@ -452,7 +457,7 @@ impl Session {
         self.live.store(true, Ordering::SeqCst);
         drop(rec);
         self.unload_gen.fetch_add(1, Ordering::SeqCst); // a pending unload must not fire mid-dictation
-        self.world.show(Pill::Listening { hold, key: v.key, limit: self.tap_limit.as_secs() });
+        self.world.show(Pill::Listening { hold, key: v.key, limit: self.tap_limit.as_secs(), id: 0 }); // stub (#518): no id yet
         let s = self.clone();
         // Load the model, or warm it again, while the user talks; a failure shows when they let go.
         self.on_speech_later(move || drop(s.active_stt().and_then(|id| s.ready(&mut s.transcriber.lock().unwrap(), &id, true))));
@@ -754,6 +759,12 @@ fn ms(d: Duration) -> f64 {
     d.as_secs_f64() * 1000.0
 }
 
+/// The chunk texts as one text: each trimmed, the empty ones skipped, joined with one space (#518).
+fn joined(texts: &[String]) -> String {
+    let _ = texts;
+    todo!()
+}
+
 /// The real Mac: permissions, the mic, the clipboard, the pill window and the model runtimes.
 pub struct Mac(pub AppHandle);
 
@@ -772,6 +783,9 @@ impl Recording for dictation::Recording {
     }
     fn cut(&self) -> TailCut {
         Arc::new(dictation::Recording::cut(self))
+    }
+    fn new_audio(&self) -> Result<Vec<f32>, String> {
+        dictation::Recording::new_audio(self)
     }
 }
 
@@ -800,7 +814,7 @@ impl World for Mac {
             crate::sync_last_item(&self.0);
         }
         match p {
-            Pill::Listening { hold, key, limit } => pill::listening(&self.0, hold, &key, limit),
+            Pill::Listening { hold, key, limit, .. } => pill::listening(&self.0, hold, &key, limit),
             Pill::Writing => pill::show(&self.0, "writing"),
             Pill::Cleaning => pill::show(&self.0, "cleaning"),
             Pill::Fallback { reason } => pill::fallback(&self.0, &reason),
@@ -812,6 +826,10 @@ impl World for Mac {
     }
     fn level(&self, level: f32) {
         pill::level(&self.0, level)
+    }
+    fn lines(&self, id: i64, lines: &[String], more: bool) {
+        let _ = (id, lines, more);
+        todo!()
     }
     fn place(&self, place: String) {
         pill::place(&self.0, place)
@@ -920,7 +938,63 @@ mod tests {
         /// Job 483: the audio of each run of the model that isn't a warm-up.
         clips: Vec<Vec<f32>>,
         /// Job 483: what happened and when: "record 0", "cut 0", "finish 0", "sound Stop", "show Writing", "paste …".
+        /// Job 518 adds "read <n>", "run <n>", "ran <n>", "run <n> failed", "run <n> empty", "check <n> failed",
+        /// "check <n> crashed", "load <id>", "free <id>" and "lines".
         at: Vec<(String, Instant)>,
+        /// Job 518: what each `new_audio` gives of the audio before the stop; 0.5 s unless set.
+        read_step: Option<usize>,
+        /// Job 518: the reads whose speech check fails, or panics with "check crashed" (1: the first read that got audio).
+        read_fails: Vec<usize>,
+        read_panics: Vec<usize>,
+        /// Job 518: each read's speech check waits this long first.
+        check_hold: Duration,
+        /// Job 518: the speech check fails on every audio checked off the speech thread once a recording has finished:
+        /// the audio after the last read, and the whole clip.
+        rest_check_fails: bool,
+        /// Job 518: the read `new_audio` gave last that no speech check has taken yet: recording, read, where its audio
+        /// ends, and how many new samples it gave. And the read whose speech check is running.
+        pending_read: Option<(usize, usize, usize, usize)>,
+        in_read: Option<usize>,
+        /// Job 518: each read's speech check: the read, and whether it got exactly the read's new audio and the 1 s before.
+        read_checks: Vec<(usize, bool)>,
+        /// Job 518: the length of every audio the speech check got.
+        checked: Vec<usize>,
+        /// Job 518: a model answers `r<first>to<last>`, the first and last positions of the speech samples it hears (a
+        /// speech sample holds its position plus one), then `tail` when it hears speech from after the stop (under 1).
+        positions: bool,
+        /// Job 518: what each run answers, by its number (1: the first run that isn't a warm-up), before `positions`.
+        run_words: Vec<&'static str>,
+        /// Job 518: the runs that fail with "The model choked.", or answer only spaces; with `chunks_empty`, every run on
+        /// audio that isn't a whole clip answers only spaces.
+        run_fails: Vec<usize>,
+        run_empty: Vec<usize>,
+        chunks_empty: bool,
+        /// Job 518: once a scripted run fails, every load fails with this.
+        then_load_fails: Option<&'static str>,
+        /// Job 518: each run that isn't a warm-up takes this much longer.
+        run_hold: Duration,
+        /// Job 518: each run that isn't a warm-up, in order, as `clips` has its audio.
+        runs: Vec<Run>,
+        /// Job 518: how many scripted faults fired.
+        fired: usize,
+        /// Job 518: a load of a downloaded catalog model whose files are gone fails, as the runtime's does.
+        check_files: bool,
+        /// Job 518: each lines event: the id, the lines, `more`, and when.
+        lines: Vec<(i64, Vec<String>, bool, Instant)>,
+        /// Job 518: each Listening's id, in order. `shown` keeps Listening with an id of 0, so today's tests compare as before.
+        ids: Vec<i64>,
+    }
+
+    /// Job 518: one run of the model that isn't a warm-up.
+    #[derive(Clone, Debug)]
+    struct Run {
+        model: String,
+        /// What `bias` got before this run, if it was called.
+        bias: Option<String>,
+        start: Instant,
+        end: Option<Instant>,
+        /// How long the model took, in ms.
+        ms: f64,
     }
 
     /// Job 483: one fake mic recording. Its tail grows by 16 samples a millisecond from its stop, which is the first
@@ -938,6 +1012,12 @@ mod tests {
         finished: Option<Instant>,
         /// The tail's length in the clip `finish` returned.
         tail: Option<usize>,
+        /// Job 518: the samples of `audio` `new_audio` has given, the reads that got audio, every call, and the clip
+        /// `finish` returned.
+        given: usize,
+        reads: usize,
+        tried: usize,
+        clip: Option<Vec<f32>>,
     }
 
     impl FakeRec {
@@ -971,22 +1051,47 @@ mod tests {
     /// The fake Mac, this recording's number in its log, and the gate its `finish` waits on.
     struct FakeRecording(FakeMac, usize, Option<Arc<Mutex<()>>>);
 
-    /// A model that hears the log's words, or fails as scripted, and notes when it's freed.
-    struct FakeModel(String, FakeMac);
+    /// A model that hears the log's words, or fails as scripted, and notes when it's freed. Job 518: and the words
+    /// `bias` gave it last.
+    struct FakeModel(String, FakeMac, Option<String>);
 
     /// The warm-up's audio: 1.5 s of silence.
     fn silent(audio: &[f32]) -> bool {
         audio.len() == WARM_UP && audio.iter().all(|x| *x == 0.0)
     }
 
+    /// Job 518: what the model says in positions mode: `r<first>to<last>` of the speech positions it hears, and `tail`.
+    fn named(audio: &[f32]) -> String {
+        let mut said: Vec<String> = vec![];
+        let (first, last) = (audio.iter().find(|x| **x >= 1.0), audio.iter().rev().find(|x| **x >= 1.0));
+        if let (Some(a), Some(b)) = (first, last) {
+            said.push(format!("r{}to{}", *a as usize - 1, *b as usize - 1));
+        }
+        if audio.iter().any(|x| *x > 0.0 && *x < 1.0) {
+            said.push("tail".into());
+        }
+        said.join(" ")
+    }
+
     impl Transcriber for FakeModel {
+        fn bias(&mut self, words: &str) {
+            self.2 = Some(words.into());
+        }
         fn transcribe(&mut self, audio: &[f32]) -> Result<Vec<Segment>, String> {
             let warm = silent(audio);
+            let bias = self.2.take();
             let mut l = self.1.0.lock().unwrap();
             l.heard.push(audio.len());
-            if !warm {
+            let started = Instant::now();
+            let n = if warm {
+                0
+            } else {
                 l.clips.push(audio.to_vec());
-            }
+                l.runs.push(Run { model: self.0.clone(), bias, start: started, end: None, ms: 0.0 });
+                let n = l.runs.len();
+                l.at.push((format!("run {n}"), started));
+                n
+            };
             l.threads.push(std::thread::current().id());
             l.running += 1;
             l.overlapped |= l.running > 1;
@@ -995,11 +1100,41 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(1));
             }
             std::thread::sleep(Duration::from_millis(1)); // long enough for a second run to overlap, if one could
+            if !warm {
+                let hold = self.1.0.lock().unwrap().run_hold;
+                std::thread::sleep(hold);
+            }
             let mut l = self.1.0.lock().unwrap();
             l.running -= 1;
+            if n > 0 {
+                let end = Instant::now();
+                (l.runs[n - 1].end, l.runs[n - 1].ms) = (Some(end), ms(end - started));
+                l.at.push((format!("ran {n}"), end));
+            }
             if l.panics && !warm {
                 drop(l);
                 panic!("scripted panic in the model");
+            }
+            let say = |text: &str| Ok(vec![Segment { start: 0.0, end: 1.0, text: text.into() }]);
+            if n > 0 && l.run_fails.contains(&n) {
+                l.fired += 1;
+                l.at.push((format!("run {n} failed"), Instant::now()));
+                if let Some(e) = l.then_load_fails {
+                    l.load_fails = Some(e);
+                }
+                return Err("The model choked.".into());
+            }
+            let whole = l.recs.iter().any(|r| r.clip.as_deref() == Some(audio));
+            if n > 0 && (l.run_empty.contains(&n) || (l.chunks_empty && !whole)) {
+                l.fired += 1;
+                l.at.push((format!("run {n} empty"), Instant::now()));
+                return say("  ");
+            }
+            if let Some(w) = l.run_words.get(n.wrapping_sub(1)).filter(|_| n > 0) {
+                return say(w);
+            }
+            if l.positions && !warm {
+                return say(&named(audio));
             }
             match if warm { l.warm_fails } else { l.transcribe_fails } {
                 Some(e) => Err(e.into()),
@@ -1014,7 +1149,9 @@ mod tests {
     impl Drop for FakeModel {
         fn drop(&mut self) {
             // A failed assert that held this lock poisons it; take it anyway, or the unwind aborts the test binary.
-            self.1.0.lock().unwrap_or_else(|e| e.into_inner()).freed.push(self.0.clone());
+            let mut l = self.1.0.lock().unwrap_or_else(|e| e.into_inner());
+            l.freed.push(self.0.clone());
+            l.at.push((format!("free {}", self.0), Instant::now()));
         }
     }
 
@@ -1032,6 +1169,7 @@ mod tests {
             r.finished = Some(Instant::now());
             let clip = r.so_far();
             r.tail = Some(clip.len().saturating_sub(r.audio.len()));
+            r.clip = Some(clip.clone());
             let fails = r.fails.clone();
             l.at.push((format!("finish {}", self.1), Instant::now()));
             fails.map_or(Ok(clip), Err)
@@ -1042,6 +1180,26 @@ mod tests {
         fn latest(&self, samples: usize) -> (Vec<f32>, usize) {
             let all = self.0.0.lock().unwrap().recs[self.1].so_far();
             (all[all.len().saturating_sub(samples)..].to_vec(), all.len())
+        }
+        /// Job 518: the next `read_step` samples of the audio before the stop, at once: a read never waits for the mic.
+        fn new_audio(&self) -> Result<Vec<f32>, String> {
+            let mut l = self.0.0.lock().unwrap();
+            let step = l.read_step.unwrap_or(runtime::RATE as usize / 2);
+            let r = &mut l.recs[self.1];
+            r.tried += 1;
+            if r.never_opened {
+                return Err(r.fails.clone().unwrap_or_default());
+            }
+            let (from, to) = (r.given, (r.given + step).min(r.audio.len()));
+            r.given = to;
+            let audio = r.audio[from..to].to_vec();
+            if !audio.is_empty() {
+                r.reads += 1;
+                let n = r.reads;
+                l.pending_read = Some((self.1, n, to, audio.len()));
+                l.at.push((format!("read {n}"), Instant::now()));
+            }
+            Ok(audio)
         }
         fn cut(&self) -> TailCut {
             self.0.0.lock().unwrap().recs[self.1].stop();
@@ -1085,6 +1243,10 @@ mod tests {
                 cut: None,
                 finished: None,
                 tail: None,
+                given: 0,
+                reads: 0,
+                tried: 0,
+                clip: None,
             };
             let n = l.recs.len();
             l.recs.push(rec);
@@ -1103,12 +1265,24 @@ mod tests {
         }
         fn show(&self, p: Pill) {
             let mut l = self.0.lock().unwrap();
+            let p = match p {
+                Pill::Listening { hold, key, limit, id } => {
+                    l.ids.push(id);
+                    Pill::Listening { hold, key, limit, id: 0 }
+                }
+                p => p,
+            };
             let name = format!("{p:?}");
             l.at.push((format!("show {}", name.split([' ', '{']).next().unwrap_or_default()), Instant::now()));
             l.shown.push(p);
         }
         fn level(&self, _: f32) {
             self.0.lock().unwrap().levels += 1;
+        }
+        fn lines(&self, id: i64, lines: &[String], more: bool) {
+            let mut l = self.0.lock().unwrap();
+            l.lines.push((id, lines.to_vec(), more, Instant::now()));
+            l.at.push(("lines".into(), Instant::now()));
         }
         fn place(&self, _: String) {}
         fn sound(&self, s: Sound) {
@@ -1119,7 +1293,7 @@ mod tests {
         fn front(&self) -> (Option<String>, Option<String>) {
             (Some("Notes".into()), Some("com.apple.Notes".into()))
         }
-        fn transcriber(&self, m: &models::Model, _: &Path) -> Result<Box<dyn Transcriber>, String> {
+        fn transcriber(&self, m: &models::Model, dir: &Path) -> Result<Box<dyn Transcriber>, String> {
             self.0.lock().unwrap().threads.push(std::thread::current().id());
             while self.0.lock().unwrap().hold_load {
                 std::thread::sleep(Duration::from_millis(1));
@@ -1128,8 +1302,12 @@ mod tests {
             if let Some(e) = l.load_fails {
                 return Err(e.into());
             }
+            if l.check_files && !m.system && !m.files.is_empty() && !models::is_installed(m, dir) {
+                return Err(format!("Couldn't load {}: its files are gone", m.name));
+            }
             l.loaded.push(m.id.clone());
-            Ok(Box::new(FakeModel(m.id.clone(), self.clone())))
+            l.at.push((format!("load {}", m.id), Instant::now()));
+            Ok(Box::new(FakeModel(m.id.clone(), self.clone(), None)))
         }
         fn speech_check(&self) -> runtime::SpeechCheck {
             let mac = self.clone();
@@ -1138,6 +1316,36 @@ mod tests {
             Box::new(move |a| {
                 let mut l = mac.0.lock().unwrap();
                 l.checks += 1;
+                l.checked.push(a.len());
+                // Job 518: a read's check comes after the `new_audio` that gave its audio, and ends with that audio.
+                let on_speech = std::thread::current().name() == Some("speech");
+                let pending = l.pending_read;
+                let read = pending.filter(|&(r, _, end, new)| !on_speech && a.len() >= new && a[a.len() - new..] == l.recs[r].audio[end - new..end]);
+                if let Some((r, n, end, new)) = read {
+                    l.pending_read = None;
+                    let exact = a[..] == l.recs[r].audio[(end - new).saturating_sub(runtime::RATE as usize)..end];
+                    l.read_checks.push((n, exact));
+                    l.in_read = Some(n);
+                    let (hold, fails, panics) = (l.check_hold, l.read_fails.contains(&n), l.read_panics.contains(&n));
+                    drop(l);
+                    std::thread::sleep(hold);
+                    l = mac.0.lock().unwrap();
+                    l.in_read = None;
+                    if panics {
+                        l.fired += 1;
+                        l.at.push((format!("check {n} crashed"), Instant::now()));
+                        drop(l); // never poison the log
+                        panic!("check crashed");
+                    }
+                    if fails {
+                        l.fired += 1;
+                        l.at.push((format!("check {n} failed"), Instant::now()));
+                        return Err("the speech check failed".into());
+                    }
+                } else if l.rest_check_fails && !on_speech && l.recs.iter().any(|r| r.finished.is_some()) {
+                    l.fired += 1;
+                    return Err("the speech check failed".into());
+                }
                 // Job 483: a reading in a tail is a window of at most 1 s while a recording is past its stop.
                 let tail = a.len() <= runtime::RATE as usize && l.recs.iter().any(|r| r.stopped.is_some() && r.finished.is_none());
                 if tail && l.check_fails {
@@ -1247,7 +1455,7 @@ mod tests {
     }
 
     fn listening(hold: bool) -> Pill {
-        Pill::Listening { hold, key: "Alt+Space".into(), limit: voice::TAP_LIMIT_SECS }
+        Pill::Listening { hold, key: "Alt+Space".into(), limit: voice::TAP_LIMIT_SECS, id: 0 }
     }
 
     fn error(title: &str, hint: &str) -> Pill {
@@ -3187,5 +3395,1371 @@ mod tests {
         assert!(mac.0.lock().unwrap().pasted.is_empty());
         mac.0.lock().unwrap().mic_fails = None;
         assert_eq!(dictate(&s, &mac, false), [Pill::Writing, Pill::Added], "the next press starts a new dictation");
+    }
+
+    // Job 518: transcribe while you talk. Unless a test says otherwise, the switch is on, the active model is Parakeet
+    // TDT v3 GGUF, a test second is 1 ms, so a read comes every 0.5 ms, and each read hands over 0.5 s of audio at once.
+    // A speech sample holds its position in the recording plus one, so what the model answers names what it heard.
+
+    const GGUF: &str = "parakeet-tdt-v3-gguf";
+    const APPLE: &str = "apple-speech";
+    const WHISPER: &str = "whisper-large-v3-turbo";
+
+    /// Parakeet TDT v3 GGUF downloaded: a sparse file at its catalog size.
+    fn gguf(tmp: &tempfile::TempDir) {
+        let dir = tmp.path().join("models").join(GGUF);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::File::create(dir.join("parakeet-tdt-0.6b-v3-Q8_0.gguf")).unwrap().set_len(739508576).unwrap();
+    }
+
+    /// Picks `id` for voice typing, as Settings › Understand does (without the preload `model_select` sends).
+    fn pick(s: &Session, mac: &FakeMac, id: &str) {
+        let sys = mac.speech(); // not under the db lock: one lock at a time
+        models::select(&s.db.lock().unwrap(), "stt", id, 26, &sys).unwrap();
+    }
+
+    /// Turns Transcribe while you talk on or off.
+    fn switch(s: &Session, live: bool) {
+        let db = s.db.lock().unwrap();
+        let v = voice::get(&db).unwrap();
+        voice::set(&db, &voice::Voice { live, ..v }).unwrap();
+    }
+
+    /// Deletes Parakeet TDT v3 GGUF, as `model_delete` does.
+    fn delete_gguf(s: &Arc<Session>, tmp: &tempfile::TempDir) {
+        std::fs::remove_dir_all(tmp.path().join("models").join(GGUF)).unwrap();
+        models::forget(&s.db.lock().unwrap(), GGUF).unwrap();
+        s.deleted(GGUF);
+    }
+
+    fn live_session() -> (Arc<Session>, FakeMac, tempfile::TempDir) {
+        live_timed(Duration::from_secs(300), Duration::from_millis(1))
+    }
+
+    fn live_timed(tap_limit: Duration, second: Duration) -> (Arc<Session>, FakeMac, tempfile::TempDir) {
+        let (s, mac, tmp) = session_timed(tap_limit, second);
+        gguf(&tmp);
+        pick(&s, &mac, GGUF);
+        switch(&s, true);
+        mac.0.lock().unwrap().positions = true;
+        (s, mac, tmp)
+    }
+
+    /// `secs` as a count of 16 kHz samples.
+    fn sec(secs: f64) -> usize {
+        (secs * 16_000.0).round() as usize
+    }
+
+    /// `len` seconds of audio with speech in `ranges` (seconds), each speech sample `base` plus its position plus one.
+    fn voiced(ranges: &[(f64, f64)], len: f64, base: f32) -> Vec<f32> {
+        let mut a = vec![0.0; sec(len)];
+        for &(from, to) in ranges {
+            for (p, x) in a.iter_mut().enumerate().take(sec(to)).skip(sec(from)) {
+                *x = base + p as f32 + 1.0;
+            }
+        }
+        a
+    }
+
+    /// `n` stretches of 3 s of speech with a 0.6 s pause after each but the last: cut at 3.3 s, 6.9 s, 10.5 s, ...
+    fn talk(n: usize, base: f32) -> Vec<f32> {
+        let ranges: Vec<(f64, f64)> = (0..n).map(|i| (3.6 * i as f64, 3.6 * i as f64 + 3.0)).collect();
+        voiced(&ranges, 3.6 * n as f64 - 0.6, base)
+    }
+
+    /// What the model answers for stretch `i` of `talk(_, base)`.
+    fn said(i: usize, base: usize) -> String {
+        format!("r{}to{}", base + 57_600 * i, base + 57_600 * i + 47_999)
+    }
+
+    /// Stretches `0..n` of `talk(n, base)` as their chunks' texts, joined.
+    fn said_all(n: usize, base: usize) -> String {
+        (0..n).map(|i| said(i, base)).collect::<Vec<_>>().join(" ")
+    }
+
+    /// Waits up to 5 s for `done`, failing the test with `what`.
+    fn until(mac: &FakeMac, what: &str, done: impl Fn(&Log) -> bool) {
+        let t = Instant::now();
+        while !done(&mac.0.lock().unwrap()) {
+            assert!(t.elapsed() < Duration::from_secs(5), "timed out waiting for {what}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// Waits until the reads have taken all of recording `n`'s audio before the stop and checked it, then a little more
+    /// for the cut and the chunk jobs it queues.
+    fn all_read(mac: &FakeMac, n: usize) {
+        until(mac, "the reads to take all the audio", |l| l.recs.get(n).is_some_and(|r| r.given == r.audio.len()) && l.pending_read.is_none() && l.in_read.is_none());
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    /// Runs of the model that have ended.
+    fn ran(l: &Log) -> usize {
+        l.runs.iter().filter(|r| r.end.is_some()).count()
+    }
+
+    /// Waits for the dictation's last pill: Added, a fallback, Idle or an error. Its trace is saved by then.
+    fn ended(mac: &FakeMac) {
+        until(mac, "the dictation to end", |l| l.shown.last().is_some_and(|p| !matches!(p, Pill::Listening { .. } | Pill::Writing | Pill::Cleaning)));
+    }
+
+    /// The speech-to-text step's settings of each saved trace, in order.
+    fn stt_settings(s: &Session) -> Vec<Option<serde_json::Value>> {
+        let db = s.db.lock().unwrap();
+        let mut q = db.prepare("SELECT settings FROM step WHERE kind = 'speech-to-text' ORDER BY rowid").unwrap();
+        let rows = q.query_map([], |r| r.get::<_, Option<String>>(0)).unwrap();
+        rows.map(|r| r.unwrap().map(|j| serde_json::from_str(&j).unwrap())).collect()
+    }
+
+    /// The path, the reason and the model time of the only trace's speech-to-text step.
+    fn path(s: &Session) -> (Option<String>, Option<String>, Option<f64>) {
+        let all = stt_settings(s);
+        assert_eq!(all.len(), 1, "one speech-to-text step");
+        let Some(v) = &all[0] else { return (None, None, None) };
+        (v["path"].as_str().map(String::from), v["reason"].as_str().map(String::from), v["model_ms"].as_f64())
+    }
+
+    /// The clip recording `n` finished with.
+    fn clip_of(mac: &FakeMac, n: usize) -> Vec<f32> {
+        mac.rec(n).clip.expect("the recording finished")
+    }
+
+    /// The model's runs equal `want`, sample for sample; on failure, says their lengths.
+    fn clips_are(mac: &FakeMac, want: &[&[f32]], case: &str) {
+        let got = mac.0.lock().unwrap().clips.clone();
+        let same = got.len() == want.len() && got.iter().zip(want).all(|(a, b)| a[..] == b[..]);
+        let lens = |c: Vec<usize>| format!("{c:?}");
+        assert!(same, "{case}: the model got clips of {} samples, want {}", lens(got.iter().map(Vec::len).collect()), lens(want.iter().map(|w| w.len()).collect()));
+    }
+
+    /// Presses the shortcut and lets go, or with `menu`, the menu item.
+    fn begin(s: &Arc<Session>, how: Stop) {
+        match how {
+            Stop::Menu | Stop::Limit => s.toggle(false),
+            Stop::Hold => s.run(Do::Start { clean: false }),
+            Stop::Locked => {
+                s.run(Do::Start { clean: false });
+                s.run(Do::Lock);
+            }
+        }
+    }
+
+    /// Stops a dictation `begin` started; the menu's time limit stops it by itself.
+    fn let_go(s: &Arc<Session>, how: Stop) -> Instant {
+        let stop = Instant::now();
+        match how {
+            Stop::Menu => s.toggle(false),
+            Stop::Hold | Stop::Locked => s.run(Do::Stop),
+            Stop::Limit => {}
+        }
+        stop
+    }
+
+    // AC7, AC8: a 25 s dictation with three 0.6 s pauses, with `other` picked during the hold.
+    fn takes_todays_path(s: &Arc<Session>, mac: &FakeMac, other: &str) {
+        mac.0.lock().unwrap().audio = Some(voiced(&[(0.0, 6.0), (6.6, 12.0), (12.6, 18.0), (18.6, 25.0)], 25.0, 0.0));
+        s.run(Do::Start { clean: false });
+        std::thread::sleep(Duration::from_millis(150)); // reads would have taken it all, and cut it, by now
+        pick(s, mac, other);
+        s.preload(); // as `model_select` does
+        let stop = Instant::now();
+        s.run(Do::Stop);
+        ended(mac);
+        let clip = clip_of(mac, 0);
+        let l = mac.0.lock().unwrap();
+        assert!(l.runs.iter().all(|r| r.start > stop), "the model ran audio during the hold");
+        assert!(l.lines.is_empty(), "lines events: {:?}", l.lines);
+        assert!(l.clips.len() == 1 && l.clips[0] == clip, "the model gets the whole clip once: {} runs", l.clips.len());
+        assert_eq!(l.runs[0].model, other, "the model picked during the hold");
+        assert_eq!(l.pasted, ["r0to399999"]);
+        drop(l);
+        assert_eq!(stt_settings(s), [None]);
+    }
+
+    // AC7
+    #[test]
+    fn with_the_switch_off_a_dictation_takes_todays_path() {
+        let (s, mac, _tmp) = live_session();
+        switch(&s, false);
+        takes_todays_path(&s, &mac, APPLE);
+    }
+
+    // AC8
+    #[test]
+    fn a_model_that_cant_use_the_switch_takes_todays_path() {
+        let (s, mac, _tmp) = live_session();
+        pick(&s, &mac, APPLE); // the switch on, and Apple Speech, which can't use it; Parakeet picked mid-hold changes nothing
+        takes_todays_path(&s, &mac, GGUF);
+    }
+
+    /// AC9, AC10: `talk(4)` started and stopped by `how` once its first three chunks have run. Returns the stop.
+    fn four_stretches(how: Stop) -> (Arc<Session>, FakeMac, tempfile::TempDir, Instant) {
+        let limit = if matches!(how, Stop::Limit) { Duration::from_millis(600) } else { Duration::from_secs(300) };
+        let (s, mac, tmp) = live_timed(limit, Duration::from_millis(1));
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.run_hold) = (Some(talk(4, 0.0)), Duration::from_millis(30));
+        }
+        begin(&s, how);
+        until(&mac, "three chunks to run during the hold", |l| ran(l) == 3);
+        all_read(&mac, 0);
+        let stop = let_go(&s, how);
+        ended(&mac);
+        let stop = if matches!(how, Stop::Limit) { mac.rec(0).stopped.unwrap() } else { stop };
+        (s, mac, tmp, stop)
+    }
+
+    /// AC9, AC10: three chunks reached the model before the stop and the last after it, and the text is theirs.
+    fn cut_at_the_three_pauses(s: &Session, mac: &FakeMac, stop: Instant, how: Stop) {
+        let clip = clip_of(mac, 0);
+        let (a, b, c) = (sec(3.3), sec(6.9), sec(10.5));
+        clips_are(mac, &[&clip[..a], &clip[a..b], &clip[b..c], &clip[c..]], &format!("{how:?}"));
+        let l = mac.0.lock().unwrap();
+        assert!(l.runs[..3].iter().all(|r| r.end.is_some_and(|e| e < stop)), "{how:?}: three chunks before the stop");
+        assert!(l.runs[3].start > stop, "{how:?}: the last chunk after it");
+        assert_eq!(l.pasted, [said_all(4, 0)], "{how:?}");
+        let model_ms: f64 = l.runs.iter().map(|r| r.ms).sum();
+        drop(l);
+        let (path, reason, ms) = path(s);
+        assert_eq!((path.as_deref(), reason), (Some("chunks"), None), "{how:?}");
+        let ms = ms.unwrap();
+        assert!(ms >= model_ms - 0.5 && ms <= model_ms + 40.0, "{how:?}: model_ms {ms}, the four runs took {model_ms}");
+    }
+
+    // AC9
+    #[test]
+    fn three_pauses_give_three_chunks_while_held_and_one_at_release() {
+        let (s, mac, _tmp, stop) = four_stretches(Stop::Hold);
+        cut_at_the_three_pauses(&s, &mac, stop, Stop::Hold);
+    }
+
+    // AC10
+    #[test]
+    fn locked_and_menu_dictations_cut_the_same_as_held_ones() {
+        for how in [Stop::Locked, Stop::Menu, Stop::Limit] {
+            let (s, mac, _tmp, stop) = four_stretches(how);
+            cut_at_the_three_pauses(&s, &mac, stop, how);
+        }
+    }
+
+    // AC62 (A8, Q26)
+    #[test]
+    fn the_path_is_decided_at_the_press() {
+        let (s, mac, _tmp) = live_session();
+        mac.0.lock().unwrap().audios = [talk(3, 0.0), talk(3, 1e6)].into();
+        s.run(Do::Start { clean: false });
+        until(&mac, "a chunk to run during the hold", |l| ran(l) == 1);
+        switch(&s, false);
+        pick(&s, &mac, APPLE);
+        s.preload(); // as `model_select` does
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        let first = mac.0.lock().unwrap().runs.len();
+        mac.0.lock().unwrap().shown.clear();
+        s.run(Do::Start { clean: false });
+        std::thread::sleep(Duration::from_millis(50));
+        s.run(Do::Stop);
+        ended(&mac);
+        let l = mac.0.lock().unwrap();
+        assert!(l.runs[..first].iter().all(|r| r.model == GGUF), "the first dictation stays on its model: {:?}", l.runs);
+        assert!(l.runs[first..].len() == 1 && l.runs[first].model == APPLE, "the next takes today's path on the pick: {:?}", &l.runs[first..]);
+        assert_eq!(l.pasted, [said_all(3, 0), "r1000000to1163199".to_string()]);
+        drop(l);
+        let settings = stt_settings(&s);
+        assert_eq!(settings.len(), 2);
+        assert_eq!(settings[0].as_ref().map(|v| v["path"].clone()), Some(serde_json::json!("chunks")));
+        assert_eq!(settings[1], None);
+    }
+
+    // AC11
+    #[test]
+    fn a_quick_tap_starts_no_chunk() {
+        for d in [Do::Stop, Do::Drop] {
+            let (s, mac, _tmp) = live_session();
+            mac.0.lock().unwrap().audio = Some(voiced(&[(0.0, 0.2)], 0.2, 0.0));
+            s.run(Do::Start { clean: false });
+            std::thread::sleep(Duration::from_millis(20));
+            s.run(d);
+            std::thread::sleep(Duration::from_millis(300));
+            let l = mac.0.lock().unwrap();
+            assert!(l.clips.is_empty(), "{d:?}: the model ran {} clips", l.clips.len());
+            assert!(l.pasted.is_empty(), "{d:?}");
+        }
+    }
+
+    // AC16
+    #[test]
+    fn the_chunks_together_are_the_whole_clip() {
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.talk_after_stop) = (Some(talk(4, 0.0)), Duration::from_millis(300));
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "three chunks to run during the hold", |l| ran(l) == 3);
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        let clip = clip_of(&mac, 0);
+        let l = mac.0.lock().unwrap();
+        assert_eq!(l.clips.len(), 4, "given: three chunks and the last");
+        assert!(l.clips.concat() == clip, "the chunks, in order, aren't the clip: {:?} samples, the clip {}", l.clips.iter().map(Vec::len).collect::<Vec<_>>(), clip.len());
+    }
+
+    // AC20
+    #[test]
+    fn reading_in_steps_cuts_where_the_whole_recording_would() {
+        let (s, mac, _tmp) = live_session();
+        let speech = [(0.0, 2.2), (2.5, 4.1), (4.9, 7.0), (7.3, 9.0), (9.8, 10.4), (11.2, 14.6)];
+        mac.0.lock().unwrap().audio = Some(voiced(&speech, 15.0, 0.0));
+        // The cuts `chunks.rs` makes on the whole recording's ranges, in reads of 0.5 s with 1 s before each.
+        let ranges: Vec<(usize, usize)> = speech.iter().map(|&(a, b)| (sec(a), sec(b))).collect();
+        let mut cutter = crate::chunks::Cutter::new();
+        let mut want = vec![];
+        for k in 1..=30 {
+            let to = sec(0.5 * k as f64);
+            let from = (to - sec(0.5)).saturating_sub(sec(1.0));
+            let found: Vec<(usize, usize)> = ranges.iter().filter_map(|&(a, b)| (a.max(from) < b.min(to)).then(|| (a.max(from) - from, b.min(to) - from))).collect();
+            want.extend(cutter.read(from, to, &found).into_iter().map(|c| c.1));
+        }
+        s.run(Do::Start { clean: false });
+        all_read(&mac, 0);
+        until(&mac, "the chunks the reads cut to run", |l| ran(l) == want.len());
+        s.run(Do::Stop);
+        ended(&mac);
+        let l = mac.0.lock().unwrap();
+        assert_eq!(l.read_checks.len(), 30, "a speech check per read");
+        assert!(l.read_checks.iter().all(|(_, exact)| *exact), "a read's check didn't get its new audio and the 1 s before: {:?}", l.read_checks);
+        let cuts: Vec<usize> = l.clips[..l.clips.len() - 1].iter().scan(0, |at, c| { *at += c.len(); Some(*at) }).collect();
+        assert_eq!(cuts, want);
+    }
+
+    // AC21
+    #[test]
+    fn the_tails_audio_is_in_the_last_chunk() {
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.talk_after_stop) = (Some(talk(4, 0.0)), Duration::from_millis(400));
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "three chunks to run during the hold", |l| ran(l) == 3);
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        let clip = clip_of(&mac, 0);
+        assert!(mac.rec(0).tail.unwrap() > 250 * 16, "given: the tail grew");
+        let l = mac.0.lock().unwrap();
+        let last = l.clips.last().unwrap();
+        assert!(last[..] == clip[sec(10.5)..], "the last chunk is {} samples, want the {} from the last cut to the end", last.len(), clip.len() - sec(10.5));
+        assert_eq!(l.pasted, [format!("{} tail", said_all(4, 0))], "the tail's words end the text");
+    }
+
+    // AC22
+    #[test]
+    fn a_stop_during_a_read_keeps_every_chunk_once() {
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.check_hold) = (Some(talk(4, 0.0)), Duration::from_millis(50));
+        }
+        s.run(Do::Start { clean: false });
+        // The read that ends at 4.0 s finds the end of the first pause, so it cuts at 3.3 s.
+        until(&mac, "the eighth read's check", |l| l.in_read == Some(8));
+        s.run(Do::Stop);
+        ended(&mac);
+        let clip = clip_of(&mac, 0);
+        clips_are(&mac, &[&clip[..sec(3.3)], &clip[sec(3.3)..]], "a stop during the read that cuts");
+        assert_eq!(mac.0.lock().unwrap().pasted, [format!("{} r57600to220799", said(0, 0))]);
+    }
+
+    // AC23
+    #[test]
+    fn a_press_during_the_tail_of_a_chunked_dictation_pastes_each_its_own_words() {
+        for (press_at, menu) in [(100, false), (400, false), (100, true), (400, true)] {
+            let case = format!("press {press_at} ms after the stop, menu {menu}");
+            let how = if menu { Stop::Menu } else { Stop::Hold };
+            let (s, mac, _tmp) = live_session();
+            {
+                let mut l = mac.0.lock().unwrap();
+                l.audios = [talk(4, 0.0), talk(2, 1e6)].into();
+                l.talk_after_stop = Duration::from_secs(1); // the tail grows until the press cuts it
+            }
+            begin(&s, how);
+            until(&mac, "three chunks to run during the hold", |l| ran(l) == 3);
+            all_read(&mac, 0);
+            let stopped = let_go(&s, how);
+            sleep_until(stopped + Duration::from_millis(press_at));
+            assert!(mac.rec(0).finished.is_none(), "{case}: given: the first dictation is in its tail");
+            begin(&s, how);
+            all_read(&mac, 1);
+            until(&mac, "the second dictation's chunk", |l| l.clips.iter().any(|c| c.first().is_some_and(|x| *x >= 1e6)));
+            let_go(&s, how);
+            until(&mac, "both pastes", |l| l.pasted.len() == 2);
+            let l = mac.0.lock().unwrap();
+            assert_eq!(l.pasted, [format!("{} tail", said_all(4, 0)), format!("{} tail", said_all(2, 1_000_000))], "{case}");
+            let mixed = l.clips.iter().filter(|c| c.iter().any(|x| *x >= 1.0 && *x < 1e6) && c.iter().any(|x| *x >= 1e6)).count();
+            assert_eq!(mixed, 0, "{case}: a clip holds both dictations' audio");
+        }
+    }
+
+    // AC24 (Q32)
+    #[test]
+    fn a_short_silent_last_chunk_is_not_transcribed() {
+        let cases: [(&str, &[(f64, f64)], f64, &str); 3] = [
+            ("1.5 s of silence", &[(0.0, 3.0)], 4.55, "r0to47999"),
+            ("3 s of silence", &[(0.0, 3.0)], 6.05, "r0to47999"),
+            ("1.5 s with speech", &[(0.0, 3.0), (3.8, 4.3)], 4.55, "r0to47999 r60800to68799"),
+        ];
+        for (case, speech, len, want) in cases {
+            let (s, mac, _tmp) = live_session();
+            mac.0.lock().unwrap().audio = Some(voiced(speech, len, 0.0));
+            s.run(Do::Start { clean: false });
+            until(&mac, "the first chunk to run during the hold", |l| ran(l) == 1);
+            all_read(&mac, 0);
+            s.run(Do::Stop);
+            ended(&mac);
+            let clip = clip_of(&mac, 0);
+            let cut = sec(3.3);
+            if speech.len() == 1 {
+                clips_are(&mac, &[&clip[..cut]], case);
+            } else {
+                clips_are(&mac, &[&clip[..cut], &clip[cut..]], case);
+            }
+            assert_eq!(mac.0.lock().unwrap().pasted, [want], "{case}");
+        }
+    }
+
+    // AC25
+    #[test]
+    fn a_silent_chunked_dictation_is_nothing_heard_with_no_model_run() {
+        let (s, mac, _tmp) = live_session();
+        mac.0.lock().unwrap().audio = Some(vec![0.0; sec(5.0)]);
+        s.run(Do::Start { clean: false });
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        assert_eq!(mac.shown().last(), Some(&error("Didn’t hear anything", HOLD)));
+        assert_eq!(traces(&s)[0]["outcome"], "nothing_heard");
+        let whole = clip_of(&mac, 0).len();
+        let l = mac.0.lock().unwrap();
+        assert!(l.clips.is_empty(), "the model ran {} clips", l.clips.len());
+        assert!(!l.checked.contains(&whole), "the speech check ran on the whole clip");
+    }
+
+    // AC26
+    #[test]
+    fn empty_chunk_texts_leave_no_double_space() {
+        let texts = |t: &[&str]| t.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(joined(&texts(&["One.", "", "  ", " Two. "])), "One. Two.");
+        assert_eq!(joined(&texts(&["", " Only.\n"])), "Only.");
+        assert_eq!(joined(&texts(&[])), "");
+    }
+
+    // AC27
+    #[test]
+    fn rules_and_cleanup_run_once_on_the_joined_text() {
+        // A real second here: the cleanup's 3 s budget. Reads hand over 2 s each, so the hold stays short.
+        let (s, mac, _tmp) = live_timed(Duration::from_secs(300), Duration::from_secs(1));
+        {
+            let mut l = mac.0.lock().unwrap();
+            l.audio = Some(voiced(&[(0.0, 3.0), (3.8, 6.0)], 6.0, 0.0));
+            (l.read_step, l.run_words) = (Some(sec(2.0)), vec!["Hello there.", "How are you?"]);
+        }
+        let (base, asked) = crate::ai::tests::server(|_, _, _| (200, answer("Hello there! How are you?").into()));
+        fast_model(&s, &base);
+        s.run(Do::Start { clean: true });
+        until(&mac, "the first chunk to run during the hold", |l| ran(l) == 1);
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        assert_eq!(mac.0.lock().unwrap().pasted, ["Hello there! How are you?"]);
+        let steps = [("speech-to-text", "Hello there. How are you?"), ("rules", "Hello there. How are you?"), ("cleanup", "Hello there! How are you?")];
+        assert_eq!(traces(&s)[0]["steps"], serde_json::json!(steps));
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked.len(), 1, "LLM cleanup once");
+        assert!(String::from_utf8_lossy(&asked[0]).contains("Hello there. How are you?"), "on the joined text");
+        drop(asked);
+        assert_eq!(path(&s).0.as_deref(), Some("chunks"));
+    }
+
+    // AC28
+    #[test]
+    fn queued_chunks_are_waited_for_with_no_deadline() {
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.run_hold) = (Some(talk(5, 0.0)), Duration::from_millis(300));
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "the first chunk to run", |l| !l.runs.is_empty());
+        all_read(&mac, 0);
+        assert_eq!(ran(&mac.0.lock().unwrap()), 0, "given: the first chunk still runs, three behind it");
+        s.run(Do::Stop);
+        ended(&mac);
+        let l = mac.0.lock().unwrap();
+        assert_eq!(l.clips.len(), 5, "four chunks and the last");
+        assert_eq!(l.pasted, [said_all(5, 0)]);
+        drop(l);
+        assert_eq!(path(&s).0.as_deref(), Some("chunks"));
+        assert_eq!(path(&s).1, None);
+    }
+
+    // AC29
+    #[test]
+    fn chunked_dictations_paste_in_the_order_they_were_let_go() {
+        let (s, mac, _tmp) = live_session();
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audios, l.finish_gate) = ([talk(3, 0.0), talk(3, 1e6)].into(), Some(gate.clone()));
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "two chunks to run during the hold", |l| ran(l) == 2);
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        std::thread::sleep(Duration::from_millis(400)); // its tail is over; its `finish` waits on the gate
+        s.run(Do::Start { clean: false });
+        all_read(&mac, 1);
+        s.run(Do::Stop);
+        std::thread::sleep(Duration::from_millis(700)); // the second one's mic has stopped by now, its tail over
+        drop(held);
+        until(&mac, "both pastes", |l| l.pasted.len() == 2);
+        assert_eq!(mac.0.lock().unwrap().pasted, [said_all(3, 0), said_all(3, 1_000_000)]);
+    }
+
+    /// The only trace's `load_ms`, its speech-to-text step's `ms`, and its `paste_ms`.
+    fn waits(s: &Session) -> (f64, f64, f64) {
+        let db = s.db.lock().unwrap();
+        let (load, paste): (f64, f64) = db.query_row("SELECT load_ms, paste_ms FROM trace", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let step: f64 = db.query_row("SELECT ms FROM step WHERE kind = 'speech-to-text'", [], |r| r.get(0)).unwrap();
+        (load, step, paste)
+    }
+
+    // AC30 (Q18)
+    #[test]
+    fn a_chunked_dictations_trace_counts_its_wait_from_the_end_of_the_tail() {
+        for case in ["a chunk running", "loaded and idle", "loading"] {
+            let (s, mac, _tmp) = live_session();
+            {
+                let mut l = mac.0.lock().unwrap();
+                l.audio = Some(talk(2, 0.0));
+                l.run_hold = Duration::from_millis(if case == "a chunk running" { 600 } else { 100 });
+                l.hold_load = case == "loading";
+            }
+            s.run(Do::Start { clean: false });
+            match case {
+                "a chunk running" => until(&mac, "the chunk to run", |l| !l.runs.is_empty()),
+                "loaded and idle" => until(&mac, "the chunk to run and end", |l| ran(l) == 1),
+                _ => {}
+            }
+            all_read(&mac, 0);
+            let stop = Instant::now();
+            s.run(Do::Stop);
+            let mut released = None;
+            if case == "loading" {
+                until(&mac, "the tail to end", |l| l.recs[0].cut.is_some() || l.recs[0].finished.is_some());
+                std::thread::sleep(Duration::from_millis(100));
+                released = Some(Instant::now());
+                mac.0.lock().unwrap().hold_load = false;
+            }
+            ended(&mac);
+            assert_eq!(path(&s).0.as_deref(), Some("chunks"), "{case}: given: the chunks path");
+            let r = mac.rec(0);
+            let tail_end = r.cut.or(r.finished).unwrap();
+            let (load, step, paste) = waits(&s);
+            let runs = mac.0.lock().unwrap().runs.clone();
+            let pasted_at = mac.when(&format!("paste {}", said_all(2, 0)), stop).unwrap();
+            assert!((paste - ms(pasted_at - stop)).abs() < 20.0, "{case}: paste_ms {paste}, the paste came {} ms after the stop", ms(pasted_at - stop));
+            match released {
+                None => {
+                    assert!(load < 1.0, "{case}: load_ms {load}");
+                    let text = runs[1].end.unwrap(); // the last chunk's run gives the last text
+                    let want = ms(text - tail_end);
+                    assert!(step >= want - 1.0 && step <= want + 30.0, "{case}: the step's ms {step}, from the end of the tail to the text {want}");
+                }
+                Some(released) => {
+                    let want = ms(released - tail_end);
+                    assert!(load >= want - 1.0 && load <= want + 50.0, "{case}: load_ms {load}, the load ended {want} ms after the tail");
+                }
+            }
+        }
+    }
+
+    /// AC31 to AC33: the dictation fell back to today's path: after run `after` the model got the whole clip only,
+    /// the text is the whole clip's, and the step says why.
+    fn fell_back(s: &Session, mac: &FakeMac, after: usize, reason: &str, case: &str) {
+        let clip = clip_of(mac, 0);
+        let l = mac.0.lock().unwrap();
+        let later: Vec<usize> = l.clips[after.min(l.clips.len())..].iter().map(Vec::len).collect();
+        assert!(l.clips.len() == after + 1 && l.clips[after] == clip, "{case}: after run {after}, the model got clips of {later:?} samples, want the whole clip of {} only", clip.len());
+        assert_eq!(l.pasted, [named(&clip)], "{case}: the whole clip's text");
+        let whole = l.runs[after].ms;
+        drop(l);
+        let (path, why, model_ms) = path(s);
+        assert_eq!((path.as_deref(), why.as_deref()), (Some("whole"), Some(reason)), "{case}");
+        let model_ms = model_ms.unwrap_or(-1.0);
+        assert!(model_ms >= whole - 0.5 && model_ms <= whole + 30.0, "{case}: model_ms {model_ms}, the whole run took {whole}");
+    }
+
+    // AC31 (Q10)
+    #[test]
+    fn a_failed_chunk_sends_the_dictation_to_todays_path() {
+        for (case, run) in [("the first chunk", 1), ("a middle chunk", 2), ("a chunk queued at the release", 2), ("the last chunk", 4)] {
+            let (s, mac, _tmp) = live_session();
+            {
+                let mut l = mac.0.lock().unwrap();
+                (l.audio, l.run_fails) = (Some(talk(4, 0.0)), vec![run]);
+                match case {
+                    "a chunk queued at the release" => l.run_hold = Duration::from_millis(300),
+                    "the last chunk" => {}
+                    _ => l.check_hold = Duration::from_millis(20), // reads at a pace, so later pauses come after the failure
+                }
+            }
+            s.run(Do::Start { clean: false });
+            match case {
+                "a chunk queued at the release" => until(&mac, "the first chunk to run", |l| !l.runs.is_empty()),
+                "the last chunk" => until(&mac, "three chunks to run", |l| ran(l) == 3),
+                _ => until(&mac, "the chunk to fail during the hold", |l| l.fired == 1),
+            }
+            all_read(&mac, 0);
+            if case == "a chunk queued at the release" {
+                assert_eq!(ran(&mac.0.lock().unwrap()), 0, "given: the failing chunk is still queued");
+            }
+            s.run(Do::Stop);
+            ended(&mac);
+            assert_eq!(mac.0.lock().unwrap().fired, 1, "{case}: given: the chunk failed");
+            fell_back(&s, &mac, run, "chunk_failed", case);
+        }
+    }
+
+    // AC32 (Q9)
+    #[test]
+    fn empty_chunks_with_speech_heard_take_todays_path() {
+        for (case, run) in [("the first chunk", 1), ("a middle chunk", 2), ("the last chunk", 4), ("every chunk", 1)] {
+            let (s, mac, _tmp) = live_session();
+            {
+                let mut l = mac.0.lock().unwrap();
+                l.audio = Some(talk(4, 0.0));
+                if case == "every chunk" { l.chunks_empty = true } else { l.run_empty = vec![run] }
+                if case != "the last chunk" {
+                    l.check_hold = Duration::from_millis(20);
+                }
+            }
+            s.run(Do::Start { clean: false });
+            if case == "the last chunk" {
+                until(&mac, "three chunks to run", |l| ran(l) == 3);
+            } else {
+                until(&mac, "a chunk to come back empty during the hold", |l| l.fired >= 1);
+            }
+            all_read(&mac, 0);
+            s.run(Do::Stop);
+            ended(&mac);
+            fell_back(&s, &mac, run, "empty", case);
+        }
+    }
+
+    // AC33 (A9)
+    #[test]
+    fn a_failed_speech_check_sends_the_dictation_to_todays_path() {
+        for (case, read, rest) in [("the first read", Some(1), false), ("the third read", Some(3), false), ("the audio after the last read", None, true)] {
+            let (s, mac, _tmp) = live_session();
+            {
+                let mut l = mac.0.lock().unwrap();
+                l.audio = Some(talk(4, 0.0));
+                (l.read_fails, l.rest_check_fails) = (read.into_iter().collect(), rest);
+            }
+            s.run(Do::Start { clean: false });
+            if rest {
+                until(&mac, "three chunks to run", |l| ran(l) == 3);
+            }
+            all_read(&mac, 0);
+            s.run(Do::Stop);
+            ended(&mac);
+            let whole = clip_of(&mac, 0).len();
+            assert!(mac.0.lock().unwrap().fired >= 1, "{case}: given: the check failed");
+            assert!(mac.0.lock().unwrap().checked.contains(&whole), "{case}: today's nothing-heard check on the whole clip");
+            fell_back(&s, &mac, if rest { 3 } else { 0 }, "check_failed", case);
+        }
+    }
+
+    // AC34
+    #[test]
+    fn todays_path_failing_after_a_fallback_fails_the_dictation() {
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.run_fails, l.check_hold) = (Some(talk(4, 0.0)), vec![1, 2], Duration::from_millis(20));
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "the first chunk to fail", |l| l.fired == 1);
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        let clip = clip_of(&mac, 0);
+        let l = mac.0.lock().unwrap();
+        assert!(l.clips.len() == 2 && l.clips[1] == clip, "given: the whole clip after the failed chunk: {} runs", l.clips.len());
+        assert_eq!(l.shown.last(), Some(&error("Couldn’t add your words", "The model choked.")));
+        assert!(l.pasted.is_empty());
+        drop(l);
+        assert_eq!(traces(&s)[0]["outcome"], "failed");
+    }
+
+    // AC63 (Q27)
+    #[test]
+    fn a_chunked_dictation_fails_loudly_as_today_when_the_speech_thread_or_the_mic_is_gone() {
+        let stopped = error("Couldn’t add your words", STOPPED);
+        // The speech thread gone: a chunk's run panics it.
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.panics) = (Some(talk(3, 0.0)), true);
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "a chunk to run during the hold", |l| !l.runs.is_empty());
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        assert_eq!(mac.shown().last(), Some(&stopped), "the speech thread gone");
+        assert!(mac.0.lock().unwrap().pasted.is_empty());
+        // A `finish` that doesn't return within `MIC_WAIT`. About 10 s: the limit is the app's own.
+        let (s, mac, _tmp) = live_session();
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.finish_gate) = (Some(talk(3, 0.0)), Some(gate.clone()));
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "two chunks to run during the hold", |l| ran(l) == 2);
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        std::thread::sleep(MIC_WAIT + Duration::from_millis(500));
+        drop(held);
+        ended(&mac);
+        assert_eq!(mac.shown().last(), Some(&stopped), "the mic didn't stop in time");
+        assert!(mac.0.lock().unwrap().pasted.is_empty());
+    }
+
+    /// The faults of AC35, one at a time.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum ChunkFault {
+        FirstFails,
+        MiddleFails,
+        QueuedFails,
+        LastFails,
+        MiddleEmpty,
+        AllEmpty,
+        FirstCheckFails,
+        LaterCheckFails,
+        RestCheckFails,
+        MicFails,
+    }
+
+    /// `pasted` names every speech sample of `clip` once, in order: the whole clip's text, or every chunk's text.
+    fn whole_or_every_chunk(clip: &[f32], pasted: &str) -> Result<(), String> {
+        if pasted == named(clip) {
+            return Ok(());
+        }
+        let mut spans = vec![];
+        for word in pasted.split(' ').filter(|w| *w != "tail") {
+            let (a, b) = word.strip_prefix('r').and_then(|w| w.split_once("to")).ok_or(format!("{word:?} isn't a chunk's text"))?;
+            spans.push((a.parse::<usize>().map_err(|e| e.to_string())?, b.parse::<usize>().map_err(|e| e.to_string())?));
+        }
+        if spans.len() < 2 || spans.windows(2).any(|w| w[0].1 >= w[1].0) || spans.iter().any(|s| s.0 > s.1) {
+            return Err(format!("not the whole clip's text, nor chunks in order: {pasted:?}"));
+        }
+        let missed = clip.iter().filter(|x| **x >= 1.0).map(|x| *x as usize - 1).find(|p| !spans.iter().any(|s| s.0 <= *p && *p <= s.1));
+        missed.map_or(Ok(()), |p| Err(format!("speech at {p} is in no chunk's text: {pasted:?}")))
+    }
+
+    // AC35: the fault matrix of *Must never happen* 1, one fault at a time under each stop.
+    #[test]
+    fn no_fault_pastes_part_of_a_dictation() {
+        use ChunkFault::*;
+        let mic = "Couldn't open the microphone: no device";
+        let mut failed = vec![];
+        for fault in [FirstFails, MiddleFails, QueuedFails, LastFails, MiddleEmpty, AllEmpty, FirstCheckFails, LaterCheckFails, RestCheckFails, MicFails] {
+            for how in [Stop::Hold, Stop::Locked, Stop::Menu] {
+                let case = format!("{fault:?}, {how:?}");
+                let (s, mac, _tmp) = live_session();
+                {
+                    let mut l = mac.0.lock().unwrap();
+                    l.audio = Some(talk(4, 0.0));
+                    let paced = Duration::from_millis(20);
+                    match fault {
+                        FirstFails => (l.run_fails, l.check_hold) = (vec![1], paced),
+                        MiddleFails => (l.run_fails, l.check_hold) = (vec![2], paced),
+                        QueuedFails => (l.run_fails, l.run_hold) = (vec![2], Duration::from_millis(200)),
+                        LastFails => l.run_fails = vec![4],
+                        MiddleEmpty => (l.run_empty, l.check_hold) = (vec![2], paced),
+                        AllEmpty => (l.chunks_empty, l.check_hold) = (true, paced),
+                        FirstCheckFails => l.read_fails = vec![1],
+                        LaterCheckFails => l.read_fails = vec![12], // after the first cut, at the eighth read
+                        RestCheckFails => l.rest_check_fails = true,
+                        MicFails => l.mic_never_opened = Some(mic),
+                    }
+                }
+                begin(&s, how);
+                match fault {
+                    MicFails => until(&mac, "the reader to ask for audio", |l| l.recs[0].tried >= 1),
+                    QueuedFails => until(&mac, "the first chunk to run", |l| !l.runs.is_empty()),
+                    LastFails | RestCheckFails => until(&mac, "three chunks to run", |l| ran(l) == 3),
+                    _ => {}
+                }
+                if fault != MicFails {
+                    all_read(&mac, 0);
+                }
+                let_go(&s, how);
+                ended(&mac);
+                let l = mac.0.lock().unwrap();
+                let pasted = l.pasted.clone();
+                if fault == MicFails {
+                    if l.shown.last() != Some(&error("Couldn’t add your words", mic)) || !pasted.is_empty() {
+                        failed.push(format!("{case}: showed {:?}, pasted {pasted:?}", l.shown.last()));
+                    }
+                    continue;
+                }
+                if l.fired == 0 {
+                    failed.push(format!("{case}: given: the fault never happened"));
+                    continue;
+                }
+                let clip = l.recs[0].clip.clone().unwrap_or_default();
+                drop(l);
+                match pasted.as_slice() {
+                    [one] => {
+                        if let Err(e) = whole_or_every_chunk(&clip, one) {
+                            failed.push(format!("{case}: {e}"));
+                        }
+                    }
+                    _ => failed.push(format!("{case}: pasted {pasted:?}, shown {:?}", mac.shown().last())),
+                }
+            }
+        }
+        assert!(failed.is_empty(), "{} of 30 cells fail:\n{}", failed.len(), failed.join("\n"));
+    }
+
+    // AC66 (Q35, A19)
+    #[test]
+    fn a_crash_in_the_reader_fails_the_dictation_loudly() {
+        let mut failed = vec![];
+        for (case, read, hold) in [("the first read", 1, false), ("the third read", 3, false), ("a read in progress at the stop", 9, true)] {
+            for how in [Stop::Hold, Stop::Locked, Stop::Menu] {
+                let case = format!("{case}, {how:?}");
+                let (s, mac, _tmp) = live_session();
+                {
+                    let mut l = mac.0.lock().unwrap();
+                    l.audio = Some(talk(4, 0.0));
+                    l.read_panics = vec![read];
+                    if hold {
+                        l.check_hold = Duration::from_millis(50);
+                    }
+                }
+                begin(&s, how);
+                if hold {
+                    until(&mac, "the ninth read's check", |l| l.in_read == Some(9));
+                } else {
+                    until(&mac, "the crash", |l| l.fired == 1);
+                    std::thread::sleep(Duration::from_millis(30));
+                }
+                let_go(&s, how);
+                ended(&mac);
+                let l = mac.0.lock().unwrap();
+                let clip = l.recs[0].clip.clone();
+                let whole_ran = clip.as_ref().is_some_and(|c| l.clips.contains(c));
+                // The first cut, at 3.3 s, comes at the eighth read: before the ninth read's crash, and after the others.
+                let cut_after = if read == 9 { l.clips.iter().any(|c| c.len() != sec(3.3)) || l.clips.len() > 1 } else { !l.clips.is_empty() };
+                let (last, pasted) = (l.shown.last().cloned(), l.pasted.clone());
+                drop(l);
+                if last != Some(error("Couldn’t add your words", "check crashed")) || !pasted.is_empty() || whole_ran || cut_after {
+                    failed.push(format!("{case}: showed {last:?}, pasted {pasted:?}, the whole clip ran {whole_ran}, a chunk cut after the crash {cut_after}"));
+                    continue;
+                }
+                let t = traces(&s);
+                let settings: Vec<String> = s.db.lock().unwrap().prepare("SELECT coalesce(settings, '') FROM step").unwrap()
+                    .query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+                if t.len() != 1 || t[0]["outcome"] != "failed" || settings.iter().any(|x| x.contains("reader_failed")) {
+                    failed.push(format!("{case}: traces {t:?}, step settings {settings:?}"));
+                }
+            }
+        }
+        assert!(failed.is_empty(), "{} of 9 cells fail:\n{}", failed.len(), failed.join("\n"));
+    }
+
+    // AC36
+    #[test]
+    fn esc_discard_or_drop_stops_every_queued_chunk() {
+        for d in [Do::Cancel, Do::Discard, Do::Drop] {
+            let (s, mac, _tmp) = live_session();
+            {
+                let mut l = mac.0.lock().unwrap();
+                (l.audio, l.run_hold) = (Some(talk(5, 0.0)), Duration::from_millis(200));
+            }
+            s.run(Do::Start { clean: false });
+            until(&mac, "the first chunk to run", |l| !l.runs.is_empty());
+            all_read(&mac, 0);
+            {
+                let l = mac.0.lock().unwrap();
+                assert!(ran(&l) == 0 && !l.lines.is_empty(), "{d:?}: given: a chunk runs, three wait behind it, and the reader sends lines");
+            }
+            s.run(d);
+            let ended = Instant::now();
+            std::thread::sleep(Duration::from_millis(900));
+            let l = mac.0.lock().unwrap();
+            assert_eq!(l.runs.len(), 1, "{d:?}: a queued chunk ran");
+            assert!(l.lines.iter().all(|x| x.3 <= ended), "{d:?}: a lines event after the end");
+            assert!(l.pasted.is_empty(), "{d:?}");
+            drop(l);
+            assert!(traces(&s).is_empty(), "{d:?}");
+        }
+    }
+
+    // AC37
+    #[test]
+    fn a_chunk_running_at_esc_is_thrown_away() {
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.run_hold) = (Some(talk(2, 0.0)), Duration::from_millis(200));
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "the chunk to run", |l| !l.runs.is_empty());
+        all_read(&mac, 0);
+        assert_eq!(ran(&mac.0.lock().unwrap()), 0, "given: the chunk is running at Esc");
+        s.run(Do::Cancel);
+        until(&mac, "the chunk's run to end", |l| ran(l) == 1);
+        std::thread::sleep(Duration::from_millis(300));
+        let l = mac.0.lock().unwrap();
+        assert!(!l.lines.iter().any(|x| x.1.contains(&said(0, 0))), "its text reached a lines event: {:?}", l.lines);
+        assert!(l.pasted.is_empty());
+    }
+
+    // AC38
+    #[test]
+    fn a_second_dictation_never_gets_the_firsts_chunks_or_lines() {
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audios, l.run_hold) = ([talk(4, 0.0), talk(3, 1e6)].into(), Duration::from_millis(100));
+        }
+        s.run(Do::Start { clean: false });
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        let stopped = Instant::now();
+        std::thread::sleep(Duration::from_millis(400)); // its tail is over
+        assert!(ran(&mac.0.lock().unwrap()) < 4, "given: the first still has chunks queued");
+        s.run(Do::Start { clean: false });
+        all_read(&mac, 1);
+        s.run(Do::Stop);
+        until(&mac, "both pastes", |l| l.pasted.len() == 2);
+        let l = mac.0.lock().unwrap();
+        assert_eq!(l.pasted, [said_all(4, 0), said_all(3, 1_000_000)]);
+        let (first, second) = (l.ids[0], l.ids[1]);
+        assert_ne!(first, second, "given: two dictations, two ids");
+        assert!(l.lines.iter().any(|x| x.0 == first) && l.lines.iter().any(|x| x.0 == second), "given: lines for both: {:?}", l.lines);
+        // The second's speech samples start at 1 000 000, so its texts name positions from there.
+        let whose = |text: &str| text.strip_prefix('r').and_then(|w| w.split_once("to")).and_then(|(a, _)| a.parse::<usize>().ok()).map(|a| if a >= 1_000_000 { second } else { first });
+        for (id, lines, _, at) in &l.lines {
+            assert!(*id == first || *id == second, "a lines event for no dictation: {id}");
+            assert!(lines.iter().all(|t| whose(t) == Some(*id)), "lines of id {id} list another dictation's chunks: {lines:?}");
+            assert!(*id != first || *at <= stopped, "a lines event of the first after its stop");
+        }
+    }
+
+    // AC39
+    #[test]
+    fn a_mic_that_fails_to_start_queues_no_chunk_and_fails_at_release() {
+        let (s, mac, _tmp) = live_session();
+        let e = "Couldn't open the microphone: no device";
+        mac.0.lock().unwrap().mic_never_opened = Some(e);
+        s.run(Do::Start { clean: false });
+        until(&mac, "the reader to ask for audio", |l| l.recs[0].tried >= 1);
+        std::thread::sleep(Duration::from_millis(20));
+        s.run(Do::Stop);
+        ended(&mac);
+        assert_eq!(mac.shown().last(), Some(&error("Couldn’t add your words", e)));
+        let l = mac.0.lock().unwrap();
+        assert!(l.clips.is_empty() && l.pasted.is_empty());
+    }
+
+    /// AC40: what can change the dictation slot during a dictation.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum Swap {
+        Pick,
+        Delete,
+        Unload,
+        Download,
+    }
+
+    /// AC40: the loads and frees of models in the log from `from` to `to`.
+    fn slot_changes(mac: &FakeMac, from: Instant, to: Instant) -> Vec<String> {
+        let l = mac.0.lock().unwrap();
+        l.at.iter().filter(|(w, t)| (w.starts_with("load ") || w.starts_with("free ")) && *t > from && *t < to).map(|(w, _)| w.clone()).collect()
+    }
+
+    // AC40 (Q19)
+    #[test]
+    fn the_pinned_model_is_neither_freed_nor_swapped_until_the_dictation_ends() {
+        let mut failed = vec![];
+        for swap in [Swap::Pick, Swap::Delete, Swap::Unload, Swap::Download] {
+            for released in [false, true] {
+                let case = format!("{swap:?} {}", if released { "after the release, chunks queued" } else { "during the hold" });
+                let (s, mac, tmp) = live_session();
+                let pressed = Instant::now();
+                if swap == Swap::Unload {
+                    unload_after(&s, 60); // 60 ms here
+                }
+                {
+                    let mut l = mac.0.lock().unwrap();
+                    (l.audio, l.run_hold, l.check_files) = (Some(talk(4, 0.0)), Duration::from_millis(60), true);
+                }
+                s.run(Do::Start { clean: false });
+                until(&mac, "the first chunk to run", |l| !l.runs.is_empty());
+                let loaded = mac.when(&format!("load {GGUF}"), pressed).unwrap();
+                if released {
+                    all_read(&mac, 0);
+                    s.run(Do::Stop);
+                }
+                match swap {
+                    Swap::Pick => {
+                        pick(&s, &mac, APPLE);
+                        s.preload(); // as `model_select` does
+                    }
+                    Swap::Delete => delete_gguf(&s, &tmp),
+                    Swap::Unload => {
+                        s.schedule_unload();
+                        std::thread::sleep(Duration::from_millis(100)); // it runs out
+                    }
+                    Swap::Download => {
+                        pick(&s, &mac, WHISPER); // picked before it's on disk, then its download ends
+                        whisper(&tmp);
+                        s.downloaded(WHISPER);
+                    }
+                }
+                if !released {
+                    std::thread::sleep(Duration::from_millis(50));
+                    all_read(&mac, 0);
+                    s.run(Do::Stop);
+                }
+                ended(&mac);
+                let Some(pasted) = mac.when(&format!("paste {}", said_all(4, 0)), loaded) else {
+                    failed.push(format!("{case}: pasted {:?}, shown {:?}", mac.0.lock().unwrap().pasted, mac.shown().last()));
+                    continue;
+                };
+                std::thread::sleep(Duration::from_millis(300)); // the pick loads after the end
+                let runs = mac.0.lock().unwrap().runs.clone();
+                if runs.iter().any(|r| r.model != GGUF) || runs.len() != 4 {
+                    failed.push(format!("{case}: runs on {:?}", runs.iter().map(|r| r.model.as_str()).collect::<Vec<_>>()));
+                }
+                if traces(&s)[0]["model"] != GGUF {
+                    failed.push(format!("{case}: the trace's model {}", traces(&s)[0]["model"]));
+                }
+                let during = slot_changes(&mac, loaded, pasted);
+                if !during.is_empty() {
+                    failed.push(format!("{case}: during the dictation: {during:?}"));
+                }
+                let after: Vec<String> = slot_changes(&mac, pasted, Instant::now()).into_iter().filter(|w| w.starts_with("load ")).collect();
+                let want = match swap {
+                    Swap::Pick | Swap::Delete => vec![format!("load {APPLE}")],
+                    Swap::Download => vec![format!("load {WHISPER}")],
+                    Swap::Unload => vec![],
+                };
+                if after != want {
+                    failed.push(format!("{case}: after the end loaded {after:?}, want {want:?}"));
+                }
+            }
+        }
+        // A preload queued before the press, behind a held job, that runs during the dictation.
+        {
+            let case = "a preload queued before the press";
+            let (s, mac, _tmp) = live_session();
+            mac.0.lock().unwrap().audio = Some(talk(3, 0.0));
+            let gate = Arc::new(Mutex::new(()));
+            let held = gate.lock().unwrap();
+            let g = gate.clone();
+            s.on_speech_later(move || drop(g.lock()));
+            s.preload();
+            let pressed = Instant::now();
+            s.run(Do::Start { clean: false });
+            pick(&s, &mac, APPLE); // the preload, when it runs, finds another pick
+            drop(held);
+            all_read(&mac, 0);
+            s.run(Do::Stop);
+            ended(&mac);
+            let pasted = mac.when(&format!("paste {}", said_all(3, 0)), pressed);
+            std::thread::sleep(Duration::from_millis(300));
+            let runs = mac.0.lock().unwrap().runs.clone();
+            match pasted {
+                None => failed.push(format!("{case}: pasted {:?}", mac.0.lock().unwrap().pasted)),
+                Some(pasted) => {
+                    let during = slot_changes(&mac, pressed, pasted);
+                    if during != [format!("load {GGUF}")] || runs.iter().any(|r| r.model != GGUF) {
+                        failed.push(format!("{case}: during the dictation {during:?}, runs {:?}", runs.iter().map(|r| r.model.as_str()).collect::<Vec<_>>()));
+                    }
+                    let after: Vec<String> = slot_changes(&mac, pasted, Instant::now()).into_iter().filter(|w| w.starts_with("load ")).collect();
+                    if after != [format!("load {APPLE}")] {
+                        failed.push(format!("{case}: after the end loaded {after:?}"));
+                    }
+                }
+            }
+        }
+        // A delete with no other model to take over: the dictation still pastes.
+        {
+            let case = "a delete with no model to take over";
+            let (s, mac, tmp) = live_session();
+            {
+                let mut l = mac.0.lock().unwrap();
+                (l.audio, l.speech, l.check_files) = (Some(talk(3, 0.0)), System::default(), true); // Apple Speech can't
+            }
+            let pressed = Instant::now();
+            s.run(Do::Start { clean: false });
+            until(&mac, "the first chunk to run", |l| ran(l) == 1);
+            let loaded = mac.when(&format!("load {GGUF}"), pressed).unwrap();
+            delete_gguf(&s, &tmp);
+            all_read(&mac, 0);
+            s.run(Do::Stop);
+            ended(&mac);
+            std::thread::sleep(Duration::from_millis(300));
+            let l = mac.0.lock().unwrap();
+            if l.pasted != [said_all(3, 0)] || l.runs.iter().any(|r| r.model != GGUF) {
+                failed.push(format!("{case}: pasted {:?}, shown {:?}", l.pasted, l.shown.last()));
+            }
+            drop(l);
+            let changes = slot_changes(&mac, loaded, Instant::now());
+            if changes.iter().any(|w| w.starts_with("load ")) {
+                failed.push(format!("{case}: loaded {changes:?}"));
+            }
+        }
+        assert!(failed.is_empty(), "{} cases fail:\n{}", failed.len(), failed.join("\n"));
+    }
+
+    // AC41 (Q30)
+    #[test]
+    fn a_pinned_model_that_cant_load_again_fails_the_dictation_with_the_load_error() {
+        let (s, mac, _tmp) = live_session();
+        let broken = "Couldn't load Parakeet TDT v3: broken";
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.run_fails, l.then_load_fails, l.check_hold) = (Some(talk(4, 0.0)), vec![1], Some(broken), Duration::from_millis(20));
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "the first chunk to fail", |l| l.fired == 1);
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        assert_eq!(mac.shown().last(), Some(&error("Couldn’t add your words", broken)));
+        assert!(mac.0.lock().unwrap().pasted.is_empty());
+    }
+
+    // AC64 (Q30)
+    #[test]
+    fn a_pinned_model_deleted_before_it_loads_fails_the_dictation_with_the_load_error() {
+        let (s, mac, tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.check_files) = (Some(talk(3, 0.0)), true);
+        }
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let g = gate.clone();
+        s.on_speech_later(move || drop(g.lock())); // the press's load waits behind this
+        let pressed = Instant::now();
+        s.run(Do::Start { clean: false });
+        delete_gguf(&s, &tmp);
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        std::thread::sleep(Duration::from_millis(400)); // the tail is over
+        drop(held);
+        ended(&mac);
+        let gone = "Couldn't load Parakeet TDT v3: its files are gone";
+        assert_eq!(mac.shown().last(), Some(&error("Couldn’t add your words", gone)));
+        let shown_at = mac.when("show Error", pressed).unwrap();
+        let l = mac.0.lock().unwrap();
+        assert!(l.pasted.is_empty());
+        assert!(l.runs.is_empty(), "a model ran: {:?}", l.runs);
+        assert!(!l.at.iter().any(|(w, t)| w.starts_with("load ") && *t < shown_at), "a model loaded");
+        drop(l);
+        let t = traces(&s);
+        assert_eq!((t[0]["outcome"].as_str(), t[0]["model"].as_str()), (Some("failed"), Some(GGUF)));
+    }
+
+    // AC61 (Q26)
+    #[test]
+    fn a_second_dictation_on_another_model_waits_for_the_firsts_model() {
+        for on in [true, false] {
+            let (s, mac, _tmp) = live_session();
+            {
+                let mut l = mac.0.lock().unwrap();
+                (l.audios, l.run_hold) = ([talk(4, 0.0), talk(2, 1e6)].into(), Duration::from_millis(100));
+            }
+            s.run(Do::Start { clean: false });
+            all_read(&mac, 0);
+            s.run(Do::Stop);
+            std::thread::sleep(Duration::from_millis(400)); // its tail is over, its chunks still queued
+            assert!(ran(&mac.0.lock().unwrap()) < 4, "switch {on}: given: the first still has chunks queued");
+            pick(&s, &mac, APPLE);
+            s.preload(); // as `model_select` does
+            switch(&s, on);
+            s.run(Do::Start { clean: false });
+            std::thread::sleep(Duration::from_millis(50));
+            s.run(Do::Stop);
+            until(&mac, "both pastes", |l| l.pasted.len() == 2);
+            let l = mac.0.lock().unwrap();
+            assert_eq!(l.pasted, [said_all(4, 0), "r1000000to1105599".to_string()], "switch {on}");
+            let firsts: Vec<&Run> = l.runs.iter().zip(&l.clips).filter(|(_, c)| c.iter().any(|x| *x >= 1.0 && *x < 1e6)).map(|(r, _)| r).collect();
+            let seconds: Vec<&Run> = l.runs.iter().zip(&l.clips).filter(|(_, c)| c.iter().any(|x| *x >= 1e6)).map(|(r, _)| r).collect();
+            assert!(firsts.len() == 4 && firsts.iter().all(|r| r.model == GGUF), "switch {on}: the first's runs {firsts:?}");
+            assert!(!seconds.is_empty() && seconds.iter().all(|r| r.model == APPLE), "switch {on}: the second's runs {seconds:?}");
+            let first_done = firsts.iter().filter_map(|r| r.end).max().unwrap();
+            let load = l.at.iter().find(|(w, _)| *w == format!("load {APPLE}")).map(|(_, t)| *t).unwrap();
+            assert!(load >= first_done, "switch {on}: Apple Speech loaded before the first's release job ended");
+        }
+    }
+
+    // AC42 (A12)
+    #[test]
+    fn a_meeting_chunk_on_another_model_never_swaps_the_pinned_model_out() {
+        let (s, mac, _tmp) = live_session();
+        mac.0.lock().unwrap().audio = Some(talk(3, 0.0));
+        s.run(Do::Start { clean: false });
+        until(&mac, "the first chunk to run", |l| ran(l) == 1);
+        pick(&s, &mac, APPLE); // meeting notes follow voice typing's pick
+        crate::meeting::Stt::transcribe(&*s, &[0.1; 16_000], None).unwrap();
+        let dictation = s.transcriber.lock().unwrap().as_ref().map(|(id, ..)| id.clone());
+        let meeting = s.meeting_transcriber.lock().unwrap().as_ref().map(|(id, ..)| id.clone());
+        assert_eq!((dictation.as_deref(), meeting.as_deref()), (Some(GGUF), Some(APPLE)));
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        let l = mac.0.lock().unwrap();
+        assert_eq!(l.pasted, [said_all(3, 0)]);
+        let ours = l.runs.iter().zip(&l.clips).filter(|(_, c)| c.iter().any(|x| *x >= 1.0)).map(|(r, _)| r.model.as_str()).collect::<Vec<_>>();
+        assert_eq!(ours, [GGUF; 3]);
+    }
+
+    // AC43 (A5)
+    #[test]
+    fn every_chunk_gets_the_words_to_remember() {
+        let (s, mac, _tmp) = live_session();
+        mac.0.lock().unwrap().audio = Some(talk(4, 0.0));
+        let words = |spelling: &str| {
+            let db = s.db.lock().unwrap();
+            let mut w = rules::load(&db).unwrap();
+            w.words = vec![rules::Word { spelling: spelling.into(), heard: None }];
+            rules::save(&db, &w).unwrap();
+        };
+        words("Postgres");
+        s.run(Do::Start { clean: false });
+        until(&mac, "the first chunk to run", |l| ran(l) == 1);
+        words("Kubernetes"); // after the press: not this dictation's
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        let l = mac.0.lock().unwrap();
+        assert_eq!(l.runs.len(), 4, "given: three chunks and the last");
+        let biases: Vec<Option<&str>> = l.runs.iter().map(|r| r.bias.as_deref()).collect();
+        assert_eq!(biases, [Some("Postgres"); 4]);
+    }
+
+    // AC44 (Q28)
+    #[test]
+    fn listening_carries_the_dictations_id() {
+        let (s, mac, _tmp) = live_session();
+        mac.0.lock().unwrap().audio = Some(talk(2, 0.0));
+        s.run(Do::Start { clean: false });
+        all_read(&mac, 0);
+        s.run(Do::Stop);
+        ended(&mac);
+        switch(&s, false); // today's path
+        mac.0.lock().unwrap().shown.clear();
+        s.run(Do::Start { clean: false });
+        std::thread::sleep(Duration::from_millis(30));
+        s.run(Do::Stop);
+        ended(&mac);
+        let started: Vec<i64> = s.db.lock().unwrap().prepare("SELECT started FROM trace ORDER BY id").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(mac.0.lock().unwrap().ids, started, "one Listening a dictation, its id the trace's started");
+        // A discard followed at once by a press, as close together as a test can get them: the same millisecond.
+        for _ in 0..20 {
+            s.run(Do::Start { clean: false });
+            s.run(Do::Discard);
+        }
+        let ids = mac.0.lock().unwrap().ids.clone();
+        assert!(ids.windows(2).all(|w| w[0] < w[1]), "two dictations share an id: {ids:?}");
+    }
+
+    // AC45
+    #[test]
+    fn the_lines_event_sends_the_last_three_chunk_texts() {
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            (l.audio, l.run_words) = (Some(talk(6, 0.0)), vec!["a", "b", "c", "d", "e"]);
+        }
+        s.run(Do::Start { clean: false });
+        until(&mac, "the lines c, d and e", |l| l.lines.last().is_some_and(|x| x.1 == ["c", "d", "e"]));
+        s.run(Do::Stop);
+        ended(&mac);
+        let l = mac.0.lock().unwrap();
+        let letters = ["a", "b", "c", "d", "e"].map(String::from);
+        for (id, lines, ..) in &l.lines {
+            assert_eq!(*id, l.ids[0], "the dictation's id");
+            let k = lines.first().map_or(0, |f| letters.iter().position(|x| x == f).unwrap_or(9));
+            assert!(lines.len() <= 3 && letters.get(k..k + lines.len()) == Some(&lines[..]), "not the last texts, oldest first: {lines:?}");
+        }
+        assert_eq!(l.pasted, ["a b c d e r288000to335999"]);
+    }
+
+    // AC46
+    #[test]
+    fn more_says_whether_speech_still_waits_for_its_text() {
+        let (s, mac, _tmp) = live_session();
+        {
+            let mut l = mac.0.lock().unwrap();
+            // Reads at a pace, so a chunk's text comes back before the next speech is read.
+            (l.audio, l.check_hold) = (Some(voiced(&[(0.0, 3.0), (8.0, 11.0)], 16.0, 0.0)), Duration::from_millis(20));
+        }
+        s.run(Do::Start { clean: false });
+        all_read(&mac, 0);
+        until(&mac, "the second chunk's text", |l| l.lines.last().is_some_and(|x| x.1.len() == 2));
+        std::thread::sleep(Duration::from_millis(30));
+        s.run(Do::Stop);
+        let stopped = Instant::now();
+        ended(&mac);
+        let l = mac.0.lock().unwrap();
+        let (one, two) = ("r0to47999".to_string(), "r128000to175999".to_string());
+        let sent: Vec<(Vec<String>, bool)> = l.lines.iter().map(|x| (x.1.clone(), x.2)).collect();
+        assert_eq!(sent, [(vec![], true), (vec![one.clone()], false), (vec![one.clone()], true), (vec![one, two], false)]);
+        assert!(l.lines.iter().all(|x| x.3 <= stopped), "a lines event after the stop");
+    }
+
+    // AC65 (Q31)
+    #[test]
+    fn no_lines_event_after_a_failure() {
+        for case in ["a chunk fails", "a chunk comes back empty", "the speech check fails"] {
+            let (s, mac, _tmp) = live_session();
+            {
+                let mut l = mac.0.lock().unwrap();
+                (l.audio, l.check_hold) = (Some(talk(4, 0.0)), Duration::from_millis(20));
+                match case {
+                    "a chunk fails" => l.run_fails = vec![1],
+                    "a chunk comes back empty" => l.run_empty = vec![1],
+                    _ => l.read_fails = vec![10],
+                }
+            }
+            s.run(Do::Start { clean: false });
+            until(&mac, "the failure", |l| l.fired == 1);
+            all_read(&mac, 0);
+            s.run(Do::Stop);
+            ended(&mac);
+            let l = mac.0.lock().unwrap();
+            let failed = l.at.iter().find(|(w, _)| w.ends_with(" failed") || w.ends_with(" empty")).map(|(_, t)| *t).unwrap();
+            let next_read = l.at.iter().find(|(w, t)| w.starts_with("read ") && *t > failed).map(|(_, t)| *t).expect("given: reads after the failure");
+            assert!(l.lines.iter().any(|x| x.3 < failed), "{case}: given: lines events before the failure");
+            let late: Vec<_> = l.lines.iter().filter(|x| x.3 >= next_read).map(|x| (&x.1, x.2)).collect();
+            assert!(late.is_empty(), "{case}: lines events from reads after the failure: {late:?}");
+        }
     }
 }

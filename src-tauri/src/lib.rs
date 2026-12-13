@@ -8,6 +8,7 @@ mod apple;
 mod calls;
 mod cli_link;
 mod chat;
+mod chunks;
 mod cleanup;
 mod dictation;
 mod download;
