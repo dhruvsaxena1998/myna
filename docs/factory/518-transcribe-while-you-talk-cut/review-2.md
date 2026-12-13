@@ -55,4 +55,4 @@ No findings. `pnpm test:ui`: 500 passed. The reviewer checked:
 
 ## Manual checks
 
-- AC6: waiting for the owner.
+- AC6: passed, signed off by the owner on the four Understand screenshots in `exhibits/` (2026-12-13).
