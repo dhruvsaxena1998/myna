@@ -51,7 +51,7 @@
 - `src-tauri/src/voice.rs`, `Voice` and `get`, `set` (lines 92 to 200): `voice_live` goes beside `voice_sounds`.
 - `src-tauri/src/pill.rs`, `listening` (line 155): the `listening` payload; `lines` goes beside `level`.
 - `src-tauri/src/trace.rs`, `Step` and `step_json` (line 168): the step's settings are stored and read as any JSON.
-- `src/lib/VoiceShortcut.svelte`: Listen's Shortcuts rows; the switch goes after Start and stop sounds.
+- `src/routes/settings/+page.svelte`, the `understand` page: the Speech-to-text list; the switch goes after Unload after (Q45).
 - `src/lib/stats.ts`, `overview` (line 77, the speed at line 104): the speed of a model.
 - `src/lib/Traces.svelte` (lines 78, 114): reads only the rules and cleanup steps' settings.
 

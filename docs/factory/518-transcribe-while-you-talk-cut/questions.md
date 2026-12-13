@@ -1,6 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q45: Where the switch lives: Listen or Understand?
+
+**Answer:** (a) Move it to Understand: the last row of the Speech-to-text section, after Unload after, shown while voice typing is on. Recommendation taken. (user)
 
 **Blocking:** yes — it moves what the user sees, so AC5, AC6 and the AC5 test change.
 
@@ -10,8 +14,6 @@ At the AC6 check, the owner asked whether the switch belongs on Understand inste
 - (b) Keep it on Listen, as built.
 
 Recommendation: (a). The switch sits next to the model it depends on, so "Not available for this model" reads beside the model that causes it. The move is one row and one test.
-
-## Answered
 
 ### Q44: The frozen tests of AC38 and AC61 are wrong
 

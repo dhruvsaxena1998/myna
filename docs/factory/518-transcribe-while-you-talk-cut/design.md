@@ -12,7 +12,7 @@ The builder adds a chunks path to the Dictation session beside today's path: a p
 - `src-tauri/src/voice.rs`: `Voice.live` and the `voice_live` key (AC1, AC2).
 - `src-tauri/src/pill.rs`: `id` in the `listening` payload, `pub fn lines`, and the payload test (AC47).
 - `src-tauri/src/trace.rs`: the tests of AC53 and AC57. `Trace` and `Step` don't change: `Step.settings` is already a JSON string.
-- `src/lib/VoiceShortcut.svelte`, `src/routes/settings/+page.svelte`, `src/lib/models.ts`: the switch (AC5, AC6).
+- `src/routes/settings/+page.svelte`, `src/lib/models.ts`: the switch on Understand (AC5, AC6, Q45). `src/lib/VoiceShortcut.svelte` gets only `live?: boolean` on the voice type, if the switch needs it there.
 - `src/lib/trace.ts`, `src/lib/stats.ts`: the settings type and the speed (AC54).
 - `tests/voice.spec.ts`, `tests/stats.spec.ts`, `tests/traces.spec.ts`: AC5, AC54, AC55.
 - `GLOSSARY.md`, `docs/wiki/product/stories/04-dictation.md`, `README.md`: AC60.
@@ -89,11 +89,11 @@ Done when: AC12 to AC15 and AC17 to AC19 pass. AC15 is a property test over 500 
 - `runtime::live(m)`: `engine(m) == "parakeet-gguf"`. #516 adds Parakeet Unified (English) GGUF here.
 - `models::Model` gets `#[serde(default)] pub live: bool`, set in `list` for every model of every speech-to-text task. The JSON `add` saves for a model added under Advanced leaves it out (such a model is never live), so `a_custom_model_is_saved_with_the_fields_an_older_myna_knows` passes unchanged (Q17).
 - `voice::Voice` gets `#[serde(default = "on")] pub live: bool`. `get` reads `voice_live` with `read_switch(…, true)`; `set` writes it with the other switches.
-- `VoiceShortcut.svelte`: `live?: boolean` on the voice type, a new prop `can: boolean`, and a row after Start and stop sounds:
+- Understand (`+page.svelte`, the `understand` page): while `voice?.on`, a row in the Speech-to-text list after `UnloadAfter` (Q45), with `can` the active voice typing model's `live`. Listen's Shortcuts (`VoiceShortcut.svelte`) has no such row. The row:
   - name "Transcribe while you talk", id `voice-live`, a `role="switch"` checkbox checked by `voice.live ?? true`;
-  - with `can`, the description is "Transcribes while you talk." (Q8) and a change saves `{ ...voice, live }`;
+  - with `can`, the description is "Transcribes while you talk." (Q8) and a change saves `{ ...voice, live }` with `voice_set`, keeping the page's `voice` in step;
   - without `can`, the checkbox is `disabled`, and the description is "Not available for this model".
-- `+page.svelte` passes `can={!!sttPick?.live}`, from the active voice typing model. `models.ts` gets `live?: boolean`.
+- `can` is `!!pick?.live`, from the active voice typing model. `models.ts` gets `live?: boolean`.
 
 Done when: AC1 to AC5 pass, and the screenshots of AC6 are in `exhibits/`.
 
