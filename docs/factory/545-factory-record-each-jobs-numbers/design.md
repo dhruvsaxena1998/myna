@@ -14,7 +14,7 @@ Three Node scripts that use only Node's built-in modules, one shell wrapper, thr
 | `tests/factory-log.node-test.mjs`, `tests/factory-claim.node-test.mjs`, `tests/factory-prices.node-test.mjs` | The tests the spec names. `pnpm test:unit` runs them. |
 | `.claude/settings.json` | Four hook entries (AC17). The `SessionStart` entry stays. |
 | `package.json` | `"factory:claim": "node scripts/factory-claim.mjs"`, `"factory:prices": "node scripts/factory-prices.mjs"`. `Bash(pnpm:*)` is already allowed, so the foreman needs no new permission. |
-| Rules and docs | `.claude/skills/factory/SKILL.md`, `stages/1-intake.md`, `format.md`, `.claude/factory/config.md`, the three wiki pages, `GLOSSARY.md`, the new ADR (AC22, AC23). |
+| Rules and docs | `.claude/skills/factory/SKILL.md`, `stages/1-intake.md`, `format.md`, `.claude/factory/config.md`, the three wiki pages, `GLOSSARY.md`, the new ADR (AC22, AC23, AC26). |
 
 ## Files under `factory/state/` in the main checkout
 
@@ -73,7 +73,7 @@ Rules:
 6. Write `<hash>` to `<id>/session` through a temporary file and a rename. This takes the job from any other session (Q22). When the write fails: print one line, exit 1; the session stays unclaimed (AC3).
 7. Write `sessions/<hash>/claim` through a temporary file and a rename. Keep the old `since` only when the old claim named the same job and the job's `session` read in step 4 was this session's hash; else `since` is this claim's time (AC2, AC24). When the write fails: print one line, exit 1; the session stays unclaimed (AC3). Print `claimed <id>`. Exit 0.
 
-The foreman runs it as its first action on `/factory <id>` and `/factory approve <id>`, at intake once `state.md` is written, and before acting on another job in the same session. A claim ends an owner wait in the ledger (slice 2): an approval can come days later in a new session, whose first message comes before the claim and so is not logged.
+The foreman runs it as its first action on `/factory <id>` and `/factory approve <id>`, at intake once `state.md` is written, and before acting on another job in the same session. When the claim or the prices script exits 1, the foreman goes on with the job and shows the owner the printed line once, in its next message (AC26, Q35). A claim ends an owner wait in the ledger (slice 2): an approval can come days later in a new session, whose first message comes before the claim and so is not logged.
 
 ## The hooks: `.claude/hooks/factory-log.sh` and `factory-log.mjs`
 
@@ -141,6 +141,6 @@ Dollars per million tokens. `Above` is the prompt size the row applies above; `0
 2. The claim and its tests (AC1 to AC3, AC24, AC25).
 3. The hook script, the wrapper and their tests (AC4 to AC17), then the `settings.json` entries.
 4. The prices script and its tests (AC18 to AC21).
-5. The rules: `SKILL.md` (*Commands* or *Every step*: the claim; *State*: keep the `prices` line), `stages/1-intake.md` (after step 4: claim, then prices), `format.md` (*Ids*, *Runtime state*, a `## Job log` section with the line table above), `config.md` (`## Prices`: source models.dev, fetched at most once a day into `factory/state/prices.md`, each job pins it at intake, the 1-hour cache write is 2 times input).
+5. The rules: `SKILL.md` (*Commands* or *Every step*: the claim, and going on after a claim or prices run that exits 1 (AC26); *State*: keep the `prices` line), `stages/1-intake.md` (after step 4: claim, then prices), `format.md` (*Ids*, *Runtime state*, a `## Job log` section with the line table above), `config.md` (`## Prices`: source models.dev, fetched at most once a day into `factory/state/prices.md`, each job pins it at intake, the 1-hour cache write is 2 times input).
 6. The wiki pages, `GLOSSARY.md` (a `## Factory` group with job log, claim, owner wait and event) and the ADR, as `context.md` lists them.
 7. `pnpm test:unit`, then the gate.

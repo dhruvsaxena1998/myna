@@ -1,3 +1,15 @@
+## Cycle 5 (focused)
+
+Focused on what changed since cycle 4's commit (`git diff d4cbf2f5`): Q35's answer, and what it touches (AC3, AC20, AC22, design's claim and prices sections). Step 1 was skipped: *Summary* and *What changes* didn't change. A gap was found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Gaps
+
+- Check 2, the error state AC3 and AC20 create: Q35's answer (go on, show the printed line once) was in no criterion or design step, so nothing would make the builder write the rule or the review check it. Fixed in Q36 (AC26).
+
+### Notes for the builder
+
+- AC26 covers only an exit 1. A prices run that exits 0 after a failed fetch (AC20) also prints a line; showing it to the owner is the skill's choice and no criterion asks for it.
+
 ## Cycle 4 (focused)
 
 Focused on what cycle 3 changed (`git diff 400a3ce2^ 400a3ce2`): AC3, AC4, AC6, AC8, AC16, AC20, AC22, AC24, A4, the *Must never happen* items they name, design claim steps 6 and 7, hook step 4, prices steps 2 and 6, and the `overview.md` entry and *Out of scope* line. The pack had no change since cycle 3's commit. Step 1 was skipped: *Summary* and *What changes* didn't change. A gap was found, so no full check ran. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.

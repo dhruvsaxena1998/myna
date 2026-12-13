@@ -2,10 +2,13 @@
 
 ## Answered
 
+### Q36: The foreman goes on after a failed claim or prices run
+
+**Answer:** Q35's answer was in no criterion or design step. AC26 now says the factory skill tells the foreman to go on with the job when `pnpm factory:claim` or `pnpm factory:prices` exits 1, and to show the owner the printed line once in its next message. `design.md` says the same under the claim and in *Order of steps* step 5, and *Summary* counts 26 criteria, 7 by reading. (enrich)
+
 ### Q35: What does the foreman do when the claim or the prices script exits 1?
 
 **Answer:** Go on with the job, and show the owner the printed line once in the foreman's next message. (user)
-
 
 AC3 and AC20 make `pnpm factory:claim` and `pnpm factory:prices` print one line and exit 1 (a job with no `state.md` or an unknown stage, a write that fails, a damaged `prices` line). AC22 has the foreman run them at intake and on `/factory <id>` and `/factory approve <id>`, but no criterion says what it does next. A failed claim leaves the job unlogged from then on; a failed prices run leaves the job with no pin, so slice 2 can't price it.
 
