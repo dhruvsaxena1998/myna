@@ -1,5 +1,17 @@
 ## Open
 
+### Q57: Keep the spec review's fixes since Q42?
+
+**Blocking:** yes — the fixes set rules the build follows, and the owner hasn't seen them.
+
+The spec review passed again in cycle 16. Its answers since Q42, marked `(enrich)`, are Q46 to Q56. Each one is listed in the foreman's message of this round with what it settled.
+
+- (a) Keep them all.
+- (b) Keep them all except the ones the owner names.
+
+Recommendation: (a).
+
+
 ## Answered
 
 ### Q56: "Session" in the pack and in `GLOSSARY.md`
