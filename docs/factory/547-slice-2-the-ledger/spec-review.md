@@ -1,3 +1,15 @@
+## Cycle 8 (focused)
+
+### Gaps
+
+- *A number shows as complete while events behind it are missing*: Q38 listed only a failed claim of another job, but a claim of this job that fails before its line is written, or after it at the job's `session` file or the session's claim, also removes the session's earlier claim first; the session's later lines reach no log, and its next claim that passes changes nothing under AC7, so the time between counts as machine time with no mark and no *Out of scope* line. Fixed in Q40 (*Out of scope*, the *Must never happen* line, A16).
+
+The focused part checked Q38's and Q39's changes (AC22, *Summary*, the `stages.md` wiki entry, *Out of scope*, the *Must never happen* line, A16) against AC7, AC9, the design's `stages/7-merge.md` rule, `SKILL.md` *Jobs that change no code*, `scripts/factory-claim.mjs` and the hook. Q39's change holds; A16's `file:line` references hold. Because this cycle found a gap, the full check waits for cycle 9.
+
+### Notes for the builder
+
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 7 (focused, then full)
 
 ### Goal, in my words

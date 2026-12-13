@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q40: A failed claim of this job
+
+**Answer:** Q38 listed a failed claim of another job, but a claim of this job fails the same way: before its line is written (a failed append, an unreadable `state.md`), or after it, when writing the job's `session` file or the session's claim fails (`scripts/factory-claim.mjs:68` to `:87`). Each removes the session's earlier claim first, so the hooks write the session's later events to no log, and the session's next claim that passes reads as a claim by the session that started the turn, which AC7 says changes nothing: the time between counts as machine time with no mark. No log shows this loss, so, as Q20 and Q38 answer, *Out of scope*, the *Must never happen* line for such losses and A16 now name it. (enrich)
+
 ### Q39: The ledger in a job that changes no code
 
 **Answer:** AC22, the *Summary* and the `stages.md` wiki entry ran the ledger step only after the gate of 7.1 passes, while a job that changes no code skips that gate (`SKILL.md`, *Jobs that change no code*), so the pack allowed two readings: no ledger for such a job, or a ledger after 7.1. Q1 asks for a ledger for each factory job, and *Out of scope* already describes the ledger of a job that changes no code, so the step now runs after 7.1 also when the gate is skipped. (enrich)
