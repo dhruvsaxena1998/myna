@@ -1,3 +1,15 @@
+## Cycle 3 (focused)
+
+### Gaps
+
+- Q35's answer was recorded but not carried into the pack: no *What changes* line, *Must never happen* 1 state, criterion or design step for a reader crash that fails the dictation loudly with no fallback, *Out of scope* didn't name #544, and A19 still said Q35 asks. fixed in Q40
+- Cycle 3 found a gap, and no `Split into` or `Cut scope` entry exists (Q2 is the interview's slicing): the data for the pill is the one part that stands apart. asked in Q41
+
+### Notes for the builder
+
+- For AC66, run the reader's body under `catch_unwind` with `AssertUnwindSafe`, and keep its `JoinHandle` in `Live` so step 8.4 can wait for it on a poisoned `Live.cut`. Take the message from a `&str` or `String` payload; any other payload can give a fixed text.
+- A panic in the fake speech check never touches the real `VAD` lock, so AC66 leaves no poisoned global behind for later tests. Keep the fake's panic out of any lock but `Live.cut`.
+
 ## Cycle 2 (focused)
 
 ### Gaps

@@ -145,6 +145,7 @@ One thread per chunks-path dictation. Each `READ`:
 5. Append the new audio to the cut state's audio. Run the speech check on the new audio with the `OVERLAP` before it. On `Err`: set `check_failed` and `off` (AC33).
 6. Pass the ranges to `Cutter::read`. For each chunk it returns: add a run to `Live.runs`, copy its audio, and queue a chunk job (step 7) with `on_speech_later`. Drop the audio before the new chunk's start, keeping `OVERLAP` of it.
 7. Let `Live.cut` go. When `off` is set, send nothing and go to the next read (AC65, Q31). Else work out the lines: the last three non-empty texts of done chunks, in order, and `more`, which is true when a run with speech has no result yet or the cutter has speech after the last cut. When either changed since the last send, lock `recording`, and when the slot still holds this token, call `world.lines(id, &lines, more)` under that lock, as the level loop calls `world.level`. So no lines event comes after the stop (AC46).
+8. A crash in the reader, in the speech check or the cut, is kept: the reader's thread stores the crash's message in `Runs.crashed` and sets `off`, and ends. The speech check and the cut run only under `Live.cut`, so such a crash also leaves `Live.cut` poisoned. Only tests and dev builds get here: the shipped app closes on any crash (A19, #544). There is no fallback and no `reason` for it (AC66, Q35).
 
 ## Step 7: a chunk job
 
@@ -163,7 +164,8 @@ On the speech thread:
 1. At the stop, queue the release job with `on_speech_queued`, as today, so it keeps the stop's place in the speech queue and dictations paste in the order they were let go (A7, AC29). It waits up to `MIC_WAIT` for its input, as today.
 2. On the dictation thread, after the tail and its own cut: in `runs`, set `tail_end`; when `running` or `loaded` is set, set `wait_start` to `tail_end` too, so a model that is loaded and idle there gives `load_ms` 0 (AC30, Q18).
 3. `rec.finish()?` as today; a mic error fails the dictation as today. The chunks path never calls `s.active_stt()` at the release: the model is `Live.model`, so a pinned model deleted during the dictation, with no other to take over, doesn't fail it (AC40, Q19).
-4. Lock `Live.cut` and set `closed`. This waits for a read in progress, so its chunks are in `runs` before the plan (AC22). Then decide the plan:
+4. Lock `Live.cut` and set `closed`. This waits for a read in progress, so its chunks are in `runs` before the plan (AC22). When the lock is poisoned, the reader crashed under it: wait for the reader's thread to end, so `Runs.crashed` is written. Then decide the plan:
+   - `crashed` set: fail the dictation with the crash's message, as a mic error does: "Couldn’t add your words", no input sent to the release job, so no model runs on the clip, and the trace's outcome is `failed` (AC66, Q35).
    - `check_failed`: run today's nothing-heard check on the whole clip, as today's path does. Plan `Whole("check_failed")`.
    - Else run the speech check on the clip from the last read's end, with `OVERLAP`, and call `Cutter::rest`. An `Err` gives `Whole("check_failed")` (A9).
    - No speech in the whole recording: "Didn't hear anything", as today, with no input sent, so no model runs (AC25).
@@ -181,19 +183,19 @@ On the speech thread:
 
 Today's path (`Active.live` is `None`) keeps today's code and writes `settings: None` on the step (AC7, AC8, A11).
 
-Done when: AC7 to AC11, AC16, AC20 to AC39, AC43 to AC46, AC61 to AC63 and AC65 pass.
+Done when: AC7 to AC11, AC16, AC20 to AC39, AC43 to AC46, AC61 to AC63, AC65 and AC66 pass.
 
 ## One source
 
 Two values live in more than one place on the chunks path (Q11).
 
-- **Whether the dictation falls back, and why.** It lives in `Runs` (`failed`, `empty`), in the cut state (`check_failed`), in `off`, and in the plan. The single point where it takes effect is the release job's read of `runs` in step 8.5.1, after every earlier chunk job has run; the plan the dictation thread makes is only its first guess, and `off` only stops work, it never decides the path. The order of the writes: a chunk job stores its result and `failed` or `empty` under one `runs` lock, and only then sets `off`; the reader sets `check_failed` under `Live.cut`, then `off`. So in each failure state a reader of `off` that finds it set finds the reason already written, and a crash between the two writes leaves the reason with `off` unset, which the release job still reads.
+- **Whether the dictation falls back, and why.** It lives in `Runs` (`failed`, `empty`), in the cut state (`check_failed`), in `off`, and in the plan. The single point where it takes effect is the release job's read of `runs` in step 8.5.1, after every earlier chunk job has run; the plan the dictation thread makes is only its first guess, and `off` only stops work, it never decides the path. The order of the writes: a chunk job stores its result and `failed` or `empty` under one `runs` lock, and only then sets `off`; the reader sets `check_failed` under `Live.cut`, then `off`. So in each failure state a reader of `off` that finds it set finds the reason already written, and a crash between the two writes leaves the reason with `off` unset, which the release job still reads. A crash in the reader is the one failure decided before the plan: the dictation thread reads `Runs.crashed` in step 8.4, after `closed` is set and, when `Live.cut` is poisoned, after the reader has ended, so no later read can write it, and it fails the dictation, never the path (Q35).
 - **The dictation's model.** It lives in the saved pick, `Live.model`, `Pins.models` and the loaded slot. The single point is `Live.model`, written once at the press before the pin is pushed and before any job is queued. The saved pick is read only at the press, and again by the `preload` that `unpin` runs after the end. `Pins.models` only blocks slot changes. The slot is checked against `Live.model` by `ready` before every run, so a slot holding another model is loaded over, never used. The order at the end: `ended` is set, the pin is removed, then `preload` runs, so a preload never sees the pin of a dictation that has ended, and never misses one that hasn't.
 
 ## Step 9: the fakes and the session tests
 
 - `FakeRecording::new_audio`: returns the next `Log.read_step` samples of its audio (0.5 s unless set), never past the audio before the stop; with `mic_never_opened`, returns that error.
-- Audio for the cut tests: speech samples hold their position plus one, silence is `0.0`. The fake speech check already gives a range for each run of non-zero samples. Add `check_fails: Vec<usize>`, the read numbers whose check fails, and `check_hold: Duration`.
+- Audio for the cut tests: speech samples hold their position plus one, silence is `0.0`. The fake speech check already gives a range for each run of non-zero samples. Add `check_fails: Vec<usize>`, the read numbers whose check fails, `check_panics: Vec<usize>`, the read numbers whose check panics with `check crashed`, and `check_hold: Duration`.
 - `FakeModel`: with `Log.positions` set, answers with the first and last non-zero positions it hears, so a pasted text says which ranges reached the model. Today's tests leave it unset and keep `words` and `clip_words`. Add `run_fails: Vec<usize>` (run numbers that fail) and `run_hold: Duration`.
 - `FakeMac::lines` logs each call. `Pill::Listening` matches in today's tests gain `id: _`.
 - A session test waits with `mac.wait` or `wait_for` and never holds `mac.0` while it calls the session (`AGENTS.md`, *Tests*).

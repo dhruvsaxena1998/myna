@@ -10,7 +10,7 @@ created: 2026-12-13
 Slice 1 of #542. With the new switch on and Parakeet TDT v3 GGUF active, Myna cuts the recording into [dictation chunks](context.md#glossary) at pauses while the dictation records, transcribes each one on the speech thread, and at the release transcribes only the [last chunk](context.md#glossary) and pastes the joined text.
 Any failure sends the dictation to [today's path](context.md#glossary) on the whole recording. The chunk texts go to the pill as data, and the pill doesn't draw them yet.
 Out of scope: the 1.5 s deadline, the faster fallback and the real-model test (#543), drawing the lines (#517), today's cut (#519), meetings (#515).
-Risk tier: high. 65 criteria: 58 by test, 5 by reading, 1 by screenshot, 1 after apply.
+Risk tier: high. 66 criteria: 59 by test, 5 by reading, 1 by screenshot, 1 after apply.
 
 ## Problem
 
@@ -35,7 +35,7 @@ Myna transcribes a dictation only after the key goes up, so the wait after the r
   - a chunk with speech in it gives empty text, the last chunk included when it holds speech (`reason: "empty"`, Q9),
   - the speech check fails during the hold or on the audio after the last read (`reason: "check_failed"`).
 - Once a chunk fails, a chunk with speech in it gives empty text, or the speech check fails, Myna cuts no more chunks for that dictation, its queued chunks do nothing, and it sends no more lines events for it (Q31).
-- A mic that fails fails the dictation at the release with its error, as today. A pinned model that can't load, because it was deleted before it loaded or after a failed run freed it, fails the dictation with the load error: "Couldn’t add your words", nothing pasted (Q30). A quit loses the dictation, as today (Q4).
+- A mic that fails fails the dictation at the release with its error, as today. A pinned model that can't load, because it was deleted before it loaded or after a failed run freed it, fails the dictation with the load error: "Couldn’t add your words", nothing pasted (Q30). A crash in the reader, in the speech check or the cut, fails the dictation at the release with the crash's message: "Couldn’t add your words", nothing pasted, no fallback to today's path, and no new `reason` (Q35). That holds in dev builds and tests; in the shipped app any crash closes Myna today, which #544 handles. A quit loses the dictation, as today (Q4).
 - Each dictation has a [token](context.md#glossary). A chunk job whose token has ended does nothing: no model run, no lines event, nothing in the trace. Esc, a discard, a drop, a paste and a failure end it. A fallback stops the chunk work at once: no more chunks are cut, and queued ones do nothing. The token and its pin last until the dictation ends (Q12).
 - The model id is pinned at the press. Every chunk, the fallback and the trace's `model` use it. While a chunks-path dictation lives, a model pick, a download, a delete and the unload timer free and load nothing in the dictation slot. After the dictation ends, Myna loads the pick once. A meeting chunk on another model uses meeting notes' own slot meanwhile.
 - The pill gets data it doesn't draw yet (Q1, Q2): `Listening` carries the dictation's id, and a new [lines event](context.md#glossary) carries the id, the last three non-empty chunk texts, oldest first, and `more`. The pill's UI doesn't change; #517 draws them.
@@ -45,7 +45,7 @@ How: [design.md](design.md).
 
 ## Must never happen
 
-1. **A dictation loses words it heard** (data loss; [Q1](questions.md#q1-the-goal-in-my-words), [Q2](questions.md#q2-slice-into-tickets), [Q4](questions.md#q4-quit-during-a-chunked-dictation), [Q5](questions.md#q5-todays-path-already-cuts-long-audio-at-30-s), [Q9](questions.md#q9-a-chunk-with-speech-that-comes-back-empty)). The failure model the interview settled: Myna survives a chunk that fails, chunks that come back empty with speech heard and a speech check that fails, by today's path on the whole recording, and a slow chunk, by waiting for it. It fails loudly and pastes nothing when the mic fails, when the pinned model can't load ([Q30](questions.md#q30-the-pinned-model-deleted-before-it-could-load-or-after-a-failed-run-freed-it)), when today's path fails after a fallback, when the speech thread is gone, and when the mic doesn't stop within 10 s, all as today. A quit loses the dictation, as today ([Q4](questions.md#q4-quit-during-a-chunked-dictation)). Failure states:
+1. **A dictation loses words it heard** (data loss; [Q1](questions.md#q1-the-goal-in-my-words), [Q2](questions.md#q2-slice-into-tickets), [Q4](questions.md#q4-quit-during-a-chunked-dictation), [Q5](questions.md#q5-todays-path-already-cuts-long-audio-at-30-s), [Q9](questions.md#q9-a-chunk-with-speech-that-comes-back-empty)). The failure model the interview settled: Myna survives a chunk that fails, chunks that come back empty with speech heard and a speech check that fails, by today's path on the whole recording, and a slow chunk, by waiting for it. It fails loudly and pastes nothing when the mic fails, when the pinned model can't load ([Q30](questions.md#q30-the-pinned-model-deleted-before-it-could-load-or-after-a-failed-run-freed-it)), when the reader crashes ([Q35](questions.md#q35-a-reader-panic-in-the-shipped-app-ends-myna-not-only-the-reader)), when today's path fails after a fallback, when the speech thread is gone, and when the mic doesn't stop within 10 s, all as today. A quit loses the dictation, as today ([Q4](questions.md#q4-quit-during-a-chunked-dictation)), and so does a crash in the shipped app, which closes Myna (A19, [#544](https://github.com/dhruvsaxena1998/myna/issues/544)). Failure states:
    - the first, a middle or the last chunk fails, or one still queued at the release fails: [AC31](#todays-path-as-the-fallback), [AC35](#todays-path-as-the-fallback)
    - a chunk with speech in it, or every chunk, gives empty text: [AC32](#todays-path-as-the-fallback), [AC35](#todays-path-as-the-fallback)
    - the speech check fails on the first read, a later read, or the audio after the last read: [AC33](#todays-path-as-the-fallback), [AC35](#todays-path-as-the-fallback)
@@ -58,6 +58,7 @@ How: [design.md](design.md).
    - today's path fails after the fallback, which fails loudly: [AC34](#todays-path-as-the-fallback)
    - the pinned model deleted before it loaded, or after a failed run freed it, which fails loudly: [AC64](#the-pinned-model), [AC41](#the-pinned-model)
    - the speech thread is gone, or the mic doesn't stop within 10 s, which fail loudly as today: [AC63](#todays-path-as-the-fallback)
+   - the reader crashes in the speech check or the cut, during the hold or in a read in progress at the stop, which fails loudly: [AC66](#todays-path-as-the-fallback)
    - the switch turned off or the model changed during the dictation, so its path must not change partway: [AC62](#which-path-a-dictation-takes), [AC40](#the-pinned-model)
 2. **One dictation's words, lines or model runs reach another** ([Q1](questions.md#q1-the-goal-in-my-words), [Q3](questions.md#q3-the-release-tail-now-exists), [Q28](questions.md#q28-two-dictations-never-share-an-id)). Failure states:
    - Esc, a discard or a drop with chunks queued: [AC36](#one-token-per-dictation)
@@ -160,6 +161,7 @@ Positions are seconds into the recording. AC12 to AC15, AC17 to AC19 test the pu
 | AC34 | [test] | After a fallback, a model run that fails on the whole clip too fails the dictation: the pill shows "Couldn’t add your words" with the model's error, nothing is pasted, and the trace's outcome is `failed`. Proved by: `src-tauri/src/session.rs`, `todays_path_failing_after_a_fallback_fails_the_dictation`. |
 | AC63 | [test] | On the chunks path, with the speech thread gone, the dictation shows "Couldn’t add your words" with "Speech-to-text stopped. Restart Myna.", and with a `finish` that doesn't return within `MIC_WAIT`, it fails as today's path does. Nothing is pasted in either case (Q27). Proved by: `src-tauri/src/session.rs`, `a_chunked_dictation_fails_loudly_as_today_when_the_speech_thread_or_the_mic_is_gone`. |
 | AC35 | [test] | A fault matrix: each fault of {the first chunk fails, a middle chunk fails, a chunk still queued at the release fails, the last chunk fails, a middle chunk gives empty text, every chunk gives empty text, the speech check fails on the first read, on a later read, on the audio after the last read, the mic fails to start}, under each stop of {letting go, the press that ends a locked dictation, the menu}. The fake model names each run by the range it hears. Each case pastes either the whole clip's text or every chunk's text in order. The mic fault alone shows "Couldn’t add your words" with `finish`'s error and pastes nothing. No case pastes a text that misses a range of the clip. Proved by: `src-tauri/src/session.rs`, `no_fault_pastes_part_of_a_dictation`. |
+| AC66 | [test] | The speech check panics with the message `check crashed` on the first read, on the third read, and on a read held 50 ms that is in progress at the stop, under each stop of AC35. At the release the dictation shows "Couldn’t add your words" with `check crashed`, nothing is pasted, the whole clip never reaches the model, no chunk is cut after the crash, and the trace's outcome is `failed` with no `reason` of `reader_failed` in its steps' settings (Q35). Proved by: `src-tauri/src/session.rs`, `a_crash_in_the_reader_fails_the_dictation_loudly`. |
 
 ### One token per dictation
 
@@ -236,6 +238,7 @@ Positions are seconds into the recording. AC12 to AC15, AC17 to AC19 test the pu
 - Text in the app while you talk, and LLM cleanup during the hold.
 - Saving the chunk texts on a quit (Q4).
 - Pasting part of a dictation when the mic fails.
+- Keeping Myna open when a thread crashes in the shipped app, the reader included: the release build closes on any crash today (#544, Q35).
 
 ## Risk
 
@@ -267,4 +270,4 @@ Tier: high.
 - A16: A message `new_audio` finds on the mic thread's channel before `finish` is always that thread's error: the thread sends only when its `run` returns, and a mic that fails during the recording only logs. settled: `src-tauri/src/dictation.rs:28` to `:54`
 - A17: The speech thread runs its jobs in the order they were queued: one `mpsc` receiver on one thread. AC29, AC61 and the release job's recheck of the chunk results rely on it. settled: `src-tauri/src/session.rs:186` to `:190`
 - A18: A loaded Parakeet TDT v3 GGUF model keeps transcribing after its files are deleted, which AC40's deleted case relies on. probe needed: load the model, delete its folder, and transcribe a short clip with the loaded model.
-- A19: In the shipped app a panic on any thread ends Myna, so a panic in the reader can't leave the dictation running with its reader gone; only dev builds and tests unwind a panicking thread. settled: `src-tauri/Cargo.toml:62` (`panic = "abort"` in the release profile). Q35 asks what this means for Q34.
+- A19: In the shipped app a panic on any thread ends Myna, so a panic in the reader can't leave the dictation running with its reader gone; only dev builds and tests unwind a panicking thread. settled: `src-tauri/Cargo.toml:62` (`panic = "abort"` in the release profile). So AC66 can run only in tests and dev builds; in the shipped app a reader crash closes Myna, as a quit does (Q35, #544).

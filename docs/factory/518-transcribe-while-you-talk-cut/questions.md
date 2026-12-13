@@ -1,6 +1,21 @@
 ## Open
 
+### Q41: Cut scope: the data for the pill?
+
+**Blocking:** yes — it changes scope: which criteria this job builds.
+
+This is the spec review's third cycle with a gap, so it asks once whether part of the job can go to an issue of its own. The pack has 66 criteria. Its parts depend on each other, so it can't split into child jobs, but one part stands apart: the data for the pill, which the pill doesn't draw yet.
+
+- (a) Cut it. AC44, AC45, AC46, AC47, AC48 and AC65 go, with the lines-event half of AC38, the `id` on `Listening` and the lines event in *What changes*, the exception in *Must never happen* 5, the lines in *Must never happen* 2, the IPC risk row, and design steps 5.3, 6.7 and the `Pill` payload paragraph of step 5. A new issue holds them, for #517 to build with the pill. No open question goes with them: none is open.
+- (b) Keep it, as Q2 decided.
+
+Recommendation: (b). You kept this data in slice 1 in Q2, and Q1's goal names it. Cycles 2 and 3 found answers not yet carried into the pack, not trouble in this part, and the cut saves 6 of 66 criteria.
+
 ## Answered
+
+### Q40: A crash in the reader fails the dictation loudly, as Q35 answered
+
+**Answer:** *What changes*, *Must never happen* 1 and A19 now carry Q35: a crash in the reader, in the speech check or the cut, fails the dictation at the release with "Couldn’t add your words" and the crash's message, nothing pasted, no fallback and no new `reason`; in the shipped app the crash closes Myna (#544), named in *Out of scope*. AC66 checks it under each stop. Design steps 6.8 and 8.4 keep the crash's message and fail the dictation before the plan, and *One source* names where it is read. (enrich)
 
 ### Q35: A reader panic in the shipped app ends Myna, not only the reader
 
