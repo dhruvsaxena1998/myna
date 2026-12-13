@@ -1,6 +1,6 @@
 ---
-frozen:
-signed:
+frozen: 0dfa945a70a084f1cd75b5d4324fef446ad8cbdd
+signed: owner
 ---
 
 59 criteria are `[test]`: 53 tests are red and 6 are `already true` (AC7, AC8, AC11, AC53, AC55, AC57). No row needs the owner.
