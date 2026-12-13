@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q48: Simplify what step 7 does when a ledger run fails?
 
-**Blocking:** yes — it changes the failure behaviour, drops a criterion and the `--remove` mode.
+**Answer:** (a) Simplify: the temporary file lives in `factory/state/<id>/` and is renamed into the pack only when the ledger is ready; a failed run touches nothing in the pack or on the branch, and the foreman merges and tells the owner once; each ledger records the head commit and the time it was computed, so an earlier run's ledger shows itself as stale. The `--remove` mode, AC25 and the clean-up rules of Q42 and Q44 to Q47 go. (user)
 
 Since cycle 9, five fixes in a row (Q42, Q44, Q45, Q46, Q47) patched one promise: a failed or killed ledger run never lets an old or half-written ledger merge. Each fix opened the next case: a temporary file left in the pack, how `--remove` is allowed, when it runs, a folder where `ledger.md` goes, a late rename after a timeout. The cause is the design: the temporary file lives in the pack, and a failed run deletes an earlier committed ledger, so every failure path has to clean up git.
 
@@ -11,8 +13,6 @@ Since cycle 9, five fixes in a row (Q42, Q44, Q45, Q46, Q47) patched one promise
 - (c) Keep the current design and let the spec review go on.
 
 Recommendation: (a). It removes the failure paths instead of patching them, and an earlier ledger that merges is labelled stale rather than hidden.
-
-## Answered
 
 ### Q47: The run the Bash tool's time limit ends
 
