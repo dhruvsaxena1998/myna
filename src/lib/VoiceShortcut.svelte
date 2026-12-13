@@ -23,8 +23,7 @@
 
   // `globe`: the 🌐 key is set to Do Nothing, so fn only starts voice typing.
   // `ai`: the Fast model, which Dictate with cleanup needs; `setup` opens the AI providers page.
-  // `can`: the active voice typing model can transcribe while you talk (#518).
-  let { voice = $bindable(), globe: initial, ai, perms, setup, can }: { voice: Voice; globe: boolean; ai: Ai | null; perms: Perms; setup: () => void; can: boolean } = $props();
+  let { voice = $bindable(), globe: initial, ai, perms, setup }: { voice: Voice; globe: boolean; ai: Ai | null; perms: Perms; setup: () => void } = $props();
   const fast = $derived(!!ai?.fast && !ai.fast.gone);
   const LABEL: Record<Which, string> = { key: "Dictate", key2: "Dictate", clean: "Dictate with cleanup", clean2: "Dictate with cleanup" };
   const WHICH: Which[] = ["key", "key2", "clean", "clean2"];
@@ -119,11 +118,6 @@
       <li class="row">
         <span><label class="name" for="voice-sounds">Start and stop sounds</label>{@render desc("Plays a sound when Myna starts and stops listening.")}</span>
         <input id="voice-sounds" type="checkbox" role="switch" class="switch" checked={voice.sounds ?? true} onchange={(e) => save({ ...voice, sounds: e.currentTarget.checked })} />
-      </li>
-      <!-- Greyed out for a model that can't, it keeps the saved value (#518, Q33). -->
-      <li class="row">
-        <span><label class="name" for="voice-live">Transcribe while you talk</label>{@render desc(can ? "Transcribes while you talk." : "Not available for this model")}</span>
-        <input id="voice-live" type="checkbox" role="switch" class="switch" disabled={!can} checked={voice.live ?? true} onchange={(e) => save({ ...voice, live: e.currentTarget.checked })} />
       </li>
     </ul>
     <p class="err" role="status">{rec.error}</p>

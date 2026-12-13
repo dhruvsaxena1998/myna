@@ -113,6 +113,22 @@
   const modelState = (m: Model) => `${m.name} · ${installed(m) ? (m.system ? "Built in" : `Installed · ${fmtSize(m.size)}`) : m.id in dl.pct ? `Downloading ${dl.pct[m.id]}%` : `Not downloaded${m.system ? "" : ` · ${fmtSize(m.size)}`}`}`;
   let sttError = $state(""); // a download that couldn't start
   let unloadError = $state("");
+  let liveError = $state(""); // Transcribe while you talk couldn't be saved
+
+  /** Transcribe while you talk (#518, Q45): saved with the other voice typing settings; a failed save puts it back. */
+  async function saveLive(live: boolean) {
+    if (!voice) return;
+    const was = voice;
+    const next = { ...voice, live };
+    voice = next;
+    liveError = "";
+    try {
+      await invoke("voice_set", { voice: next });
+    } catch (err) {
+      voice = was;
+      liveError = String(err);
+    }
+  }
   // Shared by General (look, the experimental switch) and Experimental (Liquid Glass): one look, saved whole.
   let look = $derived(data.appearance.ok ? data.appearance.look : null);
   // AI providers changes it; read it again on the way out, so the pages after it (Listen's and Write's cleanup rows) never show the old one.
@@ -281,7 +297,7 @@
             {#if !voice}
               <ErrorState title="Myna couldn't read voice typing's settings" message={data.voice?.ok === false ? data.voice.error : ""} />
             {:else}
-              <VoiceShortcut bind:voice globe={data.globe} {ai} perms={data.perms} setup={() => go("ai")} can={!!sttPick?.live} />
+              <VoiceShortcut bind:voice globe={data.globe} {ai} perms={data.perms} setup={() => go("ai")} />
               {#if voice.on}
                 {#if data.look?.ok}<PillLook initial={data.look.look} listening={{ state: "listening", hold: true, key: voice.key }} />
                 {:else}<ErrorState title="Myna couldn't read the pill's look" message={data.look?.error ?? ""} />{/if}
@@ -312,8 +328,17 @@
                     </span>
                   </li>
                   <UnloadAfter initial={data.models.unload} bind:error={unloadError} />
+                  {#if voice?.on}
+                    {@const can = !!pick?.live}
+                    <!-- Greyed out for a model that can't, it keeps the saved value (#518, Q33). -->
+                    <li class="row">
+                      <span><label class="name" for="voice-live">Transcribe while you talk</label>
+                        <span class="desc">{can ? "Transcribes while you talk." : "Not available for this model"}</span></span>
+                      <input id="voice-live" type="checkbox" role="switch" class="switch" disabled={!can} checked={voice.live ?? true} onchange={(e) => saveLive(e.currentTarget.checked)} />
+                    </li>
+                  {/if}
                 </ul>
-                <p class="err" role="status">{unloadError || sttError}</p>
+                <p class="err" role="status">{unloadError || liveError || sttError}</p>
               </section>
               {#if voice?.on}
                 {#if rules}<Words bind:rules part="rows" {open} />
