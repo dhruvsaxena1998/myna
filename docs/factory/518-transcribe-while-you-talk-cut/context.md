@@ -8,7 +8,7 @@
 - [Q4](questions.md#q4-quit-during-a-chunked-dictation): a quit works as today, so nothing new is stored.
 - [Q5](questions.md#q5-todays-path-already-cuts-long-audio-at-30-s): today's path already cuts at pauses of at most 30 s. The spec names the fallback that way and doesn't say it drops sentences.
 - [Q6](questions.md#q6-never-cut-in-the-middle-of-speech): the cut looks on past 20 s for a pause, up to 30 s.
-- [Q7](questions.md#q7-do-the-20-s-and-30-s-limits-count-from-a-chunks-start-or-from-its-first-speech) and [Q8](questions.md#q8-the-switchs-help-text-while-the-pill-shows-no-words-yet): open, not blocking. The spec and design take their recommendations.
+- [Q7](questions.md#q7-do-the-20-s-and-30-s-limits-count-from-a-chunks-start-or-from-its-first-speech) and [Q8](questions.md#q8-the-switchs-help-text-while-the-pill-shows-no-words-yet): answered: the limits count from the first speech, and the help text is "Transcribes while you talk."
 - [#518](https://github.com/dhruvsaxena1998/myna/issues/518): the full design written before slicing. Where it and an answer differ, the answer wins: the tail, the fallback, the deadline and the pill.
 - [#542](https://github.com/dhruvsaxena1998/myna/issues/542): the slices and the shared decisions. Slice 2 is #543.
 - [Research: today's cut on the long recording](research/todays-cut-on-the-long-recording.md): today's path keeps the 2:00 sentence and waits 5.4 s of model time after the release on the 5:40 recording.

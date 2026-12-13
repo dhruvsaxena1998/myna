@@ -76,7 +76,7 @@ The cut of one chunk, starting at `start`, with `first` the start of its first s
 3. Past that: the first pause that starts after `first + LOOK` and whose end is known (the next range has started) gives the cut at its middle. A pause still open at `end` waits for the next read, unless rule 1 takes it.
 4. Once `end >= first + HARD` with no cut: the cut at `first + HARD`.
 
-Then the next chunk starts at the cut. The limits count from `first`, not from `start` (Q7, recommendation (a)). A last chunk longer than 30 s still reaches the model in pieces of at most 30 s, because the loaded model sits behind `runtime::with_cut` (`session.rs:375`, `runtime.rs:148`).
+Then the next chunk starts at the cut. The limits count from `first`, not from `start` (Q7). A last chunk longer than 30 s still reaches the model in pieces of at most 30 s, because the loaded model sits behind `runtime::with_cut` (`session.rs:375`, `runtime.rs:148`).
 
 Done when: AC12 to AC15 and AC17 to AC19 pass. AC15 is a property test over 500 seeded random layouts; print the seed on failure.
 
@@ -87,7 +87,7 @@ Done when: AC12 to AC15 and AC17 to AC19 pass. AC15 is a property test over 500 
 - `voice::Voice` gets `#[serde(default = "on")] pub live: bool`. `get` reads `voice_live` with `read_switch(…, true)`; `set` writes it with the other switches.
 - `VoiceShortcut.svelte`: `live?: boolean` on the voice type, a new prop `can: boolean`, and a row after Start and stop sounds:
   - name "Transcribe while you talk", id `voice-live`, a `role="switch"` checkbox checked by `voice.live ?? true`;
-  - with `can`, the description is Q8's text (recommendation (a): "Adds your words faster when you let go.") and a change saves `{ ...voice, live }`;
+  - with `can`, the description is "Transcribes while you talk." (Q8) and a change saves `{ ...voice, live }`;
   - without `can`, the checkbox is `disabled`, and the description is "Not available for this model".
 - `+page.svelte` passes `can={!!sttPick?.live}`, from the active voice typing model. `models.ts` gets `live?: boolean`.
 

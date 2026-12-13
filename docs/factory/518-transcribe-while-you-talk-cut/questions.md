@@ -1,17 +1,10 @@
 ## Open
 
-### Q7: Do the 20 s and 30 s limits count from a chunk's start or from its first speech?
-
-**Blocking:** no — it changes only where a cut falls after a long silence, and the change is one line in the cut.
-
-A stretch with no speech joins the next chunk, so a chunk can start with a long silence. Say you hold the key, think for 25 s, then talk for 12 s with no pause:
-
-- (a) The limits count from the chunk's first speech. The chunk is the 25 s of silence plus the 12 s of speech, and it ends at the first pause after the speech. A chunk over 30 s still reaches the model in pieces of at most 30 s, because the loaded model sits behind today's cut (`runtime.rs:148`).
-- (b) The limits count from the chunk's start. The chunk is past 20 s when the speech starts, so it looks for the first pause up to 30 s, and cuts hard inside the speech at 30 s, 5 s after the speech began.
-
-Recommendation: (a). With (b), a silence before you talk leads to the cut inside speech that Q6 asked to avoid.
+## Answered
 
 ### Q8: The switch's help text, while the pill shows no words yet
+
+**Answer:** Keep it simple, in the words of the switch's name: the description is "Transcribes while you talk." It makes no promise about the pill, so #517 needn't change it. (user)
 
 **Blocking:** no — wording only, and a later change is one string.
 
@@ -22,7 +15,18 @@ The issue's help text is "Shows your words in the pill as you talk, and adds the
 
 Recommendation: (a). The help text says what the switch does in this build.
 
-## Answered
+### Q7: Do the 20 s and 30 s limits count from a chunk's start or from its first speech?
+
+**Answer:** (a) The 20 s and the 30 s count from the chunk's first speech. Recommendation taken. (user)
+
+**Blocking:** no — it changes only where a cut falls after a long silence, and the change is one line in the cut.
+
+A stretch with no speech joins the next chunk, so a chunk can start with a long silence. Say you hold the key, think for 25 s, then talk for 12 s with no pause:
+
+- (a) The limits count from the chunk's first speech. The chunk is the 25 s of silence plus the 12 s of speech, and it ends at the first pause after the speech. A chunk over 30 s still reaches the model in pieces of at most 30 s, because the loaded model sits behind today's cut (`runtime.rs:148`).
+- (b) The limits count from the chunk's start. The chunk is past 20 s when the speech starts, so it looks for the first pause up to 30 s, and cuts hard inside the speech at 30 s, 5 s after the speech began.
+
+Recommendation: (a). With (b), a silence before you talk leads to the cut inside speech that Q6 asked to avoid.
 
 ### Q5: Today's path already cuts long audio at 30 s
 

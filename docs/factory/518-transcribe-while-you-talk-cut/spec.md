@@ -18,14 +18,14 @@ Myna transcribes a dictation only after the key goes up, so the wait after the r
 
 ## What changes
 
-- Listen has a new switch, "Transcribe while you talk", on by default, as the last row of Shortcuts. With a voice typing model other than Parakeet TDT v3 GGUF active, the switch is greyed out with "Not available for this model", and its stored value stays as it was (#518, Q2). Q8 (open, not blocking) settles its help text.
+- Listen has a new switch, "Transcribe while you talk", on by default, as the last row of Shortcuts. With a voice typing model other than Parakeet TDT v3 GGUF active, the switch is greyed out with "Not available for this model", and its stored value stays as it was (#518, Q2). Its description is "Transcribes while you talk." (Q8).
 - With the switch on and Parakeet TDT v3 GGUF active at the press, the dictation takes the [chunks path](context.md#glossary). Held, locked and menu dictations all take it. With the switch off, or with another model, nothing changes (Q1, Q2).
 - While the key is held, Myna [reads](context.md#glossary) the new audio every 0.5 s, runs the [speech check](context.md#glossary) on it, and cuts a chunk at a [pause](context.md#glossary) (Q6):
   - A chunk ends at the first pause of 0.6 s or more once it holds speech and is at least 2 s long. The cut falls 0.3 s into the pause.
   - At 20 s with no such pause, the cut falls in the middle of the longest pause in the chunk's last 10 s.
   - With no pause there either, Myna looks on past 20 s and cuts in the middle of the first pause it finds, up to 30 s. Only at 30 s does it cut where it is.
   - A stretch with no speech never ends a chunk. It joins the next chunk, so quiet words in it still reach the model.
-  - Q7 (open, not blocking) asks whether the 20 s and 30 s count from the chunk's start or from its first speech. The spec takes its recommendation: from the first speech.
+  - The 20 s and the 30 s count from the chunk's first speech, not from its start (Q7).
 - Each finished chunk goes to the speech thread with the [pinned model](context.md#glossary) and the user's words to remember.
 - The release keeps the [tail](context.md#glossary). The tail's audio is part of the last chunk. A press during the tail works as today (Q3).
 - At the release, Myna transcribes only the last chunk, and waits for every chunk still queued, with no deadline. The text is the chunk texts, trimmed, empty ones skipped, joined with one space, in order. Rules cleanup, LLM cleanup and the paste then run on it as today.
@@ -125,7 +125,7 @@ Positions are seconds into the recording. AC12 to AC15, AC17 to AC19 test the pu
 | AC16 | [test] | In the session, the audio of every chunk the model got, followed by the last chunk, equals the clip `finish` returned, sample for sample. Proved by: `src-tauri/src/session.rs`, `the_chunks_together_are_the_whole_clip`. |
 | AC17 | [test] | Speech from 0 to 25 s with pauses of 0.2 s at 12 s and 0.4 s at 16 s, and no pause of 0.6 s: the first chunk ends at 16.2 s, the middle of the longest pause between 10 s and 20 s. Proved by: `src-tauri/src/chunks.rs`, `at_20_s_the_cut_takes_the_longest_pause_in_the_last_10_s`. |
 | AC18 | [test] | Speech from 0 to 24 s, a 0.2 s pause, then speech to 60 s with no pause: the first chunk ends at 24.1 s, the middle of the first pause after 20 s. The second chunk is cut at 54.2 s, 30 s after its first speech. Proved by: `src-tauri/src/chunks.rs`, `past_20_s_the_cut_waits_for_the_first_pause_up_to_30_s`. |
-| AC19 | [test] | Silence from 0 to 25 s, speech from 25 to 37 s, then a 0.8 s pause: the first chunk runs from 0 to 37.3 s, because the 20 s and the 30 s count from the chunk's first speech (Q7, recommendation (a)). Proved by: `src-tauri/src/chunks.rs`, `the_limits_count_from_the_first_speech`. |
+| AC19 | [test] | Silence from 0 to 25 s, speech from 25 to 37 s, then a 0.8 s pause: the first chunk runs from 0 to 37.3 s, because the 20 s and the 30 s count from the chunk's first speech (Q7). Proved by: `src-tauri/src/chunks.rs`, `the_limits_count_from_the_first_speech`. |
 | AC20 | [test] | The speech check of each read gets the read's new audio and the 1 s before it. The cuts the session makes in 0.5 s reads equal the cuts `chunks.rs` makes on the ranges of the whole recording. Proved by: `src-tauri/src/session.rs`, `reading_in_steps_cuts_where_the_whole_recording_would`. |
 
 ### The release and the joined text
