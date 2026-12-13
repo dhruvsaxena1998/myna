@@ -1,6 +1,81 @@
 ## Open
 
+### Q21: Split into: the job log, and the prices?
+
+**Blocking:** yes — the spec has 23 criteria in two groups that can ship apart, and the answer sets what this job builds.
+
+The spec has 23 criteria, well over the review's limit of about 15. Q2 sliced the goal into the log and the ledger; nothing has sized this slice since its criteria were written. The prices are a group of their own.
+
+- (a) Split. Child 1, the job log: AC1 to AC12, AC14 to AC17, the claim parts of AC22 and AC23. Child 2, the prices: AC13, AC18 to AC21, the prices parts of AC22 and AC23. Child 2 is blocked by child 1, because AC13 is in the hooks.
+- (b) Keep one job. The prices are 5 criteria in their own script, and every job that starts between two merges would have no pin, so its cost can't be computed.
+
+Recommendation: (b). The prices are what turns the log's tokens into a cost, and a split leaves a window of jobs with tokens and no prices, the same lost data Q9 wants to avoid. The PR stays one area and one low tier.
+
+### Q22: Which job gets a claimed session's later work, and a job claimed by two sessions?
+
+**Blocking:** yes — it decides which tokens and messages land in a job's log, the data slice 2 computes cost and owner wait from.
+
+Q10 settles the calls before a session's first claim. After it, the session's tokens and the owner's typed messages go to the claimed job until it claims another. Two cases the spec doesn't settle: the session does unrelated work, or answers other things while the job waits at `pr` for approval, so its tokens count for the job and its typed messages end the job's owner wait; and a second session claims the same job (an approval days later in a new session while the old one stays open), so both sessions log to it.
+
+- (a) As the spec has it: a session's events go to its claimed job until it claims another; two sessions that claimed one job both log to it.
+- (b) As (a), but a claim takes the job from every other session that claimed it: their later events go to no log. One session per job.
+- (c) As (b), and add `pnpm factory:release`, which the foreman runs when it ends its work on a job (at `pr`, or when the owner turns to other work); the session's events go to no log until its next claim.
+
+Recommendation: (b). The foreman's session is the job's, and unrelated work in it is rare, but an old session left open after the approval moved to a new one is common, and its messages would end owner waits that haven't ended. (c) adds a rule the foreman must remember at every turn.
+
+### Q23: Does a job already running on the merge day get a log?
+
+**Blocking:** no — it touches only the jobs in flight on the merge day, the builder can take (a) with no change to a criterion, and a later change is one check in the claim.
+
+#546 *Shared decisions* says past jobs get no log. A job whose intake ran before the merge has no `prices` in `state.md`, and its next `/factory <id>` would claim it and start its log halfway through.
+
+- (a) Log it from its next claim. With no `prices` field, no `above` is written (AC13), and no prices are pinned later; slice 2 marks its numbers `partial`.
+- (b) As (a), and pin the day's prices at that claim, a later day's table than its start.
+- (c) Don't log it: the claim refuses a job whose `state.md` has no `prices` field.
+
+Recommendation: (a). Part of a job's numbers is more than none, and slice 2 already marks gaps `partial`.
+
 ## Answered
+
+### Q20: Which assumptions does the design rely on that no one listed?
+
+**Answer:** Five added to `spec.md` *Assumptions*: A12, the agent's transcript is complete at `SubagentStop` (probe needed); A13, a second `SubagentStop` for one agent is a repeat, not a resumed agent (probe needed); A14, every line of one `message.id` carries the final `usage` (probe needed); A15, only the foreman writes `state.md`, in its own turn (settled); A16, an agent keeps its `agent_id` across a `/clear` (probe needed). (enrich)
+
+### Q19: Wording, tests and docs the review found unclear
+
+**Answer:** AC8 requires a tag in the list for each of A4's three cases and one test case per tag. AC18 says the date is the local one and the test sets `TZ`. AC20 gives both printed lines. The hook's own timer is 3 s, inside AC16's 5 s. The *Must never happen* item "An API call is counted twice" links Q3 and Q10. *Risk* says why the `spawnSync` calls and the rewrite of `state.md` don't match *Concurrency* or *User data loss*. AC23 adds event to `GLOSSARY.md`, with `_Avoid_` lines that keep the job log and the event apart from **Trace** and **AI log**, and `context.md` defines a session. (enrich)
+
+### Q18: Does the log carry the reason for an owner wait?
+
+**Answer:** Yes. Each line carries `waiting`, the job's `state.md` value from the list `format.md` gives, or `null` (AC1, AC5, AC8, design *The log line*). #546 *Shared decisions* (from Q1) keeps owner wait broken down by reason, and the log is slice 2's only record of when the reason changed. (enrich)
+
+### Q17: What does a claim do when a write fails, or the stage is unknown?
+
+**Answer:** The claim appends its log line first and writes the session's claim file second. A failed append removes the session's earlier claim, prints one line and exits 1. A job whose `stage` is missing or not one of `spec` to `pr` is refused as a finished one is (AC3). `design.md` *One source for each value* names the claim file as the record the hooks read. (enrich)
+
+### Q16: The prices script's re-run, two runs at once, a damaged table, and the order of writes
+
+**Answer:** A run for a job that already pinned a table keeps it and makes no request (AC19), as Q5 says each job keeps the prices of its start day; `prices: none` or no field is pinned with this run's table. Each run names its temporary file with its process id and removes only one older than 10 minutes, so two runs at once both finish (AC20). A `prices.md` that doesn't parse counts as no table: it is fetched again, replaced on a good fetch and left as it is on a failed one (AC20). `prices.md` is written before `state.md`; the pin in `state.md` is the job's record, and a re-run pins after a crash between the two (design *One source for each value*). The factory skill's *State* rule keeps the `prices` line on the foreman's own writes, and intake runs the prices after step 4 writes `models` (AC22). A `state.md` with no `prices` field, or one that is not valid JSON, gets no `above` (AC13). (enrich)
+
+### Q15: Can a message id or the A4 probe store text?
+
+**Answer:** No. `main.json` keeps the first 16 hex characters of the SHA-256 of each message id, and AC15 puts the canary in `message.id`. The A4 probe writes only a leading tag of at most 40 characters for a prompt that starts with `<`, and `other` for any other prompt, so a typed message is never written. (enrich)
+
+### Q14: How long may a hook take with no fault?
+
+**Answer:** Within 1 s for each event kind, both with no claim and with a claim and a 1 MB transcript (AC16). *What changes* promises no delay a session can notice, and the hook runs on every prompt of every session in the repo. (enrich)
+
+### Q13: How does the `Stop` lock fail safely?
+
+**Answer:** A `Stop` that finds the lock held still appends its `stop` line with `"tokens":{}`, so each turn's end is logged; the next `Stop` counts its calls. A stale lock is taken by renaming it, and only the hook whose rename succeeds goes on, so two hooks can't both take it. A `main.json` that is not valid JSON makes that `Stop` mark every call so far as counted and write `"tokens":{}`, losing those calls rather than counting them twice. AC7 covers all three. (enrich)
+
+### Q12: Where does an agent's stop go when its start record is missing or the session moved?
+
+**Answer:** To the job its `SubagentStart` recorded, and nowhere when there is no record. The record lives in `factory/state/agents/`, outside the session's folder, so a stop after `/clear` (a new session id) finds it, and a stop after the session's claim moved or was removed still goes to the job it started under (AC11). An agent with no record, because it started before the claim or its start hook failed, writes nothing (AC10): Q6 says a failed hook writes nothing, and Q10 says calls before a claim never count. This replaces the fallback to the session's claimed job, which could put job A's agent in job B's log. (enrich)
+
+### Q11: Which job gets calls not counted yet when the session claims another job?
+
+**Answer:** None. A claim of another job sets the session's `since` to that claim's time, and a `stop` counts only calls dated at or after `since`; older calls no `stop` counted are marked counted and go to no log (AC2). It is Q10's rule applied to each job a session works on: a job is never charged for another job's calls, and the calls lost are those of the turn that switched jobs. (enrich)
 
 ### Q10: Which of the foreman's calls count for a job?
 

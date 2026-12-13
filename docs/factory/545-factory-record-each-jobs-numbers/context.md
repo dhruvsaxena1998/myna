@@ -43,9 +43,10 @@ None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log**
 | Word | Meaning |
 |---|---|
 | Job log | A factory job's local record of events, `factory/state/<id>/log.jsonl` in the main checkout: one JSON line per event with numbers, times and names, never text. New in `GLOSSARY.md`. |
-| Claim | The foreman's statement that its session works on a job, made with `pnpm factory:claim <id>`. Until a session claims a job, the hooks write nothing for it. New in `GLOSSARY.md`. |
-| Owner wait | Time a factory job waits on the owner: the foreman's turn has ended and no agent of the job runs, until the owner's next message or a claim. Slice 2 computes it from the job log. New in `GLOSSARY.md`. |
-| Event | One line of the job log: `claim`, `stop`, `prompt`, `agent-start` or `agent-stop`. |
+| Claim | The foreman's statement that its session works on a job, made with `pnpm factory:claim <id>`. Until a session claims a job, the hooks write nothing for it. A claim of another job moves the session: its calls from then on count for the new job. New in `GLOSSARY.md`. |
+| Owner wait | Time a factory job waits on the owner: the foreman's turn has ended and no agent of the job runs, until the owner's next message or a claim. Broken down by reason, the job's `waiting` value (#546 *Shared decisions*). Slice 2 computes it from the job log. New in `GLOSSARY.md`. |
+| Event | One line of the job log: `claim`, `stop`, `prompt`, `agent-start` or `agent-stop`. New in `GLOSSARY.md`, apart from a **Trace**, whose entry avoids the word. |
+| Session | A Claude Code session, known by its session id. Not a dictation or meeting session of the app. |
 | Session hash | The first 8 hex characters of the SHA-256 of a Claude Code session id. The log never holds the full id. |
 | Agent hash | The same for an agent id. |
 | Token counts | Per model, the sums of an API call's `input`, `output`, `cache_read`, 5-minute and 1-hour cache writes, and the number of calls, each `message.id` counted once. |

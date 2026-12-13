@@ -21,14 +21,21 @@ Three Node scripts that use only Node's built-in modules, one shell wrapper, thr
 | Path | Written by | Contents |
 |---|---|---|
 | `<id>/log.jsonl` | claim, hooks | The job log: one line per event, append only. |
-| `sessions/<hash>/claim` | claim | JSON `{"v":1,"job":"<id>","first":<ms>,"time":<ms>}`. `first` is the session's first claim time and never changes; `time` is this claim's time. |
-| `sessions/<hash>/main.json` | `Stop` hook | JSON `{"v":1,"offset":<bytes>,"counted":["msg_…",…]}`: how far the main transcript was read and the message ids counted. |
-| `sessions/<hash>/agents/<agent>` | `SubagentStart` hook | The job id the agent started under. |
-| `sessions/<hash>/agents/<agent>.done` | `SubagentStop` hook | Empty. Made with exclusive create (`wx`), so a second stop finds it. |
+| `sessions/<hash>/claim` | claim | JSON `{"v":1,"job":"<id>","since":<ms>,"time":<ms>}`. `since` is when the session started on this job: a claim of the same job keeps it, a claim of another job sets it to this claim's time. `time` is this claim's time. |
+| `sessions/<hash>/main.json` | `Stop` hook | JSON `{"v":1,"offset":<bytes>,"counted":["<16 hex>",…]}`: how far the main transcript was read, and the first 16 hex characters of the SHA-256 of each message id counted. A message id is never written as read. |
+| `agents/<agent16>` | `SubagentStart` hook | The job id the agent started under. Outside `sessions/`, so a stop that carries another session id (after `/clear`) finds it. |
+| `agents/<agent16>.done` | `SubagentStop` hook | Empty. Made with exclusive create (`wx`), so a second stop finds it. |
 | `sessions/<hash>/lock` | `Stop` hook | A folder made with `mkdir` while a `Stop` runs. |
 | `prices.md` | prices script | The day's table. |
 
-`<hash>` and `<agent>` are the first 8 hex characters of the SHA-256 of the session id and the agent id. The full ids are never written. Message ids are API ids, not text.
+`<hash>` and `<agent>` are the first 8 hex characters of the SHA-256 of the session id and the agent id; `<agent16>` is the first 16, so agents of every session share one folder without a clash. The full ids are never written.
+
+### One source for each value
+
+- **The claim.** The session's job is in `sessions/<hash>/claim`, which the hooks read, and in the `claim` lines of the log, which slice 2 reads. The claim appends the line first and writes the file second. A failed append removes the session's claim file, so the hooks write nothing rather than log to the earlier job; a crash after the line and before the file leaves the session unclaimed, and its events are lost (Q6) until the foreman claims again. The file is the record of which job the session works on.
+- **What a `Stop` counted.** In `main.json` and in the `stop` lines. `main.json` is written first and is the record: a crash before the append loses the event and never counts it twice (AC14).
+- **The agent's job.** Only in `agents/<agent16>`, written before the `agent-start` line.
+- **The price table.** In `prices.md` and in each job's `state.md` `prices`. `prices.md` is written first, then `state.md`. The job's `state.md` pin is the one its cost uses; `prices.md` only feeds the next pin. A crash between the two leaves a new `prices.md` and a `state.md` with no `prices`, and a re-run pins it (AC19).
 
 ## The log line
 
@@ -41,6 +48,7 @@ One JSON object, one line, keys in this order:
 | `event` | yes | `claim`, `stop`, `prompt`, `agent-start` or `agent-stop`. |
 | `session` | yes | The session hash. |
 | `stage` | yes | The job's `state.md` `stage` read at that moment, when it is one of `spec`, `enrich`, `proof`, `tests`, `build`, `review`, `pr`. |
+| `waiting` | yes | The job's `state.md` `waiting` read at that moment when it is one of the values `format.md` *Runtime state* lists, else `null`. Slice 2 reads owner wait by reason from it (#546 *Shared decisions*). |
 | `owner` | `prompt` | `true` or `false`. |
 | `agent_type` | `agent-start`, `agent-stop` | The hook input's `agent_type` when it matches `^[A-Za-z0-9_:.-]{1,64}$`, else `other`. |
 | `agent` | `agent-start`, `agent-stop` | The agent hash. |
@@ -58,9 +66,9 @@ Rules:
 
 1. Read `CLAUDE_CODE_SESSION_ID`. Missing: print `claim: no session id`, exit 1.
 2. Find the main checkout: the first `worktree` of `git worktree list --porcelain`, from the current folder (as `factory-resume.sh` does).
-3. Check `<id>` is all digits and `factory/state/<id>/state.md` exists with a `stage` other than `done` and `abandoned`. When not: remove `sessions/<hash>/claim` if present, print one line saying why, exit 1.
-4. Write `sessions/<hash>/claim` through a temporary file and a rename, keeping `first` from an existing claim.
-5. Append the `claim` line to `<id>/log.jsonl`. Print `claimed <id>`. Exit 0.
+3. Check `<id>` is all digits and `factory/state/<id>/state.md` exists with a `stage` in the list of the log line's `stage`. When not: remove `sessions/<hash>/claim` if present, print one line saying why, exit 1.
+4. Append the `claim` line to `<id>/log.jsonl`. When the append fails: remove `sessions/<hash>/claim` if present, print one line, exit 1.
+5. Write `sessions/<hash>/claim` through a temporary file and a rename, keeping `since` when the existing claim names the same job. Print `claimed <id>`. Exit 0.
 
 The foreman runs it as its first action on `/factory <id>` and `/factory approve <id>`, at intake once `state.md` is written, and before acting on another job in the same session. A claim ends an owner wait in the ledger (slice 2): an approval can come days later in a new session, whose first message comes before the claim and so is not logged.
 
@@ -78,30 +86,32 @@ exit 0
 
 The script, for each event:
 
-1. Start a 5 s timer that exits the process with code 0. Wrap everything in one `try`; a `catch` exits 0 and writes nothing. Install `process.on("uncaughtException")` and `unhandledRejection` handlers that do the same, so no stack trace with input is printed even if the wrapper's redirect is missing.
+1. Start a 3 s timer that exits the process with code 0, so the hook ends well inside AC16's 5 s. Wrap everything in one `try`; a `catch` exits 0 and writes nothing. Install `process.on("uncaughtException")` and `unhandledRejection` handlers that do the same, so no stack trace with input is printed even if the wrapper's redirect is missing.
 2. Read stdin and parse it. Keep only `hook_event_name`, `session_id`, `agent_id`, `agent_type`, `transcript_path`, `agent_transcript_path` and, for `UserPromptSubmit`, the result of the tag check on `prompt`. Drop the parsed object before any write.
 3. Find the main checkout from `CLAUDE_PROJECT_DIR`, else `cwd`. No `factory/state/` folder: exit 0.
-4. Read `sessions/<hash>/claim`. Missing, unreadable, or a `job` that is not all digits: exit 0.
-5. Read the job's `state.md` `stage`. Missing, unreadable, `done`, `abandoned` or not in the list: exit 0.
+4. The job: for `SubagentStop`, the contents of `agents/<agent16>`; missing or unreadable: exit 0 (AC10). For every other event, the `job` of `sessions/<hash>/claim`; missing, unreadable, or not all digits: exit 0.
+5. Read the job's `state.md` `stage` and `waiting`. No `stage`, unreadable, `done`, `abandoned` or not in the list: exit 0.
 6. Per event:
    - `UserPromptSubmit`: `owner` is `false` when `prompt` starts with a tag in `NOT_OWNER_TAGS`, else `true`. `NOT_OWNER_TAGS` is a constant at the top of the script, filled from the proof of A4.
-   - `SubagentStart`: write `agents/<agent>` with the job id, then append `agent-start`.
-   - `SubagentStop`: exclusive-create `agents/<agent>.done`; if it exists, exit 0. The job is the contents of `agents/<agent>`, else the claimed job; check that job's stage as in step 5. Read `agent_transcript_path` whole, sum per model with each `message.id` once, append `agent-stop`.
-   - `Stop`: take the lock with `mkdir sessions/<hash>/lock`. If it exists and is younger than 30 s, exit 0: the next `Stop` counts these calls. If older, remove it and take it. Read `main.json`. Read the main transcript from `offset` (from 0 when the file is shorter than `offset`) up to its last complete line. Keep assistant lines with a `message.id` not in `counted` and a `timestamp` at or after the claim's `first`. Sum them. Write `main.json` with the new `offset` and the new ids added to `counted`, through a temporary file and a rename. Then append `stop`. Remove the lock.
+   - `SubagentStart`: write `agents/<agent16>` with the job id, then append `agent-start`.
+   - `SubagentStop`: exclusive-create `agents/<agent16>.done`; if it exists, exit 0. Read `agent_transcript_path` whole, sum per model with each `message.id` once, append `agent-stop` to the job of step 4.
+   - `Stop`: take the lock with `mkdir sessions/<hash>/lock`. If it exists and is younger than 30 s, append `stop` with `"tokens":{}` and exit: the next `Stop` counts these calls. If older, rename it to `lock.stale-<pid>`; only the hook whose rename succeeds removes that and goes on to `mkdir` the lock, and a hook whose rename or `mkdir` fails acts as if the lock were held. Read `main.json`; when it is there and not valid JSON, treat every assistant line of the transcript as counted, write a fresh `main.json` at the transcript's end, append `"tokens":{}` and stop here. Read the main transcript from `offset` (from 0 when the file is shorter than `offset`) up to its last complete line. Take the assistant lines whose hashed `message.id` is not in `counted`. Those dated before the claim's `since` are added to `counted` and summed into no line (Q10, Q11); sum the rest. Write `main.json` with the new `offset` and the new ids added to `counted`, through a temporary file and a rename. Then append `stop`. Remove the lock.
 7. Append with one `fs.appendFileSync(path, line + "\n")` call, which opens with `O_APPEND`.
 
 The order in step 6, the record of what was counted before the append, makes a crash lose an event instead of counting it twice (AC14). A lost event is what slice 2 marks `partial` (Q6).
+
+Finding the main checkout and reading the claim run on every prompt of every session in the repo, so the path with no claim stays within AC16's 1 s.
 
 The tests run the script with a fixed `CLAUDE_PROJECT_DIR` in a temporary git repository, as `tests/factory-resume.node-test.mjs` does, with transcript files they write. For the "`node` not on the path" case they run the wrapper with a `PATH` that has no `node`.
 
 ## The prices: `scripts/factory-prices.mjs <id>`
 
 1. First line of the script's start: re-exec under `caffeinate -i` with the `MYNA_CAFFEINATED` guard (`.claude/agents/factory-builder.md`, *Network calls*). In Node: when the variable is unset, `spawnSync("caffeinate", ["-i", process.execPath, ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, MYNA_CAFFEINATED: "1" } })` and exit with its status.
-2. Read the job's `state.md`. Missing or with no `---` frontmatter: print one line, exit 1, change nothing.
-3. Remove a leftover `prices.md.tmp-*`. Read `prices.md`. When its `fetched` is today (local date), use it and go to step 6.
+2. Read the job's `state.md`. Missing or with no `---` frontmatter: print one line, exit 1, change nothing. When its `prices` line holds a table (valid JSON with `fetched`), print `prices: kept the table of <date>` and exit 0: a job keeps the prices of its start day (Q5). `prices: none` or no `prices` line goes on.
+3. Remove a `prices.md.tmp-*` older than 10 minutes; a younger one may be another run's (each run names its temporary file with its process id). Read `prices.md`. When it parses (`format: 1`, a valid `fetched` date, at least one row) and its `fetched` is today (local date), use it and go to step 6. A `prices.md` that doesn't parse counts as no table.
 4. Fetch the source, `FACTORY_PRICES_URL` or else `https://models.dev/api.json`, with `fetch` and `AbortSignal.timeout(60_000)`, and at most 3 retries waiting 2, 4 and 8 s. A test sets `FACTORY_PRICES_TIMEOUT_MS` and `FACTORY_PRICES_BACKOFF_MS` to make these short; they exist only for tests. The fetch only reads, so a re-run is safe.
-5. Parse. Keep `anthropic.models.<id>.cost` for each model whose `input`, `output`, `cache_read` and `cache_write` are numbers, and each `tiers` entry with a numeric threshold and the same numbers. `cache_write_5m` is `cache_write`; `cache_write_1h` is 2 times `input` (research/hook-token-usage.md, section 6). No model kept counts as a failed fetch. On success, write `prices.md` through a temporary file and a rename. On a failed fetch, print `prices: <the failed call>; using the table of <date>` or `prices: <the failed call>; no table, prices none`.
-6. Write the table into `state.md` as one line, `prices: {"fetched":"<date>","models":{…}}` (JSON is valid YAML), or `prices: none`. Replace an existing `prices:` line, or add one before the closing `---`. Keep every other line byte for byte. Write through a temporary file and a rename. Exit 0.
+5. Parse. Keep `anthropic.models.<id>.cost` for each model whose `input`, `output`, `cache_read` and `cache_write` are numbers, and each `tiers` entry with a numeric threshold and the same numbers. `cache_write_5m` is `cache_write`; `cache_write_1h` is 2 times `input` (research/hook-token-usage.md, section 6). No model kept counts as a failed fetch. On success, write `prices.md` through a temporary file and a rename. On a failed fetch, leave `prices.md` as it is, use it when it parses, and print `prices: <the failed call>; using the table of <date>` or `prices: <the failed call>; no table, prices none`.
+6. Write the table into `state.md` as one line, `prices: {"fetched":"<date>","models":{…}}` (JSON is valid YAML), or `prices: none`. Replace an existing `prices: none` line, or add one before the closing `---`. Keep every other line byte for byte. Write through a temporary file and a rename. Exit 0.
 
 The exit 0 after a failed fetch departs from the builder's network rule (exit non-zero after the last retry). The reason: the foreman's decision is that intake goes on with the old table or `none`, and the printed line names the failed call.
 
@@ -128,6 +138,6 @@ Dollars per million tokens. `Above` is the prompt size the row applies above; `0
 2. The claim and its tests (AC1 to AC3).
 3. The hook script, the wrapper and their tests (AC4 to AC17), then the `settings.json` entries.
 4. The prices script and its tests (AC18 to AC21).
-5. The rules: `SKILL.md` (*Commands* or *Every step*: the claim), `stages/1-intake.md` (step 3: claim, then prices), `format.md` (*Ids*, *Runtime state*, a `## Job log` section with the line table above), `config.md` (`## Prices`: source models.dev, fetched at most once a day into `factory/state/prices.md`, each job pins it at intake, the 1-hour cache write is 2 times input).
-6. The wiki pages, `GLOSSARY.md` (a `## Factory` group with job log, claim and owner wait) and the ADR, as `context.md` lists them.
+5. The rules: `SKILL.md` (*Commands* or *Every step*: the claim; *State*: keep the `prices` line), `stages/1-intake.md` (after step 4: claim, then prices), `format.md` (*Ids*, *Runtime state*, a `## Job log` section with the line table above), `config.md` (`## Prices`: source models.dev, fetched at most once a day into `factory/state/prices.md`, each job pins it at intake, the 1-hour cache write is 2 times input).
+6. The wiki pages, `GLOSSARY.md` (a `## Factory` group with job log, claim, owner wait and event) and the ADR, as `context.md` lists them.
 7. `pnpm test:unit`, then the gate.
