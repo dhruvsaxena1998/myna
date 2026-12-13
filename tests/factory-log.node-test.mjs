@@ -1,17 +1,19 @@
 // Run with `pnpm test:unit`. Tests .claude/hooks/factory-log.sh and factory-log.mjs, the hooks that write the job log (factory job 545).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
   HAIKU,
+  HOOK,
   OPUS,
   SONNET,
   agentFile,
   agentStopIn,
   allLogs,
   append,
+  baseEnv,
   call,
   claim,
   cleanup,
@@ -27,6 +29,7 @@ import {
   rawLog,
   repo,
   session,
+  sleep,
   snapshot,
   startIn,
   stateDir,
@@ -314,11 +317,15 @@ test("AC9: an agent's start and stop lines carry its type, hashed id and new tok
   assert.equal(l.event, "agent-stop");
   assert.deepEqual(l.tokens, {});
 
+  // A call dated after the first start but before the agent starts again counts: the agent's calls are measured
+  // from its first start that wrote a line, not its latest start.
+  append(file, call("m-g-gap", SONNET, 5, Date.now()));
+  sleep(5);
   hook(root, startIn(s, root, agent, "factory-builder"));
   assert.deepEqual([last(logLines(root, 7)).event, last(logLines(root, 7)).agent], ["agent-start", h8(agent)]);
   append(file, call("m-g4", SONNET, 40, Date.now()));
   hook(root, agentStopIn(s, root, agent, "factory-builder"));
-  assert.deepEqual(last(logLines(root, 7)).tokens, { [SONNET]: tok(40) });
+  assert.deepEqual(last(logLines(root, 7)).tokens, { [SONNET]: tok(5, 40) }, "a call dated between a stop and a later start was dropped");
 });
 
 test("AC10: an agent that stops again counts only its new calls, and one with no start record writes nothing", async () => {
@@ -584,7 +591,7 @@ function canaryToolResult(promptId, at) {
   );
 }
 
-test("AC15: no canary text reaches any file or output in any fault", () => {
+test("AC15: no canary text reaches any file or output in any fault", async () => {
   const faults = ["none", "input not valid JSON", "transcript missing", "a transcript line not valid JSON", "usage fields not numbers", "state.md unreadable"];
   const numbers = { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 30, cache_creation_input_tokens: 0 };
   const words = { input_tokens: CANARY, output_tokens: `${CANARY} 2`, cache_read_input_tokens: [CANARY], cache_creation_input_tokens: { x: CANARY } };
@@ -676,7 +683,62 @@ test("AC15: no canary text reaches any file or output in any fault", () => {
       assert.equal(lines.find((l) => l.event === "prompt")?.prompt, h16(`pid-${CANARY}`));
     }
   }
+
+  // An agent id that is not a name opens no file named by it. Each file such an id names, as given in
+  // `agent_transcript_path` or as the hook would build it (`<project>/*/subagents/agent-<agent id>.jsonl`, with the
+  // `../` resolved), is a FIFO. While the hook runs, the test opens each FIFO to write without blocking, which
+  // succeeds only when a reader has it open, so a hook that opens one is seen, whether it reads it in sync or not.
+  const root = repo();
+  job(root, 7);
+  const p = projects();
+  const s = session(p, "sess-ac15-fifo");
+  mustClaim(root, 7, s.id);
+  const fifos = [agentFile(p, s.id, pathAgent), join(p, `escaped-${CANARY}.jsonl`)];
+  for (const f of fifos) {
+    mkdirSync(join(f, ".."), { recursive: true });
+    const r = spawnSync("mkfifo", [f]);
+    assert.equal(r.status, 0, `mkfifo ${f}: ${r.stderr}`);
+  }
+  for (const agentId of [pathAgent, `x/../../../escaped-${CANARY}`]) {
+    for (const input of [startIn(s, root, agentId), agentStopIn(s, root, agentId)]) {
+      const before = rawLog(root, 7);
+      const what = `${input.hook_event_name} of ${agentId}`;
+      const r = await hookWatchingFifos(root, input, fifos);
+      assert.deepEqual(r.opened, [], `${what}: the hook opened a file named by the agent id`);
+      assert.equal(r.status, 0, `${what}: ${r.out}`);
+      assert.equal(rawLog(root, 7), before, `${what}: logged`);
+    }
+  }
 });
+
+// Runs the hook and, until it exits or 5 s pass, lists each FIFO of `fifos` it opened for reading.
+async function hookWatchingFifos(root, input, fifos) {
+  const child = spawn(process.execPath, [HOOK], { env: baseEnv({ CLAUDE_PROJECT_DIR: root }) });
+  let out = "";
+  child.stdout.on("data", (d) => (out += d));
+  child.stderr.on("data", (d) => (out += d));
+  child.stdin.on("error", () => {});
+  let status;
+  const exited = new Promise((done) => child.on("close", (code) => done((status = code))));
+  child.stdin.end(JSON.stringify(input));
+  const opened = new Set();
+  const deadline = Date.now() + 5_000;
+  while (status === undefined && Date.now() < deadline) {
+    for (const f of fifos) {
+      try {
+        // Closing the writer gives a blocked reader its end of file, so the hook goes on.
+        closeSync(openSync(f, constants.O_WRONLY | constants.O_NONBLOCK));
+        opened.add(f);
+      } catch {
+        // ENXIO: no reader has it open.
+      }
+    }
+    await new Promise((done) => setTimeout(done, 5));
+  }
+  if (status === undefined) child.kill("SIGKILL");
+  await exited;
+  return { status, out, opened: [...opened] };
+}
 
 // Claude Code transcript lines of about 1 KB each, to `bytes` in all; returns the number of calls written.
 function bigTranscript(path, bytes, at, prefix) {

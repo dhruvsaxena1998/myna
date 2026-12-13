@@ -67,11 +67,14 @@ source: https://models.dev/api.json
 `;
 const OLD_PINNED = { [OPUS]: { input: 3, cache_write_5m: 3.75, cache_write_1h: 6, cache_read: 0.3, output: 15 } };
 
-// prices.md files that don't parse.
+// prices.md files that don't parse. Each but "no valid date" says it was fetched on `date`, so a run on that day
+// that trusts the date without checking the rest would use it.
+const dated = (date) => OLD_TABLE.replace(`fetched: ${OLD_DATE}`, `fetched: ${date}`);
 const badTables = (date) => ({
-  "no format": OLD_TABLE.replace("format: 1\n", ""),
+  "no format": dated(date).replace("format: 1\n", ""),
+  "another format": dated(date).replace("format: 1\n", "format: 2\n"),
   "no valid date": OLD_TABLE.replace(`fetched: ${OLD_DATE}`, "fetched: last tuesday"),
-  "no row": OLD_TABLE.replace(`fetched: ${OLD_DATE}`, `fetched: ${date}`).replace(/\| claude-opus.*\n/, ""),
+  "no row": dated(date).replace(/\| claude-opus.*\n/, ""),
 });
 
 // A local source. `mode`: good, slow (good after 200 ms), hang, 500, notjson, shape.

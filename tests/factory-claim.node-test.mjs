@@ -113,6 +113,29 @@ test("AC2: claiming twice is safe and a claim of another job moves the session",
   stop = last(logLines(root, 7));
   assert.equal(stop.event, "stop");
   assert.deepEqual(stop.tokens, { [OPUS]: tok(30) }, "after a removed claim, only calls from the new claim count");
+
+  // A session whose job's `session` file is missing or unreadable doesn't hold the job, though its own claim names it:
+  // its next claim of the job starts it afresh, so a call dated before that claim never counts.
+  for (const [n, fault] of [[1, "missing"], [2, "unreadable"]]) {
+    mustClaim(root, 7, s.id);
+    hook(root, stopIn(s, root));
+    append(s.transcript, call(`m-${fault}-gap`, OPUS, 4 * n, Date.now()));
+    sleep(5);
+    const file = join(jobDir(root, 7), "session");
+    if (fault === "missing") rmSync(file);
+    else chmodSync(file, 0o000);
+    try {
+      mustClaim(root, 7, s.id);
+    } finally {
+      if (existsSync(file)) chmodSync(file, 0o644);
+    }
+    assert.equal(readFileSync(file, "utf8").trim(), h8(s.id), `${fault}: the claim wrote the job's session file`);
+    append(s.transcript, call(`m-${fault}-new`, OPUS, 50 * n, Date.now()));
+    hook(root, stopIn(s, root));
+    stop = last(logLines(root, 7));
+    assert.equal(stop.event, "stop", fault);
+    assert.deepEqual(stop.tokens, { [OPUS]: tok(50 * n) }, `after a ${fault} session file, only calls from the new claim count`);
+  }
 });
 
 test("AC3: a claim of a missing, finished or unsafe job writes nothing and clears the session", () => {
@@ -205,8 +228,14 @@ test("AC24: a claim takes the job from every other session", async () => {
   assert.equal(rawLog(root, 7), before, "the session that lost the job still logs");
   assert.deepEqual(allLogs(root), { 7: before });
 
+  // S2's Stop, UserPromptSubmit and a new agent's start go to job 7's log.
   hook(root, stopIn(s2, root));
   assert.deepEqual([last(logLines(root, 7)).event, last(logLines(root, 7)).session], ["stop", h8(s2.id)]);
+  hook(root, promptIn(s2, root, "go on", "p-s2"));
+  assert.deepEqual([last(logLines(root, 7)).event, last(logLines(root, 7)).session], ["prompt", h8(s2.id)], "S2's prompt went to no log");
+  hook(root, startIn(s2, root, "agentnew2"));
+  assert.deepEqual([last(logLines(root, 7)).event, last(logLines(root, 7)).agent], ["agent-start", h8("agentnew2")], "S2's new agent went to no log");
+  assert.deepEqual(Object.keys(allLogs(root)), ["7"]);
 
   // An agent S1 started under job 7 before S2's claim still reaches job 7's log.
   append(agentFile(p, s1.id, "agentold1"), call("m-old1", OPUS, 7, Date.now()));
