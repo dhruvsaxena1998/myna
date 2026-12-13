@@ -1,7 +1,34 @@
 //! The cut of a dictation into dictation chunks at pauses while it records: pure, on speech ranges (#518).
 
+/// 16 kHz samples in `ms` milliseconds.
+const fn ms(ms: usize) -> usize {
+    ms * 16
+}
+
+/// A pause this long ends a chunk (Q6).
+const PAUSE: usize = ms(600);
+/// The cut falls this far into that pause, without waiting for it to end.
+const CUT_INTO: usize = ms(300);
+/// No chunk but the last is shorter.
+const MIN_CHUNK: usize = ms(2_000);
+/// From the chunk's first speech: with no `PAUSE` yet, cut in the longest pause of the last `LOOK_BACK`.
+const LOOK: usize = ms(20_000);
+/// The window `LOOK` searches.
+const LOOK_BACK: usize = ms(10_000);
+/// From the chunk's first speech: the hard cut, when no pause came at all (Q6).
+const HARD: usize = ms(30_000);
+/// Each read's speech check also gets this much audio before the read's new audio, as `meeting.rs` does.
+pub const OVERLAP: usize = ms(1_000);
+
 /// Cuts a recording into chunks, one read at a time.
-pub struct Cutter;
+pub struct Cutter {
+    /// The speech ranges found so far, as positions in the recording, in order, joined across gaps under 140 ms.
+    ranges: Vec<(usize, usize)>,
+    /// The start of the current chunk.
+    start: usize,
+    /// The audio read so far.
+    end: usize,
+}
 
 /// The audio after the last read: the last chunk and what the speech check found (#518).
 #[derive(Debug, Clone, PartialEq)]
@@ -16,20 +43,103 @@ pub struct Rest {
 
 impl Cutter {
     pub fn new() -> Self {
-        todo!()
+        Self { ranges: Vec::new(), start: 0, end: 0 }
     }
 
     /// Adds the ranges a read found in the window `from..to` (positions in the window), and returns the chunks this
     /// read ends, in order, as positions in the recording.
     pub fn read(&mut self, from: usize, to: usize, found: &[(usize, usize)]) -> Vec<(usize, usize)> {
-        let _ = (from, to, found);
-        todo!()
+        self.add(from, to, found);
+        let mut out = Vec::new();
+        while let Some(cut) = self.cut() {
+            out.push((self.start, cut));
+            self.start = cut;
+        }
+        out
     }
 
     /// Adds the ranges of the audio after the last read, in the window `from..len`, and returns the last chunk.
     pub fn rest(&mut self, from: usize, len: usize, found: &[(usize, usize)]) -> Rest {
-        let _ = (from, len, found);
-        todo!()
+        self.add(from, len, found);
+        let (start, end) = (self.start.min(len), len);
+        Rest {
+            chunk: (start, end),
+            speech: self.ranges.iter().any(|&(a, b)| a < end && b > start),
+            heard: self.ranges.iter().any(|&(a, _)| a < end),
+        }
+    }
+
+    /// Whether any speech came after the last cut: speech still waiting for its chunk to end.
+    pub fn speech_after_cut(&self) -> bool {
+        self.ranges.iter().any(|&(_, b)| b > self.start)
+    }
+
+    /// Joins the ranges a window found into the held ones. A held range is never deleted, which can only remove a cut.
+    fn add(&mut self, from: usize, to: usize, found: &[(usize, usize)]) {
+        self.end = self.end.max(to);
+        for &(a, b) in found {
+            let (a, b) = (from + a, from + b);
+            if a < b {
+                self.ranges.push((a, b));
+            }
+        }
+        self.ranges.sort_unstable();
+        let mut joined: Vec<(usize, usize)> = Vec::with_capacity(self.ranges.len());
+        for &(a, b) in &self.ranges {
+            match joined.last_mut() {
+                Some(last) if a < last.1 + crate::vad::JOIN_GAP => last.1 = last.1.max(b),
+                _ => joined.push((a, b)),
+            }
+        }
+        self.ranges = joined;
+    }
+
+    /// Where the current chunk ends, given the audio read so far, or None while it doesn't end yet (design, step 2).
+    fn cut(&self) -> Option<usize> {
+        let (start, end) = (self.start, self.end);
+        // A chunk with no speech yet never ends (Q6). The limits count from its first speech (Q7).
+        let at = self.ranges.iter().position(|&(_, b)| b > start)?;
+        let first = self.ranges[at].0.max(start);
+        if first >= end {
+            return None;
+        }
+        // The pauses after `first`: (start, end, closed). The last one is open at `end`.
+        let mut pauses: Vec<(usize, usize, bool)> = self.ranges[at..].windows(2).map(|w| (w[0].1, w[1].0, true)).collect();
+        if let Some(&(_, b)) = self.ranges.last() {
+            if b < end {
+                pauses.push((b, end, false));
+            }
+        }
+        // 1: the first pause of `PAUSE` or more that leaves a chunk of `MIN_CHUNK`.
+        if let Some(&(a, _, _)) = pauses.iter().find(|&&(a, b, _)| b - a >= PAUSE && a + CUT_INTO >= start + MIN_CHUNK && a + CUT_INTO <= first + HARD) {
+            return Some(a + CUT_INTO);
+        }
+        if end >= first + LOOK {
+            // 2: the middle of the longest pause in the last `LOOK_BACK` before `first + LOOK`.
+            let (lo, hi) = (first + LOOK - LOOK_BACK, first + LOOK);
+            let mut best: Option<(usize, usize)> = None;
+            for &(a, b, _) in &pauses {
+                let (a, b) = (a.max(lo), b.min(hi));
+                if a < b && best.is_none_or(|(x, y)| b - a > y - x) {
+                    best = Some((a, b));
+                }
+            }
+            if let Some((a, b)) = best {
+                return Some(a + (b - a) / 2);
+            }
+            // 3: the middle of the first closed pause after `first + LOOK`, up to `first + HARD`.
+            if let Some(&(a, b, _)) = pauses.iter().find(|&&(a, _, closed)| closed && a >= first + LOOK) {
+                let mid = a + (b - a) / 2;
+                if mid <= first + HARD {
+                    return Some(mid);
+                }
+            }
+            // 4: the hard cut.
+            if end >= first + HARD {
+                return Some(first + HARD);
+            }
+        }
+        None
     }
 }
 

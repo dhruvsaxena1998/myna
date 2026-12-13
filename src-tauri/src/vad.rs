@@ -13,7 +13,7 @@ const THRESHOLD: f32 = 0.4;
 const MIN_SPEECH_MS: i32 = 250;
 /// whisper.cpp joined two ranges less than 200 ms apart before it padded them by 30 ms each side; transcribe.cpp
 /// doesn't join them, so this does, on the padded ranges: 140 ms (job 490, AC10).
-const JOIN_GAP: usize = (200 - 2 * 30) * 16;
+pub(crate) const JOIN_GAP: usize = (200 - 2 * 30) * 16;
 
 /// The loaded model, the first time it is needed; a failed load is not kept, so the next window tries again.
 static VAD: Mutex<Option<(PathBuf, VadSession)>> = Mutex::new(None);
