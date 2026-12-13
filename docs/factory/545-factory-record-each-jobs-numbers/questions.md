@@ -1,20 +1,16 @@
 ## Open
 
-### Q8: Where does the day's price table live?
-
-**Blocking:** yes — it decides whether the factory edits a committed file every day.
-
-Q5 says the foreman updates the price table with the day's date. `.claude/factory/config.md` is committed. An edit in the main checkout leaves `main` with a changed file until someone commits and pushes it. A job's worktree reads its own copy from its branch, so it doesn't see the edit.
-
-- (a) The day's table is a local file in the factory state folder, `factory/state/prices.md`, with the fetch date. `config.md` holds only the rule and the source, models.dev. Each job copies the table into its `state.md` at intake, and its ledger records the prices it used.
-- (b) The foreman edits `config.md`, commits it and pushes it to `main` once a day, before the job starts.
-- (c) The foreman edits `config.md` in the main checkout and never commits it.
-
-Recommendation: (a). It keeps the pinned price per job and the daily fetch, and makes no commit to `main`.
-
 ## Answered
 
-### Q1: The goal, in my words
+### Q9: The goal, in my words (slice 1)
+
+**Answer:** From the day this merges, every factory job writes a local log of numbers as it runs: each time the foreman stops, each message from the owner marked `owner` or `not owner`, each agent run's start, end, type and token counts per model, the foreman's own tokens per turn, the job's stage at each event, and the day's prices pinned when the job starts. The log holds only numbers, times and names, never text. Jobs running at the same time write to separate files. The problem: without this log, the ledger in #547 has nothing to compute owner wait or cost from, and every job that runs before the log exists is lost data. Not asked: computing the ledger and deleting the log after the merge (both #547), any report. (user)
+
+The owner answered Q8 in the same round and made no correction to this restatement. The stage comes from `state.md` at each event, not from the agent's type, because `general-purpose` agents run both research and reviews.
+
+Second size check, with every decision known: about 12 to 15 criteria, one area (factory tooling), one risk tier (low), one outcome, and one session of build. One job.
+
+### Q1: The goal, in my words [superseded by Q9]
 
 **Answer:** Each factory job records numbers about itself as it runs. Each wait on the owner, each finished agent run and its tokens and cost go into a log the moment they happen. After the PR opens, those numbers are combined with the stage times from git and the counts from the pack into a ledger in the job's pack, final at the merge. The ledger shows the tokens and cost in total and per stage, and how long the factory waited on the owner, kept apart from the time it worked. Several jobs at once keep separate numbers. Nothing in the ledger comes from what anyone typed. The problem: the factory has no numbers to tell whether a change to it made jobs better, and the set of ledgers grows as the owner runs more issues. Owner wait is any time the factory waits on the owner, whatever its length (questions, test sign-off, a PR review of one to two days), broken down by reason. Not asked: a report across jobs, ledgers for past jobs, comparing models, a retro step. (user)
 
@@ -76,6 +72,19 @@ Recommendation: (a). When the foreman stops while a builder runs, the factory is
 - (b) The hook shows a warning to the owner.
 
 Recommendation: (a). A warning in every session would interrupt work that has nothing to do with the job.
+
+### Q8: Where does the day's price table live?
+
+**Answer:** The day's table is a local file in the factory state folder, `factory/state/prices.md`, with the fetch date. `config.md` holds only the rule and the source, models.dev. Each job copies the table into its `state.md` at intake, and its ledger records the prices it used. (user)
+
+
+Q5 says the foreman updates the price table with the day's date. `.claude/factory/config.md` is committed. An edit in the main checkout leaves `main` with a changed file until someone commits and pushes it. A job's worktree reads its own copy from its branch, so it doesn't see the edit.
+
+- (a) The day's table is a local file in the factory state folder, `factory/state/prices.md`, with the fetch date. `config.md` holds only the rule and the source, models.dev. Each job copies the table into its `state.md` at intake, and its ledger records the prices it used.
+- (b) The foreman edits `config.md`, commits it and pushes it to `main` once a day, before the job starts.
+- (c) The foreman edits `config.md` in the main checkout and never commits it.
+
+Recommendation: (a). It keeps the pinned price per job and the daily fetch, and makes no commit to `main`.
 
 ### Q5: Where do model prices come from?
 
