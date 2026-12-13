@@ -1,10 +1,16 @@
 ## Open
 
+## Answered
+
 ### Q42: Keep the spec review's fixes?
+
+**Answer:** (a) Keep them all. Recommendation taken. (user)
 
 **Blocking:** yes — the spec review passed, and the owner confirms its fixes before the proof.
 
-The spec review made 32 fixes, Q9 to Q40, each recorded as `(enrich)` under `## Answered`. Q36 to Q40 carry the owner's answers to Q30 to Q35 into the pack. The rest settle gaps from the code and earlier answers.
+The spec review made 32 fixes, Q9 to Q40, each recorded as `(enrich)` under `
+
+`. Q36 to Q40 carry the owner's answers to Q30 to Q35 into the pack. The rest settle gaps from the code and earlier answers.
 
 - (a) Keep them all.
 - (b) Overturn some: name them.
