@@ -1,5 +1,16 @@
 ## Open
 
+### Q45: Where the switch lives: Listen or Understand?
+
+**Blocking:** yes — it moves what the user sees, so AC5, AC6 and the AC5 test change.
+
+At the AC6 check, the owner asked whether the switch belongs on Understand instead of Listen. The issue says "the Voice typing page", the sidebar group that holds Listen, Understand and Write; the spec put it as the last row of Listen's Shortcuts. Understand's Speech-to-text section holds the model row and "Unload after", and the switch depends on the model: it is greyed out for every model but Parakeet TDT v3 GGUF.
+
+- (a) Move it to Understand: the last row of the Speech-to-text section, after "Unload after", shown only while voice typing is on (as Words and Fixes are). AC5 and AC6 name Understand; the test writer rewrites the AC5 test, the owner signs it off, and build round 2 moves the row.
+- (b) Keep it on Listen, as built.
+
+Recommendation: (a). The switch sits next to the model it depends on, so "Not available for this model" reads beside the model that causes it. The move is one row and one test.
+
 ## Answered
 
 ### Q44: The frozen tests of AC38 and AC61 are wrong
