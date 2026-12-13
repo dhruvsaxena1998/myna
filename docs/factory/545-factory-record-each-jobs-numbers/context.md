@@ -34,7 +34,7 @@ None apply. `GLOSSARY.md` has no factory terms yet. Its **Trace** and **AI log**
 
 ## Wiki pages
 
-- `docs/wiki/factory/overview.md`: under *How it works today*, a line that each job writes a job log of numbers through hooks, with the claim and the day's prices. Under *Decisions*, the entry "No dashboard, usage records, notifications, `ask` or trial" says that numbers came back in #545 without a dashboard or a receiver, and a new entry for the hooks-and-transcripts choice with why (Q3, Q7) and why not OpenTelemetry.
+- `docs/wiki/factory/overview.md`: under *How it works today*, a line that each job writes a job log of numbers through hooks, with the claim and the day's prices, and the line "Since the clean-up of 2026-12-12 the factory has no dashboard, usage records, …" no longer says usage records are gone without naming the job log. Under *Decisions*, the entry "No dashboard, usage records, notifications, `ask` or trial" says that numbers came back in #545 without a dashboard or a receiver, and a new entry for the hooks-and-transcripts choice with why (Q3, Q7) and why not OpenTelemetry.
 - `docs/wiki/factory/pack.md`: under *How it works today*, the job log `factory/state/<id>/log.jsonl`, the job's `factory/state/<id>/session`, `factory/state/prices.md`, `factory/state/sessions/`, and the `prices` field of `state.md`. Under *Requirements*, that the log holds no text and its fields are only added.
 - `docs/wiki/factory/stages.md`: under *How it works today*, that intake claims the job and pins the day's prices, and that `/factory <id>` and `/factory approve <id>` claim the job first.
 

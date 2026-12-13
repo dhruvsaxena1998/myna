@@ -1,3 +1,35 @@
+## Cycle 3 (focused, then full)
+
+The focused part found nothing to check: the pack had no change since cycle 2's commit. The full check found 11 gaps, all fixed. Q21 already settled the split, so no `Split into` or `Cut scope` question is added.
+
+### Goal, in my words
+
+- **Goal:** From the day this merges, each factory job keeps a local log with no text: each claim, each end of the foreman's turn with its token counts per model, each message marked as the owner's or not, each agent's start and stop with its type and token counts, the job's stage and `waiting` reason at each of these, and the prices the job pinned at intake. One session holds a job at a time, and jobs that run at once keep separate logs.
+- **Problem:** The factory records no numbers while a job runs, so the ledger of #547 has nothing to compute owner wait or cost from, and every job that runs before the log exists is lost.
+- **Not asked:** The ledger and deleting the log after the merge (#547), a report across jobs, logs for jobs that ended before the merge, marking numbers `partial`, OpenTelemetry, fast mode prices.
+- **Unsure:** Nothing the pack leaves open.
+- **Compared with Q9:** It matches Q9. The `waiting` reason comes from #546 *Shared decisions* (Q18), and a job in flight on the merge day is logged from its next claim with no pin (Q23).
+
+### Gaps
+
+- Check 3, AC4 against AC11: AC4 said a session with no claim writes no file, and AC11 has an agent of a session whose claim was removed write its `agent-stop` line. Fixed in Q26.
+- Check 3, AC24 against AC11 and design hook step 4: "no line from a hook" for a job with no `session` file read two ways for an agent's `SubagentStop`. Fixed in Q26.
+- Check 3, AC6 against AC2 and AC24: AC6 counted calls from the session's first claim, which a claim of another job or a job taken back resets. Fixed in Q26.
+- Check 2, a write refused in the claim: no criterion for a `session` file or claim file that can't be written after the `claim` line is appended. Fixed in Q27.
+- A job's state is damaged, a `prices` line that is neither a table nor `none`: prices step 6 added a second `prices` line. Fixed in Q28.
+- Assumption not listed, and a typed message marked wrongly: the notices of a background command and a Monitor, which the foreman uses for the gate, weren't among A4's cases or AC8's tags. Fixed in Q29.
+- Text is stored, the A4 probe: a typed message that starts with `<` had its text up to the first `>` written. Fixed in Q30.
+- A hook disturbs a session, and the job's stops are lost: no criterion that the first `Stop` after a claim over a long transcript ends before the hook's own timer, which would leave every later `Stop` of the job reading it again. Fixed in Q31.
+- Check 2, slice 2 reads the pinned prices: no criterion or design step gave the shape of the `prices` JSON. Fixed in Q32.
+- Check 3, the wiki: `overview.md` *How it works today* says the factory has no usage records, and `context.md` didn't list that line. Fixed in Q33.
+- Check 2, old files: *Out of scope* named the old session folders and not the files under `factory/state/agents/`. Fixed in Q33.
+
+### Notes for the builder
+
+- For AC16's 20 MB first read, test each line for `"type":"assistant"` before `JSON.parse`, and parse only those lines.
+- Run `pnpm factory:claim` and `pnpm factory:prices` from the main checkout in the factory skill's rule. A job's worktree branched before this merges has neither script, and Q23 logs such a job from its next claim.
+- A foreman session opened before the merge has no hooks registered (Claude Code reads `.claude/settings.json` hooks when a session starts), so a job in flight logs only its claim lines until a new session claims it. Say so in the PR body; slice 2 marks it `partial` (Q23).
+
 ## Cycle 2 (focused)
 
 ### Gaps

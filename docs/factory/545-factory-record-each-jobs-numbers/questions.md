@@ -2,6 +2,38 @@
 
 ## Answered
 
+### Q33: The overview page's "no usage records" line, and old agent files
+
+**Answer:** `context.md` now has the `overview.md` entry change the *How it works today* line that says the factory has no usage records since the clean-up, which the new line about the job log would contradict. *Out of scope* now names old files under `factory/state/agents/` next to the old session folders: nothing removes either. (enrich)
+
+### Q32: The shape of a job's pinned prices
+
+**Answer:** `design.md` prices step 6 gives the JSON of the `prices` field: `fetched`, and per model `input`, `cache_write_5m`, `cache_write_1h`, `cache_read`, `output` and `above` keyed by the tier's threshold. AC22 has `format.md` *Runtime state* give that shape, because slice 2 reads it to compute a job's cost and `format.md` is the contract it reads. (enrich)
+
+### Q31: The first `Stop` after a claim over a long transcript
+
+**Answer:** AC16 adds a no-fault case: a claimed session's first `Stop` over a 20 MB main transcript that no `Stop` read before appends its `stop` line within 2 s. A session that worked for hours before its claim has a transcript of that size (the largest in this repo is about 19 MB), and the first `Stop` reads it from the start. A hook stopped by its own 3 s timer writes no `main.json`, so every later `Stop` would read it again and the job would get no `stop` line again. (enrich)
+
+### Q30: Can the A4 probe write a typed message?
+
+**Answer:** Not any more. The A4 probe wrote the text up to the first `>` of any prompt that starts with `<`, so a typed message such as `<div> is broken` would be written. Its test hook now runs only in a session opened for the probe with `claude --settings`, whose typed messages are the probe's own fixed prompts, so no message of the owner's sessions reaches it. The *Must never happen* failure state says so. (enrich)
+
+### Q29: Notices of background commands and Monitors
+
+**Answer:** A4 and AC8 add a fourth and fifth case: the notice that a background command finished and a Monitor event. The foreman runs the gate in the background watched by Monitor (`AGENTS.md`, *Tests*). If those notices reach `UserPromptSubmit` with no tag in the list, each one is logged as `"owner":true` and ends an owner wait that hasn't ended, against Q7. The probe finds whether they reach the hook and with which tag. (enrich)
+
+### Q28: A `prices` line that is neither a table nor `none`
+
+**Answer:** The prices script leaves that `state.md` as it was and exits 1 with one line (AC20, design prices step 2), the failure model of Q8 for a `state.md` it can't read. Before, step 6 added a second `prices` line before the closing `---`, so the file held the key twice. (enrich)
+
+### Q27: A claim whose `session` file or claim file can't be written
+
+**Answer:** It prints one line and exits 1, and the session stays unclaimed: its later stops, prompts and agent starts write nothing (AC3, design claim steps 6 and 7). Before, only a failed append had a criterion. It is Q17's rule for the writes after the append. (enrich)
+
+### Q26: Three criteria that read two ways after Q24
+
+**Answer:** AC4 said a session with no claim writes no file, and AC11 says an agent of that session that started under a claim still writes its `agent-stop` line: AC4 now excludes such an agent. AC24 said a job with no `session` file gets no line from any hook, and an agent's `SubagentStop` goes to the job it started under without that check (AC11): AC24 now names the three hooks the check applies to, and design hook step 4 says a `SubagentStop` reads neither the claim nor the job's `session`. AC6 counted calls from "the session's first claim", which AC2 and AC24 reset: it now names the time the session started on the job. (enrich)
+
 ### Q25: A job in flight on the merge day, in *Out of scope*
 
 **Answer:** *Out of scope* said logs for jobs that "ran before this merges" are out, which also reads as the jobs in flight that Q23 logs. It now says jobs that ended before the merge, and that a job in flight is logged from its next claim, with no pinned prices and so no `above`, and slice 2 marks it `partial` (Q23). (enrich)
