@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q45: A killed run's temporary file after a return to build
+
+**Answer:** The data-loss item listed a killed run's `ledger.md.tmp-<pid>`, which a later `git add docs/factory` would commit, as covered by AC18 and by AC22 when no run comes after it. But AC22 ran `--remove` only when the branch held an earlier `ledger.md`, and AC18's later run removes the file only when it gets to its write. With no earlier ledger, the file stayed in the worktree; after a merge that failed and a return to build, the build's step commit committed it before any later run, and the merge could carry it. AC22 now runs `--remove` after every failed run, and stages, commits and pushes the removal only when the branch holds an earlier `ledger.md`; *Summary*, the failure model and its failure state, the design's rule and *One source*, and the `stages.md` wiki entry say the same. A18 lists that `git add <path>` stages a deleted file's removal. (enrich)
+
 ### Q44: Q43's removal mode in the criteria and the design
 
 **Answer:** Q43 chose `pnpm factory:ledger <id> --remove`, but AC22, AC19, the design and A17 still had the foreman delete `ledger.md` with no allowed command, and no criterion tested what the new mode deletes. AC25 (new, by test) now covers it with AC18's checks, the outputs Q43 (a) names, and a run with `state.md`, the log and `origin/main` missing, since a removal follows a run that may have failed for any of them. AC22 calls `--remove`, and a removal that fails goes on to 7.2 with the owner told once, as Q21 does for a commit or push. AC19, the data loss and *holds up a merge* items, *Summary* (25 criteria, 20 by test), the design's script, rules, *One source* and *Order of steps* say the same. A17 is settled: `Bash(pnpm:*)` and `Bash(git add:*)` are allowed. (enrich)

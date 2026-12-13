@@ -37,7 +37,7 @@
 
 - `docs/wiki/factory/overview.md`: under *How it works today*, a line after the job log line that each job's numbers become a ledger, `ledger.md` in its pack, at the merge. Under *Decisions*, an entry for the committed ledger with why (Q8, Q12, Q13) and why not a run when the PR opens or a ledger that stops the merge.
 - `docs/wiki/factory/pack.md`: under *How it works today*, `ledger.md` in the pack list and what it holds. Under *Requirements*, that the ledger holds numbers only, marks a number from missing events partial, and only adds keys (Q2, Q11, Q13). Under *Decisions*, the entry "No `events.md`" stays true, and a new entry: the stage times come from step commit trailers, why not from the log (Q8).
-- `docs/wiki/factory/stages.md`: under *How it works today*, that every step commit carries a `Factory-Stage` trailer, and that step 7 runs `pnpm factory:ledger <id>` after the gate passes, or is skipped in a job that changes no code, and commits the ledger before the merge with `git push --force-with-lease`, and that the merge goes on when the script, the commit or the push fails, with the owner told once (Q8, Q12, Q21).
+- `docs/wiki/factory/stages.md`: under *How it works today*, that every step commit carries a `Factory-Stage` trailer, and that step 7 runs `pnpm factory:ledger <id>` after the gate passes, or is skipped in a job that changes no code, and commits the ledger before the merge with `git push --force-with-lease`, and that the merge goes on when the script, the commit or the push fails, with the owner told once; after a failed run, `pnpm factory:ledger <id> --remove` removes an earlier run's `ledger.md` and a killed run's temporary file, so the merge carries no ledger (Q8, Q12, Q21, Q43, Q45).
 
 ## Glossary
 

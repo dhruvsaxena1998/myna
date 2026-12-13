@@ -1,3 +1,24 @@
+## Cycle 11 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack holds `ledger.md`, numbers only, about how the job went: minutes per stage with the owner wait inside each, owner wait by reason, machine time and `unknown`, tokens and cost in total and per stage, model and subagent type at the job's pinned prices, spec review cycles, build rounds, blocking findings per round, questions by who answered them, and the size of the change without the pack. A number that rests on missing events the log shows is a lower bound marked partial, never a guess, so the owner can compare jobs and see whether a change to the factory made them faster, cheaper or lighter on the owner. A failed run never holds up the merge, and never lets an earlier run's numbers merge as the job's.
+- **Problem:** Slice 1 logs each job's raw events, but nothing turns them into numbers, and step commits carry no stage a script can read.
+- **Not asked:** a report across jobs, any UI, ledgers for past or abandoned jobs, deleting the log.
+- **Compared with Q1:** no difference. Where the pack goes past Q1 (the run in step 7, the breakdowns, `unknown`, reading other jobs' claims, losses the log can't show, the `--remove` mode), Q12, Q16, Q18, Q20, Q34 and Q43 answered it.
+
+### Gaps
+
+- *The ledger run changes or deletes a pack file other than `ledger.md`*, a run killed before its rename with no earlier `ledger.md`, then a merge that fails and a return to build: AC22 ran `--remove` only when the branch held an earlier ledger, and AC18's later run removes the file only when it reaches its write, so the build's step commit (`git add docs/factory`) committed the temporary file and the merge could carry it, while the failure state named AC18 and AC22 as covering it. The `stages.md` wiki entry also left out the removal. Fixed in Q45 (AC22, *Summary*, the failure model and its failure state, the design's rule and *One source*, `context.md`'s `stages.md` entry, A18).
+
+The focused part had no change to check: the pack is unchanged since cycle 10's commit, and cycle 10's change (AC25, AC22, AC19, the data loss and *holds up a merge* items, *Summary*, the design's `--remove` mode, rules, *One source* and *Order of steps*, A17) holds against Q43 and `.claude/settings.json:16` and `:18`. The gap above comes from the full check.
+
+### Notes for the builder
+
+- In `--remove`, delete the `ledger.md.tmp-*` files before `ledger.md`, so a delete that fails leaves `ledger.md` in place, as the design's *One source* line says.
+- The script finds its worktree from the current folder, so the foreman can run it as `pnpm -C <worktree> factory:ledger <id>` (and `--remove`), which `Bash(pnpm:*)` matches, and stage with the same `git -C <worktree> add` form the other step commits use.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 10 (focused)
 
 ### Gaps
