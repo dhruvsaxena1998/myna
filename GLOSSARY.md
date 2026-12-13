@@ -122,7 +122,7 @@ An Experimental page that shows, for each dictation, the text after every step o
 _Avoid_: stats dashboard, analytics, debug page
 
 **Step**:
-One stage a dictation's text passes through on its way to being pasted: speech-to-text, rules cleanup, LLM cleanup or a Style. More steps can be added.
+One stage a dictation's text passes through on its way to being pasted: speech-to-text, rules cleanup, LLM cleanup or a Style. More steps can be added. Not a factory stage, the `stage` of a factory job.
 _Avoid_: stage, pass, phase
 
 **Trace**:
@@ -132,6 +132,24 @@ _Avoid_: log, event, debug info
 **AI log**:
 Experimental: the record, kept on this Mac, of every call Myna made to an AI provider, with the prompt as sent and the reply as it came back. Not a Trace.
 _Avoid_: request log, debug log
+
+## Factory
+
+**Job log**:
+A factory job's local record of events, `factory/state/<id>/log.jsonl` in the main checkout: one JSON line per event, with numbers, times and names, never the text of a message, a reply or a tool. Hooks write it once a Claude Code session claims the job. Not a **Trace** or an **AI log**, which are records of the app.
+_Avoid_: trace, AI log, usage records
+
+**Claim**:
+The foreman's statement that its Claude Code session works on a factory job, made with `pnpm factory:claim <id>`. Until a session claims a job, the hooks write nothing to its job log. One Claude Code session holds a job at a time: a claim takes the job from every other session, and a claim of another job moves the session to it. Not a **Dictation session** or a **Meeting session**.
+_Avoid_: lock, checkout
+
+**Owner wait**:
+The time a factory job waits on the owner: the foreman's turn has ended and no subagent of the job runs, until the owner's next message or a claim. It is broken down by the job's `waiting` reason at each factory stage. The ledger computes it from the job log.
+_Avoid_: idle time, blocked time
+
+**Event**:
+One line of the job log: a `claim`, a `stop` (the foreman's turn ended, with its token counts from the Claude Code transcript, not a meeting's transcript), a `prompt`, or an `agent-start` or `agent-stop` (a run of a subagent the foreman started, not an **Agent**). Not a **Trace** or an **AI log** entry, and not an **Add-on event**.
+_Avoid_: trace, log entry
 
 ## Learning
 

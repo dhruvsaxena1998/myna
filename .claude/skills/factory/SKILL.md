@@ -27,7 +27,8 @@ Free text in the chat that answers a job's open questions counts as answers: you
 
 ## Every step
 
-- **State:** after each step, update `factory/state/<id>/state.md` in the main checkout (stage, `waiting`, and whatever else changed).
+- **Claim:** run `pnpm factory:claim <id>` as your first action on `/factory <id>` and `/factory approve <id>`, and each time you turn to another job in this session. Until this session claims a job, the hooks write nothing to its job log (`format.md`, *Job log*). When `pnpm factory:claim <id>` or `pnpm factory:prices <id>` exits 1, go on with the job as if it had passed, and show the owner the line it printed once, in your next message.
+- **State:** after each step, update `factory/state/<id>/state.md` in the main checkout (stage, `waiting`, and whatever else changed). Keep its `prices` line as it is: the job's cost uses the prices pinned at intake.
   - After each change to `questions.md`, count again from the file: set `open_questions` to the number of entries under `## Open`, and `blocking_questions` to the number of those entries that are blocking. An open entry with no `**Blocking:**` line counts as blocking (`formats/questions.md`).
 - **Questions:** record every interview question and every later decision in `questions.md` in the form of `format.md` (*`questions.md`*): the answer first, as `**Answer:** <answer> (user)`, then the reasoning. When an answer replaces an earlier one, add ` [superseded by Q<n>]` to the end of the earlier entry's heading.
   - **Asking.** Ask every open question in one chat message, blocking ones first. Never ask the owner to confirm a label. A non-blocking question still needs an answer before the build (step 3): the owner can answer it, or say to take its recommendation.

@@ -16,6 +16,9 @@ Each factory job keeps a committed pack and a few local files. This page says wh
 - `review-<n>.md` is the review record of build round `n`: the verdict, the frozen-test check, each reviewer's findings with its ruling, and the manual checks. ([formats/review.md](../../../.claude/skills/factory/formats/review.md), [#524](https://github.com/dhruvsaxena1998/myna/issues/524))
 - The job's runtime state is `factory/state/<id>/state.md` in the main checkout: stage, `waiting`, risk, round, question counts, worktree, branch, PR and models. It is gitignored and never copied into a worktree. ([format.md, *Runtime state*](../../../.claude/skills/factory/format.md), [#424 Q1](../../factory/424-make-scratch-a-per-worktree/questions.md))
 - The factory state folder also holds `main.md`. ([format.md, *Ids*](../../../.claude/skills/factory/format.md))
+- Each job has a job log, `factory/state/<id>/log.jsonl`: one JSON line per claim, end of the foreman's turn, message and subagent start or stop, with token counts per model. `factory/state/<id>/session` names the one Claude Code session that holds the job. ([format.md, *Job log*](../../../.claude/skills/factory/format.md), [#545](https://github.com/dhruvsaxena1998/myna/issues/545))
+- `factory/state/sessions/<hash>/` holds a session's claim and what its `stop` lines counted. `factory/state/agents/` holds, per subagent, the job it started under and what its `agent-stop` lines counted. ([format.md, *Ids*](../../../.claude/skills/factory/format.md), [#545 Q47](../../factory/545-factory-record-each-jobs-numbers/questions.md))
+- `factory/state/prices.md` holds the day's Anthropic prices from models.dev with the date they were fetched, and each job's `state.md` has a `prices` field: the table its intake pinned, or `none`. ([format.md, *Runtime state*](../../../.claude/skills/factory/format.md), [config.md, *Prices*](../../../.claude/factory/config.md))
 - `.scratch/` is tmp in each checkout. Nothing that must last goes there. ([AGENTS.md, *Worktrees*](../../../AGENTS.md), [#424 spec](../../factory/424-make-scratch-a-per-worktree/spec.md))
 
 ### Requirements
@@ -23,6 +26,7 @@ Each factory job keeps a committed pack and a few local files. This page says wh
 - Pack prose follows `factory-write`, and the formats keep their exact form. ([format.md, *Pack*](../../../.claude/skills/factory/format.md), [#383 Q6](../../factory/383-add-a-writing-for-humans/questions.md))
 - `state.md` is never committed. ([format.md, *Runtime state*](../../../.claude/skills/factory/format.md))
 - A `## Wiki pages` list has at least one entry. ([formats/spec.md](../../../.claude/skills/factory/formats/spec.md))
+- The job log holds no text of a message, a reply or a tool: only numbers, times, model names, subagent types and hashes. Its fields are only added, never renamed or given a new meaning. ([format.md, *Job log*](../../../.claude/skills/factory/format.md), [#545 Q3, Q7](../../factory/545-factory-record-each-jobs-numbers/questions.md))
 
 ### Decisions
 

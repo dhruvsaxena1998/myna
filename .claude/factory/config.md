@@ -56,6 +56,10 @@ merge: squash
 max_rounds: 2           # build rounds (a build and a fix); the spec review (enrich) has no cap
 ```
 
+## Prices
+
+The prices a job's cost uses (#545). `pnpm factory:prices <id>` fetches the Anthropic prices from models.dev (`https://models.dev/api.json`) at most once a day into `factory/state/prices.md`, and intake pins that table as the job's `prices` in `state.md`, so a later price change doesn't change a job's cost. The 1-hour cache write is 2 times the input price. A failed fetch keeps the last table, or pins `none`, and intake goes on.
+
 ## Local overrides
 
 One person can change these settings on their own machine without changing them for the team.
