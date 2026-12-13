@@ -20,7 +20,19 @@ Recommendation: (a). Data starts to collect from the day slice 1 merges, and eve
 - (b) Claude Code's OpenTelemetry metrics, which carry numbers only by design. They need a local receiver, the kind of process #535 removed.
 - (c) Only the total tokens in the agent's completion notice, written by the foreman. There is no split by model or cache, so the cost is rough, and the foreman writes during the job again.
 
-Recommendation: (a), when the research in `research/hook-token-usage.md` confirms the fields exist.
+Recommendation: (a). The research (`research/hook-token-usage.md`) confirms it works. `SubagentStop` gives the agent's type and transcript path. Each API call in that file has the model and the token counts, with cache writes split by 5-minute and 1-hour lifetime, which the prices need. The script counts each `message.id` once, because a call is written once per content block. The main session's file holds no subagent calls, so the two sums don't overlap. The `SubagentStop` input also carries the agent's last message as text, and the hook must never store it.
+
+### Q7: How does the hook tell the owner's message from an agent's report?
+
+**Blocking:** yes — without it, owner wait is wrong for every job that runs background agents.
+
+The research found that `UserPromptSubmit` fires for the owner's message, and also when a background agent reports back, a scheduled task runs or another session sends a message. Every factory stage runs background agents, so a report would end an owner wait that hasn't ended.
+
+- (a) The hook checks in memory whether the message starts with the tag Claude Code puts on such reports, and keeps only `owner` or `not owner`. The text is never stored.
+- (b) Make no distinction. Any `UserPromptSubmit` ends a wait, so owner wait comes out too low.
+- (c) Count a wait as ended only by a `claim`, which the foreman runs on each message from the owner. This adds a rule the foreman must follow at every turn.
+
+Recommendation: (a). It is the same in-memory rule as Q3 (a). The proof stage checks that the reports carry a fixed tag.
 
 ### Q4: Does wait count while an agent of the job still runs?
 
