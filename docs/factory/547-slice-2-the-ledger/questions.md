@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q46: `--remove` after a run that failed for a folder at `ledger.md`
+
+**Answer:** Since Q45, the foreman runs `--remove` after every failed run, and AC18 lists a folder where `ledger.md` goes as one cause of a failed run. Nothing said what `--remove` does with that folder: a recursive delete would remove the files inside it, which are pack files other than `ledger.md` (the data-loss item, class data loss), and no test covered it. AC19 already says `--remove` deletes only the `ledger.md` and `ledger.md.tmp-*` files, and the design treats a delete that fails as exit 1, which AC22 handles by telling the owner once. So AC25 now tests a folder named `ledger.md` that holds a file: one fixed line, exit 1, the folder and its file unchanged; the data-loss item's `--remove` failure state names it, and the design's `--remove` mode deletes files only. (enrich)
+
 ### Q45: A killed run's temporary file after a return to build
 
 **Answer:** The data-loss item listed a killed run's `ledger.md.tmp-<pid>`, which a later `git add docs/factory` would commit, as covered by AC18 and by AC22 when no run comes after it. But AC22 ran `--remove` only when the branch held an earlier `ledger.md`, and AC18's later run removes the file only when it gets to its write. With no earlier ledger, the file stayed in the worktree; after a merge that failed and a return to build, the build's step commit committed it before any later run, and the merge could carry it. AC22 now runs `--remove` after every failed run, and stages, commits and pushes the removal only when the branch holds an earlier `ledger.md`; *Summary*, the failure model and its failure state, the design's rule and *One source*, and the `stages.md` wiki entry say the same. A18 lists that `git add <path>` stages a deleted file's removal. (enrich)

@@ -1,3 +1,16 @@
+## Cycle 12 (focused)
+
+### Gaps
+
+- *The ledger run changes or deletes a pack file other than `ledger.md`*, a run that fails for a folder where `ledger.md` goes (AC18), then the `--remove` that Q45 now runs after every failed run: nothing said what `--remove` does with that folder, so a recursive delete could remove the pack files inside it, and no criterion tested it. Fixed in Q46 (AC25, the data-loss item's `--remove` failure state, the design's `--remove` mode).
+
+The focused part checked cycle 11's change (Q45: AC22, *Summary*, the data-loss failure model and its killed-run failure state, the design's rule and *One source*, the `stages.md` wiki entry, A18) against AC15, AC18, AC19, AC25, the *holds up a merge* item and `.claude/settings.json:16` and `:18`. The killed-run state, an untracked `ledger.md` left by a run whose commit failed, and a removal whose commit or push fails all hold. Because this cycle found a gap, the full check waits for cycle 13.
+
+### Notes for the builder
+
+- On exit 0, stage `ledger.md` by its path, as the removal does, not `docs/factory` whole, so a stale `ledger.md.tmp-<pid>` whose process id a live process reuses is never committed.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 11 (focused, then full)
 
 ### Goal, in my words
