@@ -1,8 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q8: How does the script tell which stage a step commit belongs to?
 
-**Blocking:** yes — the stage minutes depend on it, and it changes how the foreman writes every step commit.
+**Answer:** (a) A `Factory-Stage: <stage>` git trailer on every step commit, the stage `state.md` says right after the step; the job was in that stage until the next step commit. Commits without it make the stage minutes `partial`. Recommendation taken. (user)
 
 Step commits today have free subjects ("factory 545: spec review cycle 3, 11 fixed"), so a script can't read the stage from them.
 
@@ -14,7 +16,7 @@ Recommendation: (a). The subject stays free for people, the trailer is easy to p
 
 ### Q9: Which gaps are owner wait, and what is machine time?
 
-**Blocking:** yes — it decides the two headline numbers.
+**Answer:** (a) A gap (the foreman's turn ended, no subagent of the job running) is owner wait when it ends with a message the owner typed or with a claim; its reason is the `waiting` at the `stop` that started it, or `none` when that was `null`. Any other gap is machine time. Machine time is the whole job, intake to the ledger run, minus owner wait. Recommendation taken. (user)
 
 #546 says owner wait counts only while the foreman's turn has ended and no subagent of the job runs. A gap like that ends with the next message, which is the owner's or not (a finished background command, a subagent's report), or with a claim from a new session.
 
@@ -26,7 +28,7 @@ Recommendation: (a). It needs no third bucket, every minute of the job lands in 
 
 ### Q10: Do the stage minutes include the owner wait in that stage?
 
-**Blocking:** yes — it changes what each stage row means.
+**Answer:** (a) Each stage row shows its minutes from git and, beside them, the owner wait inside that stage from the log. Recommendation taken. (user)
 
 - (a) Each stage row shows its minutes from git (owner wait included) and, beside them, the owner wait inside that stage from the log. Working minutes are the difference.
 - (b) Stage minutes from git only, with owner wait as one separate total.
@@ -35,7 +37,7 @@ Recommendation: (a). A stage with 2 days of minutes is a slow stage or a weekend
 
 ### Q11: What does `ledger.md` look like?
 
-**Blocking:** yes — it is a committed file that a later report across jobs will read.
+**Answer:** (a) YAML frontmatter with every number and `v: 1`, then tables made from the same numbers. A later version only adds keys. Recommendation taken. (user)
 
 - (a) YAML frontmatter with every number and `v: 1`, then tables for people, made from the same numbers. A later version only adds keys.
 - (b) Tables only, with the version in a first line.
@@ -45,7 +47,7 @@ Recommendation: (a). One file, a parser reads the frontmatter, a person reads th
 
 ### Q12: When does the ledger run, and what if it fails?
 
-**Blocking:** yes — it changes the merge step.
+**Answer:** (a) Once, in step 7, after the gate of 7.1 passes and right before `gh pr merge`: commit `ledger.md` to the PR branch, push, merge. A job that goes back to build runs it again at the next merge and replaces the file. A script that exits 1 doesn't stop the merge; the foreman shows the owner its line once. Abandoned jobs get no ledger. Recommendation taken. (user)
 
 - (a) Once, in step 7, after the gate of 7.1 passes and right before `gh pr merge`. The foreman commits `ledger.md` to the PR branch, pushes, then merges. When the job goes back to build from 7.1, the next merge runs it again and replaces the file. When the script exits 1, the foreman merges without a ledger and shows the owner the line it printed, as for a failed claim (#545 Q35). Abandoned jobs get no ledger.
 - (b) As (a), and also once when the PR opens, so the owner sees the numbers so far while reviewing.
@@ -55,7 +57,7 @@ Recommendation: (a). One run, final at the merge, and the numbers never hold up 
 
 ### Q13: What does a number with missing events show?
 
-**Blocking:** yes — it decides what `partial` means in the file.
+**Answer:** (a) The sum of what was recorded, marked `partial`: a lower bound, never a guess. A gap that can't be bounded adds nothing and marks the number `partial`. Recommendation taken. (user)
 
 Gaps the script can see: no log at all, a log that starts after intake, a subagent start with no stop, commits with no trailer, a model with no price, `prices: none`.
 
@@ -66,7 +68,7 @@ Recommendation: (a). A lower bound still tells the owner something, and the mark
 
 ### Q14: Keep or delete the job log after the merge?
 
-**Blocking:** yes — it is stored data.
+**Answer:** (a) Keep `factory/state/<id>/log.jsonl` after the merge. Recommendation taken. (user)
 
 - (a) Keep `factory/state/<id>/log.jsonl`. It is local, small, holds no text, and lets a fixed script compute a ledger again.
 - (b) Delete it once the ledger is committed.
@@ -75,7 +77,7 @@ Recommendation: (a). Nothing reads it after the merge, but nothing grows from ke
 
 ### Q15: How is the size of the change counted?
 
-**Blocking:** no — what the script counts, and a later change is a few lines.
+**Answer:** (a) Files changed, lines added and lines removed in the PR's diff against `main`, without the job's own pack. Recommendation taken. (user)
 
 - (a) Files changed, lines added and lines removed in the PR's diff against `main`, without the job's own pack.
 - (b) The same, with the pack included.
@@ -85,7 +87,7 @@ Recommendation: (a). The pack's size says how much the factory wrote about the c
 
 ### Q16: Break tokens and cost down further than by stage?
 
-**Blocking:** no — extra tables, cheap to add or remove.
+**Answer:** (b) Total, per stage, per model and per subagent type. Recommendation taken. (user)
 
 - (a) Total and per stage only, as the issue says.
 - (b) Also per model and per subagent type.
@@ -94,14 +96,16 @@ Recommendation: (b). Prices differ by model, so the model split explains the cos
 
 ### Q17: How are questions counted?
 
-**Blocking:** no — a count, cheap to change.
+**Answer:** (a) Questions in total, split by who answered (the owner or the spec review), plus open ones and superseded answers. Recommendation taken. (user)
 
 - (a) Questions in total, split by who answered (the owner or the spec review), plus open ones and superseded answers.
 - (b) One total and the superseded count.
 
 Recommendation: (a). Questions the spec review settled itself and questions that waited on the owner tell different stories.
 
-## Answered
+### Q1: The goal, in my words
+
+**Answer:** After each factory job's PR opens, a script computes `ledger.md` in the job's pack, and the foreman commits it before the merge. The ledger holds numbers only: minutes per stage, spec review cycles, build rounds, blocking findings per round, questions and superseded answers, the size of the change, tokens and cost in total and per stage at the prices the job pinned at its start, owner wait by reason, and machine time. Stage times come from the job branch's step commits, by author date; waits and tokens from slice 1's job log; counts from the pack. Where events are missing, the number is marked `partial`, never guessed. The problem: slice 1 writes raw events, but nothing turns them into a job's numbers, so nobody can tell whether a change to the factory made jobs faster, cheaper or lighter on the owner. Not asked: a report across jobs, ledgers for past or abandoned jobs, any UI. (user)
 
 ### Q2: No text in the ledger
 
