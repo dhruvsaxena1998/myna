@@ -1,3 +1,27 @@
+## Cycle 5 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack holds `ledger.md`: numbers only, about how the job went. Minutes per stage with the owner wait inside each, owner wait by reason, machine time and `unknown`, tokens and cost in total and per stage, model and subagent type at the job's pinned prices, spec review cycles, build rounds, blocking findings per round, questions by who answered them, and the size of the change without the pack. A number that rests on missing events is a lower bound marked partial, never a guess. With this, the owner can compare jobs and see whether a change to the factory made them faster, cheaper or lighter on the owner.
+- **Problem:** Slice 1 logs each job's raw events, but nothing turns them into numbers, and step commits carry no stage a script can read.
+- **Not asked:** a report across jobs, any UI, ledgers for past or abandoned jobs, deleting the log.
+- **Compared with Q1:** no difference. Where the pack goes past Q1 (the run in step 7, the breakdowns, `unknown`), Q12, Q16 and Q18 answered it.
+
+### Gaps
+
+- *A number shows as complete while events behind it are missing*: a `claim` by another session while a turn runs (the earlier session's `Stop` reaches no log) was read as a normal claim, so the whole stretch counted as machine time with no mark. Fixed in Q32.
+- Words: AC7 and the design define when a turn starts and when its end is not recorded, and `context.md`'s glossary had no Turn row. Fixed in Q32.
+- Assumptions, A2: it said a `claim` line's `time` is taken at its append, while the claim script takes it at its start, before a git call of up to 5 s. Fixed in Q33.
+- *A number shows as complete while events behind it are missing*: a session that turns to another job (`SKILL.md` *Claim*) leaves this job's turn open in its log until the session claims it again, so that time counts as machine time with no mark, and the job's log alone can't show it. Asked in Q34.
+- *A number shows as complete while events behind it are missing*: the foreman's calls in the turn that runs the ledger, and those of subagent runs still open then, are in no line yet, so tokens and cost miss them with no mark and no *Out of scope* line. Asked in Q35.
+
+The focused part had no change to check: the pack is unchanged since cycle 4's commit, and Q31's change (AC7, *Must never happen*, the design's `turn`) holds against AC4, AC9 and the hook. The gaps above come from the full check.
+
+### Notes for the builder
+
+- Keep each turn's session (the `session` of the `prompt` or `claim` that started it) in the walk's state, to tell a claim by the same session from one by another (Q32).
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 4 (focused, then full)
 
 ### Goal, in my words

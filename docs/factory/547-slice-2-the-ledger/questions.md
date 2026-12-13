@@ -1,6 +1,38 @@
 ## Open
 
+### Q34: A turn left open when the session turns to another job
+
+**Blocking:** yes — it changes what machine time counts, and option (a) makes the script read the other jobs' logs.
+
+The factory skill tells the foreman to claim each time it turns to another job in the same session (`SKILL.md`, *Every step*, *Claim*). When the owner types `/factory 548` in the session that holds job 547, the hook logs that `prompt` in 547's log, the claim moves the session to 548, and the turn's `stop` goes to 548's log. When the session comes back with `/factory 547`, its `prompt` goes to 548's log and only its `claim` reaches 547's. So 547's log shows a `prompt`, then, hours or days later, a `claim` by the same session, with no `stop` between. The design counts that whole time as machine time with no `partial` mark, so machine time is no longer a lower bound (Q13, Q18). 547's log alone can't tell this from a normal claim in the turn the owner's message started.
+
+- (a) The ledger also reads every `factory/state/*/log.jsonl` in the main checkout, for read only, and keeps only the `claim` lines' times and session hashes. A `claim` of another job by the session whose line started this job's running turn ends that turn's record: the time from the turn's start to that `claim` is `unknown`, except where a subagent run with a start and a stop covers it, with owner wait and machine time partial, as Q19 answers. The data-loss item and AC18 cover those logs too.
+- (b) Change `pnpm factory:claim` to append a line to the job the session held before when it claims another one, so the job's own log shows where its turn's record ends. This grows the job into slice 1's code, as Q20's option (b) would have.
+- (c) Accept it: list it under *Out of scope* as a loss the job's log can't show, as Q20 answers for the others. Machine time then counts the time the session spent on other jobs.
+
+Recommendation: (a). It needs no change to slice 1, the script still only reads, and every number keeps Q13's meaning.
+
+### Q35: The calls of the turn that runs the ledger
+
+**Blocking:** yes — it decides whether every ledger's tokens and cost miss calls with no mark.
+
+The hooks count the foreman's calls only at the `stop` that ends its turn, and a subagent's only at its `agent-stop` (.claude/hooks/factory-log.mjs:125 to 144, 109 to 122). The ledger runs inside a turn, so the foreman's calls since its last `stop`, and the calls of any subagent run still open, are in no line yet, and the tokens and cost show as complete. In most jobs this is the few calls of step 7 since the last turn ended; it is more when the foreman runs several steps in one turn.
+
+- (a) Accept it and say so: tokens and cost count the lines logged before the run; the calls of the turn that runs the ledger, and of subagent runs still open then, are not in them and mark nothing. *Out of scope* and `formats/ledger.md` say so.
+- (b) Mark `tokens` and `cost` partial in every ledger, since every run happens inside a turn. The mark then says nothing about a job.
+- (c) The script also counts the running turn's calls: it reads the session's transcript from the offset the `Stop` hook recorded in `sessions/<hash>/main.json`, in memory and for numbers only, as the hook does, and writes nothing. More code, and the script reads a transcript that holds text.
+
+Recommendation: (a). The missing calls are few in most jobs, they are the same part of every job, so jobs stay comparable, and (b) and (c) cost more than they tell.
+
 ## Answered
+
+### Q33: When a `claim` line's time is taken
+
+**Answer:** A2 said every line's `time` is taken at its append, citing scripts/factory-claim.mjs:24. The claim script takes its `time` when it starts (scripts/factory-claim.mjs:24), before its git call, which may take up to 5 s, and its append (scripts/factory-claim.mjs:71). A2 now says so; its probe already counts every line whose `time` is lower than the line before, `claim` lines included. (enrich)
+
+### Q32: A `claim` by another session while a turn runs
+
+**Answer:** When another session claims the job while a turn runs, the earlier session no longer holds the job, so the hook writes its `Stop` to no log (.claude/hooks/factory-log.mjs:76 to 78). The log shows a turn's start, then another session's `claim`, with no `stop` between, and the design read it as a normal claim and counted the whole time as machine time with no mark. As Q19 and Q31 answer for a turn whose end the log didn't record, the time from the turn's start to that `claim` is now `unknown`, apart from what a subagent run with a start and a stop covers, with owner wait and machine time partial, and the `claim` starts a new turn. A `claim` by the session whose line started the turn stays normal. The `session` field tells them apart. AC7, *Must never happen*, the design and `context.md`'s new Turn row say so. (enrich)
 
 ### Q31: A lost `Stop` in a turn a claim started
 
