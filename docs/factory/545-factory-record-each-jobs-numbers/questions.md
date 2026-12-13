@@ -1,8 +1,11 @@
 ## Open
 
+## Answered
+
 ### Q21: Split into: the job log, and the prices?
 
-**Blocking:** yes — the spec has 23 criteria in two groups that can ship apart, and the answer sets what this job builds.
+**Answer:** Keep one job. Recommendation taken. (user)
+
 
 The spec has 23 criteria, well over the review's limit of about 15. Q2 sliced the goal into the log and the ledger; nothing has sized this slice since its criteria were written. The prices are a group of their own.
 
@@ -13,7 +16,8 @@ Recommendation: (b). The prices are what turns the log's tokens into a cost, and
 
 ### Q22: Which job gets a claimed session's later work, and a job claimed by two sessions?
 
-**Blocking:** yes — it decides which tokens and messages land in a job's log, the data slice 2 computes cost and owner wait from.
+**Answer:** A claim takes the job from every other session that claimed it: their later events go to no log. One session per job. Recommendation taken. (user)
+
 
 Q10 settles the calls before a session's first claim. After it, the session's tokens and the owner's typed messages go to the claimed job until it claims another. Two cases the spec doesn't settle: the session does unrelated work, or answers other things while the job waits at `pr` for approval, so its tokens count for the job and its typed messages end the job's owner wait; and a second session claims the same job (an approval days later in a new session while the old one stays open), so both sessions log to it.
 
@@ -25,7 +29,8 @@ Recommendation: (b). The foreman's session is the job's, and unrelated work in i
 
 ### Q23: Does a job already running on the merge day get a log?
 
-**Blocking:** no — it touches only the jobs in flight on the merge day, the builder can take (a) with no change to a criterion, and a later change is one check in the claim.
+**Answer:** Log it from its next claim. With no `prices` field, no `above` is written (AC13), and no prices are pinned later; slice 2 marks its numbers `partial`. Recommendation taken. (user)
+
 
 #546 *Shared decisions* says past jobs get no log. A job whose intake ran before the merge has no `prices` in `state.md`, and its next `/factory <id>` would claim it and start its log halfway through.
 
@@ -34,8 +39,6 @@ Recommendation: (b). The foreman's session is the job's, and unrelated work in i
 - (c) Don't log it: the claim refuses a job whose `state.md` has no `prices` field.
 
 Recommendation: (a). Part of a job's numbers is more than none, and slice 2 already marks gaps `partial`.
-
-## Answered
 
 ### Q20: Which assumptions does the design rely on that no one listed?
 
