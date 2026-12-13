@@ -2,6 +2,14 @@
 
 ## Answered
 
+### Q44: The frozen tests of AC38 and AC61 are wrong
+
+**Answer:** Wrong tests. Both check "the first still has chunks queued" 400 ms after the stop with 100 ms model runs, but chunks run during the hold (AC9), so every run has ended by then and the check fails before the criterion is reached. The test writer raises `run_hold` to 150 ms in both tests and clears the three clippy warnings in frozen test code (`chunks.rs:254`, `session.rs:4234`, `session.rs:4321`); then the tests are signed and frozen again, and build round 1 runs again. (user)
+
+**Blocking:** yes — the build can't pass with a wrong frozen test.
+
+Found by build round 1 (`build.md` Round 1). With `run_hold` at 150 ms in a scratch copy, every assert of both tests passed in 3 of 3 runs.
+
 ### Q43: The test table in the PR body
 
 **Answer:** The PR body lists every criterion's test with its result after the build (passed, or still failing), not only the reason it was red before the build, so a reader doesn't take a passing test for a failing one. The table goes in a collapsible `<details>` block. Then, at the owner's request, this became the factory's rule for every PR (`stages/6-pr.md` step 2), shipped in this PR. (user)
