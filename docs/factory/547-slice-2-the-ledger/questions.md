@@ -1,17 +1,15 @@
 ## Open
 
+## Answered
+
 ### Q51: Stop the spec review here?
 
-**Blocking:** yes — the cycle limit (`max_enrich_cycles`, 5) is passed: this is cycle 15.
-
-**Impact:** a gap the review would still find becomes a builder note instead of a criterion — the owner, through a ledger number — rare, since every cycle since 9 found a gap that needs two faults together — a later fix is one change to the script.
+**Answer:** (a) Stop. One last cycle carries Q50 into the pack, fixes only, and returns `pass`; any gap left goes to the builder as a note. (user)
 
 - (a) Stop. One last cycle carries Q50 into the pack, fixes only, and returns `pass`; any gap left goes to the builder as a note.
 - (b) Run 5 more cycles.
 
 Recommendation: (a). The open gaps are rare ones, none is a likely data loss or security failure, and the tier is low.
-
-## Answered
 
 ### Q50: An earlier ledger that the stale rule doesn't mark
 
