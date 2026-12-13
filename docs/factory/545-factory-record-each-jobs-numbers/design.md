@@ -1,0 +1,133 @@
+# Design
+
+Three Node scripts that use only Node's built-in modules, one shell wrapper, three test files, and rule and doc changes. Words are defined in [context.md](context.md#glossary).
+
+## Outputs
+
+| File | What |
+|---|---|
+| `.claude/hooks/factory-log.sh` | The hook wrapper. Runs `factory-log.mjs` with the hook input on stdin, output discarded, always `exit 0`. |
+| `.claude/hooks/factory-log.mjs` | The hook script for `UserPromptSubmit`, `Stop`, `SubagentStart` and `SubagentStop`. |
+| `scripts/factory-claim.mjs` | The claim. `pnpm factory:claim <id>`. |
+| `scripts/factory-prices.mjs` | The day's prices and the copy into a job's `state.md`. `pnpm factory:prices <id>`. |
+| `scripts/factory-state.mjs` | Shared helpers: find the main checkout, the 8-character hash, read the `stage` and `prices` of a `state.md`, append a log line, write a file through a temporary file and a rename. |
+| `tests/factory-log.node-test.mjs`, `tests/factory-claim.node-test.mjs`, `tests/factory-prices.node-test.mjs` | The tests the spec names. `pnpm test:unit` runs them. |
+| `.claude/settings.json` | Four hook entries (AC17). The `SessionStart` entry stays. |
+| `package.json` | `"factory:claim": "node scripts/factory-claim.mjs"`, `"factory:prices": "node scripts/factory-prices.mjs"`. `Bash(pnpm:*)` is already allowed, so the foreman needs no new permission. |
+| Rules and docs | `.claude/skills/factory/SKILL.md`, `stages/1-intake.md`, `format.md`, `.claude/factory/config.md`, the three wiki pages, `GLOSSARY.md`, the new ADR (AC22, AC23). |
+
+## Files under `factory/state/` in the main checkout
+
+| Path | Written by | Contents |
+|---|---|---|
+| `<id>/log.jsonl` | claim, hooks | The job log: one line per event, append only. |
+| `sessions/<hash>/claim` | claim | JSON `{"v":1,"job":"<id>","first":<ms>,"time":<ms>}`. `first` is the session's first claim time and never changes; `time` is this claim's time. |
+| `sessions/<hash>/main.json` | `Stop` hook | JSON `{"v":1,"offset":<bytes>,"counted":["msg_…",…]}`: how far the main transcript was read and the message ids counted. |
+| `sessions/<hash>/agents/<agent>` | `SubagentStart` hook | The job id the agent started under. |
+| `sessions/<hash>/agents/<agent>.done` | `SubagentStop` hook | Empty. Made with exclusive create (`wx`), so a second stop finds it. |
+| `sessions/<hash>/lock` | `Stop` hook | A folder made with `mkdir` while a `Stop` runs. |
+| `prices.md` | prices script | The day's table. |
+
+`<hash>` and `<agent>` are the first 8 hex characters of the SHA-256 of the session id and the agent id. The full ids are never written. Message ids are API ids, not text.
+
+## The log line
+
+One JSON object, one line, keys in this order:
+
+| Key | Every event | Value |
+|---|---|---|
+| `v` | yes | `1`, the format version. |
+| `time` | yes | Unix time in milliseconds, an integer. |
+| `event` | yes | `claim`, `stop`, `prompt`, `agent-start` or `agent-stop`. |
+| `session` | yes | The session hash. |
+| `stage` | yes | The job's `state.md` `stage` read at that moment, when it is one of `spec`, `enrich`, `proof`, `tests`, `build`, `review`, `pr`. |
+| `owner` | `prompt` | `true` or `false`. |
+| `agent_type` | `agent-start`, `agent-stop` | The hook input's `agent_type` when it matches `^[A-Za-z0-9_:.-]{1,64}$`, else `other`. |
+| `agent` | `agent-start`, `agent-stop` | The agent hash. |
+| `tokens` | `stop`, `agent-stop` | `{ "<model>": { "input", "output", "cache_read", "cache_write_5m", "cache_write_1h", "calls", "above"? } }`. `<model>` is `message.model` when it matches the same pattern, else `unknown`. |
+
+Rules:
+
+- Fields are only added. A later version adds keys and raises `v` only when a key's meaning changes, which the compatibility rule forbids (`AGENTS.md`, *Compatibility*). A reader skips a line it can't parse.
+- `cache_write_5m` and `cache_write_1h` come from `usage.cache_creation.ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`. When `cache_creation` is absent, all of `cache_creation_input_tokens` counts as `cache_write_5m`.
+- A usage field that is not a non-negative integer counts as 0 for that call. A line that is not valid JSON is skipped.
+- `above` is `{ "<threshold>": { the same five fields and "calls" } }` for each tier the job's `prices` lists for that model, over the calls whose `input + cache_read + cache_write_5m + cache_write_1h` is larger than the threshold. The base fields hold every call, so the base-price part is the base minus `above`.
+- A line stays short: per model about 150 bytes. A line never exceeds 1 KB with the models the factory uses.
+
+## The claim: `scripts/factory-claim.mjs <id>`
+
+1. Read `CLAUDE_CODE_SESSION_ID`. Missing: print `claim: no session id`, exit 1.
+2. Find the main checkout: the first `worktree` of `git worktree list --porcelain`, from the current folder (as `factory-resume.sh` does).
+3. Check `<id>` is all digits and `factory/state/<id>/state.md` exists with a `stage` other than `done` and `abandoned`. When not: remove `sessions/<hash>/claim` if present, print one line saying why, exit 1.
+4. Write `sessions/<hash>/claim` through a temporary file and a rename, keeping `first` from an existing claim.
+5. Append the `claim` line to `<id>/log.jsonl`. Print `claimed <id>`. Exit 0.
+
+The foreman runs it as its first action on `/factory <id>` and `/factory approve <id>`, at intake once `state.md` is written, and before acting on another job in the same session. A claim ends an owner wait in the ledger (slice 2): an approval can come days later in a new session, whose first message comes before the claim and so is not logged.
+
+## The hooks: `.claude/hooks/factory-log.sh` and `factory-log.mjs`
+
+The wrapper, modeled on `factory-resume.sh`:
+
+```sh
+#!/bin/bash
+# Hook for UserPromptSubmit, Stop, SubagentStart and SubagentStop (.claude/settings.json): appends the event to the
+# claimed factory job's log. Never prints: stdout of UserPromptSubmit becomes session context. Always exits 0.
+command -v node >/dev/null 2>&1 && node "$(dirname "$0")/factory-log.mjs" >/dev/null 2>&1
+exit 0
+```
+
+The script, for each event:
+
+1. Start a 5 s timer that exits the process with code 0. Wrap everything in one `try`; a `catch` exits 0 and writes nothing. Install `process.on("uncaughtException")` and `unhandledRejection` handlers that do the same, so no stack trace with input is printed even if the wrapper's redirect is missing.
+2. Read stdin and parse it. Keep only `hook_event_name`, `session_id`, `agent_id`, `agent_type`, `transcript_path`, `agent_transcript_path` and, for `UserPromptSubmit`, the result of the tag check on `prompt`. Drop the parsed object before any write.
+3. Find the main checkout from `CLAUDE_PROJECT_DIR`, else `cwd`. No `factory/state/` folder: exit 0.
+4. Read `sessions/<hash>/claim`. Missing, unreadable, or a `job` that is not all digits: exit 0.
+5. Read the job's `state.md` `stage`. Missing, unreadable, `done`, `abandoned` or not in the list: exit 0.
+6. Per event:
+   - `UserPromptSubmit`: `owner` is `false` when `prompt` starts with a tag in `NOT_OWNER_TAGS`, else `true`. `NOT_OWNER_TAGS` is a constant at the top of the script, filled from the proof of A4.
+   - `SubagentStart`: write `agents/<agent>` with the job id, then append `agent-start`.
+   - `SubagentStop`: exclusive-create `agents/<agent>.done`; if it exists, exit 0. The job is the contents of `agents/<agent>`, else the claimed job; check that job's stage as in step 5. Read `agent_transcript_path` whole, sum per model with each `message.id` once, append `agent-stop`.
+   - `Stop`: take the lock with `mkdir sessions/<hash>/lock`. If it exists and is younger than 30 s, exit 0: the next `Stop` counts these calls. If older, remove it and take it. Read `main.json`. Read the main transcript from `offset` (from 0 when the file is shorter than `offset`) up to its last complete line. Keep assistant lines with a `message.id` not in `counted` and a `timestamp` at or after the claim's `first`. Sum them. Write `main.json` with the new `offset` and the new ids added to `counted`, through a temporary file and a rename. Then append `stop`. Remove the lock.
+7. Append with one `fs.appendFileSync(path, line + "\n")` call, which opens with `O_APPEND`.
+
+The order in step 6, the record of what was counted before the append, makes a crash lose an event instead of counting it twice (AC14). A lost event is what slice 2 marks `partial` (Q6).
+
+The tests run the script with a fixed `CLAUDE_PROJECT_DIR` in a temporary git repository, as `tests/factory-resume.node-test.mjs` does, with transcript files they write. For the "`node` not on the path" case they run the wrapper with a `PATH` that has no `node`.
+
+## The prices: `scripts/factory-prices.mjs <id>`
+
+1. First line of the script's start: re-exec under `caffeinate -i` with the `MYNA_CAFFEINATED` guard (`.claude/agents/factory-builder.md`, *Network calls*). In Node: when the variable is unset, `spawnSync("caffeinate", ["-i", process.execPath, ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, MYNA_CAFFEINATED: "1" } })` and exit with its status.
+2. Read the job's `state.md`. Missing or with no `---` frontmatter: print one line, exit 1, change nothing.
+3. Remove a leftover `prices.md.tmp-*`. Read `prices.md`. When its `fetched` is today (local date), use it and go to step 6.
+4. Fetch the source, `FACTORY_PRICES_URL` or else `https://models.dev/api.json`, with `fetch` and `AbortSignal.timeout(60_000)`, and at most 3 retries waiting 2, 4 and 8 s. A test sets `FACTORY_PRICES_TIMEOUT_MS` and `FACTORY_PRICES_BACKOFF_MS` to make these short; they exist only for tests. The fetch only reads, so a re-run is safe.
+5. Parse. Keep `anthropic.models.<id>.cost` for each model whose `input`, `output`, `cache_read` and `cache_write` are numbers, and each `tiers` entry with a numeric threshold and the same numbers. `cache_write_5m` is `cache_write`; `cache_write_1h` is 2 times `input` (research/hook-token-usage.md, section 6). No model kept counts as a failed fetch. On success, write `prices.md` through a temporary file and a rename. On a failed fetch, print `prices: <the failed call>; using the table of <date>` or `prices: <the failed call>; no table, prices none`.
+6. Write the table into `state.md` as one line, `prices: {"fetched":"<date>","models":{…}}` (JSON is valid YAML), or `prices: none`. Replace an existing `prices:` line, or add one before the closing `---`. Keep every other line byte for byte. Write through a temporary file and a rename. Exit 0.
+
+The exit 0 after a failed fetch departs from the builder's network rule (exit non-zero after the last retry). The reason: the foreman's decision is that intake goes on with the old table or `none`, and the printed line names the failed call.
+
+`prices.md`:
+
+```markdown
+---
+format: 1
+fetched: 2026-12-13
+source: https://models.dev/api.json
+---
+| Model | Above | Input | Cache write 5m | Cache write 1h | Cache read | Output |
+|---|---|---|---|---|---|---|
+| claude-opus-5-5 | 0 | 4 | 5 | 8 | 0.2 | 20 |
+| claude-haiku-5-5 | 0 | 0.1 | 0.125 | 0.2 | 0.01 | 0.5 |
+| claude-haiku-5-5 | 100000 | 0.5 | 0.625 | 1 | 0.05 | 2.5 |
+```
+
+Dollars per million tokens. `Above` is the prompt size the row applies above; `0` is the base price.
+
+## Order of steps
+
+1. `scripts/factory-state.mjs` and its helpers.
+2. The claim and its tests (AC1 to AC3).
+3. The hook script, the wrapper and their tests (AC4 to AC17), then the `settings.json` entries.
+4. The prices script and its tests (AC18 to AC21).
+5. The rules: `SKILL.md` (*Commands* or *Every step*: the claim), `stages/1-intake.md` (step 3: claim, then prices), `format.md` (*Ids*, *Runtime state*, a `## Job log` section with the line table above), `config.md` (`## Prices`: source models.dev, fetched at most once a day into `factory/state/prices.md`, each job pins it at intake, the 1-hour cache write is 2 times input).
+6. The wiki pages, `GLOSSARY.md` (a `## Factory` group with job log, claim and owner wait) and the ADR, as `context.md` lists them.
+7. `pnpm test:unit`, then the gate.
