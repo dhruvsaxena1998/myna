@@ -180,6 +180,7 @@ pub fn loudness(samples: &[f32]) -> f32 {
 
 impl Recording {
     /// A recording over a mic thread that stops on `stop` and says how it ended on `done` (#518).
+    #[cfg(test)]
     pub(crate) fn from_parts(stop: Sender<()>, done: Receiver<Result<(), String>>, samples: Arc<Samples>) -> Self {
         Recording { stop, done, level: Arc::new(AtomicU32::new(0)), samples, mic: Mutex::new(None) }
     }

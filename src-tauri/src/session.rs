@@ -6,12 +6,12 @@ use crate::models::{self, System};
 use crate::permissions::Mic;
 use crate::runtime::{self, Transcriber};
 use crate::trace::{self, Step, Trace};
-use crate::{cleanup, dictation, pill, rules, storage, voice};
+use crate::{chunks, cleanup, dictation, pill, rules, storage, voice};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 use crate::shortcuts::Do;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc, Mutex, Weak};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant, SystemTime};
 use tauri::AppHandle;
 
@@ -154,6 +154,165 @@ struct Active {
     clean: bool,
     /// Sounds was on when it started, so its stop sound matches its start sound.
     sounds: bool,
+    /// The chunks path's token and pinned model; None on today's path (#518).
+    chunks: Option<Arc<Live>>,
+}
+
+/// One chunks-path dictation: its token, its pinned model and its chunks (#518). Locks: `cut` before `runs`, and
+/// neither under `recording`, `transcriber` or `db` (design, *Locks*).
+struct Live {
+    /// The dictation's id: its trace's `started`.
+    id: i64,
+    /// The voice typing model at the press: every chunk, the fallback and the trace use it.
+    model: String,
+    /// The words to remember, loaded at the press.
+    prompt: String,
+    /// No more chunk work: set on a failure, a fallback or the end. It stops work; it never decides the path.
+    off: AtomicBool,
+    /// The dictation is over: set once, which unpins its model.
+    ended: AtomicBool,
+    /// The reader's state.
+    cut: Mutex<CutState>,
+    /// The chunks and what became of them.
+    runs: Mutex<Runs>,
+    /// The reader's thread, so the release can wait for one that crashed.
+    reader: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+/// What the reader has read and cut (#518).
+#[derive(Default)]
+struct CutState {
+    cutter: chunks::Cutter,
+    /// The audio from `base` to `read_to`: the current chunk's, and at least `OVERLAP` before the next read.
+    audio: Vec<f32>,
+    base: usize,
+    /// The audio read so far, and the start of the current chunk, as positions in the recording.
+    read_to: usize,
+    start: usize,
+    /// The speech check failed on a read (AC33).
+    check_failed: bool,
+    /// The release has taken over: the reader reads no more.
+    closed: bool,
+}
+
+/// One dictation chunk: its audio until a job takes it, then its text and its model time, or the error.
+enum Chunk {
+    Queued(Vec<f32>),
+    Taken,
+    Done(Result<(String, f64), String>),
+}
+
+/// The chunks of a dictation and what decides its path at the release (#518, design *One source*).
+#[derive(Default)]
+struct Runs {
+    chunks: Vec<Chunk>,
+    /// A chunk failed, or one with speech in it came back empty (Q9).
+    failed: bool,
+    empty: bool,
+    /// The reader crashed with this message (Q35).
+    crashed: Option<String>,
+    /// The end of the tail, and the wait start: when the pinned model was ready after it (Q18).
+    tail_end: Option<Instant>,
+    wait_start: Option<Instant>,
+    /// A chunk is running, and the pinned model is in the dictation slot.
+    running: bool,
+    loaded: bool,
+}
+
+/// How a chunks-path dictation becomes text, as the dictation thread first sees it at the release.
+enum Plan {
+    /// The chunks' texts, then the last chunk's, when it holds speech (Q32).
+    Chunks(Option<(usize, usize)>),
+    /// Today's path on the whole clip, and why (Q2).
+    Whole(&'static str),
+}
+
+/// What the release job gives back: the texts to join, and for the chunks path its trace settings.
+struct Heard {
+    texts: Vec<String>,
+    path: Option<&'static str>,
+    reason: Option<&'static str>,
+    model_ms: f64,
+}
+
+/// The release job's work, sent once the audio is in: when the wait for the model ended, and what it heard.
+type Release = Box<dyn FnOnce() -> (Instant, Result<Heard, String>) + Send>;
+
+/// Models pinned by chunks-path dictations, and whether a load of the pick waits for them to end (#518).
+#[derive(Default)]
+struct Pins {
+    models: Vec<String>,
+    pending: bool,
+}
+
+impl Live {
+    /// Ends the token: no chunk job does anything from now on, and the model is unpinned once.
+    fn end(&self, s: &Arc<Session>) {
+        self.off.store(true, Ordering::SeqCst);
+        if !self.ended.swap(true, Ordering::SeqCst) {
+            s.unpin(&self.model);
+        }
+    }
+
+    /// The pinned model is ready in the dictation slot: once the tail has ended, the wait ends here (Q18).
+    fn loaded(&self, running: bool) {
+        let mut r = self.runs.lock().unwrap();
+        r.loaded = true;
+        r.running = running;
+        if r.tail_end.is_some() && r.wait_start.is_none() {
+            r.wait_start = Some(Instant::now());
+        }
+    }
+
+    /// The tail ended at `at`: with the model loaded or a chunk running then, the wait starts there (Q18).
+    fn tail_ended(&self, at: Instant) {
+        let mut r = self.runs.lock().unwrap();
+        r.tail_end = Some(at);
+        if r.running || r.loaded {
+            r.wait_start = Some(at);
+        }
+    }
+
+    /// Chunk `i`'s result. A failure, or no text from a chunk with speech in it, stops the chunk work after it is
+    /// written, so a reader of `off` finds the reason already there (Q9, Q11).
+    fn done(&self, i: usize, result: Result<(String, f64), String>) {
+        let mut r = self.runs.lock().unwrap();
+        r.running = false;
+        match &result {
+            Err(_) => (r.failed, r.loaded) = (true, false), // a failed run frees the slot
+            Ok((text, _)) if text.trim().is_empty() => r.empty = true,
+            Ok(_) => {}
+        }
+        let stop = r.failed || r.empty;
+        r.chunks[i] = Chunk::Done(result);
+        drop(r);
+        if stop {
+            self.off.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// The lines for the pill: the last three non-empty chunk texts, oldest first, and whether speech still waits
+    /// for its text (`speech_after_cut`: the cutter has speech after the last cut).
+    fn lines(&self, speech_after_cut: bool) -> (Vec<String>, bool) {
+        let r = self.runs.lock().unwrap();
+        let texts: Vec<String> = r.chunks.iter()
+            .filter_map(|c| match c {
+                Chunk::Done(Ok((t, _))) if !t.trim().is_empty() => Some(t.trim().to_string()),
+                _ => None,
+            })
+            .collect();
+        let more = speech_after_cut || r.chunks.iter().any(|c| !matches!(c, Chunk::Done(_)));
+        (texts[texts.len().saturating_sub(3)..].to_vec(), more)
+    }
+}
+
+/// Ends a chunks-path dictation's token when the dictation thread ends, however it ends.
+struct Ends(Arc<Live>, Arc<Session>);
+
+impl Drop for Ends {
+    fn drop(&mut self) {
+        self.0.end(&self.1);
+    }
 }
 
 pub struct Session {
@@ -186,6 +345,10 @@ pub struct Session {
     speech: mpsc::Sender<Job>,
     /// This session, for the jobs a meeting chunk sends to the speech thread.
     me: Weak<Session>,
+    /// The models chunks-path dictations pinned, which nothing loads over or frees until they end (#518).
+    pins: Mutex<Pins>,
+    /// The last dictation's id, so the next one's is always larger (Q28).
+    last_id: AtomicI64,
 }
 
 impl Session {
@@ -206,7 +369,7 @@ impl Session {
                 }
             })
             .expect("the speech thread starts: macOS refuses a thread only when out of memory");
-        Arc::new_cyclic(|me| Session { world, db, keys, models_dir, macos, recording, live, tail, transcriber, meeting_transcriber, writing, unload_gen, tap_limit, second, speech, me: me.clone() })
+        Arc::new_cyclic(|me| Session { world, db, keys, models_dir, macos, recording, live, tail, transcriber, meeting_transcriber, writing, unload_gen, tap_limit, second, speech, me: me.clone(), pins: Mutex::default(), last_id: AtomicI64::new(0) })
     }
 
     /// Sends `job` to the speech thread and doesn't wait.
@@ -229,9 +392,16 @@ impl Session {
     /// Loads and warms the dictation model now, on the speech thread, showing nothing: at launch, and when it's picked,
     /// downloaded or deleted. A failure is logged; the next dictation loads it again and shows its own error (#482).
     /// Nothing loads with "Right after each use" saved (Q13).
+    /// While a chunks-path dictation pins its model, it waits, and runs once the last such dictation ends (#518).
     pub fn preload(self: &Arc<Self>) {
+        if self.wait_for_pins() {
+            return;
+        }
         let s = self.clone();
         self.on_speech_later(move || {
+            if s.wait_for_pins() {
+                return; // queued before a press that pinned its model: it runs when that dictation ends (Q19)
+            }
             let Ok(id) = s.active_stt() else {
                 *s.transcriber.lock().unwrap() = None; // nothing on disk to load (it was deleted): free what's there
                 return;
@@ -257,6 +427,9 @@ impl Session {
     /// Under Never, loads the pick whatever the slot held: no saved time freed it, so the reload goes against no
     /// one's choice (C21).
     pub fn deleted(self: &Arc<Self>, id: &str) {
+        if self.wait_for_pins() {
+            return; // the pinned model runs on until its dictation ends, then the pick loads (#518)
+        }
         let (s, id) = (self.clone(), id.to_string());
         self.on_speech_later(move || {
             let held = s.transcriber.lock().unwrap().as_ref().is_some_and(|(loaded, ..)| *loaded == id);
@@ -264,6 +437,32 @@ impl Session {
                 s.preload(); // queued next: a job never waits on another
             }
         });
+    }
+
+    /// True while a chunks-path dictation pins its model: the load of the pick then waits for it to end (#518).
+    fn wait_for_pins(&self) -> bool {
+        let mut p = self.pins.lock().unwrap();
+        if p.models.is_empty() {
+            return false;
+        }
+        p.pending = true;
+        true
+    }
+
+    /// A chunks-path dictation ended: unpins its model, and loads the pick that waited for the last pin (#518).
+    fn unpin(self: &Arc<Self>, id: &str) {
+        let mut p = self.pins.lock().unwrap();
+        if let Some(i) = p.models.iter().position(|m| m == id) {
+            p.models.remove(i);
+        }
+        let go = p.models.is_empty() && p.pending;
+        if go {
+            p.pending = false;
+        }
+        drop(p);
+        if go {
+            self.preload();
+        }
     }
 
     /// The load a few seconds after launch, once setup is done (#482).
@@ -310,6 +509,9 @@ impl Session {
     /// Esc while recording (`sound`), a discard or a drop: drops what was heard, pastes nothing and shows `pill`.
     fn end(self: &Arc<Self>, sound: bool, pill: Pill) {
         let Some(a) = self.take() else { return };
+        if let Some(live) = &a.chunks {
+            live.end(self); // its queued chunks do nothing, and its running one's text goes nowhere (AC36, AC37)
+        }
         // Before the next start can show its pill: a discard is often followed at once by a start (Q20).
         self.world.show(pill);
         let s = self.clone();
@@ -347,7 +549,8 @@ impl Session {
             let idle = s.second * secs as u32;
             std::thread::sleep(idle);
             // Never mid-dictation: a recording bumps the generation, and a timer set during one finds it here.
-            if s.unload_gen.load(Ordering::SeqCst) == mine && s.recording.lock().unwrap().is_none() {
+            // Nor while a chunks-path dictation pins its model (#518).
+            if s.unload_gen.load(Ordering::SeqCst) == mine && s.recording.lock().unwrap().is_none() && s.pins.lock().unwrap().models.is_empty() {
                 let mut slot = s.transcriber.lock().unwrap();
                 // Nor right after a warm-up or a meeting chunk that ran while it waited.
                 if slot.as_ref().is_some_and(|(.., last)| last.elapsed() >= idle) {
@@ -435,15 +638,21 @@ impl Session {
             }
             Mic::Denied => Some(("Needs the Microphone", pill::ALLOW.to_string())),
         };
-        let missing = missing
-            .or_else(|| (!self.world.ax()).then(|| ("Needs Accessibility", pill::ALLOW.to_string())))
-            .or_else(|| self.active_stt().err().map(|e| ("No speech model", e)));
+        let missing = missing.or_else(|| (!self.world.ax()).then(|| ("Needs Accessibility", pill::ALLOW.to_string())));
+        let stt = if missing.is_some() { Err(String::new()) } else { self.active_stt() };
+        let missing = missing.or_else(|| stt.as_ref().err().map(|e| ("No speech model", e.clone())));
         if let Some((title, hint)) = missing {
             return self.world.show(Pill::Error { title: title.into(), hint });
         }
+        let Ok(stt) = stt else { return };
         let token = Arc::new(());
         let (app, bundle) = self.world.front();
-        let started = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as i64;
+        let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as i64;
+        // The dictation's id: one more than the last at least, so two never share one (Q28). Under `recording`.
+        let started = now.max(self.last_id.load(Ordering::SeqCst) + 1);
+        self.last_id.store(started, Ordering::SeqCst);
+        // The path is decided here, from the switch and the model at the press (A8).
+        let chunks = if v.live { self.live_for(&stt, started) } else { None };
         let trace = Trace { started, mode: if hold { "hold" } else { "tap" }, app, bundle, ..Default::default() };
         // A dictation in its tail ends here, before the start sound, so neither the sound nor the new words reach it.
         let old = self.tail.lock().unwrap().take();
@@ -453,14 +662,33 @@ impl Session {
         if v.sounds {
             self.world.sound(Sound::Start); // before the mic opens, so the words don't start with it
         }
-        *rec = Some(Active { rec: self.world.record(), token: token.clone(), trace, clean, sounds: v.sounds });
+        if let Some(live) = &chunks {
+            self.pins.lock().unwrap().models.push(live.model.clone()); // before any job, and before an end can unpin it
+        }
+        *rec = Some(Active { rec: self.world.record(), token: token.clone(), trace, clean, sounds: v.sounds, chunks: chunks.clone() });
         self.live.store(true, Ordering::SeqCst);
         drop(rec);
         self.unload_gen.fetch_add(1, Ordering::SeqCst); // a pending unload must not fire mid-dictation
-        self.world.show(Pill::Listening { hold, key: v.key, limit: self.tap_limit.as_secs(), id: 0 }); // stub (#518): no id yet
+        self.world.show(Pill::Listening { hold, key: v.key, limit: self.tap_limit.as_secs(), id: started });
         let s = self.clone();
         // Load the model, or warm it again, while the user talks; a failure shows when they let go.
-        self.on_speech_later(move || drop(s.active_stt().and_then(|id| s.ready(&mut s.transcriber.lock().unwrap(), &id, true))));
+        match chunks.clone() {
+            Some(live) => self.on_speech_later(move || {
+                if s.ready(&mut s.transcriber.lock().unwrap(), &live.model, true).is_ok() {
+                    live.loaded(false);
+                }
+            }),
+            None => self.on_speech_later(move || drop(s.active_stt().and_then(|id| s.ready(&mut s.transcriber.lock().unwrap(), &id, true)))),
+        }
+        if let Some(live) = chunks {
+            let (s, l, t) = (self.clone(), live.clone(), token.clone());
+            let reader = std::thread::Builder::new().name("dictation reader".into()).spawn(move || s.reader(&l, &t));
+            match reader {
+                Ok(h) => *live.reader.lock().unwrap() = Some(h),
+                // No reader: nothing is cut, and the release transcribes the clip as its last chunk.
+                Err(e) => eprintln!("speech-to-text: couldn't start the dictation's reader: {e}"),
+            }
+        }
         let s = self.clone();
         std::thread::spawn(move || {
             let started = Instant::now();
@@ -487,7 +715,7 @@ impl Session {
             return;
         }
         self.live.store(false, Ordering::SeqCst);
-        let Some(Active { rec, token, trace: t, clean, sounds }) = slot.take() else { return };
+        let Some(Active { rec, token, trace: t, clean, sounds, chunks }) = slot.take() else { return };
         self.writing.fetch_add(1, Ordering::SeqCst); // before the recording lock goes, so `busy` has no gap
         // Under the recording lock: the tail cut is in the tail slot before the lock goes, so a start that takes the
         // slot next always finds it (AC30, Q10). A quick tap has no tail: its clip is thrown away whole (Q26).
@@ -518,18 +746,16 @@ impl Session {
         }
         // Queued now, on release, behind the press's load or warm-up: dictations run in the order they were let go
         // (AC4), and letting go during a load waits for it, with Writing showing. It waits for the audio below.
-        let (give, inputs) = mpsc::channel::<(String, String, Vec<f32>)>();
-        let sp = self.clone();
+        let (give, inputs) = mpsc::channel::<Release>();
         let heard = self.on_speech_queued(move || {
             // Gone: a tap, or a failure before speech-to-text. Timed out: the mic never stopped (C20).
-            let (id, prompt, audio) = inputs.recv_timeout(MIC_WAIT).ok()?;
-            let mut slot = sp.transcriber.lock().unwrap();
-            let loaded = sp.ready(&mut slot, &id, false);
-            let ready = Instant::now();
-            Some((ready, loaded.and_then(|()| run(&mut slot, |m| { m.bias(&prompt); dictation::text(m, &audio) }))))
+            let work = inputs.recv_timeout(MIC_WAIT).ok()?;
+            Some(work())
         });
         let s = self.clone();
         std::thread::spawn(move || {
+            // The token ends when this thread does, after the paste, so the pick loads only after it (#518).
+            let _ends = chunks.clone().map(|live| Ends(live, s.clone()));
             // The trace, once the dictation reaches speech-to-text.
             let mut trace = None;
             let run = || -> Result<Pill, String> {
@@ -551,30 +777,56 @@ impl Session {
                         *slot = None;
                     }
                 }
+                let tail_end = Instant::now();
+                if let Some(live) = &chunks {
+                    live.tail_ended(tail_end);
+                }
                 let audio = rec.finish()?;
                 let audio_ms = audio.len() as i64 * 1000 / runtime::RATE as i64;
                 let t = trace.insert(Trace { audio_ms, outcome: "failed", ..t });
-                let id = s.active_stt()?;
-                t.model = Some(id.clone());
                 let nothing = |t: &mut Trace| {
                     t.outcome = "nothing_heard";
                     let hint = if t.mode == "tap" { "Talk, then stop it from the menu bar" } else { HOLD };
                     Ok(Pill::Error { title: "Didn’t hear anything".into(), hint: hint.into() })
                 };
-                // A model hears a word in a short clip of room noise or the start sound ("Yeah."); a failed check
-                // transcribes anyway.
-                if s.world.speech_check()(&audio).is_ok_and(|r| r.is_empty()) {
-                    return nothing(t);
-                }
+                // The work the release job runs, and where its wait counts from: the end of the tail on the chunks
+                // path (Q3), the moment the audio is sent on today's.
+                let (from, work): (Instant, Release) = match &chunks {
+                    Some(live) => {
+                        // The pinned model, never the pick now: a pick deleted meanwhile doesn't fail it (Q19).
+                        t.model = Some(live.model.clone());
+                        let Some(plan) = s.plan(live, &audio)? else { return nothing(t) };
+                        let (sp, live) = (s.clone(), live.clone());
+                        (tail_end, Box::new(move || sp.release(&live, &audio, plan)))
+                    }
+                    None => {
+                        let id = s.active_stt()?;
+                        t.model = Some(id.clone());
+                        // A model hears a word in a short clip of room noise or the start sound ("Yeah."); a failed
+                        // check transcribes anyway.
+                        if s.world.speech_check()(&audio).is_ok_and(|r| r.is_empty()) {
+                            return nothing(t);
+                        }
+                        let prompt = rules::prompt(&rules::load(&s.db.lock().unwrap())?);
+                        let sp = s.clone();
+                        (Instant::now(), Box::new(move || {
+                            let mut slot = sp.transcriber.lock().unwrap();
+                            let loaded = sp.ready(&mut slot, &id, false);
+                            let ready = Instant::now();
+                            let text = loaded.and_then(|()| run(&mut slot, |m| { m.bias(&prompt); dictation::text(m, &audio) }));
+                            (ready, text.map(|text| Heard { texts: vec![text], path: None, reason: None, model_ms: 0.0 }))
+                        }))
+                    }
+                };
                 let voice = voice::get(&s.db.lock().unwrap())?;
                 let words = rules::load(&s.db.lock().unwrap())?;
-                let prompt = rules::prompt(&words);
-                let wait = Instant::now();
-                let _ = give.send((id, prompt, audio)); // fails only when the speech thread is gone, which `heard` says
+                let _ = give.send(work); // fails only when the speech thread is gone, which `heard` says
                 let (ready, heard) = heard.recv().ok().flatten().ok_or(STOPPED)?;
-                t.load_ms = Some(ms(ready - wait));
+                t.load_ms = Some(ms(ready.saturating_duration_since(from)));
                 let heard = heard?;
-                t.steps.push(Step { kind: "speech-to-text", text: heard.clone(), ms: ms(ready.elapsed()), settings: None, edits: None });
+                let settings = heard.path.map(|path| serde_json::json!({ "path": path, "reason": heard.reason, "model_ms": heard.model_ms }).to_string());
+                let heard = if heard.path.is_some() { joined(&heard.texts) } else { heard.texts.concat() };
+                t.steps.push(Step { kind: "speech-to-text", text: heard.clone(), ms: ms(ready.elapsed()), settings, edits: None });
                 let at = Instant::now();
                 let (mut text, edits) = rules::edits(&heard, &words);
                 let settings = serde_json::json!({ "language": words.language, "tidy": words.tidy }).to_string();
@@ -703,7 +955,9 @@ impl crate::meeting::Stt for Session {
             m.bias("");
             m.transcribe(audio)
         };
-        if self.active_stt().is_ok_and(|v| v == id) {
+        // While a chunks-path dictation pins another model, the dictation slot is its own (A12).
+        let pinned = { let p = self.pins.lock().unwrap(); !p.models.is_empty() && !p.models.contains(&id) };
+        if !pinned && self.active_stt().is_ok_and(|v| v == id) {
             *self.meeting_transcriber.lock().unwrap() = None; // the picks became the same: one copy is enough
             let (s, audio) = (self.me.upgrade().ok_or(STOPPED)?, audio.to_vec());
             return self.on_speech(move || {
@@ -735,6 +989,265 @@ impl crate::meeting::Voices for Session {
     }
 }
 
+/// The chunks path: the reader, the chunk jobs and the release (#518, design steps 5 to 8).
+impl Session {
+    /// A chunks-path dictation's token when the switch is on and `pinned` can take it, else None: today's path.
+    /// A read error takes today's path too.
+    fn live_for(&self, pinned: &str, id: i64) -> Option<Arc<Live>> {
+        let db = self.db.lock().unwrap();
+        if !runtime::live(&models::get(&db, pinned).ok()?) {
+            return None;
+        }
+        let prompt = rules::prompt(&rules::load(&db).ok()?);
+        let (off, ended, cut, runs, reader) = Default::default();
+        Some(Arc::new(Live { id, model: pinned.into(), prompt, off, ended, cut, runs, reader }))
+    }
+
+    /// The reader's thread. A crash in it, in the speech check or the cut, is kept for the release, which fails the
+    /// dictation with it (Q35). Only tests and dev builds get there: the shipped app closes on any crash (A19).
+    fn reader(self: &Arc<Self>, live: &Arc<Live>, token: &Arc<()>) {
+        let check = self.world.speech_check();
+        let crash = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.read_loop(live, token, &check)));
+        if let Err(e) = crash {
+            let message = e.downcast_ref::<&str>().map(|m| m.to_string()).or_else(|| e.downcast_ref::<String>().cloned());
+            live.runs.lock().unwrap_or_else(PoisonError::into_inner).crashed = Some(message.unwrap_or_else(|| "The dictation's reader crashed.".into()));
+            live.off.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Every half second while this dictation records: its new audio, the speech check, the cut, and the lines for
+    /// the pill. Ends once the recording slot no longer holds `token`, or the release closed the cut.
+    fn read_loop(self: &Arc<Self>, live: &Arc<Live>, token: &Arc<()>, check: &runtime::SpeechCheck) {
+        let mine = |slot: &Option<Active>| slot.as_ref().is_some_and(|a| Arc::ptr_eq(&a.token, token));
+        let mut sent = (vec![], false);
+        loop {
+            let new = {
+                let slot = self.recording.lock().unwrap();
+                let Some(a) = slot.as_ref().filter(|_| mine(&slot)) else { return };
+                a.rec.new_audio()
+            };
+            let mut cut = live.cut.lock().unwrap();
+            if cut.closed {
+                return;
+            }
+            let Ok(new) = new else {
+                // The mic failed: the dictation fails at the release with `finish`'s error (AC39).
+                live.off.store(true, Ordering::SeqCst);
+                return;
+            };
+            let waiting = if new.is_empty() { cut.cutter.speech_after_cut() } else { self.read(live, &mut cut, new, check) };
+            drop(cut);
+            // After a failure no lines go out (Q31); none after the stop either, since the slot is checked under
+            // its lock, as the level loop does.
+            if !live.off.load(Ordering::SeqCst) {
+                let lines = live.lines(waiting);
+                if lines != sent {
+                    let slot = self.recording.lock().unwrap();
+                    if mine(&slot) && !live.off.load(Ordering::SeqCst) {
+                        self.world.lines(live.id, &lines.0, lines.1);
+                        sent = lines;
+                    }
+                }
+            }
+            std::thread::sleep(self.second / 2);
+        }
+    }
+
+    /// One read's `new` audio: the speech check on it with the `OVERLAP` before it, and each chunk it ends queued on
+    /// the speech thread. After a failure it cuts nothing (Q31). Returns whether speech waits after the last cut.
+    fn read(self: &Arc<Self>, live: &Arc<Live>, c: &mut CutState, new: Vec<f32>, check: &runtime::SpeechCheck) -> bool {
+        let from = c.read_to.saturating_sub(chunks::OVERLAP).max(c.base);
+        c.read_to += new.len();
+        c.audio.extend(new);
+        let found = check(&c.audio[from - c.base..]);
+        let cutting = !live.off.load(Ordering::SeqCst);
+        match found {
+            _ if !cutting => {}
+            Err(_) => {
+                c.check_failed = true; // the reason first, then `off` (design, *One source*)
+                live.off.store(true, Ordering::SeqCst);
+            }
+            Ok(found) => {
+                for (a, b) in c.cutter.read(from, c.read_to, &found) {
+                    let audio = c.audio[a - c.base..b - c.base].to_vec();
+                    let i = {
+                        let mut r = live.runs.lock().unwrap();
+                        r.chunks.push(Chunk::Queued(audio));
+                        r.chunks.len() - 1
+                    };
+                    c.start = b;
+                    let (s, l) = (self.clone(), live.clone());
+                    self.on_speech_later(move || s.chunk(&l, i));
+                }
+            }
+        }
+        // Keep the current chunk's audio and the `OVERLAP` the next read's check needs; after a failure, only that.
+        let keep = c.read_to.saturating_sub(chunks::OVERLAP);
+        let keep = if live.off.load(Ordering::SeqCst) { keep } else { keep.min(c.start) }.max(c.base);
+        c.audio.drain(..keep - c.base);
+        c.base = keep;
+        c.cutter.speech_after_cut()
+    }
+
+    /// A chunk job, on the speech thread: chunk `i` on the pinned model with the words to remember. It does nothing
+    /// once the token has ended or the chunk work stopped, or when the release took the chunk.
+    fn chunk(&self, live: &Live, i: usize) {
+        if live.off.load(Ordering::SeqCst) {
+            return;
+        }
+        let audio = {
+            let mut r = live.runs.lock().unwrap();
+            match std::mem::replace(&mut r.chunks[i], Chunk::Taken) {
+                Chunk::Queued(audio) => audio,
+                other => {
+                    r.chunks[i] = other;
+                    return;
+                }
+            }
+        };
+        let mut slot = self.transcriber.lock().unwrap();
+        // A load error is a failed chunk.
+        let result = self.ready(&mut slot, &live.model, false).and_then(|()| {
+            live.loaded(true);
+            transcribe(&mut slot, &live.prompt, &audio)
+        });
+        live.done(i, result);
+    }
+
+    /// Closes the reader and decides how the dictation becomes text: None when nothing was heard. Err: the reader
+    /// crashed, which fails the dictation with no fallback (Q35).
+    fn plan(&self, live: &Live, clip: &[f32]) -> Result<Option<Plan>, String> {
+        // Waits for a read in progress, so the chunks it cuts are in `runs` before the plan (AC22).
+        let mut cut = match live.cut.lock() {
+            Ok(cut) => cut,
+            Err(poisoned) => {
+                // The reader crashed under it: wait for it to write why.
+                poisoned.into_inner().closed = true;
+                let reader = live.reader.lock().unwrap().take();
+                if let Some(r) = reader {
+                    let _ = r.join();
+                }
+                let crashed = live.runs.lock().unwrap().crashed.clone();
+                return Err(crashed.unwrap_or_else(|| "The dictation's reader crashed.".into()));
+            }
+        };
+        cut.closed = true;
+        let (failed, empty, crashed) = {
+            let r = live.runs.lock().unwrap();
+            (r.failed, r.empty, r.crashed.clone())
+        };
+        if let Some(e) = crashed {
+            return Err(e);
+        }
+        let check = self.world.speech_check();
+        // Today's path, with today's nothing-heard check on the whole clip; a failed check transcribes anyway.
+        let whole = |why| (!check(clip).is_ok_and(|r| r.is_empty())).then_some(Plan::Whole(why));
+        if cut.check_failed {
+            return Ok(whole("check_failed"));
+        }
+        if failed {
+            return Ok(Some(Plan::Whole("chunk_failed")));
+        }
+        if empty {
+            return Ok(Some(Plan::Whole("empty")));
+        }
+        // The audio after the last read, the tail's included.
+        let from = cut.read_to.saturating_sub(chunks::OVERLAP).min(clip.len());
+        let Ok(found) = check(&clip[from..]) else { return Ok(whole("check_failed")) }; // A9
+        let rest = cut.cutter.rest(from, clip.len(), &found);
+        if !rest.heard {
+            return Ok(None);
+        }
+        Ok(Some(Plan::Chunks(rest.speech.then_some(rest.chunk))))
+    }
+
+    /// The release job's work on the chunks path, on the speech thread after every chunk job queued before the stop
+    /// (A17): the chunks still to run and the last chunk, or today's path on the whole `clip`.
+    fn release(&self, live: &Live, clip: &[f32], plan: Plan) -> (Instant, Result<Heard, String>) {
+        // The single point where the fallback takes effect: a chunk that failed or came back empty while still
+        // queued at the release is caught here (Q10, Q11).
+        let plan = match plan {
+            Plan::Chunks(last) => {
+                let r = live.runs.lock().unwrap();
+                if r.failed { Plan::Whole("chunk_failed") } else if r.empty { Plan::Whole("empty") } else { Plan::Chunks(last) }
+            }
+            whole => whole,
+        };
+        let mut slot = self.transcriber.lock().unwrap();
+        // The pinned model, deleted before it loaded, can't load on any path (Q30).
+        let loaded = self.ready(&mut slot, &live.model, false);
+        let wait = {
+            let mut r = live.runs.lock().unwrap();
+            r.loaded = loaded.is_ok();
+            *r.wait_start.get_or_insert_with(Instant::now)
+        };
+        if let Err(e) = loaded {
+            return (wait, Err(e));
+        }
+        let why = match plan {
+            Plan::Whole(why) => why,
+            Plan::Chunks(last) => match self.chunks_and_last(&mut slot, live, clip, last) {
+                Ok(heard) => return (wait, Ok(heard)),
+                Err(why) => why,
+            },
+        };
+        // Today's path: the loaded model's cut reads a clip over 30 s in pieces at pauses (Q5).
+        live.off.store(true, Ordering::SeqCst);
+        let text = self.ready(&mut slot, &live.model, false).and_then(|()| transcribe(&mut slot, &live.prompt, clip));
+        (wait, text.map(|(text, ms)| Heard { texts: vec![text], path: Some("whole"), reason: Some(why), model_ms: ms }))
+    }
+
+    /// Every chunk's text, running those no job took (a read that ended after the stop queued them behind the
+    /// release job), then the last chunk. Err: why the dictation falls back.
+    fn chunks_and_last(&self, slot: &mut Loaded, live: &Live, clip: &[f32], last: Option<(usize, usize)>) -> Result<Heard, &'static str> {
+        let mut todo: Vec<(Option<usize>, Vec<f32>)> = vec![];
+        let mut texts = vec![];
+        let mut model_ms = 0.0;
+        {
+            let mut r = live.runs.lock().unwrap();
+            for (i, c) in r.chunks.iter_mut().enumerate() {
+                match std::mem::replace(c, Chunk::Taken) {
+                    Chunk::Done(Ok((text, ms))) => {
+                        texts.push(text.clone());
+                        model_ms += ms;
+                        *c = Chunk::Done(Ok((text, ms)));
+                    }
+                    Chunk::Queued(audio) => todo.push((Some(i), audio)),
+                    // Failed, or taken by a job that never ended: only a dead speech thread leaves one taken.
+                    _ => return Err("chunk_failed"),
+                }
+            }
+        }
+        // Their texts come in order: the chunks no job took come after every done one.
+        if let Some((a, b)) = last {
+            todo.push((None, clip[a.min(b)..b.min(clip.len())].to_vec()));
+        }
+        for (i, audio) in todo {
+            let result = self.ready(slot, &live.model, false).and_then(|()| transcribe(slot, &live.prompt, &audio));
+            if let Some(i) = i {
+                live.done(i, result.clone());
+            }
+            let (text, ms) = result.map_err(|_| "chunk_failed")?;
+            if text.trim().is_empty() {
+                return Err("empty"); // every chunk holds speech, and the last one is run only with speech (Q9)
+            }
+            texts.push(text);
+            model_ms += ms;
+        }
+        Ok(Heard { texts, path: Some("chunks"), reason: None, model_ms })
+    }
+}
+
+/// Runs the model in `slot` on `audio` with the words to remember, and times the run: its text and model time in ms.
+fn transcribe(slot: &mut Loaded, prompt: &str, audio: &[f32]) -> Result<(String, f64), String> {
+    let at = Instant::now();
+    let text = run(slot, |m| {
+        m.bias(prompt);
+        dictation::text(m, audio)
+    })?;
+    Ok((text, ms(at.elapsed())))
+}
+
 impl Session {
     /// Dictate with cleanup's step: the Fast model's cleanup of `text`, or `text` itself and why. Also the model's name.
     fn cleanup(&self, text: &str, words: &rules::Settings, app: Option<&str>) -> (Option<String>, cleanup::Outcome) {
@@ -761,8 +1274,7 @@ fn ms(d: Duration) -> f64 {
 
 /// The chunk texts as one text: each trimmed, the empty ones skipped, joined with one space (#518).
 fn joined(texts: &[String]) -> String {
-    let _ = texts;
-    todo!()
+    texts.iter().map(|t| t.trim()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// The real Mac: permissions, the mic, the clipboard, the pill window and the model runtimes.
@@ -814,7 +1326,7 @@ impl World for Mac {
             crate::sync_last_item(&self.0);
         }
         match p {
-            Pill::Listening { hold, key, limit, .. } => pill::listening(&self.0, hold, &key, limit),
+            Pill::Listening { hold, key, limit, id } => pill::listening(&self.0, hold, &key, limit, id),
             Pill::Writing => pill::show(&self.0, "writing"),
             Pill::Cleaning => pill::show(&self.0, "cleaning"),
             Pill::Fallback { reason } => pill::fallback(&self.0, &reason),
@@ -828,8 +1340,7 @@ impl World for Mac {
         pill::level(&self.0, level)
     }
     fn lines(&self, id: i64, lines: &[String], more: bool) {
-        let _ = (id, lines, more);
-        todo!()
+        pill::lines(&self.0, id, lines, more)
     }
     fn place(&self, place: String) {
         pill::place(&self.0, place)

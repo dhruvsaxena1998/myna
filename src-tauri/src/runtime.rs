@@ -91,8 +91,7 @@ pub fn reads_short_windows(m: &models::Model) -> bool {
 
 /// `m` can transcribe while you talk: its dictation is cut at pauses while it records (#518).
 pub fn live(m: &models::Model) -> bool {
-    let _ = m;
-    todo!()
+    engine(m) == "parakeet-gguf"
 }
 
 /// Finds the speech in audio, as sample ranges: the bundled speech check in the app (`vad::speech`).

@@ -152,20 +152,25 @@ pub fn fallback(app: &AppHandle, reason: &str) {
 }
 
 /// Shows "listening": `hold` says let go of `key` to paste; otherwise press it again, before `limit` seconds run out.
-pub fn listening(app: &AppHandle, hold: bool, key: &str, limit: u64) {
-    tell(app, serde_json::json!({ "state": "listening", "hold": hold, "key": key, "limit": limit }));
+/// `id` names the dictation, so a later lines event can say which dictation it belongs to (#518).
+pub fn listening(app: &AppHandle, hold: bool, key: &str, limit: u64, id: i64) {
+    tell(app, listening_payload(hold, key, limit, id));
 }
 
 /// The `listening` payload: today's fields and the dictation's id (#518).
 pub fn listening_payload(hold: bool, key: &str, limit: u64, id: i64) -> serde_json::Value {
-    let _ = (hold, key, limit, id);
-    todo!()
+    serde_json::json!({ "state": "listening", "hold": hold, "key": key, "limit": limit, "id": id })
+}
+
+/// Sends a dictation's last chunk texts to the pill, which doesn't draw them yet (#518, #517).
+pub fn lines(app: &AppHandle, id: i64, lines: &[String], more: bool) {
+    let (event, payload) = lines_payload(id, lines, more);
+    let _ = app.emit_to("pill", event, payload);
 }
 
 /// The lines event's name and payload: the dictation's id, its last chunk texts and whether more speech waits (#518).
 pub fn lines_payload(id: i64, lines: &[String], more: bool) -> (&'static str, serde_json::Value) {
-    let _ = (id, lines, more);
-    todo!()
+    ("dictation-lines", serde_json::json!({ "id": id, "lines": lines, "more": more }))
 }
 
 /// Shows an error: what went wrong, and what to do about it.

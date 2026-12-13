@@ -74,9 +74,9 @@ pub struct Model {
     /// Whisper only: the language it's told it hears ("en" for a Hinglish fine-tune that writes Latin letters); empty, it detects.
     #[serde(default)]
     pub language: String,
-    /// It can transcribe while you talk: `runtime::live`, filled in by `list` (#518). Stub: kept out of every JSON for
-    /// now, so the custom model's saved fields stay those of beta.28 (Q17).
-    #[serde(default, skip_serializing)]
+    /// It can transcribe while you talk: `runtime::live`, filled in by `list` (#518). Left out of the JSON when false,
+    /// so a model added under Advanced, never live, is saved with the fields of beta.28 (Q17).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub live: bool,
 }
 
@@ -227,6 +227,7 @@ pub fn list(conn: &Connection, models_dir: &Path, macos: u32, sys: &System) -> R
                     m.size += rt.size; // one combined size
                 }
                 m.needs = needs(m, macos, sys).or(m.needs.take()); // a custom model that didn't load keeps saying so
+                m.live = id != "diar" && crate::runtime::live(m);
                 if let (true, Some(lang)) = (m.system, &sys.language) {
                     m.desc = format!("{} Listens in {lang}.", m.desc);
                 }

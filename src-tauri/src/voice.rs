@@ -120,8 +120,9 @@ pub struct Voice {
     /// A keyed shortcut: one press does nothing, two quick taps start a locked dictation.
     #[serde(default)]
     pub double_tap_only: bool,
-    /// Transcribe while you talk: a dictation on a model that can is cut at pauses while it records (#518).
-    #[serde(default)]
+    /// Transcribe while you talk: a dictation on a model that can is cut at pauses while it records (#518). On unless
+    /// turned off; older builds never read it.
+    #[serde(default = "on")]
     pub live: bool,
 }
 
@@ -151,7 +152,7 @@ pub fn get(conn: &Connection) -> Result<Voice, String> {
             .map_or(200, |ms| ms.clamp(i64::from(*MIN_KEY_MS.start()), i64::from(*MIN_KEY_MS.end())) as u32),
         double_tap_lock: read_choice(conn, "voice_double_tap_lock", &["0", "1"], "1").map_err(err)? == "1",
         double_tap_only: read_switch(conn, "voice_double_tap_only", false).map_err(err)?,
-        live: true, // stub (#518): `voice_live` is not read yet
+        live: read_switch(conn, "voice_live", true).map_err(err)?,
     })
 }
 
@@ -193,7 +194,7 @@ pub fn set(conn: &Connection, v: &Voice) -> Result<(), String> {
     let opt = |o: &Option<String>| o.clone().unwrap_or_default();
     let err = |e: rusqlite::Error| format!("Couldn't save voice typing's settings: {e}");
     // Double-tap only needs the lock, as Hex's `normalizeDoubleTapSettings` keeps it.
-    for (k, on) in [("voice_on", v.on), ("voice_rate", v.rate), ("voice_sounds", v.sounds), ("voice_double_tap_lock", v.double_tap_lock), ("voice_double_tap_only", v.double_tap_only && v.double_tap_lock)] {
+    for (k, on) in [("voice_on", v.on), ("voice_rate", v.rate), ("voice_sounds", v.sounds), ("voice_double_tap_lock", v.double_tap_lock), ("voice_double_tap_only", v.double_tap_only && v.double_tap_lock), ("voice_live", v.live)] {
         write_switch(conn, k, on).map_err(err)?;
     }
     for (k, val) in [("voice_key", &v.key), ("voice_key_clean", &opt(clean)), ("voice_key_2", &opt(&v.key2)), ("voice_key_clean_2", &opt(clean2)), ("voice_mode", &v.mode), ("voice_paste", &v.paste), ("voice_min_key_ms", &v.min_key_ms.to_string())] {

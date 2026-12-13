@@ -41,6 +41,12 @@ pub struct Rest {
     pub heard: bool,
 }
 
+impl Default for Cutter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Cutter {
     pub fn new() -> Self {
         Self { ranges: Vec::new(), start: 0, end: 0 }
