@@ -2,6 +2,14 @@
 
 ## Answered
 
+### Q37: Q35's answer carried into the pack
+
+**Answer:** Q35 was answered (a), but *Out of scope* and the design's `formats/ledger.md` rule did not say so yet. *Out of scope* now lists the calls of the turn that runs the ledger, and of subagent runs still open then, as left out of tokens and cost with no mark, and AC23 and the design's `formats/ledger.md` rule say the format states it. (enrich)
+
+### Q36: Q34's answer carried into the pack
+
+**Answer:** Q34 was answered (a), but no criterion, *Must never happen* item or design step said so yet. AC7 and the design's `turn` now read each other job's log for that session's `claim` lines: such a claim, after the turn's start, ends the turn's record, and the whole stretch, from the turn's start to the next `prompt` or `claim` of the job's own log (or the ledger run), is `unknown`, apart from what a subagent run with a start and a stop covers, with owner wait and machine time partial. This is the stretch Q34 describes, prompt to return, so the session's time on other jobs never counts as owner wait or machine time (Q13). An other job's log that is there but can't be read, or a damaged line of it, may hide such a claim, so it marks owner wait and machine time partial (AC8), as Q13 asks for a number that rests on missing events. As Q34 said, the data-loss item and AC18 cover those logs, AC17 puts a canary in one, AC19 opens them for reading only, AC20 times the run with two of them, A15 records that the session hash is the same in every log, and `context.md`'s Turn row says so. (enrich)
+
 ### Q35: The calls of the turn that runs the ledger
 
 **Answer:** (a) Accept it, and say so in *Out of scope* and `formats/ledger.md`. Recommendation taken. (user)

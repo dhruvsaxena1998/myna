@@ -1,3 +1,18 @@
+## Cycle 6 (focused)
+
+### Gaps
+
+- Q34's answer (a) is recorded, but no criterion, *Must never happen* item, design step or glossary row carries it: a session that turns to another job still counts as machine time with no mark, and the reads of other jobs' logs it adds have no criterion for text, writes, damage or time. Fixed in Q36 (AC7, AC8, AC17 to AC20, the three *Must never happen* items, the design's *The log* and `turn`, A15, the Turn row).
+- Q35's answer (a) is recorded, but *Out of scope* and the `formats/ledger.md` rule don't say that tokens and cost leave out the calls of the turn that runs the ledger. Fixed in Q37 (*Out of scope*, AC23, the design's rule).
+
+The pack's only change since cycle 5's commit is the answers to Q34 and Q35 in `questions.md`; both touch AC7, AC23, the *Must never happen* items and the design's `turn`, which are the gaps above.
+
+### Notes for the builder
+
+- Read the other jobs' claims once, before the walk, into one list sorted by `time` and filtered to the sessions that start turns in this job's log; the walk then checks, at each line, whether a claim of the running turn's session falls between the turn's start and that line.
+- List `factory/state/` with `readdirSync` and keep only all-digit names other than `<id>`: `agents`, `otel` and `sessions` sit beside the job folders.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 5 (focused, then full)
 
 ### Goal, in my words
