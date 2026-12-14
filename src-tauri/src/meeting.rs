@@ -2759,6 +2759,37 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn muted_in_the_call_the_mic_keeps_its_time_as_silence_and_the_call_goes_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mic, kept) = (Held::default(), Kept::default());
+        let m = meetings_with(tmp.path(), mic.clone(), kept.clone());
+        assert!(!m.call_mute(1, true), "nothing is recording");
+        assert!(!m.call_muted());
+        let id = m.start(1_000).unwrap();
+        assert!(!m.call_mute(id + 1, true), "a reading from another meeting changes nothing");
+        assert!(!m.call_muted());
+        let say = |v: f32| (mic.0.lock().unwrap().as_mut().unwrap())(&[v; 4], None);
+        say(0.5);
+        assert!(m.call_mute(id, true) && m.call_muted());
+        say(0.5);
+        assert_eq!(m.level(), 0.0, "a muted mic shows no level");
+        let o = origin(&m);
+        (kept.0.lock().unwrap().as_mut().unwrap())(Heard::Audio(o + Duration::from_secs_f64(12.0 / RATE as f64), &[0.25; 4], None));
+        assert!(m.pause(true) && m.call_mute(id, false));
+        assert!(m.paused(), "unmuting in the call doesn't resume a pause");
+        say(0.5);
+        assert!(m.pause(false));
+        say(0.5);
+        m.call_mute(id, true);
+        m.stop().unwrap();
+        assert!(!m.call_muted(), "a stop ends the mute");
+        let half = (0.5 * i16::MAX as f32) as i16;
+        assert_eq!(samples(tmp.path().join(format!("meetings/{id}/mic.wav"))), [[half; 4], [0; 4], [0; 4], [half; 4]].concat());
+        let them = samples(tmp.path().join(format!("meetings/{id}/them.wav")));
+        assert_eq!(them.iter().filter(|v| **v != 0).count(), 4, "the call is still recorded while the mic is muted: {them:?}");
+    }
+
+    #[test]
     fn mix_sums_both_tracks_clips_and_runs_to_the_longer() {
         let m: Vec<i16> = mix([1, 30_000, -30_000, 5].into_iter(), [2, 30_000, -30_000].into_iter()).collect();
         assert_eq!(m, [3, i16::MAX, i16::MIN, 5]);

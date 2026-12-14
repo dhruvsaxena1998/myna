@@ -351,6 +351,75 @@ impl MicWatch {
 mod tests {
     use super::*;
 
+    fn button(app: &str, label: &str) -> Button {
+        Button { app: app.into(), label: label.into() }
+    }
+
+    /// An app on the mic, with its real bundle for the call apps; any other name isn't a call app.
+    fn on_mic(name: &str) -> App {
+        let bundle = match name {
+            "Gather" => "com.gather.GatherV2",
+            "Brave Browser" => "com.brave.Browser",
+            other => other, // not a call app
+        };
+        App { bundle: bundle.into(), name: name.into(), input: true, output: true }
+    }
+
+    #[test]
+    fn the_call_app_letting_go_of_the_mic_mutes_and_taking_it_back_unmutes() {
+        let mut w = MicWatch::default();
+        assert_eq!(w.read(1, Some(&[]), None), None, "no app on the mic yet: nothing to say");
+        assert_eq!(w.read(1, Some(&[on_mic("Gather")]), None), None, "holding the mic alone isn't proof of live");
+        assert_eq!(w.read(1, Some(&[]), None), Some((true, "Gather".into())), "Gather let go: muted");
+        assert_eq!(w.read(1, Some(&[]), None), Some((true, "Gather".into())));
+        assert_eq!(w.read(1, None, None), None, "a failed read says nothing");
+        assert_eq!(w.read(1, Some(&[on_mic("Gather")]), None), Some((false, "Gather".into())), "took it back: live");
+        assert_eq!(w.read(1, Some(&[on_mic("Gather")]), None), None, "then holding it says nothing again");
+        assert_eq!(w.read(2, Some(&[]), None), None, "a new meeting starts with no app seen");
+    }
+
+    #[test]
+    fn a_meeting_that_reuses_a_deleted_meetings_id_starts_clean() {
+        let mut w = MicWatch::default();
+        w.read(5, Some(&[on_mic("Gather")]), None);
+        w.idle();
+        assert_eq!(w.read(5, Some(&[]), None), None, "the new meeting 5 never saw Gather");
+    }
+
+    #[test]
+    fn a_readable_button_wins_over_the_mic_being_held() {
+        let mut w = MicWatch::default();
+        let brave = [on_mic("Brave Browser")];
+        assert_eq!(w.read(1, Some(&brave), Some(&[button("Brave Browser", "Turn on microphone")])), Some((true, "Brave Browser".into())));
+        assert_eq!(w.read(1, Some(&brave), None), None, "the button out of sight: the last state stands");
+        assert_eq!(w.read(1, Some(&brave), Some(&[button("Brave Browser", "Turn off microphone")])), Some((false, "Brave Browser".into())));
+        assert_eq!(w.read(1, Some(&[]), None), Some((true, "Brave Browser".into())), "and letting go of the mic still mutes");
+    }
+
+    #[test]
+    fn one_call_app_letting_go_while_another_holds_the_mic_isnt_muted() {
+        let mut w = MicWatch::default();
+        w.read(1, Some(&[on_mic("Gather"), on_mic("Brave Browser")]), None);
+        assert_eq!(w.read(1, Some(&[on_mic("Brave Browser")]), None), None);
+    }
+
+    #[test]
+    fn an_app_that_isnt_a_call_app_letting_go_of_the_mic_never_mutes() {
+        let mut w = MicWatch::default();
+        w.read(1, Some(&[on_mic("Voice Memos")]), None);
+        assert_eq!(w.read(1, Some(&[]), None), None, "a meeting recorded by hand keeps the user's side");
+    }
+
+    #[test]
+    fn meets_button_says_muted_or_live_and_live_wins() {
+        assert_eq!(muted(&[button("Brave Browser", "Turn on microphone")]), Some((true, "Brave Browser".into())));
+        assert_eq!(muted(&[button("Brave Browser", "Turn off microphone (⌘ + d)")]), Some((false, "Brave Browser".into())));
+        let both = [button("Search", "Turn on microphone"), button("Brave Browser", "Turn off microphone")];
+        assert_eq!(muted(&both), Some((false, "Brave Browser".into())));
+        assert_eq!(muted(&[button("Brave Browser", "Mute tab")]), None);
+        assert_eq!(muted(&[]), None);
+    }
+
     const CHROME: &str = "com.google.Chrome";
     const TEAMS: &str = "com.microsoft.teams2";
 

@@ -1267,6 +1267,31 @@ mod tests {
     }
 
     #[test]
+    fn muted_in_the_call_app_shows_on_the_menu_the_pill_and_the_card() {
+        let (s, saw_, _tmp) = recording();
+        let id = s.meeting_id().unwrap();
+        s.call_mute(id, true, "Brave Browser");
+        assert_eq!(shown(&saw(&saw_)), ("Muted in Brave Browser".into(), Some("muted".into()), "muted".into()));
+        assert!(s.meetings.call_muted());
+        saw_.lock().unwrap().clear();
+        s.call_mute(id, true, "Brave Browser");
+        assert!(saw(&saw_).is_empty(), "the same reading again changes nothing");
+        s.call_mute(id, false, "Brave Browser");
+        assert_eq!(shown(&saw(&saw_)), ("Mic live in Brave Browser".into(), Some("live".into()), "live".into()));
+        assert!(!s.meetings.call_muted());
+        s.stop();
+        until(&saw_, |v| recents(v) >= 1);
+    }
+
+    #[test]
+    fn muted_in_the_call_app_while_not_recording_does_nothing() {
+        let (s, saw_, _, _tmp) = rig(true, Mic::Allowed, false, Call(vec![]), Duration::from_secs(3600));
+        s.call_mute(1, true, "Brave Browser");
+        assert!(saw(&saw_).is_empty());
+        assert!(!s.meetings.call_muted());
+    }
+
+    #[test]
     fn a_mute_report_while_not_recording_shows_nothing_and_a_later_meeting_knows_it() {
         let (s, saw_, _, _tmp) = rig(true, Mic::Allowed, false, Call(vec![]), Duration::from_secs(3600));
         s.addon(muted_at_now(MuteState::Muted));
