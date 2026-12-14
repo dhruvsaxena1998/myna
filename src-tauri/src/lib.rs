@@ -533,10 +533,15 @@ fn look_get(d: tauri::State<Data>) -> Result<look::Look, String> {
 /// Saves the look and tells every window, so each one restyles at once.
 #[tauri::command]
 fn look_set(app: AppHandle, d: tauri::State<Data>, look: look::Look) -> Result<(), String> {
-    look::set(&d.db.lock().unwrap(), &look, d.macos)?;
+    let fresh = {
+        let db = d.db.lock().unwrap();
+        look::set(&db, &look, d.macos)?;
+        look::get(&db, d.macos)? // what the pill's glass reads: a macOS that can't draw Liquid Glass reads as off
+    };
+    pill::remember(fresh);
     let theme = look.theme.clone();
     let _ = app.run_on_main_thread(move || look::apply_native(&theme));
-    let _ = app.emit("look", look); // each page re-sends glass_set, which picks up the new tint
+    let _ = app.emit("look", look); // each page re-sends its glass (pill_frame, glass_set), which picks up the new tint
     Ok(())
 }
 
@@ -1696,7 +1701,7 @@ fn open_update(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![pill::pill_hit, pill::pill_frame, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, cli_get, cli_install, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_offered, meeting_stt_unsaved, meeting_stt_local, meeting_stt_endpoint, meeting_stt_remove, meeting_stt_choose, meeting_stt_skip, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
+        .invoke_handler(tauri::generate_handler![pill::pill_frame, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, cli_get, cli_install, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_offered, meeting_stt_unsaved, meeting_stt_local, meeting_stt_endpoint, meeting_stt_remove, meeting_stt_choose, meeting_stt_skip, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
         .register_asynchronous_uri_scheme_protocol("meeting", meeting_audio_scheme)
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Updates::default())
@@ -1765,8 +1770,10 @@ pub fn run() {
                     if let Some(w) = app.get_webview_window("pill") {
                         pill::setup(&w);
                     }
-                    if let Ok(l) = look::get(&app.state::<Data>().db.lock().unwrap(), models::macos_major()) {
+                    let l = look::get(&app.state::<Data>().db.lock().unwrap(), models::macos_major());
+                    if let Ok(l) = l {
                         look::apply_native(&l.theme);
+                        pill::remember(l);
                     }
                     Ok(dir.display().to_string())
                 }

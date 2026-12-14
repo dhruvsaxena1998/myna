@@ -144,28 +144,26 @@ pub fn glass(app: &AppHandle, label: &str, rects: Vec<Glass>, tint: Option<Rgba>
             fx.setHidden(!rects.is_empty());
         }
         let mut have: Vec<_> = view.subviews().iter().filter_map(|v| v.downcast::<NSGlassEffectView>().ok()).collect();
-        if have.len() != rects.len() {
-            have.drain(..).for_each(|v| v.removeFromSuperview());
-        }
-        let new = have.is_empty();
-        if new {
-            for _ in &rects {
-                let v = NSGlassEffectView::initWithFrame(mtm.alloc(), NSRect::ZERO);
-                // Clear on the pill, like a HUD; Regular on Settings, so its words read on any desktop.
-                v.setStyle(if pill { NSGlassEffectViewStyle::Clear } else { NSGlassEffectViewStyle::Regular });
-                if pill {
-                    // Dark like the HUD it replaces, so its white text reads on any desktop.
-                    // SAFETY: AppKit's appearance name constants are immutable statics.
-                    v.setAppearance(NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua }).as_deref());
-                }
-                v.setAlphaValue(0.0); // fades in below
-                view.addSubview_positioned_relativeTo(&v, NSWindowOrderingMode::Below, None); // behind the page
-                have.push(v);
+        // A change in the count keeps the views that stay: only the extra ones go, only the missing ones come.
+        have.drain(rects.len().min(have.len())..).for_each(|v| v.removeFromSuperview());
+        let kept = have.len();
+        for _ in kept..rects.len() {
+            let v = NSGlassEffectView::initWithFrame(mtm.alloc(), NSRect::ZERO);
+            // Clear on the pill, like a HUD; Regular on Settings, so its words read on any desktop.
+            v.setStyle(if pill { NSGlassEffectViewStyle::Clear } else { NSGlassEffectViewStyle::Regular });
+            if pill {
+                // Dark like the HUD it replaces, so its white text reads on any desktop.
+                // SAFETY: AppKit's appearance name constants are immutable statics.
+                v.setAppearance(NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua }).as_deref());
             }
+            v.setAlphaValue(0.0); // fades in below
+            view.addSubview_positioned_relativeTo(&v, NSWindowOrderingMode::Below, None); // behind the page
+            have.push(v);
         }
         let c = |v: u8| v as f64 / 255.0;
         let tint = tint.map(|(r, g, b, a)| NSColor::colorWithRed_green_blue_alpha(c(r), c(g), c(b), c(a)));
-        for (glass, g) in have.iter().zip(&rects) {
+        for (i, (glass, g)) in have.iter().zip(&rects).enumerate() {
+            let new = i >= kept;
             let top = if view.isFlipped() { g.y } else { view.bounds().size.height - g.y - g.h };
             glass.setFrame(NSRect::new(NSPoint::new(g.x, top), NSSize::new(g.w, g.h)));
             // Pinned to the window's edges so a live resize follows at once; the pill window never resizes.
