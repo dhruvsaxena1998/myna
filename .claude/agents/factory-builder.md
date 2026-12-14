@@ -48,7 +48,7 @@ Write `## Round <n>` in the pack's `build.md`, above the earlier rounds (`format
 
 Commit in small steps on the branch with clear messages, and push.
 
-If macOS or Claude Code refuses something you need (a permission prompt denied, Screen Recording, Accessibility, Microphone), don't work around it: stop that check and return `status: blocked` with `needs: permission: <permission> for <app or command>, to <why>`.
+If macOS or Claude Code refuses something you need (a permission prompt denied, a tool call Claude Code's permission check refused, Screen Recording, Accessibility, Microphone), don't work around it, and never redo the refused action with another tool, a `sed` or a script: stop that check and return `status: blocked` with `needs: permission: <permission> for <app or command>, to <why>`.
 
 ## Return
 
