@@ -1,9 +1,18 @@
 ## Open
 
+## Answered
+
+### Q34: Keep the spec review's fixes (cycle 5)?
+
+**Answer:** Keep them all. Recommendation taken. (user)
+
+Q30: AC34 compares the frames sent while the pill slides in with the settled pill's box, and asks for at least one frame. Q31: new AC73 [reading], the poll's thread uses the tested functions and its last pass makes the window ignore the mouse. Q32: the pack no longer calls Q29 open.
+
+**Recommendation:** keep them all.
+
 ### Q33: Stop the spec review here?
 
-**Blocking:** yes — cycle 5 is `max_enrich_cycles`, and it returned fail
-**Impact:** another cycle costs about five minutes and may find more small wording gaps — the owner — normal use — cheap
+**Answer:** (a) Stop here; the fixes stand. Recommendation taken. (user)
 
 Cycle 5 found three gaps and fixed all three itself (Q30 to Q32); none is open. The factory stops at the cycle limit and asks.
 
@@ -11,17 +20,6 @@ Cycle 5 found three gaps and fixed all three itself (Q30 to Q32); none is open. 
 - (b) Run more cycles.
 
 **Recommendation:** (a). Nothing is open, and the three fixes are small.
-
-### Q34: Keep the spec review's fixes (cycle 5)?
-
-**Blocking:** yes — the spec review's own decisions need the owner's sign-off
-**Impact:** the build carries a decision the owner didn't want — the owner — normal use — cheap now
-
-Q30: AC34 compares the frames sent while the pill slides in with the settled pill's box, and asks for at least one frame. Q31: new AC73 [reading], the poll's thread uses the tested functions and its last pass makes the window ignore the mouse. Q32: the pack no longer calls Q29 open.
-
-**Recommendation:** keep them all.
-
-## Answered
 
 ### Q32: The pack still called Q29 open
 
