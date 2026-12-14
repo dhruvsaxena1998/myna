@@ -1,5 +1,18 @@
 ## Open
 
+### Q29: The thumbs buttons beside a pill so wide that they leave the window
+
+**Blocking:** no — #581 puts the buttons in the row whichever option is taken, so the builder can take (a).
+
+**Impact:** after a fallback with a reason of about 75 characters or more, the thumbs buttons are drawn past the window's edge and can't be clicked, as today — the user — after one fault — nothing, #581 already changes it.
+
+Q27 says slice 1a fixes "the thumbs buttons outside the window". Q28, the goal, says every button that shows takes clicks, on today's pill, and leaves the row to #581. On today's pill the thumbs segment sits beside the pill. At a centred Position it leaves the 720-point window when the pill is wider than about 500 points, which only a long reason after Added without cleanup reaches.
+
+- (a) Leave it to #581. Slice 1a doesn't change where the thumbs segment sits or how wide the pill gets.
+- (b) Slice 1a keeps the thumbs segment inside the window, by a limit on the width of today's pill or a new place for the segment.
+
+Recommendation: (a). It is what Q28 says, and (b) changes the layout of a component that #581 replaces. The spec is built on (a): *Out of scope*.
+
 ## Answered
 
 ### Q28: The goal, in my words (slice 1a)
