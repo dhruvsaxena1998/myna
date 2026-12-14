@@ -37,6 +37,7 @@ Committed. The lasting record of the job.
 | `prototype.md` | foreman | What the prototype answered, with screenshots in `exhibits/` |
 | `build.md` | factory-builder | One `## Round <n>` per build round: [formats/build.md](formats/build.md) |
 | `review-<n>.md` | foreman | The review record for build round `n`: [formats/review.md](formats/review.md) |
+| `ledger.md` | `pnpm factory:ledger`, committed by the foreman | The job's numbers, made in step 7: [formats/ledger.md](formats/ledger.md) |
 | `exhibits/*.png` | prototype, review | Screenshots, `<route>-<state>-<theme>.png` |
 
 Write the prose of every pack file with [`factory-write`](../factory-write/SKILL.md). The formats on this page and in [formats/](formats/) stay as written: the frontmatter, the headings, the tables' columns, `**Answer:**` and the superseded tag.
@@ -93,7 +94,7 @@ Local and gitignored. One JSON object per line, one line per event, appended by 
 
 - **Fields are only added.** A later version adds keys and never renames one or changes its meaning (`AGENTS.md`, *Compatibility*). A reader skips a line it can't parse.
 - **The claim.** A session's events reach the log only while its `sessions/<hash>/claim` names the job and the job's `session` file names the session. A claim of the job by another session takes it. A subagent's lines go to the job it started under, whatever the session claims later.
-- **A failed hook** writes nothing for that event and stays silent. The ledger reads a gap as numbers that are `partial`.
+- **A failed hook** writes nothing for that event and stays silent. The ledger marks `partial` the numbers of a loss the log shows: a damaged line, a run with no start or no stop, a turn with no `stop`. A loss the log can't show, such as a `prompt` lost just before a `claim`, changes a number with no mark (#547 spec, *Out of scope*).
 
 ## `main` health: `factory/state/main.md`
 
