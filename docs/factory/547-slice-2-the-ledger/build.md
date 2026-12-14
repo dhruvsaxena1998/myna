@@ -2,7 +2,7 @@
 
 ## Round 1
 
-The gate passes, and the 19 frozen tests pass. One part of AC22 is not done: the allow rule in `.claude/settings.json` (see *Not done* below). The owner has to add it.
+The gate passes, and the 19 frozen tests pass. The allow rule of AC22 in `.claude/settings.json` was added after the round, on the owner's approval (see *Not done* below).
 
 ### What changed
 
@@ -20,6 +20,7 @@ The gate passes, and the 19 frozen tests pass. One part of AC22 is not done: the
 
 ### Not done
 
+- **Added after the round:** the owner approved the allow rule on 2026-12-14, and the foreman committed it.
 - **AC22's allow rule `Bash(git push --force-with-lease origin factory/:*)` in `.claude/settings.json`.** The Claude Code auto mode classifier refused the commit that added it. A builder may not change its own permission settings, so I took the line out again. The owner has to add the line to the `allow` list by hand. Until then, the ledger step's push asks for permission.
 
 ### Notes
