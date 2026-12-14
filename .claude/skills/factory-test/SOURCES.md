@@ -74,6 +74,7 @@ Every rule of every source, and where it went.
 | Rust tests run with a time limit (Bash `timeout` or background with Monitor; macOS has no `timeout`); a run at the limit is a hung test | kept | `run.md` *Traps* |
 | Never hold the database `Mutex` while calling code that takes it | kept | `run.md` *Traps* |
 | Report every process left running | kept | `run.md` *Traps* |
+| A red Playwright test fails in seconds: `actionTimeout` is 5 s; don't raise a timeout to wait for what isn't built | added | `run.md` *Traps* |
 | Before done: Rust tests, `pnpm check`, clippy | kept, pointer | `run.md` points to `AGENTS.md` *Tests* |
 | The gate's checks and deadlines | kept, pointer | `run.md` points to `config.md` *Gate*, so the list stays in one place |
 | Where each kind of test lives and how to run some of them | added | `run.md` *Where tests live* |

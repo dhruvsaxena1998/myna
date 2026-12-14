@@ -24,7 +24,7 @@ Done when: every `[test]` criterion has a test in the file its `Proved by:` name
 
 Run the new tests with a time limit (`AGENTS.md`, *Tests*): only those tests, not the whole gate. Each one must fail, and for the right reason: the behaviour is missing (a stub's `todo!()`, a wrong value, a missing row). A test that fails for another reason (a compile error, a wrong fixture, a missing permission) is broken: fix it and run it again. A test that passes before the build tests nothing new: rewrite it until it fails, or, when the code already does what the criterion says, mark the row `already true` in the table.
 
-Run the tests that existed before you started too. Each one that passed on the base branch still passes, stubs included.
+Each test that passed on the base branch must still pass, stubs included. While you write, run only the new tests, plus, right after you add or change a stub, the existing tests that cover the stubbed file, so a stub that breaks old code shows at once. Run every existing test once, after every new test is written and red, as the last check before the commit.
 
 Done when: every new test fails for the reason its row names, or is marked `already true`, and no existing test broke.
 

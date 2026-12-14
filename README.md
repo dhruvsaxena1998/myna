@@ -62,7 +62,7 @@ pnpm run test:ui                             # UI tests in headless WebKit, Taur
 ```
 
 - `pnpm tauri dev` starts the Vite dev server on port 1420 and opens the app in the menu bar.
-- `pnpm run test:ui` runs Playwright against its own Vite server on port 1430. Install the browser once with `pnpm exec playwright install webkit`.
+- `pnpm run test:ui` runs Playwright against its own Vite server, on a port between 1500 and 1999 that each checkout gets from its path, so two worktrees can run it at once (`PW_PORT` sets another). A click on an element that never shows fails after 5 s. Install the browser once with `pnpm exec playwright install webkit`.
 - `cargo test` skips the tests that need downloaded speech models (they are marked `#[ignore]`).
 
 Before you push code to `main`, run the whole gate:
