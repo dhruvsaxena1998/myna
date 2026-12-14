@@ -144,8 +144,24 @@ The foreman's statement that its Claude Code session works on a factory job, mad
 _Avoid_: lock, checkout
 
 **Owner wait**:
-The time a factory job waits on the owner: the foreman's turn has ended and no subagent of the job runs, until the owner's next message or a claim. It is broken down by the job's `waiting` reason at each factory stage. The ledger computes it from the job log.
+The time a factory job waits on the owner: the foreman's turn has ended and no subagent of the job runs, until a message the owner typed, a claim, or the `stop` of an owner's `!` command. Such a wait that ends with any other message, such as a subagent's report, is **Machine time**. It is broken down by the job's `waiting` reason at each factory stage. The ledger computes it from the job log.
 _Avoid_: idle time, blocked time
+
+**Machine time**:
+The time of a factory job that the job log shows as the factory's own work: the foreman's turns, the subagent runs with a start and a stop, and the waits that end with a message the owner didn't type or a subagent start. Time the log can't place in owner wait or machine time is `unknown` in the ledger.
+_Avoid_: working time, busy time
+
+**Step commit**:
+A commit the foreman makes on a factory job's branch after a factory step, with the pack and a `Factory-Stage: <stage>` trailer. Builder, test-writer and diagnosis commits are not step commits. Not a **Step** of a dictation.
+_Avoid_: stage commit, pack commit
+
+**Ledger**:
+A factory job's numbers, `ledger.md` in its pack: minutes per stage, owner wait, machine time, tokens and cost, the pack counts and the size of the change. `pnpm factory:ledger <id>` computes it in step 7, and the foreman commits it before the merge. It holds numbers only, with the head commit it was computed from, and is stale when the branch moved past that commit. Not the **Job log**, which it reads.
+_Avoid_: report, metrics, stats
+
+**Partial**:
+A mark on a ledger number whose events may not all be recorded. The number is then the sum of what was recorded, a lower bound, never a guess.
+_Avoid_: incomplete, estimated
 
 **Event**:
 One line of the job log: a `claim`, a `stop` (the foreman's turn ended, with its token counts from the Claude Code transcript, not a meeting's transcript), a `prompt`, or an `agent-start` or `agent-stop` (a run of a subagent the foreman started, not an **Agent**). Not a **Trace** or an **AI log** entry, and not an **Add-on event**.
