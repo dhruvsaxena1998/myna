@@ -37,7 +37,7 @@ const SLACK: &str = "com.tinyspeck.slackmacgap";
 /// The call apps: bundle, how the offer names it, how long it must hold the mic (ms). Slack and Teams wait 1 s, so the
 /// offer shows as the call starts (a clip held longer is offered too). Browsers wait 20 s because
 /// voice notes and dictation fields open the mic for a few seconds; sitting in a Gather space holds it too.
-const CALL_APPS: [(&str, &str, i64); 11] = [
+const CALL_APPS: [(&str, &str, i64); 12] = [
     (SLACK, "Slack", 1_000),
     ("com.microsoft.teams2", "Microsoft Teams", 1_000),
     ("com.microsoft.teams", "Microsoft Teams", 1_000),
@@ -49,6 +49,7 @@ const CALL_APPS: [(&str, &str, i64); 11] = [
     ("com.microsoft.edgemac", "Call in Edge", 20_000),
     ("com.apple.Safari", "Call in Safari", 20_000),
     ("org.mozilla.firefox", "Call in Firefox", 20_000),
+    ("com.officecommun.search", "Call in Search", 20_000),
 ];
 
 fn call_app(bundle: &str) -> Option<(&'static str, i64)> {
