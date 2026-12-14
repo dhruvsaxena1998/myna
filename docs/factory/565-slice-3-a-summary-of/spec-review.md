@@ -1,3 +1,25 @@
+## Cycle 2 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** the owner sees the numbers of every finished job in this checkout side by side, with totals, medians and where time and money go by stage, and can take the rows into a spreadsheet, to tell whether a change to the factory makes jobs faster, cheaper or lighter on the owner.
+- **Problem:** each job's numbers sit in their own pack, so comparing jobs means opening the ledgers one by one.
+- **Not asked:** charts, HTML or a dashboard; numbers for past jobs; any change to how a ledger is written; the stale check; other worktrees' ledgers; a filter.
+- **Unsure:** none left; the CSV with no ledger to show is Q22, open and non-blocking, and the pack takes its option (a).
+- **Against Q1:** no difference. The stage table comes from Q7 and "this checkout only" from Q8, both the owner's answers.
+
+### Gaps
+
+- Focused: nothing in the pack changed after the cycle 1 commit, so the check went on as a full one.
+- Testable, AC3 against AC4 and design.md: AC3 showed the `* partial` line "once", AC4 said nothing of it, and the design prints it under both tables, so a test that counts it fails a build that follows the design. fixed in Q23
+- MNH 1, the tests run by the gate: the design's test helper keeps the caller's `INIT_CWD`, which `pnpm test:unit` sets to the developer's checkout, so a test with a relative `--csv` path writes there, outside its temporary folder, and AC5 and AC10 fail in the gate but pass under `node --test`. fixed in Q24
+
+### Notes for the builder
+
+- `[a, b]` in AC7 and *Reading a ledger* means any flow list, one item included (`[cost]`), as `render` writes it.
+- `pnpm factory:ledgers -- --csv out.csv` may pass a literal `--` to the script; skipping one leading `--` costs one line and saves a usage error.
+- The cycle 1 notes still hold: the temporary file left by a kill between the write and the rename, folders that don't match `^(\d+)-(.+)$`, a tie on the id, EPIPE on `| head`, CRLF line ends.
+
 ## Cycle 1 (full)
 
 ### Goal, in my words

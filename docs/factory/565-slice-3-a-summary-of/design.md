@@ -1,6 +1,6 @@
 # Design
 
-One Node script that uses only Node's built-in modules and the helpers of `scripts/factory-state.mjs`, one test file, a `package.json` entry and a wiki line. Words are defined in [context.md](context.md#glossary). It follows the owner's answers [Q10](questions.md) (a), [Q11](questions.md) (a) and [Q12](questions.md) (a), and the spec review's fixes Q13 to Q21. Where an open question is non-blocking, it takes the recommended option: [Q22](questions.md) (a).
+One Node script that uses only Node's built-in modules and the helpers of `scripts/factory-state.mjs`, one test file, a `package.json` entry and a wiki line. Words are defined in [context.md](context.md#glossary). It follows the owner's answers [Q10](questions.md) (a), [Q11](questions.md) (a) and [Q12](questions.md) (a), and the spec review's fixes Q13 to Q21, Q23 and Q24. Where an open question is non-blocking, it takes the recommended option: [Q22](questions.md) (a).
 
 ## Outputs
 
@@ -80,7 +80,7 @@ The slug matched `^(\d+)-(.+)$` from a folder name. Quote a cell in double quote
 
 - A header comment in the style of `tests/factory-ledger.node-test.mjs`: run with `pnpm test:unit`, what it tests, and how each test builds its folder.
 - Each test makes a temporary folder with `tempDir` from `tests/factory-log-fixtures.mjs`, runs `git init` in it, and writes `docs/factory/<id>-<slug>/ledger.md` files from a helper that renders a version 1 frontmatter the way `scripts/factory-ledger.mjs` `render` does (A1), with overrides per test. `test.after(cleanup)`.
-- Run the script with `spawnSync(process.execPath, [script, ...args], { cwd })`, with the caller's `GIT_*` variables dropped.
+- Run the script with `spawnSync(process.execPath, [script, ...args], { cwd })`, with the caller's `GIT_*` variables and `INIT_CWD` dropped: under `pnpm test:unit`, `pnpm` sets `INIT_CWD` to the developer's checkout, so a relative `--csv` path would land there instead of in the test's folder. Only AC6's relative-path test sets `INIT_CWD`, to its own `docs/` ([Q24](questions.md)).
 - AC10 uses `snapshot` from `tests/factory-log-fixtures.mjs` before and after each run. AC6 and AC10 make the CSV write fail with a path in a missing folder, with a path that is a folder (A6), and with an existing CSV in a folder made read-only with `chmod 555`, whose bytes the test compares before and after. AC6 checks the relative path by running with `cwd` at the checkout's root and `INIT_CWD` set to its `docs/` (A8). AC7 uses `chmod 000` for the unreadable file (A7).
 - AC11 uses one canary string with a space in it, such as `CANARY 565`, so that in the `partial` list it is not a partial key name, and checks that it is in none of stdout, stderr and the CSV.
 

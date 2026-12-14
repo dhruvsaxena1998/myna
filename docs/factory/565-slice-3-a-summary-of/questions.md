@@ -15,6 +15,18 @@ Recommendation: (a). It keeps one rule for the file, as AC6 replaces an existing
 
 ## Answered
 
+### Q24: The tests' environment and `INIT_CWD`
+
+**Answer:** The test helper drops `INIT_CWD` with the caller's `GIT_*` variables, and only AC6's relative-path test sets it, to its own `docs/` (`design.md`, *The tests*). (enrich)
+
+The gate runs the tests through `pnpm test:unit`, and `pnpm` sets `INIT_CWD` to the folder it was typed in: the developer's checkout. The script resolves a relative `--csv` path against `INIT_CWD` (AC6), so a test that passes a relative path would write into the developer's checkout, not its temporary folder. That breaks the first *Must never happen* item in the gate, and fails AC5 and AC10 there while `node --test` passes.
+
+### Q23: The `* partial` line under each table
+
+**Answer:** Each table has its own line: AC3 shows it once under the job table, and AC4 once under the stage table, each when a cell of that table has `*`. This is what `design.md` already did, and Q5's one line under the table, applied to each table. (enrich)
+
+Before, AC3 said the line shows once, and AC4 said nothing of it, so a test that counts the line in the output failed a build that follows `design.md`, which prints it under both tables.
+
 ### Q21: The stage table's units in AC4, and the wiki decision in AC12
 
 **Answer:** AC4 now carries the owner's Q11 (a): raw sums rounded to hours with one decimal and dollars with two, the share as a whole percent, `0%` when the summed cost is 0. AC12 now also checks the decision under *Decisions* of `docs/wiki/factory/overview.md` that `context.md` *Wiki pages* promises. (enrich)
