@@ -1,3 +1,28 @@
+## Cycle 19 (full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack holds `ledger.md`, numbers only, about how the job went: minutes per stage with the owner wait inside each, owner wait by reason, machine time and `unknown`, tokens and cost in total and per stage, model and subagent type at the job's pinned prices, spec review cycles, build rounds, blocking findings per round, questions by who answered them, and the size of the change without the pack. A number that rests on missing events the log shows, or on a turn whose end the log can't place (a message typed during a turn included), is a lower bound marked partial, never a guess, so the owner can compare jobs and see whether a change to the factory made them faster, cheaper or lighter on the owner. A failed run never holds up the merge and changes nothing in the pack or on the branch. Each ledger records the head commit it came from, so an earlier run's ledger that merges is marked stale when the branch moved past it. After a pushed ledger commit, the merge names that commit, so it can't silently squash an older head.
+- **Problem:** Slice 1 logs each job's raw events, but nothing turns them into numbers, and step commits carry no stage a script can read.
+- **Not asked:** a report across jobs, any UI, ledgers for past or abandoned jobs, deleting the log.
+- **Compared with Q1:** no difference. Where the pack goes past Q1 (the run in step 7, the breakdowns, `unknown`, reading other jobs' claims, losses the log can't show, the stale `head`, `--match-head-commit`, an owner's `!` command, a message typed during a turn), Q12, Q16, Q18, Q20, Q34, Q48, Q50, Q54, Q56 and Q59 answered it.
+
+### Gaps
+
+- A13 and *Risk* against `proof.md` run 2 and Q59's answer (user): A13 still said a message typed during a turn reaches `UserPromptSubmit` only after the turn ends, and *Risk* still allowed that Claude Code fires `Stop` on Esc or an API error; the probe proved both wrong, and the mid-turn message, a normal-use cause of a `prompt` after a `prompt`, was named nowhere in AC7, the correctness item, the design or `context.md`. Fixed in Q60.
+- *Assumptions*, A4 and A21: their `file:line` in `proof.md` (26 and 61) pointed at other lines after run 2 was put above run 1. Fixed in Q60.
+
+Cycle 18 found no gap, so this cycle ran full. Apart from the two gaps above, which come from the proof run since cycle 18, the full check found no likely gap at the low tier: the counts in *Summary* hold (24 criteria: 19 by test, 5 by reading), and `## Open` is empty. A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
+### Notes for the builder
+
+- AC7's mid-turn case now happens in normal use: give the AC7 test one log where an owner's `prompt` (origin `human`) comes during a running turn and the turn then ends with one `stop`, and check the time from the turn's start to it is `unknown` and the time after it machine time.
+- AC22's merge retry: GitHub updates a PR's head a few seconds after a push, so a retry run at once can fail for the same reason. Before the retry, wait until `gh pr view <pr> --json headRefOid` gives the ledger commit, for up to about 10 s. Also run `gh pr view <pr> --json state` before each retry, so a merge that landed while `gh` reported an error is not run again, and the owner is not told the ledger may be missing when it merged.
+- The stale rule reads the PR branch's commits (the commit that last changed `ledger.md` and its parent). The repo squash-merges, so `main` holds none of the branch's hashes; `formats/ledger.md` should say to apply the rule to the PR's commits (`gh pr view <n> --json commits`), not to `main`'s history.
+- `writeAtomic` (`scripts/factory-state.mjs:64`) puts its temporary file beside the target and removes it with `recursive: true`, so the ledger's write needs its own `writeFileSync` to `factory/state/<id>/ledger.md.tmp-<pid>` and `renameSync` into the pack, removing only that file (never recursively) when either throws.
+- `docs/adr/` already has two files numbered `0006`. Give the new ADR the next free number, `0007`.
+- The branch is one commit behind `origin/main` (1b84a59b, a factory skill change that touches `SKILL.md` and `docs/wiki/factory/stages.md`, which this job edits). Rebase before the build.
+
 ## Cycle 18 (focused, then full)
 
 ### Goal, in my words

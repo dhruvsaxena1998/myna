@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q60: Proof run 2 and Q59 carried into the pack
+
+**Answer:** Proof run 2 found A13 wrong in part and the owner kept AC7 as it is (Q59), but the pack still said a mid-turn message reaches `UserPromptSubmit` only after the turn ends, and that Claude Code may fire `Stop` on Esc or an API error. A13 is now settled on `proof.md` run 2 with what is true instead and Q59's answer; *Risk* says an Esc fires no `Stop`, an API error only an unlogged `StopFailure`, and that a message typed during a turn makes the time up to it `unknown` and partial every time; AC7's clause, the correctness item's failure state, the design's `turn` rule and `context.md` (Q59 in the decisions, the glossary's **Turn**) name the mid-turn message as one more cause of a `prompt` after a `prompt`. What AC7 computes does not change. Run 2 also moved run 1's lines in `proof.md`, so A4 now cites `proof.md:64` and A21 `proof.md:99`. No criterion was added or removed. (enrich)
+
 ### Q59: A message typed during a turn (proof run 2, A13 wrong in part)
 
 **Answer:** (a) Keep AC7 as it is: the time from the first `prompt` to the second is `unknown`, and owner wait and machine time are marked partial, also when the owner typed during a turn. Recommendation taken. (user)
