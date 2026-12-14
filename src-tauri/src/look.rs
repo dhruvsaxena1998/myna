@@ -130,6 +130,14 @@ pub struct Glass {
     pub grow: bool,
 }
 
+/// The glass views in rect order, from `subviews` (back to front). A view added `Below` nothing goes to the
+/// back of the list, so the newest comes first and the list runs against the rects: reverse it, so view i
+/// stays behind rect i on every call.
+fn in_rect_order<T>(mut subviews: Vec<T>) -> Vec<T> {
+    subviews.reverse();
+    subviews
+}
+
 /// Puts macOS's own glass behind each rect in window `label` ("pill" or "settings"); none takes it all away.
 /// The pill's glass is sized to the pill (its window is wider). Settings sends its whole window: one sheet of
 /// glass in place of the window's vibrancy, which is hidden meanwhile so the glass shows the desktop, not it.
@@ -143,7 +151,7 @@ pub fn glass(app: &AppHandle, label: &str, rects: Vec<Glass>, tint: Option<Rgba>
         if let Some(fx) = &fx {
             fx.setHidden(!rects.is_empty());
         }
-        let mut have: Vec<_> = view.subviews().iter().filter_map(|v| v.downcast::<NSGlassEffectView>().ok()).collect();
+        let mut have = in_rect_order(view.subviews().iter().filter_map(|v| v.downcast::<NSGlassEffectView>().ok()).collect());
         // A change in the count keeps the views that stay: only the extra ones go, only the missing ones come.
         have.drain(rects.len().min(have.len())..).for_each(|v| v.removeFromSuperview());
         let kept = have.len();
@@ -188,6 +196,34 @@ pub fn glass(app: &AppHandle, label: &str, rects: Vec<Glass>, tint: Option<Rgba>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What `glass` does to a window's subviews, with the glass as numbers: the views it keeps, the extra ones
+    /// it drops and the missing ones it adds at the back (`Below`, no sibling), as AppKit does.
+    fn glass_call(subviews: &mut Vec<u32>, rects: usize, next: &mut u32) -> Vec<u32> {
+        let mut have = in_rect_order(subviews.clone());
+        for v in have.drain(rects.min(have.len())..) {
+            subviews.retain(|s| *s != v);
+        }
+        let kept = have.len();
+        for _ in kept..rects {
+            subviews.insert(0, *next);
+            have.push(*next);
+            *next += 1;
+        }
+        have
+    }
+
+    #[test]
+    fn a_glass_view_stays_behind_its_rect_from_call_to_call() {
+        let (mut subviews, mut next) = (Vec::new(), 0);
+        let made = glass_call(&mut subviews, 3, &mut next);
+        assert_eq!(made, [0, 1, 2]);
+        assert_eq!(glass_call(&mut subviews, 3, &mut next), made);
+        // A rect leaves: the rest keep their views. One comes: the old ones keep theirs.
+        assert_eq!(glass_call(&mut subviews, 2, &mut next), [0, 1]);
+        assert_eq!(glass_call(&mut subviews, 3, &mut next), [0, 1, 3]);
+        assert_eq!(glass_call(&mut subviews, 3, &mut next), [0, 1, 3]);
+    }
 
     fn is(t: &str, a: &str, g: &str) -> Look {
         Look { theme: t.into(), accent: a.into(), glass: g.into(), liquid: None, experimental: false, nerds: false, agents: false, ailog: false, frost: 50 }
