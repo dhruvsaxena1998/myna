@@ -1,6 +1,30 @@
-Run 2: 1 probe and 5 items carried from run 1. 5 hold, 1 is wrong, 0 are unproven. The owner decides A13: a message sent while a turn runs reaches `UserPromptSubmit` inside that turn, before its one `Stop`, not after it. *Risk* already names that case, but it happens each time, not rarely. The other parts of A13 hold: a normal turn ends with `Stop`, and an interrupt or an API error fires none. A4 and A21 are now settled; their `file:line` and `gh pr merge --help` say what the items say. Run 1's lead follows its heading.
+Run 3: 0 probes and 5 items carried from run 1. 5 hold, 0 are wrong, 0 are unproven. Nothing needs the owner. Since run 2, the spec settled A13 on run 2's probe and changed only wording in AC7 and *Risk* and citations in A4 and A21. The items still marked `probe needed` (A1, A2, A7, A8, A12) didn't change, and no criterion or design step they rest on changed. The `file:line` of the settled A4, A13 and A21 say what the items say. Those citations point at this file as run 2 left it: run 3 adds 24 lines above, so `proof.md:35` is now line 59, `proof.md:64` is line 88 and `proof.md:99` is line 123. Each earlier run's lead follows its heading.
+
+## Run 3
+
+### A1: `git rebase origin/main` keeps each step commit's author date and its `Factory-Stage` trailer
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A2: the log's order by `time` is the real order of `stop`, the next `prompt` and `claim`
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A7: in a job that changes code, only the foreman's step commits change nothing but pack files
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A8: each tier price in a pinned table is at least the base price of the same field
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A12: a hook's one-line append can be read half written only as the file's last line
+
+**Result:** holds (carried from Run 1, unchanged)
 
 ## Run 2
+
+Run 2: 1 probe and 5 items carried from run 1. 5 hold, 1 is wrong, 0 are unproven. The owner decides A13: a message sent while a turn runs reaches `UserPromptSubmit` inside that turn, before its one `Stop`, not after it. *Risk* already names that case, but it happens each time, not rarely. The other parts of A13 hold: a normal turn ends with `Stop`, and an interrupt or an API error fires none. A4 and A21 are now settled; their `file:line` and `gh pr merge --help` say what the items say.
 
 ### A1: `git rebase origin/main` keeps each step commit's author date and its `Factory-Stage` trailer
 
