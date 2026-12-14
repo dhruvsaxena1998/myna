@@ -1,3 +1,10 @@
+## Cycle 4 (final)
+
+No review. The answers the pack didn't carry yet:
+
+- Q22 (a): AC9 cites the owner's answer instead of an open question; `design.md` step 5 says a failed header-only write prints `ledgers: the CSV was not written` and exits 1, as AC6 does, and exit 0 otherwise; `context.md` lists Q22 as answered.
+- Q25 (a): `design.md` and `context.md` say the owner kept the spec review's fixes Q13 to Q21, Q23 and Q24.
+
 ## Cycle 3 (focused, then full)
 
 ### Goal, in my words

@@ -1,6 +1,6 @@
 # Design
 
-One Node script that uses only Node's built-in modules and the helpers of `scripts/factory-state.mjs`, one test file, a `package.json` entry and a wiki line. Words are defined in [context.md](context.md#glossary). It follows the owner's answers [Q10](questions.md) (a), [Q11](questions.md) (a) and [Q12](questions.md) (a), and the spec review's fixes Q13 to Q21, Q23 and Q24. Where an open question is non-blocking, it takes the recommended option: [Q22](questions.md) (a).
+One Node script that uses only Node's built-in modules and the helpers of `scripts/factory-state.mjs`, one test file, a `package.json` entry and a wiki line. Words are defined in [context.md](context.md#glossary). It follows the owner's answers [Q10](questions.md) (a), [Q11](questions.md) (a) and [Q12](questions.md) (a), [Q22](questions.md) (a), and the spec review's fixes Q13 to Q21, Q23 and Q24, which the owner kept ([Q25](questions.md)).
 
 ## Outputs
 
@@ -21,7 +21,7 @@ A header comment in the style of `scripts/factory-ledger.mjs`: what it does, the
 2. **The checkout.** `git rev-parse --show-toplevel` from the current folder, with `spawnSync`, arguments as a list, `GIT_*` variables dropped and a time limit, as `factory-ledger.mjs` does. When it fails: print `ledgers: not in a git repository` to stderr and exit 1 (AC13).
 3. **Find the ledgers.** List the folders of `<root>/docs/factory/` whose name matches `^(\d+)-(.+)$` and that hold a `ledger.md`. A missing `docs/factory/` is no ledger. Sort by the id as a number (AC1).
 4. **Read each ledger** (*Reading a ledger*). A ledger that fails is left out: print `ledgers: left out docs/factory/<folder>/ledger.md: can't read its frontmatter` to stderr. The line never holds an error message or a value from the file (AC7, AC11).
-5. **No row.** When no ledger was found, or every one was left out, print `ledgers: no ledger to show` to stderr. With `--csv`, write the header line only, as step 7 writes it, and fail the same way. Then exit 0 (AC9, [Q22](questions.md)).
+5. **No row.** When no ledger was found, or every one was left out, print `ledgers: no ledger to show` to stderr. With `--csv`, write the header line only, as step 7 writes it, replacing an existing file; when that write fails, print `ledgers: the CSV was not written` and exit 1, as AC6 does. Otherwise exit 0 (AC9, [Q22](questions.md)).
 6. **Print** the job table, then an empty line, then the stage table, to stdout (*The tables*).
 7. **The CSV.** With `--csv`, build the text (*The CSV*) and write it with `writeAtomic` from `factory-state.mjs`: a temporary file beside the target, then a rename, and the temporary file removed when either fails. An existing file stays as it was until the rename, so a failed write leaves its old bytes (AC6, [Q13](questions.md)). When it throws: print `ledgers: the CSV was not written` to stderr and exit 1 (AC6, AC10, [Q12](questions.md)). Else print `ledgers: wrote <file as given>` to stderr.
 8. Exit 0.
