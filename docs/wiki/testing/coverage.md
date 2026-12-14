@@ -187,7 +187,7 @@ Ranked by the rows of `.claude/skills/factory-review/risk.md`: the modules that 
 | `meeting.rs` | 94.48% | High: Concurrency, User data loss | Microphone capture (`Cpal`). |
 | `markdown.rs` | 95.53% | High: User data loss | **The clean-up after a file write fails.** |
 | `storage.rs` | 95.89% | High: Stored data | The summary counts 9 lines; the per-line report names none. |
-| `pill.rs` | 32.56% | Medium: IPC (`pill_hit`) | The pill's window. |
+| `pill.rs` | 32.56% | Medium: IPC (`pill_frame`) | The pill's window. |
 | `apple.rs` | 35.71% | Medium: Background work (model loading) | Apple Speech through the Swift bridge, macOS 26+. |
 | `runtime.rs` | 56.27% | Medium: Background work (model loading) | Downloaded models: their tests are `#[ignore]`. |
 | `voz.rs` | 58.33% | Medium: Background work (model loading) | The Voz SDK through the Swift bridge, which downloads and loads the weights. |
