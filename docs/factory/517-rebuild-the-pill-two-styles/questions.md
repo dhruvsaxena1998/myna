@@ -1,5 +1,12 @@
 ## Open
 
+### Q28: The goal, in my words (slice 1a)
+
+**Blocking:** yes — the narrowed spec is written from it
+**Impact:** the spec for 1a covers the wrong part of the pill — the owner — normal use — cheap now
+
+In every state of today's pill, in each of today's styles, every button that shows takes clicks, also after the clock gets a new digit, and the window lets clicks through everywhere else. The page reports its click rects and its glass rect in one message per frame (`pill_frame`), measured in layout coordinates, and the Liquid Glass behind the pill doesn't fade when buttons appear or the pill changes size. Not in this slice: the two new styles, the five-slot row, `shown()`, the VoiceOver status element, the Settings preview and the `orb`/`card` change (#581).
+
 ## Answered
 
 ### Q27: Split slice 1 into 1a and 1b
@@ -7,10 +14,6 @@
 **Answer:** Split. This job builds slice 1a, the click area and the glass, on today's pill and styles. Slice 1b, the two styles and the row, is #581, blocked by this job. (user)
 
 At the tests stage the spec had 69 criteria, about four times the factory's limit, and the format lens had flagged it in cycle 1; the foreman had waved it off as settled by Q2. The click area and the glass (AC30 to AC46, AC62 to AC64) depend on no part of the new row on the Rust side, and the page's measuring works on any component, so it builds first and fixes Stop after 10:00, the thumbs buttons outside the window and the glass fade. The tests written so far for all of slice 1 are on branch `factory/517-tests-wip` (`153523ef`) for #581 to reuse. Q4's goal is narrowed by Q28.
-
-### Q28: The goal, in my words (slice 1a)
-
-**Answer:** In every state of today's pill, in each of today's styles, every button that shows takes clicks, also after the clock gets a new digit, and the window lets clicks through everywhere else. The page reports its click rects and its glass rect in one message per frame (`pill_frame`), measured in layout coordinates, and the Liquid Glass behind the pill doesn't fade when buttons appear or the pill changes size. Not in this slice: the two new styles, the five-slot row, `shown()`, the VoiceOver status element, the Settings preview and the `orb`/`card` change (#581). (user)
 
 ### Q26: `context.md` still called Q10 to Q14 open
 
