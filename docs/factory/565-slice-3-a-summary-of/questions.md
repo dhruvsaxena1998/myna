@@ -1,5 +1,18 @@
 ## Open
 
+### Q25: Keep the spec review's fixes?
+
+**Blocking:** yes — the review step before the proof (factory step 3, *On pass*).
+
+**Impact:** a fix the owner disagrees with gets built into the summary — the owner — normal use — a changed answer reruns the spec review.
+
+The spec review settled Q13 to Q21, Q23 and Q24 from the recorded answers, without asking.
+
+- (a) Keep them all.
+- (b) Overturn the ones named.
+
+Recommendation: (a).
+
 ### Q22: With `--csv` and no ledger to show, what happens to the CSV file?
 
 **Blocking:** no — one small default when no row prints, and a later change is a few lines.
