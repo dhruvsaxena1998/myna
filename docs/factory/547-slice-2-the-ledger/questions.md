@@ -1,5 +1,18 @@
 ## Open
 
+### Q59: A message typed during a turn (proof run 2, A13 wrong in part)
+
+**Blocking:** yes — an assumption the proof found wrong changes how normal use is counted.
+
+**Impact:** a ledger shows owner wait and machine time `partial` whenever the owner typed during a turn, with the rest of that turn in `unknown` — the owner — normal use — one rule in the walk.
+
+The probe (`proof.md`, run 2) found that a message sent while a turn runs reaches `UserPromptSubmit` inside that turn, before its one `Stop`. The log then shows a `prompt` after a `prompt` with no `stop` between, the same pattern as a turn stopped with Esc (no `Stop` fires then; an API error fires `StopFailure`, which no hook records). AC7 counts it as `unknown` and partial. Q55 accepted this for Esc; the probe shows it also happens every time the owner types mid-turn.
+
+- (a) Keep AC7 as it is: the time from the first `prompt` to the second is `unknown`, and owner wait and machine time are marked partial. Owner wait stays a lower bound.
+- (b) Read a `prompt` after a `prompt` as a message typed during the turn: the turn keeps running, as machine time, with no mark. A turn stopped with Esc then counts the owner's time away after it as machine time, unmarked.
+
+Recommendation: (a). The `unknown` is usually the few minutes the turn ran on, and it never hides a long wait after an Esc as machine time.
+
 ## Answered
 
 ### Q58: Keep the spec review's fix since Q53?

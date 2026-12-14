@@ -1,6 +1,44 @@
-7 probes: 5 hold, 0 wrong, 2 unproven. The owner decides A4 and A13. A4: the protection check holds, but a push followed at once by a merge needs a throwaway PR on the GitHub repo, outside this job's branch. A13: the interactive session stopped at Claude Code's folder trust prompt, which only the owner can accept. The settled items read as stated at their `file:line`.
+Run 2: 1 probe and 5 items carried from run 1. 5 hold, 1 is wrong, 0 are unproven. The owner decides A13: a message sent while a turn runs reaches `UserPromptSubmit` inside that turn, before its one `Stop`, not after it. *Risk* already names that case, but it happens each time, not rarely. The other parts of A13 hold: a normal turn ends with `Stop`, and an interrupt or an API error fires none. A4 and A21 are now settled; their `file:line` and `gh pr merge --help` say what the items say. Run 1's lead follows its heading.
+
+## Run 2
+
+### A1: `git rebase origin/main` keeps each step commit's author date and its `Factory-Stage` trailer
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A2: the log's order by `time` is the real order of `stop`, the next `prompt` and `claim`
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A7: in a job that changes code, only the foreman's step commits change nothing but pack files
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A8: each tier price in a pinned table is at least the base price of the same field
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A12: a hook's one-line append can be read half written only as the file's last line
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A13: `Stop` fires at the end of every turn that ends normally and not on Esc or an API error, and a message typed during a turn reaches `UserPromptSubmit` only after the turn ends
+
+**Result:** wrong
+
+- Probe: Claude Code 2.1.346 in headless mode (`claude -p`, which shows no folder trust prompt), in a separate git repository in `.scratch/probes/A13/repo`. It ran with `--settings` set to a file that sends `Stop`, `StopFailure` and `UserPromptSubmit` to a script that logs only the event name, its time and the first 40 characters of the probe's own prompt. `--setting-sources ""` kept the factory hooks out, so no job log was touched. The probe changed no Claude Code configuration.
+- Commands and outputs:
+  - A normal turn: `claude -p "Reply with the word ok." --model haiku --settings <file> --setting-sources ""`. Output: `UserPromptSubmit` at 04:52:38.600, `Stop` at 04:52:40.406.
+  - An API error: the same with `ANTHROPIC_BASE_URL=http://127.0.0.1:9`. Output: `API Error: Connection refused`, then `UserPromptSubmit` at 04:52:46.825 and `StopFailure` at 04:52:47.661, with no `Stop`. Run with a model id that doesn't exist (`--model claude-no-such-model-1`), it printed "There's an issue with the selected model" and logged `UserPromptSubmit` and nothing else. `.claude/settings.json` registers no `StopFailure` hook (only `UserPromptSubmit` at line 39 and `Stop` at line 50), so the job log gets no line for either error.
+  - An interrupt: `node .scratch/probes/A13/drive.mjs interrupt <settings> <log>`, which runs `claude -p --input-format stream-json --output-format stream-json` and asks for `sleep 12` through the Bash tool. 2 s after the tool call starts it sends the `interrupt` control request, which is what the Agent SDK sends for Esc. Output, run twice: `UserPromptSubmit`, `sent interrupt`, `result error_during_execution`, exit 1, with no `Stop`.
+  - A message during a turn: `node .scratch/probes/A13/drive.mjs midturn <settings> <log>`. 2 s after the `sleep 12` tool call starts, it sends a second user message, "Also reply with the word two." Output, run twice: first run `UserPromptSubmit` (first message) 04:53:06.099, `sent second while sleeping` 04:53:09.215, `UserPromptSubmit` ("Also reply with the word two.") 04:53:20.768, `Stop` 04:53:21.865, one `result success` with the text `one\n\ntwo`. Second run: 04:54:51.529, 04:54:54.594, 04:55:04.912, `Stop` 04:55:05.988, the same single result.
+- What is true instead: a message sent while a turn runs is taken into that turn when the running tool call ends. Its `UserPromptSubmit` fires then, before the turn ends, and the turn ends with one `Stop` that covers both messages. The log shows a `prompt` after a `prompt` with no `stop` between. That is the same sign as a lost `Stop` or an Esc in Q19's rule. So AC7 counts the time from the turn's start to the second `prompt` as `unknown` and marks owner wait and machine time partial, even though no line was lost. The `Stop` parts hold: a normal turn ends with `Stop`, an interrupt fires none, and an API error fires `StopFailure`, which the factory doesn't log, and no `Stop`.
+- What it touches: AC7 (the clause on a later `prompt` with no `stop` between) and the *Must never happen* failure state "a `prompt` after a `prompt` … with no `stop` between". The case comes from normal use, not only from a lost line or an Esc, so `unknown` and partial show up in each job where the owner types while the foreman works. Owner wait still never covers a running turn (AC9), so it stays a lower bound. *Risk* (Q55) names this case already: "A message typed during a turn that reaches `UserPromptSubmit` before the turn's `Stop` reads as `unknown` and partial." The probe shows it is what always happens, not a rare risk. The owner decides whether that is still accepted.
+- Not decided: the probe used headless mode and the SDK's interrupt, not the interactive app and its Esc key, because the interactive app in an untrusted folder stops at the trust prompt (run 1). The interactive queue of typed messages may behave differently. Running the three turns in an already trusted folder with the same logging hooks would decide it.
 
 ## Run 1
+
+7 probes: 5 hold, 0 wrong, 2 unproven. The owner decides A4 and A13.
 
 ### A1: `git rebase origin/main` keeps each step commit's author date and its `Factory-Stage` trailer
 
