@@ -2,6 +2,10 @@
 
 ## Answered
 
+### Q57: Q54 to Q56 carried into the pack
+
+**Answer:** The owner's answers to Q54, Q55 and Q56 were recorded but no criterion, design step, risk or assumption carried them. Q54: AC22 now has 7.2 merge with `--match-head-commit <sha>` after a pushed ledger commit, run once more when it fails, then without the flag with the owner told once that the merge may not carry the new ledger; the *holds up a merge* item, *Summary*, the design's 7-merge rule, *One source* and the `stages.md` wiki entry say so, and A4 is settled on the protection probe and `gh pr merge --help`. Q55: *Risk* names A13 as an accepted known risk and says what each outcome does to the numbers, and A13 says it was accepted. Q56: a gap that a `stop` ends, with no `prompt` or `claim` since the last `stop`, is owner wait with the earlier `stop`'s reason and stage and marks nothing (AC4 gains a case, AC7 loses its `stop` clause, AC9 leaves out the drops that look like an owner's command, the design's buckets, *What changes*, the two correctness items, *Out of scope*, AC24's **Owner wait** entry, `context.md`'s glossary, and new A21). The log has no line where the reply's turn starts, so "the turn it closes counts as machine time" can't be computed: its few seconds fall inside the owner wait, which the owner-wait item and *Out of scope* now name. No criterion was added or removed. (enrich)
+
 ### Q56: A `!` command of the owner's shows as a `stop` with no `prompt`
 
 **Answer:** (a) A `stop` with no `prompt` or `claim` since the last `stop` ends the gap as owner wait at that `stop`'s time, with the reason the earlier `stop` gave; the turn it closes counts as machine time. Recommendation taken. (user)

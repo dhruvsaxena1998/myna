@@ -1,3 +1,21 @@
+## Cycle 17 (focused)
+
+### Gaps
+
+- Q54's answer (user) was not carried: AC22 and the design still merged with a plain `gh pr merge`, which may squash the PR's head from before the ledger push with no error (proof A4). Fixed in Q57 (AC22, *Summary*, the *holds up a merge* item, the design's 7-merge rule and *One source*, the `stages.md` wiki entry, A4).
+- Q55's answer (user) was not carried: *Risk* named no known risk for the unproven A13. Fixed in Q57 (*Risk*, A13).
+- Q56's answer (user) was not carried: AC7 and the design still put a gap that a `stop` ends in `unknown` and marked it partial. Fixed in Q57 (AC4, AC7, AC9, *What changes*, both correctness items, *Out of scope*, AC24, the design's buckets, `context.md`, A21). The answer also says the reply's turn counts as machine time, but the log has no line where that turn starts, so its seconds fall inside the owner wait; the owner-wait item and *Out of scope* now name this.
+
+The focused part checked the changes since cycle 16's commit: `proof.md` (run 1) and Q53 to Q56 in `questions.md`. Q53 keeps the pack as it was. Because this cycle found gaps, the full check waits for cycle 18.
+
+### Notes for the builder
+
+- AC22's merge retry: run `gh pr view <pr> --json state` before each retry, so a merge that landed while `gh` reported an error is not run again, and the owner is not told the ledger may be missing when it merged.
+- The stale rule reads the PR branch's commits (the commit that last changed `ledger.md` and its parent). The repo squash-merges, so `main` holds none of the branch's hashes; `formats/ledger.md` should say to apply the rule to the PR's commits (`gh pr view <n> --json commits`), not to `main`'s history.
+- `writeAtomic` (`scripts/factory-state.mjs:64`) puts its temporary file beside the target and removes it with `recursive: true`, so the ledger's write needs its own `writeFileSync` to `factory/state/<id>/ledger.md.tmp-<pid>` and `renameSync` into the pack, removing only that file (never recursively) when either throws.
+- `docs/adr/` already has two files numbered `0006`. Give the new ADR the next free number, `0007`.
+- A `Split into` entry (Q22) is already answered, so this cycle adds no split or cut question.
+
 ## Cycle 16 (final)
 
 No review ran: the owner stopped the spec review at the cycle limit (Q51). This cycle carried Q50's answer into the pack (Q52).
