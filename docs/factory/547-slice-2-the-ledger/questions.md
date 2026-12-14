@@ -1,10 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q61: Keep the spec review's fix since Q58?
 
-**Blocking:** yes — the review step before the proof (factory step 3, *On pass*).
-
-**Impact:** a fix the owner disagrees with gets built into the ledger — the owner — normal use — a changed answer reruns the spec review.
+**Answer:** Keep it. (user)
 
 Since Q58 the spec review made one fix: Q60, which writes proof run 2 and Q59 into A13, *Risk*, AC7 and the design (a message typed during a turn, Esc, and an API error all give `unknown` and partial), and corrects two line citations into `proof.md`. What AC7 computes is unchanged.
 
@@ -12,8 +12,6 @@ Since Q58 the spec review made one fix: Q60, which writes proof run 2 and Q59 in
 - (b) Overturn it.
 
 Recommendation: (a).
-
-## Answered
 
 ### Q60: Proof run 2 and Q59 carried into the pack
 
