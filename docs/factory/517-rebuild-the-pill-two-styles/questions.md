@@ -1,5 +1,17 @@
 ## Open
 
+### Q37: Skip A13's probe and cycle 7, and keep cycle 6's fixes?
+
+**Blocking:** yes — it decides whether the job goes to the tests now or after another dev-build probe and a full review cycle
+**Impact:** a glass line or a moving glass rect that only a probe would catch shows in the build's check by eye instead — the builder — rare — one round
+
+Cycle 6 carried Q35 (Q36, `(enrich)`: the 0.25-point glass tolerance, `glassRect` in design.md, A13 in place of A11, and AC45 now names the conditions that show a line: Clear glass, a white window, three dictation lengths). It found that with Liquid Glass on today's CSS runs no slide (`src/routes/pill/+page.svelte:332`), so the glass rect the app sends is today's `getBoundingClientRect`, which proof run 2 already showed with no line at five widths. The only new case, Liquid Glass turned on mid-slide, is rare.
+
+- (a) Mark A13 settled by proof run 2 and the CSS line, run no cycle 7, keep cycle 6's fixes, and go to the tests. The builder's check by eye and AC45 still look for a line.
+- (b) Run A13's probe (a dev build, about 12 minutes) and cycle 7 (a full check), as the stage rules say.
+
+**Recommendation:** (a). The probe would mostly repeat run 2's control, and the review limit was already reached at cycle 5 (Q33).
+
 ## Answered
 
 ### Q36: Q35 carried into the pack, and A13 in place of A11
