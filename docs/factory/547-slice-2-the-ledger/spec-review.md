@@ -1,3 +1,26 @@
+## Cycle 18 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** When a factory job merges, its pack holds `ledger.md`, numbers only, about how the job went: minutes per stage with the owner wait inside each, owner wait by reason, machine time and `unknown`, tokens and cost in total and per stage, model and subagent type at the job's pinned prices, spec review cycles, build rounds, blocking findings per round, questions by who answered them, and the size of the change without the pack. A number that rests on missing events the log shows is a lower bound marked partial, never a guess, so the owner can compare jobs and see whether a change to the factory made them faster, cheaper or lighter on the owner. A failed run never holds up the merge and changes nothing in the pack or on the branch. Each ledger records the head commit it came from, so an earlier run's ledger that merges is marked stale when the branch moved past it. After a pushed ledger commit, the merge names that commit, so it can't silently squash an older head.
+- **Problem:** Slice 1 logs each job's raw events, but nothing turns them into numbers, and step commits carry no stage a script can read.
+- **Not asked:** a report across jobs, any UI, ledgers for past or abandoned jobs, deleting the log.
+- **Compared with Q1:** no difference. Where the pack goes past Q1 (the run in step 7, the breakdowns, `unknown`, reading other jobs' claims, losses the log can't show, the stale `head`, `--match-head-commit`, an owner's `!` command), Q12, Q16, Q18, Q20, Q34, Q48, Q50, Q54 and Q56 answered it.
+
+### Gaps
+
+No gaps.
+
+Nothing in the pack changed since cycle 17's commit, so the focused part checked cycle 17's own fix (Q57) against the pack: AC22, *Summary*, the *holds up a merge* item, the design's 7-merge rule, *One source*, the `stages.md` wiki entry and A4 agree on the merge with `--match-head-commit`; *Risk* and A13 carry Q55; AC4, AC7, AC9, *What changes*, both correctness items, *Out of scope*, AC24, the design's buckets, `context.md` and A21 carry Q56. The full check that followed found no likely gap at the low tier. The seconds of an owner's `!` reply that count as owner wait are a loss the log can't show, named in the owner-wait item and *Out of scope*. The counts in *Summary* hold (24 criteria: 19 by test, 5 by reading), and `## Open` is empty.
+
+### Notes for the builder
+
+- AC22's merge retry: GitHub updates a PR's head a few seconds after a push, so a retry run at once can fail for the same reason. Before the retry, wait until `gh pr view <pr> --json headRefOid` gives the ledger commit, for up to about 10 s. Also run `gh pr view <pr> --json state` before each retry, so a merge that landed while `gh` reported an error is not run again, and the owner is not told the ledger may be missing when it merged.
+- The stale rule reads the PR branch's commits (the commit that last changed `ledger.md` and its parent). The repo squash-merges, so `main` holds none of the branch's hashes; `formats/ledger.md` should say to apply the rule to the PR's commits (`gh pr view <n> --json commits`), not to `main`'s history.
+- `writeAtomic` (`scripts/factory-state.mjs:64`) puts its temporary file beside the target and removes it with `recursive: true`, so the ledger's write needs its own `writeFileSync` to `factory/state/<id>/ledger.md.tmp-<pid>` and `renameSync` into the pack, removing only that file (never recursively) when either throws.
+- `docs/adr/` already has two files numbered `0006`. Give the new ADR the next free number, `0007`.
+- The branch is one commit behind `origin/main` (1b84a59b, a factory skill change). Rebase before the build, so the skill files this job edits are current.
+
 ## Cycle 17 (focused)
 
 ### Gaps
