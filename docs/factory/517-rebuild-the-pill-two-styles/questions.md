@@ -1,13 +1,12 @@
 ## Open
 
+## Answered
+
 ### Q28: The goal, in my words (slice 1a)
 
-**Blocking:** yes — the narrowed spec is written from it
-**Impact:** the spec for 1a covers the wrong part of the pill — the owner — normal use — cheap now
+**Answer:** Confirmed as written. (user)
 
 In every state of today's pill, in each of today's styles, every button that shows takes clicks, also after the clock gets a new digit, and the window lets clicks through everywhere else. The page reports its click rects and its glass rect in one message per frame (`pill_frame`), measured in layout coordinates, and the Liquid Glass behind the pill doesn't fade when buttons appear or the pill changes size. Not in this slice: the two new styles, the five-slot row, `shown()`, the VoiceOver status element, the Settings preview and the `orb`/`card` change (#581).
-
-## Answered
 
 ### Q27: Split slice 1 into 1a and 1b
 
