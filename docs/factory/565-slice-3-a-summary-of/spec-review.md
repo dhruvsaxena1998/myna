@@ -1,3 +1,26 @@
+## Cycle 3 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** one command shows the owner the numbers of every finished job in this checkout side by side, with totals, medians and a split of time and money by stage, and writes the rows to a CSV on request, so the owner can tell whether a change to the factory makes jobs faster, cheaper or lighter on the owner.
+- **Problem:** each job's numbers sit in their own pack, so comparing jobs means opening the ledgers one by one.
+- **Not asked:** charts, HTML or a dashboard; numbers for past jobs; any change to how a ledger is written; the stale check; other worktrees' ledgers; a filter.
+- **Unsure:** none; the CSV with no ledger to show is Q22, open and non-blocking, and the pack takes its option (a).
+- **Against Q1:** no difference. The stage table comes from Q7 and "this checkout only" from Q8, both the owner's answers.
+
+### Gaps
+
+No gaps.
+
+- Focused: the cycle 2 fixes (Q23, the `* partial` line under each table; Q24, `INIT_CWD` dropped in the test helper) hold against AC3, AC4, AC5, AC6, AC10 and *The tests*, so the check went on as a full one.
+- Full: the 13 checks hold. Each way the two *Must never happen* items break at tier low names a criterion (MNH 1: AC6, AC7, AC9, AC10, AC13; MNH 2: AC5, AC7, AC11). The assumptions A1 to A4 and A6 match the code (`scripts/factory-state.mjs:33-47`, `:64-73`, `scripts/factory-ledger.mjs:673-690`, `package.json:16`); A5, A7 and A8 stay `probe needed`. Q22's label and impact line follow `formats/questions.md`.
+
+### Notes for the builder
+
+- AC9 with `--csv` whose header-only write fails: no tables print, so print the no-ledger line, then `ledgers: the CSV was not written`, and exit 1, as AC6 does for any failed write. `design.md` step 5's "fail the same way. Then exit 0" means exit 0 only when the write worked.
+- The CSV's `<stage>_minutes` cells are the ledger's numbers as `String(n)`, like the four `minutes` columns.
+- The notes of cycles 1 and 2 still hold.
+
 ## Cycle 2 (focused, then full)
 
 ### Goal, in my words
