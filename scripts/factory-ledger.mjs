@@ -613,7 +613,7 @@ function questionCounts(text) {
 
 function changeSize() {
   const base = mustGit(root, ["merge-base", "origin/main", "HEAD"]).trim();
-  const parts = mustGit(root, ["diff", "--numstat", "-z", base, "HEAD", "--", ".", `:(exclude)${packRel}`]).split("\0");
+  const parts = mustGit(root, ["diff", "--numstat", "-z", "-M", base, "HEAD", "--", ".", `:(exclude)${packRel}`]).split("\0");
   const size = { files: 0, added: 0, removed: 0 };
   for (let i = 0; i < parts.length; i++) {
     const m = /^\n?(-|\d+)\t(-|\d+)\t(.*)$/s.exec(parts[i]);
