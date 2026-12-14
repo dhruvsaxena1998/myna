@@ -216,12 +216,15 @@ test("AC2: the totals and medians match the rows", () => {
   assert.deepEqual(numbers(median1), ["10.0", "2.0", "3.7", "0.1", "$12.35", "3", "1", "5", "100", "6"]);
 
   // An even count of rows, with halves that binary rounding gets wrong, and totals of rounded numbers that differ from
-  // the rounded total of the raw ones (owner wait: 4 x 0.1 h shown, 12 minutes raw; cost: $4.82 shown, $4.81 raw).
+  // the rounded total of the raw ones (owner wait: 4 x 0.1 h shown, 12 minutes raw; cost: $4.82 shown, $4.81 raw), and
+  // medians of the shown numbers that differ from the rounded median of the raw ones (total time: 1.0 and 1.1 h shown,
+  // median 1.1; 61.8 and 63.6 min raw, median 1.045 h -> 1.0. Cost: $1.00 and $1.01 shown, median $1.01; $1.004 and
+  // $1.005 raw, median $1.0045 -> $1.00).
   const even = checkout();
   const four = [
-    ["1-w", { total: 72, owner_wait: 3, machine: 84, unknown: 9 }, 0.125, 20, 1, 10, 1],
-    ["2-x", { total: 78, owner_wait: 3, machine: 90, unknown: 0 }, 1.004, 21, 2, 20, 2],
-    ["3-y", { total: 36, owner_wait: 3, machine: 30, unknown: 0 }, 1.006, 1, 3, 30, 4],
+    ["1-w", { total: 61.8, owner_wait: 3, machine: 84, unknown: 9 }, 0.125, 20, 1, 10, 1],
+    ["2-x", { total: 63.6, owner_wait: 3, machine: 90, unknown: 0 }, 1.004, 21, 2, 20, 2],
+    ["3-y", { total: 36, owner_wait: 3, machine: 30, unknown: 0 }, 1.005, 1, 3, 30, 4],
     ["4-z", { total: 120, owner_wait: 3, machine: 180, unknown: 0 }, 2.675, 30, 4, 41, 8],
   ];
   for (const [folder, minutes, cost, cycles, rounds, added, removed] of four) {
@@ -235,15 +238,15 @@ test("AC2: the totals and medians match the rows", () => {
   const r2 = run(even);
   assert.equal(r2.status, 0, r2.out);
   // 9 minutes is 0.15 h, shown 0.2; $0.125 shows $0.13 and $2.675 shows $2.68.
-  assert.deepEqual(mustRow(r2, jobRow(r2, 1), "job 1"), ["1 w", "2026-12-10", "1.2", "0.1", "1.4", "0.2", "$0.13", "20", "1", "0", "10", "1"]);
+  assert.deepEqual(mustRow(r2, jobRow(r2, 1), "job 1"), ["1 w", "2026-12-10", "1.0", "0.1", "1.4", "0.2", "$0.13", "20", "1", "0", "10", "1"]);
   assert.deepEqual(mustRow(r2, jobRow(r2, 4), "job 4"), ["4 z", "2026-12-10", "2.0", "0.1", "3.0", "0.0", "$2.68", "30", "4", "0", "41", "8"]);
   const total2 = mustRow(r2, namedRow(r2, "Total"), "Total, four rows");
   const median2 = mustRow(r2, namedRow(r2, "Median"), "Median, four rows");
   assert.equal(total2.length, 11, `Total leaves Started empty: ${JSON.stringify(total2)}`);
   assert.equal(median2.length, 11, `Median leaves Started empty: ${JSON.stringify(median2)}`);
-  assert.deepEqual(numbers(total2), ["5.1", "0.4", "6.4", "0.2", "$4.82", "72", "10", "0", "101", "15"]);
-  // Medians of two middle values: 1.25 -> 1.3, 1.45 -> 1.5, $1.005 -> $1.01, 20.5 -> 21, 2.5 -> 3.
-  assert.deepEqual(numbers(median2), ["1.3", "0.1", "1.5", "0.0", "$1.01", "21", "3", "0", "25", "3"]);
+  assert.deepEqual(numbers(total2), ["4.7", "0.4", "6.4", "0.2", "$4.82", "72", "10", "0", "101", "15"]);
+  // Medians of two middle values: 1.05 -> 1.1, 1.45 -> 1.5, $1.005 -> $1.01, 20.5 -> 21, 2.5 -> 3.
+  assert.deepEqual(numbers(median2), ["1.1", "0.1", "1.5", "0.0", "$1.01", "21", "3", "0", "25", "3"]);
 });
 
 test("AC3: partial numbers, and the totals and medians that use them, have a star", () => {
