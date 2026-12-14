@@ -2,6 +2,18 @@
 
 ## Answered
 
+### Q36: Q35 carried into the pack, and A13 in place of A11
+
+**Answer:** The glass rects keep fractions and the click rects stay whole points. AC36, AC37, AC62 and AC64 compare a glass rect with the box within 0.25 points. AC45 names the conditions that show a line of glass. `design.md` has `glassRect()` beside `rect()`. A11 is gone and A13, `probe needed`, takes its place. (enrich)
+
+Q35 is the owner's answer; this entry records where it went.
+
+- `spec.md`: the line above the criteria says which rect is compared at which tolerance. The click rects of AC31, AC34, AC35, AC62 and AC71 stay within 1 point. AC45 is checked with Glass opacity at its clear end over a white window, after dictations of three lengths, because the line came and went with the pill's width.
+- `design.md`: `glassRect(el, slides)` is `getBoundingClientRect()` less the computed `translate` of the `.spot`, never rounded. `rect()` is for click rects only. The radius comes from the glass rect's own width and height. The existing glass test compares within 0.25 points. The check by eye names A13.
+- `context.md`: the glossary's Layout coordinates, Click rect and Glass list say which rect has fractions, and *Decisions and ADRs* lists Q35.
+- A13 has three parts the code settles and one probe. With Liquid Glass on, today's CSS runs no slide (`src/routes/pill/+page.svelte:332`), so the translate taken out is 0 whenever the app sends a glass rect, and the glass rect is the same `getBoundingClientRect` as today's. The step guards the frame after a `look` event that turns Liquid Glass on in the middle of a slide, and #581's page. No criterion tests it: that frame is rare, and the probe covers it.
+- Risk, the count of criteria (28) and the ADR don't change. The ADR's "layout coordinates" now reads by the glossary's new line.
+
 ### Q35: The glass rect when whole-point offsets leave a line of glass
 
 **Answer:** (a) The glass rect keeps fractions: `getBoundingClientRect` with the slide's own translate taken out; click rects stay whole points; the glass criteria's tolerance drops to 0.25 points. Recommendation taken. (user)

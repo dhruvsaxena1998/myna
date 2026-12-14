@@ -9,7 +9,8 @@
 - [Q19](questions.md): after a quick run of states the click rects are the last state's (AC70). Its other half, the slots of the row, is #581's.
 - [Q21](questions.md): `pill_frame` gets an ADR, and the assumptions A9 and A10.
 - [Q29](questions.md): the thumbs segment beside a very wide pill stays as today until #581.
-- [proof.md](proof.md): A3, A9 and A10 hold. A10 holds for a command with no `async`, which is why `pill_frame` must stay one. A4 there is #581's.
+- [Q35](questions.md): the glass rects keep fractions (`getBoundingClientRect` with the slide's `translate` taken out) and are compared within 0.25 points; the click rects stay whole points. `proof.md` run 2 found that a glass rect in whole points leaves a line of glass beside the pill.
+- [proof.md](proof.md): A3, A9 and A10 hold. A11 was wrong and A13 replaced it (Q35). A10 holds for a command with no `async`, which is why `pill_frame` must stay one. A4 there is #581's.
 - [#517](https://github.com/dhruvsaxena1998/myna/issues/517): the full design of the rebuild, written before slicing. Its `pill_frame` rules are this job's source.
 - [#576](https://github.com/dhruvsaxena1998/myna/issues/576): the slices. [#581](https://github.com/dhruvsaxena1998/myna/issues/581) is slice 1b and is blocked by this job.
 - [Job 506](../506-liquid-glass-pill-unreadable-over/spec.md): the pill's flat tint over the native glass. This job doesn't change the tint; `tests/pill-glass-contrast.spec.ts` must still pass.
@@ -61,9 +62,9 @@
 | Hidden | The recording pill after its hide button: an upright bubble, 34 × 54 points, with the Myna glyph. It still shows and takes clicks. |
 | Gone | No pill shows. The opposite of Hidden for the click rects: a pill that has gone has none. |
 | `pill_frame` | The message from the pill page to Rust with `hits`, the rects that take clicks, and `glass`, the rects the native glass goes behind. |
-| Click rect | A rect of `hits`, as `[x, y, w, h]`: the window takes the mouse only while the pointer is over one. |
-| Glass list | The `glass` of a `pill_frame` with Liquid Glass on: three rects, for the dictation pill, the thumbs segment and the meeting pill, in that order. Each is `{ x, y, w, h, radius, shown }`. |
+| Click rect | A rect of `hits`, as `[x, y, w, h]` in whole points: the window takes the mouse only while the pointer is over one. |
+| Glass list | The `glass` of a `pill_frame` with Liquid Glass on: three rects, for the dictation pill, the thumbs segment and the meeting pill, in that order. Each is `{ x, y, w, h, radius, shown }`, with fractions of a point kept. |
 | Poll | The Rust thread that checks every 40 ms whether the pointer is over a click rect, and tells the page with `pill-hover` when that changes. |
-| Layout coordinates | An element's place from its offsets summed up to the window, in CSS pixels, which a slide or a scale doesn't change. |
+| Layout coordinates | An element's place in the window in CSS pixels, as it is with no slide running: a slide doesn't change it. A click rect takes it from the element's offsets summed up to the window, in whole points. A glass rect takes it from `getBoundingClientRect` with the slide's `translate` taken out, and keeps the fractions ([Q35](questions.md)). |
 | Liquid Glass | macOS 26's native glass, an Experimental switch. With it on, Rust puts a glass view behind the pill. |
 | Look | Two things in the code. The pill's look is its style and Position (`pill::Look`, the `pill-look` event). The app's look is the theme, the highlight colour and Liquid Glass (`look::Look`, the `look` event); "the look in memory" is this one. |

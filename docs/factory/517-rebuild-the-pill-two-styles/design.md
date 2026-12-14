@@ -2,13 +2,13 @@
 
 Change how the pill page measures and reports, and how Rust applies the report. Leave what the pill draws as it is: `src/lib/Pill.svelte` is not touched (AC72). Words are defined in [context.md](context.md#glossary).
 
-The measuring knows nothing about the component it measures. It takes elements and returns their rects in layout coordinates, and it sends at most once per animation frame. #581 replaces the component and the page's markup, and reuses `src/lib/pillFrame.ts` and the whole Rust side unchanged.
+The measuring knows nothing about the component it measures. It takes elements and returns their rects in [layout coordinates](context.md#glossary), and it sends at most once per animation frame. #581 replaces the component and the page's markup, and reuses `src/lib/pillFrame.ts` and the whole Rust side unchanged.
 
 ## Outputs
 
 | File | What |
 |---|---|
-| `src/lib/pillFrame.ts` | New. `rect()`, the layout-coordinate rect of an element, and `reporter()`, which joins requests into one send per animation frame. No Svelte import, no Tauri import, no selector. |
+| `src/lib/pillFrame.ts` | New. `rect()`, the whole-point rect of an element for a click rect, `glassRect()`, its rect with fractions for the glass, and `reporter()`, which joins requests into one send per animation frame. No Svelte import, no Tauri import, no selector. |
 | `src/routes/pill/+page.svelte` | `hit`, `slid`, `syncGlass` and their three effects go. One `measure()` and one reporter take their place. The markup, the CSS, the events and the timers stay (AC72). |
 | `src-tauri/src/pill.rs` | `pill_frame` replaces `pill_hit`. The poll's state and its pure functions. The look in memory. |
 | `src-tauri/src/look.rs` | `glass` keeps the views that stay when the number of rects changes. |
@@ -32,10 +32,12 @@ export type Rect = [x: number, y: number, w: number, h: number];
 export type Glass = { x: number; y: number; w: number; h: number; radius: number; shown: boolean };
 export type Frame = { hits: Rect[]; glass: Glass[] };
 export function rect(el: HTMLElement): Rect;
+export function glassRect(el: HTMLElement, slides: HTMLElement): Rect;
 export function reporter(measure: () => Frame, send: (frame: Frame) => void): { request(force?: boolean): void };
 ```
 
-- `rect(el)`: `x` and `y` are `offsetLeft` and `offsetTop` summed up the `offsetParent` chain. `w` and `h` are `offsetWidth` and `offsetHeight`. Never `getBoundingClientRect`: a slide or a scale moves its numbers, and it doesn't move these (AC34, A12).
+- `rect(el)`, for click rects only: `x` and `y` are `offsetLeft` and `offsetTop` summed up the `offsetParent` chain. `w` and `h` are `offsetWidth` and `offsetHeight`. Never `getBoundingClientRect` here: a slide moves its numbers, and it doesn't move these (AC34, A12). The numbers are whole points, up to 0.75 points off the element's edge, which doesn't matter for a click.
+- `glassRect(el, slides)`, for glass rects only ([Q35](questions.md), A13): the `getBoundingClientRect()` of `el`, with the `translate` that `slides` has at that moment taken out of `x` and `y`. `slides` is the element the page slides, the `.spot` around `el`; its `translate` at that moment is the computed one, which also holds the value in the middle of a transition. The numbers keep their fractions and are never rounded: a rect in whole points leaves a line of glass beside the pill (`proof.md`, run 2). With Liquid Glass on today's CSS runs no slide (`html[data-liquid] .spot { translate: none }`), so the translate taken out is 0 in every frame the app sends today. The step is there so the rect also holds in the frame after a `look` event turns Liquid Glass on in the middle of a slide, and for #581's page.
 - `reporter(measure, send)`: `request()` asks for a send. The first request of an animation frame calls `requestAnimationFrame` once; later ones in the same frame do nothing more. In that callback the reporter calls `measure()`, and calls `send` when the frame differs from the last one sent or a request since the last send had `force` set (AC35, AC63). Compare frames by their JSON.
 - `measure()` runs inside the animation frame, after Svelte has updated the DOM, so a frame always holds the layout of the moment it is sent.
 - The file has no state but the reporter's own: the pending flag, the force flag and the last frame sent.
@@ -49,7 +51,7 @@ export function reporter(measure: () => Frame, send: (frame: Frame) => void): { 
   1. the dictation pill, `shown: on`;
   2. the thumbs segment, `shown: on` while the Ask shows;
   3. the meeting pill, `shown: meeting`.
-- A glass rect is the element's `rect()` and `radius`: the smallest of the element's computed `border-top-left-radius`, half its width and half its height. This gives today's numbers for each style and for the upright hidden pill.
+- A glass rect is the element's `glassRect()`, with the `.spot` around it as `slides`, and `radius`: the smallest of the element's computed `border-top-left-radius`, half the rect's width and half its height. This gives today's numbers for each style and for the upright hidden pill.
 - An element that is not drawn gets `{ x: 0, y: 0, w: 0, h: 0, radius: 0, shown: false }`. The list keeps its length, so Rust never adds or removes a glass view while Liquid Glass is on, and a view never changes which element it is behind.
 - `send` is `(frame) => invoke("pill_frame", frame)`.
 
@@ -97,7 +99,7 @@ All are today's.
 
 The test writer changes these expectations with the new tests. Each follows from a criterion.
 
-- `tests/pill.spec.ts`, "Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows": `lastGlass` reads `pill_frame`, and a box is compared within 1 point, because the rects are whole points (AC36).
+- `tests/pill.spec.ts`, "Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows": `lastGlass` reads `pill_frame`, and a box is compared within 0.25 points, because a glass rect keeps the box's fractions (AC36, [Q35](questions.md)).
 - `tests/pill.spec.ts`, "Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away": it counts `pill_frame` calls, and "off" is a `pill_frame` with an empty `glass` (AC63).
 - `tests/pill.spec.ts`, "Ask how it went: …": `pill_hit` with a rect becomes a `pill_frame` with one rect in `hits`, and `{ rect: null }` becomes empty `hits`.
 - `tests/meeting.spec.ts`, "while the notes are being written the pill takes the mouse and a drag moves it": it waits for a `pill_frame` with one rect in `hits`.
@@ -108,4 +110,4 @@ The test writer changes these expectations with the new tests. Each follows from
 ## Checks before the builder reports
 
 - Rust tests with a time limit, `pnpm check`, clippy with no new warning, and the Playwright specs named in `spec.md` and in step 4.
-- By eye in `pnpm tauri dev` with Liquid Glass on: the glass doesn't fade when the thumbs buttons appear, when a meeting pill appears or at Stop?, and no glass edge shows past the pill once it has settled (A11). When an edge shows, stop and report it in `build.md`. Don't pick another way to measure.
+- By eye in `pnpm tauri dev` with Liquid Glass on: the glass doesn't fade when the thumbs buttons appear, when a meeting pill appears or at Stop?, and no glass edge shows past the pill once it has settled, with Glass opacity at its clear end over a white window (A13). When an edge shows, stop and report it in `build.md`. Don't pick another way to measure.

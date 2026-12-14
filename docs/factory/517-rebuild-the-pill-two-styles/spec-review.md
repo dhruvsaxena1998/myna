@@ -1,5 +1,32 @@
 # Spec review
 
+## Cycle 6 (focused)
+
+Focused on Q35, which the owner answered after `proof.md` run 2 found A11 wrong, and on what the change touches. The pack didn't carry the answer yet, so the cycle found gaps and stops here, with no full check. Step 1 was skipped: *Summary* and *What changes* are unchanged. Size is settled by Q2 and Q27.
+
+### Gaps
+
+- Consistent, AC36, AC37, AC62 and AC64 against Q35: they compared a glass rect with the box within 1 point, which passes with a line of glass showing. Now 0.25 points. fixed in Q36
+- Design, `rect(el)` against Q35: it gave the glass rects whole-point offsets. `glassRect()` now keeps `getBoundingClientRect`'s fractions with the slide's `translate` taken out, and `rect()` is for click rects only. fixed in Q36
+- Assumptions, A11: wrong by `proof.md` run 2, and still listed. A13 replaces it, `probe needed`. fixed in Q36
+- Testable, AC45: "no glass shows past the pill's edge" named no condition, and the line shows only with Glass opacity at Clear, over a light window, at some widths. It now names them. fixed in Q36
+- Consistent, `context.md`: the glossary defined layout coordinates by offsets alone, and the existing-test note in `design.md` said the glass rects are whole points. fixed in Q36
+
+What the change touches, read against the code with no further gap:
+
+- The click rects (AC30 to AC35, AC62, AC70, AC71) and both *Must never happen* items don't change: they use `rect()`, as before.
+- `look::Glass` has `f64` fields (`src-tauri/src/look.rs:120`), and today's page already sends fractions, so Rust needs no change for Q35.
+- With Liquid Glass on, `html[data-liquid] .spot { translate: none }` (`src/routes/pill/+page.svelte:332`) outranks `.spot.on` and the Position classes, and `applyLook` sets `data-liquid` from the same `glassOn` the page uses (`src/lib/look.ts:19`). So no slide runs while glass rects are sent, and the translate taken out is 0. A glass rect sent during a slide needs a `look` event inside the slide's 180 ms: rare, so it gets no criterion. A13's probe covers it.
+- No ancestor of the three measured elements has a `transform`; the scales in `src/lib/Pill.svelte` (lines 62 and 159) are on parts inside the pill. So `getBoundingClientRect` less the translate is the element's layout box.
+- The radii of AC36 hold with fractions: they are the smallest of the corner radius and half of each side, and the sides that set them are fixed (40, 32, 34 points) or larger than the corner radius.
+- A settled test compares a glass rect with Playwright's `boundingBox()`, which is the same `getBoundingClientRect`, so 0.25 points is reachable.
+
+### Notes for the builder
+
+- Read the slide with `getComputedStyle(slides).translate`. It is `none` with Liquid Glass on, and a value such as `0px 3.2px` in the middle of a transition. Treat `none` as 0.
+- When the translate is 0, return `getBoundingClientRect`'s numbers as they are, with no subtraction, so a settled glass rect equals the box exactly and the reporter doesn't send a frame for a difference in the last decimal.
+- The notes of cycle 5 still apply, except the one on A11: A13 now has the open probe.
+
 ## Cycle 5 (full)
 
 A full check of the pack as narrowed to slice 1a (Q27, Q28).
