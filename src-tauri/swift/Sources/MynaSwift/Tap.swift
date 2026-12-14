@@ -79,6 +79,12 @@ private func json(_ value: Any) -> String {
 public typealias Audio = @convention(c) (UnsafeMutableRawPointer, UnsafePointer<Float>, Int, UInt32, Double) -> Void
 public typealias Event = @convention(c) (UnsafeMutableRawPointer, UnsafePointer<CChar>) -> Void
 
+/// The rate the call's audio really comes at, which the IO block reads.
+private final class Rate: @unchecked Sendable {
+    var hz: Double
+    init(_ hz: Double) { self.hz = hz }
+}
+
 private final class Recording {
     let ctx: UnsafeMutableRawPointer
     let audio: Audio
@@ -89,6 +95,8 @@ private final class Recording {
     var tap = AudioObjectID(kAudioObjectUnknown)
     var device = AudioObjectID(kAudioObjectUnknown)
     var proc: AudioDeviceIOProcID?
+    let rate = Rate(48_000)
+    var follow: AudioObjectPropertyListenerBlock?
     let stats = ProbeStats()
     var polls = 0
 
@@ -169,7 +177,21 @@ private final class Recording {
         ]
         try check(AudioHardwareCreateAggregateDevice(spec as CFDictionary, &device), "set up the call's audio")
         probe("aggregate created, main output: " + describeDevice(out) + " | aggregate: " + describeDevice(device))
-        let (ctx, audio, rate, stats) = (ctx, audio, format.mSampleRate, stats)
+        // The aggregate device runs at its main device's rate, which can differ from the tap's own format: AirPods in
+        // a call run at 24 kHz while the tap says 48 kHz. The device's rate is the one the audio comes at, and it
+        // changes when the AirPods switch between music and calls.
+        let (device, live) = (device, rate)
+        live.hz = read(device, kAudioDevicePropertyNominalSampleRate, Float64(0)).flatMap { $0 > 0 ? $0 : nil } ?? format.mSampleRate
+        probe("call audio rate: \(live.hz) (tap says \(format.mSampleRate))")
+        let follow: AudioObjectPropertyListenerBlock = { _, _ in
+            if let hz = read(device, kAudioDevicePropertyNominalSampleRate, Float64(0)), hz > 0 {
+                live.hz = hz
+                probe("call audio rate changed: \(hz)")
+            }
+        }
+        var changed = address(kAudioDevicePropertyNominalSampleRate)
+        if AudioObjectAddPropertyListenerBlock(device, &changed, rateQueue, follow) == noErr { self.follow = follow }
+        let (ctx, audio, stats) = (ctx, audio, stats)
         try check(AudioDeviceCreateIOProcIDWithBlock(&proc, device, nil) { _, input, _, _, _ in
             if probePath != nil {
                 let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
@@ -181,13 +203,18 @@ private final class Recording {
             }
             // Interleaved, or just the first channel when a tap ever hands them over separately.
             guard let b = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)).first, let data = b.mData else { return }
-            audio(ctx, data.assumingMemoryBound(to: Float.self), Int(b.mDataByteSize) / MemoryLayout<Float>.size, b.mNumberChannels, rate)
+            audio(ctx, data.assumingMemoryBound(to: Float.self), Int(b.mDataByteSize) / MemoryLayout<Float>.size, b.mNumberChannels, live.hz)
         }, "listen to the call's audio")
         try check(AudioDeviceStart(device, proc), "start listening to the call")
     }
 
     /// Stops and removes everything; no audio comes after it returns.
     func stop() {
+        if let f = follow {
+            var changed = address(kAudioDevicePropertyNominalSampleRate)
+            AudioObjectRemovePropertyListenerBlock(device, &changed, rateQueue, f)
+            follow = nil
+        }
         if let p = proc {
             AudioDeviceStop(device, p)
             AudioDeviceDestroyIOProcID(device, p)
@@ -205,6 +232,8 @@ private final class Recording {
 }
 
 private let queue = DispatchQueue(label: "myna.tap")
+/// Rate changes are heard on their own queue: removing a listener from the queue it runs on can wait on itself.
+private let rateQueue = DispatchQueue(label: "myna.tap.rate")
 nonisolated(unsafe) private var current: Recording?
 
 /// Starts listening for apps using the mic, every 2 s, and taps them. `audio(ctx, samples, count, channels, rate)`
