@@ -1,5 +1,39 @@
 ## Open
 
+### Q12: What happens to the CSV file when the write fails, or the file is already there?
+
+**Blocking:** no — it changes one error path of a dev command, and a later change is a few lines.
+
+**Impact:** a failed write leaves a cut-off CSV, or a rerun refuses to replace last week's file — the owner — after one fault — a few lines.
+
+- (a) Replace an existing file. Write through a temporary file beside it and a rename, so a failed write leaves the old file or nothing. Print the tables first, then one line, and exit 1.
+- (b) Refuse to replace an existing file, and exit 1.
+- (c) Write the file in place, and leave whatever was written when it fails.
+
+Recommendation: (a). The owner asked for that file, so a rerun should update it, and `writeAtomic` in `scripts/factory-state.mjs` already does the write with a rename.
+
+### Q11: Which units does the stage table use?
+
+**Blocking:** no — display only, and a later change is one format call.
+
+**Impact:** the stage table reads in different units from the job table — the owner — normal use — one line.
+
+- (a) Hours with one decimal, as the job table does ([Q4](#q4-what-does-each-row-show)), dollars with two decimals, and the share as a whole percent (`48%`). A share of a total cost of 0 shows `0%`.
+- (b) Minutes with one decimal, as the ledger stores them.
+
+Recommendation: (a). [Q7](#q7-a-table-per-stage-across-jobs) says "summed minutes" for the quantity, and hours read faster for jobs that run a day, which is why Q4 took hours.
+
+### Q10: A ledger with a key missing or damaged: leave it out, or show a row with blanks?
+
+**Blocking:** no — it decides one edge case of the read, and a later change is a few lines.
+
+**Impact:** a hand-edited ledger with one bad key disappears from the table instead of showing its other numbers — the owner — after one fault — a few lines.
+
+- (a) Leave the whole ledger out and name its pack folder on one line, as for a ledger with no frontmatter.
+- (b) Show the row, with an empty cell for each key that is missing or damaged, and leave it out of that column's total and median.
+
+Recommendation: (a). The issue's criterion leaves out a ledger it can't read, and a row with gaps would make the totals sum a different set of jobs in each column.
+
 ## Answered
 
 ### Q9: What goes in the CSV?
