@@ -1079,8 +1079,189 @@ function wholeJob() {
   return env;
 }
 
+// The job of AC15: the branch of AC1, a log with no missing event whose tokens fall in three stages, two models and two
+// subagent types, and a pack whose counts differ from each other. Nothing is partial.
+function ac15Job() {
+  const env = setup();
+  writePack(env, {
+    "spec-review.md": "## Cycle 2 (focused)\n\n## Cycle 1 (full)\n",
+    "build.md": "# Rounds\n\n## Round 3\n\n## Round 2\n\n## Round 1\n",
+    "review-1.md": "---\ntier: low\nblocking: [F1, F2, F3, F4]\n---\n",
+    "review-2.md": "---\ntier: low\nblocking: []\n---\n",
+    "questions.md":
+      "## Open\n\n### Q7: Seven?\n\n### Q6: Six?\n\n## Answered\n\n### Q5: Five\n\n**Answer:** Yes. (user)\n\n### Q4: Four\n\n**Answer:** Yes. (user)\n\n" +
+      "### Q3: Three [superseded by Q4]\n\n**Answer:** No. (user)\n\n### Q2: Two\n\n**Answer:** Fixed. (enrich)\n\n### Q1: The goal, in my words\n\n**Answer:** The ledger. (from #546)\n",
+  });
+  ac1Branch(env);
+  const h = h16("ac15-prompt");
+  writeLog(env, [
+    claimL("10:00", { stage: "spec" }),
+    startL("10:05", "r1", { stage: "spec", agent_type: "factory-reviewer" }),
+    agentStopL("10:15", "r1", { stage: "spec", agent_type: "factory-reviewer", tokens: { [SONNET]: tk(300, 400, 5000, 100, 200, 2) } }),
+    stopL("10:20", { stage: "spec", waiting: "questions", tokens: { [OPUS]: tk(1000, 2000, 3000, 0, 0, 2) } }),
+    line(at("10:40"), "prompt", { stage: "spec", owner: true, prompt: h }),
+    startL("12:00", "b1", { stage: "build" }),
+    agentStopL("12:30", "b1", { stage: "build", tokens: { [OPUS]: tk(7000, 9000, 120000, 8000, 0, 4) } }),
+    stopL("13:40", { stage: "pr", origins: { [h]: "human" }, tokens: { [OPUS]: tk(500, 500, 0, 0, 0, 1), [SONNET]: tk(10, 20, 30, 40, 50, 1) } }),
+    promptL("13:50", true, { stage: "pr" }),
+  ]);
+  return env;
+}
+
+// The top-level keys of the frontmatter `formats/ledger.md` shows in its ```yaml blocks, as `formats/review.md` does.
+function formatKeys() {
+  const text = readFileSync(join(REPO, ".claude/skills/factory/formats/ledger.md"), "utf8");
+  const keys = new Set();
+  for (const [, block] of text.matchAll(/^```yaml\n([\s\S]*?)^```/gm)) {
+    for (const m of block.matchAll(/^([a-z_]+):/gm)) keys.add(m[1]);
+  }
+  return [...keys];
+}
+
+// The tables of a ledger's body, by `##` heading: the header cells in lower case and the rows, each from header to cell.
+function bodyTables(body) {
+  const out = {};
+  let heading = null;
+  for (const l of body.split("\n")) {
+    const h = /^## (.+)$/.exec(l);
+    if (h) {
+      heading = h[1].trim();
+      continue;
+    }
+    if (heading === null || !l.trim().startsWith("|")) continue;
+    const cells = l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+    const t = (out[heading] ??= { header: null, rows: [] });
+    if (!t.header) {
+      t.header = cells.map((c) => c.toLowerCase());
+      continue;
+    }
+    if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
+    assert.equal(cells.length, t.header.length, `a row of ## ${heading} has ${cells.length} cells, its header ${t.header.length}`);
+    t.rows.push(Object.fromEntries(t.header.map((k, i) => [k, cells[i]])));
+  }
+  return out;
+}
+
+// A table cell's number: digits (commas allowed), dollars with a `$`, and ` (partial)` after it exactly when `partial`.
+function tableNumber(text, partial, what) {
+  const m = /^\$?(-?[\d,]+(?:\.\d+)?)( \(partial\))?$/.exec(text);
+  assert.ok(m, `${what}: "${text}" is not a number`);
+  assert.equal(Boolean(m[2]), partial, partial ? `${what}: "${text}" is partial and has no (partial) after it` : `${what}: "${text}" has (partial) after it and is not partial`);
+  return Number(m[1].replaceAll(",", ""));
+}
+
+const NO_TOKENS = tk(0, 0, 0, 0, 0, 0);
+const TOKEN_COLUMNS = { input: "input", output: "output", "cache read": "cache_read", "cache write 5m": "cache_write_5m", "cache write 1h": "cache_write_1h", calls: "calls" };
+const COUNT_WORDS = { owner: /\bowner\b/, spec_review: /\bspec review\b/, parent: /\bparent\b/, other: /\bother\b/, open: /\bopen\b/, superseded: /\bsupersed/ };
+
+// Every table of the body shows the numbers the frontmatter holds, with ` (partial)` after each partial number and
+// after no other. A row may be left out only when all its numbers are 0; a row the frontmatter has no entry for fails.
+function tablesShowFrontmatter(fm, body, what) {
+  const t = bodyTables(body);
+  const p = (key) => fm.partial.includes(key);
+  const table = (name, columns) => {
+    const s = t[name];
+    assert.ok(s, `${what}: no table under ## ${name}`);
+    for (const c of columns) assert.ok(s.header.includes(c), `${what}: ## ${name} has no ${c} column`);
+    const rows = new Map();
+    for (const r of s.rows) {
+      const label = r[s.header[0]].replaceAll("`", "").trim();
+      assert.ok(!rows.has(label), `${what}: ## ${name} has the row ${label} twice`);
+      rows.set(label, r);
+    }
+    return rows;
+  };
+  const minutes = (row, col, key, expected, where) => {
+    assert.ok(Math.abs(tableNumber(row[col], p(key), where) - expected) < 1e-6, `${where}: ${row[col]}, the frontmatter has ${expected}`);
+  };
+  const dollars = (row, expected, where) => {
+    assert.ok(Math.abs(tableNumber(row.cost, p("cost"), where) - expected) <= 0.005 + 1e-9, `${where}: ${row.cost}, the frontmatter has ${expected}`);
+  };
+  const tokensIn = (x) => x.input + x.cache_read + x.cache_write_5m + x.cache_write_1h;
+  const keyed = (rows, keys, name, lower) => {
+    for (const label of rows.keys()) assert.ok(keys.includes(lower ? label.toLowerCase() : label), `${what}: ## ${name} has a row the frontmatter doesn't: ${label}`);
+    const get = (k) => [...rows].find(([label]) => (lower ? label.toLowerCase() : label) === k)?.[1];
+    return get;
+  };
+
+  // Stages.
+  const stages = keyed(table("Stages", ["minutes", "owner wait", "tokens in", "tokens out", "cost"]), STAGES, "Stages", true);
+  for (const s of STAGES) {
+    const tok = fm.tokens.stages[s] ?? NO_TOKENS;
+    const cost = fm.cost.stages[s] ?? 0;
+    const row = stages(s);
+    const where = `${what}: ## Stages, ${s}`;
+    if (!row) {
+      assert.ok([fm.stages[s].minutes, fm.stages[s].owner_wait, tokensIn(tok), tok.output, cost].every((n) => n === 0), `${where}: no row`);
+      continue;
+    }
+    minutes(row, "minutes", "stage_minutes", fm.stages[s].minutes, `${where}, minutes`);
+    minutes(row, "owner wait", "owner_wait", fm.stages[s].owner_wait, `${where}, owner wait`);
+    assert.equal(tableNumber(row["tokens in"], p("tokens"), `${where}, tokens in`), tokensIn(tok), `${where}, tokens in`);
+    assert.equal(tableNumber(row["tokens out"], p("tokens"), `${where}, tokens out`), tok.output, `${where}, tokens out`);
+    dollars(row, cost, `${where}, cost`);
+  }
+
+  // Owner wait by reason.
+  const reasons = keyed(table("Owner wait by reason", ["minutes"]), REASONS, "Owner wait by reason", true);
+  for (const k of REASONS) {
+    const row = reasons(k);
+    const where = `${what}: ## Owner wait by reason, ${k}`;
+    if (!row) assert.equal(fm.owner_wait[k], 0, `${where}: no row`);
+    else minutes(row, "minutes", "owner_wait", fm.owner_wait[k], where);
+  }
+
+  // Tokens and cost by model and by subagent type.
+  for (const [name, part] of [["Tokens and cost by model", "models"], ["Tokens and cost by subagent type", "subagent_types"]]) {
+    const keys = [...new Set([...Object.keys(fm.tokens[part]), ...Object.keys(fm.cost[part])])];
+    const get = keyed(table(name, [...Object.keys(TOKEN_COLUMNS), "cost"]), keys, name, false);
+    for (const k of keys) {
+      const tok = fm.tokens[part][k] ?? NO_TOKENS;
+      const cost = fm.cost[part][k] ?? 0;
+      const row = get(k);
+      const where = `${what}: ## ${name}, ${k}`;
+      if (!row) {
+        assert.ok(FIELDS.every((f) => tok[f] === 0) && cost === 0, `${where}: no row`);
+        continue;
+      }
+      for (const [col, f] of Object.entries(TOKEN_COLUMNS)) assert.equal(tableNumber(row[col], p("tokens"), `${where}, ${col}`), tok[f], `${where}, ${col}`);
+      dollars(row, cost, `${where}, cost`);
+    }
+  }
+
+  // Counts: each row is named by the words of its frontmatter key, a blocking-findings row by its round.
+  const counts = [...table("Counts", ["value"]).entries()].map(([label, row]) => [label.toLowerCase().replace(/[_-]/g, " "), row]);
+  const c = fm.counts;
+  const isQuestion = (l) => /question/.test(l);
+  const expected = [
+    ["spec review cycles", (l) => /spec review/.test(l) && /cycle/.test(l) && !isQuestion(l), c.spec_review_cycles, false],
+    ["build rounds", (l) => /build/.test(l) && /round/.test(l), c.build_rounds, false],
+    ...Object.entries(c.blocking_findings).map(([n, v]) => [`blocking findings, round ${n}`, (l) => /blocking/.test(l) && new RegExp(`\\b${n}\\b`).test(l), v, true]),
+    ...Object.entries(COUNT_WORDS).map(([k, re]) => [`questions, ${k}`, (l) => isQuestion(l) && re.test(l), c.questions[k], false]),
+    ["questions in total", (l) => isQuestion(l) && !Object.values(COUNT_WORDS).some((re) => re.test(l)), c.questions.total, false],
+  ];
+  const used = new Set();
+  for (const [name, match, value, blocking] of expected) {
+    const found = counts.filter(([l]) => match(l));
+    assert.equal(found.length, 1, `${what}: ## Counts has ${found.length} rows for ${name}: ${found.map(([l]) => l).join(", ")}`);
+    const [label, row] = found[0];
+    used.add(label);
+    assert.equal(tableNumber(row.value, blocking && p("blocking_findings"), `${what}: ## Counts, ${name}`), value, `${what}: ## Counts, ${name}`);
+  }
+  for (const [label] of counts) assert.ok(used.has(label), `${what}: ## Counts has a row the frontmatter doesn't: ${label}`);
+
+  // Size: one row, never partial.
+  const size = t.Size;
+  assert.ok(size, `${what}: no table under ## Size`);
+  assert.equal(size.rows.length, 1, `${what}: ## Size has ${size.rows.length} rows`);
+  for (const [col, key] of [["files", "files"], ["lines added", "added"], ["lines removed", "removed"]]) {
+    assert.ok(size.header.includes(col), `${what}: ## Size has no ${col} column`);
+    assert.equal(tableNumber(size.rows[0][col], false, `${what}: ## Size, ${col}`), fm.size[key], `${what}: ## Size, ${col}`);
+  }
+}
+
 test("AC15: the ledger is one file of frontmatter and tables, and a second run replaces it", () => {
-  const env = wholeJob();
+  const env = ac15Job();
   const now = at("14:00");
   const r = run(env, now);
   assert.equal(r.status, 0, r.out.slice(0, 600));
@@ -1090,9 +1271,9 @@ test("AC15: the ledger is one file of frontmatter and tables, and a second run r
   const text = readFileSync(ledgerPath(env), "utf8");
   const { fm, keys, fmLines, body } = parseLedger(text);
   assert.equal(fmLines[0], "v: 1", "the frontmatter starts with v: 1");
-  for (const k of KEYS) assert.ok(keys.includes(k), `the frontmatter has no ${k}`);
-  const format = readFileSync(join(REPO, ".claude/skills/factory/formats/ledger.md"), "utf8");
-  for (const k of KEYS) assert.ok(format.includes(`\`${k}`), `formats/ledger.md does not list ${k}`);
+  const listed = formatKeys();
+  for (const k of KEYS) assert.ok(listed.includes(k), `formats/ledger.md does not list ${k} in its frontmatter`);
+  for (const k of listed) assert.ok(keys.includes(k), `the frontmatter has no ${k}, which formats/ledger.md lists`);
   assert.equal(fm.v, 1);
   assert.equal(fm.id, ID);
   assert.equal(fm.head, git(env.wt, ["rev-parse", "HEAD"]));
@@ -1103,12 +1284,11 @@ test("AC15: the ledger is one file of frontmatter and tables, and a second run r
   assert.ok(fmLines.includes("partial: []"), "partial is not written as []");
   stageMinutes(fm, AC1_MINUTES, "AC15");
   buckets(fm, { total: 240, owner: 30, machine: 210, unknown: 0 }, "AC15");
+  assert.deepEqual(fm.counts, { spec_review_cycles: 2, build_rounds: 3, blocking_findings: { 1: 4, 2: 0 }, questions: { total: 7, owner: 3, spec_review: 1, parent: 1, other: 0, open: 2, superseded: 1 } });
 
-  // The tables show the same numbers, with no (partial) mark.
+  // Every table shows the frontmatter's numbers, and no (partial) mark.
   assert.ok(!body.includes("(partial)"), "a table marks a number partial that is not");
-  assert.match(body, /^\|\s*spec\s*\|\s*60(\.0)?\s*\|\s*20(\.0)?\s*\|/m, "the stages table's spec row");
-  assert.match(body, /^\|\s*build\s*\|\s*70(\.0)?\s*\|/m, "the stages table's build row");
-  assert.match(body, /^\|\s*questions\s*\|\s*20(\.0)?\s*\|/m, "the owner wait table's questions row");
+  tablesShowFrontmatter(fm, body, "AC15, a whole job");
 
   // Same inputs, same bytes.
   assert.equal(run(env, now).status, 0);
@@ -1120,16 +1300,33 @@ test("AC15: the ledger is one file of frontmatter and tables, and a second run r
   assert.equal(run(env, now).status, 0);
   const again = readFileSync(ledgerPath(env), "utf8");
   assert.ok(!again.includes("JUNK"), "the new run left part of the earlier file");
-  const second = parseLedger(again);
-  assert.deepEqual(second.fm.partial, ["owner_wait", "machine_minutes"]);
-  assert.match(second.body, /^\|\s*questions\s*\|\s*20(\.0)?\s*\(partial\)\s*\|/m, "a partial number has no (partial) after it in its table");
+  let next = parseLedger(again);
+  assert.deepEqual(next.fm.partial, ["owner_wait", "machine_minutes"]);
+  tablesShowFrontmatter(next.fm, next.body, "AC15, owner wait partial");
+
+  // Partial stage minutes (a pack commit with no trailer), cost (no prices) and blocking findings (a review with no list).
+  stepCommit(env, null, at("13:45"));
+  writeState(env, { prices: "none" });
+  writePack(env, { "review-3.md": "---\ntier: low\n---\n" });
+  assert.equal(run(env, now).status, 0);
+  next = readLedger(env);
+  assert.deepEqual(next.fm.partial, ["stage_minutes", "owner_wait", "machine_minutes", "cost", "blocking_findings"]);
+  tablesShowFrontmatter(next.fm, next.body, "AC15, stage minutes, owner wait, cost and blocking findings partial");
+
+  // A damaged log line: tokens too.
+  appendFileSync(logPath(env), "not json\n");
+  assert.equal(run(env, now).status, 0);
+  next = readLedger(env);
+  assert.deepEqual(next.fm.partial, ["stage_minutes", "owner_wait", "machine_minutes", "tokens", "cost", "blocking_findings"]);
+  tablesShowFrontmatter(next.fm, next.body, "AC15, every number partial");
 
   // A missing log, missing pack files and no prices line are not failures; nor is a log that can't be read.
   const bare = setup({ prices: null });
   stepCommit(bare, "spec", at("10:00"));
   const r2 = run(bare, now);
   assert.equal(r2.status, 0, r2.out.slice(0, 600));
-  assert.ok(existsSync(ledgerPath(bare)));
+  next = readLedger(bare);
+  tablesShowFrontmatter(next.fm, next.body, "AC15, no log, no pack files, no prices");
   writeLog(bare, [claimL("10:00")]);
   chmodSync(logPath(bare), 0o000);
   const r3 = run(bare, now);
