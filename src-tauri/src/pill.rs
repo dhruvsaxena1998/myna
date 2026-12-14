@@ -146,6 +146,36 @@ fn inside(r: [f64; 4], at: NSPoint, frame: objc2_foundation::NSRect) -> bool {
     x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]
 }
 
+/// STUB (tests first, #517): the build replaces `pill_hit`. The page's click rects and glass rects in one message.
+#[tauri::command]
+pub fn pill_frame(_app: AppHandle, _hits: Vec<[f64; 4]>, _glass: Vec<crate::look::Glass>) {
+    todo!()
+}
+
+/// STUB (tests first, #517): whether the pointer is over any of `rects`; never when there is none.
+#[allow(dead_code)]
+pub fn over(_rects: &[[f64; 4]], _at: NSPoint, _frame: objc2_foundation::NSRect) -> bool {
+    todo!()
+}
+
+/// STUB (tests first, #517): `Some(over)` when the window must start or stop taking the mouse, else `None`.
+#[allow(dead_code)]
+pub fn hover(_ignoring: bool, _over: bool) -> Option<bool> {
+    todo!()
+}
+
+/// STUB (tests first, #517): stores the rects; true only when the caller must start the poll.
+#[allow(dead_code)]
+pub fn set(_rects: Vec<[f64; 4]>) -> bool {
+    todo!()
+}
+
+/// STUB (tests first, #517): the poll's pass: the rects, or `None` (and the poll ends) when there are none.
+#[allow(dead_code)]
+pub fn pass() -> Option<Vec<[f64; 4]>> {
+    todo!()
+}
+
 /// Shows "Added without cleanup": the words went in as the rules left them, and `reason` says why.
 pub fn fallback(app: &AppHandle, reason: &str) {
     tell(app, serde_json::json!({ "state": "fallback", "reason": reason }));
@@ -199,6 +229,45 @@ mod tests {
     }
 
     // Job 518, AC47: the payloads the pill window gets, as the page reads them.
+    // #517 AC39
+    #[test]
+    fn the_pointer_is_over_any_of_several_rects() {
+        use objc2_foundation::{NSRect, NSSize};
+        let frame = NSRect::new(NSPoint::new(100.0, 50.0), NSSize::new(720.0, 100.0));
+        let (a, b) = ([10.0, 10.0, 40.0, 20.0], [200.0, 30.0, 60.0, 30.0]);
+        let (in_a, in_b, in_none) = (NSPoint::new(120.0, 130.0), NSPoint::new(330.0, 110.0), NSPoint::new(600.0, 70.0));
+        assert!(over(&[a, b], in_a, frame));
+        assert!(over(&[a, b], in_b, frame));
+        assert!(!over(&[a, b], in_none, frame));
+        assert!(!over(&[], in_a, frame), "no rect is never over");
+    }
+
+    // #517 AC40
+    #[test]
+    fn pill_hover_is_sent_only_when_the_window_starts_or_stops_taking_the_mouse() {
+        assert_eq!(hover(true, true), Some(true), "ignoring, pointer arrives: start taking the mouse");
+        assert_eq!(hover(false, false), Some(false), "taking, pointer leaves: stop taking it");
+        assert_eq!(hover(false, true), None, "moving from one rect to another: no event");
+        assert_eq!(hover(true, false), None, "nowhere near: no event");
+    }
+
+    // #517 AC41
+    #[test]
+    fn the_poll_starts_once_and_ends_when_no_rect_is_set() {
+        let (a, b) = ([1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0]);
+        assert!(!set(vec![]), "no rect, no poll");
+        assert!(set(vec![a]), "the first rects start the poll");
+        assert!(!set(vec![a, b]), "no second poll while one runs");
+        assert_eq!(pass(), Some(vec![a, b]));
+        assert!(!set(vec![]));
+        assert!(!set(vec![b]), "cleared and set again before the poll's next pass: still the same poll");
+        assert_eq!(pass(), Some(vec![b]));
+        assert!(!set(vec![]));
+        assert_eq!(pass(), None, "the pass that finds no rect ends the poll");
+        assert!(set(vec![a]), "a later set starts a new poll");
+        assert_eq!(pass(), Some(vec![a]));
+    }
+
     #[test]
     fn the_pill_payloads_add_the_id_and_the_lines() {
         let listening = listening_payload(true, "Alt+Space", 300, 1_765_000_000_123);

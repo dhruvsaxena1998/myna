@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
+import { box, dictationPill, frames, glassIs, lastFrame, meetingPill, rectHolds, rectIs, thumbs } from "./pill-frame";
 
 const STYLES = ["capsule", "orb", "wave", "card"];
 const PLACES = ["bottom", "top", "bottom-right", "top-right"];
@@ -186,37 +187,132 @@ test("hold mode never counts down", async ({ page }) => {
 });
 
 // Liquid Glass: the backend puts macOS's glass where the page says the pill is.
-async function openGlass(page: Page, look: object) {
-  await fakeTauri(page, `{ look_get: () => (${JSON.stringify({ theme: "auto", accent: "green", glass: "clear", liquid: true, experimental: true, ...look })}) }`);
+async function openGlass(page: Page, look: object, pillLook = { style: "capsule", place: "bottom" }) {
+  await fakeTauri(page, `{ pill_look_get: () => (${JSON.stringify(pillLook)}), look_get: () => (${JSON.stringify({ theme: "auto", accent: "green", glass: "clear", liquid: true, experimental: true, ...look })}) }`);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/pill");
   await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
 }
-const lastGlass = (page: Page) => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "glass_set").at(-1)?.[1].glass?.[0] ?? null);
+const RADIUS: Record<string, number> = { capsule: 20, orb: 16, wave: 14, card: 18 };
+const glassOf = async (page: Page, i: number) => (await lastFrame(page))?.glass[i];
 
-test("Liquid Glass: the glass follows the drawn pill, its corners, and whether it shows", async ({ page }) => {
+// #517 AC36: with Liquid Glass on, the glass list is three rects, for the dictation pill, the thumbs segment and the meeting pill.
+test("Liquid Glass: the glass rects are the pill, the thumbs segment and the meeting pill", async ({ page }) => {
   await openGlass(page, {});
-  await expect.poll(() => lastGlass(page)).toMatchObject({ shown: false });
-  await say(page, "listening");
-  const b = (await page.locator(".hud").boundingBox())!;
-  await expect.poll(() => lastGlass(page)).toEqual({ x: b.x, y: b.y, w: b.width, h: b.height, radius: 20, shown: true });
-  await expect(page.locator(".hud")).toHaveCSS("background-color", "rgba(28, 28, 30, 0.765)"); // the tint floor at the default Glass opacity, over the native glass (#506)
-  await emit(page, "pill-look", { style: "card", place: "top-right" });
-  const c = (await page.locator(".hud").boundingBox())!;
-  await expect.poll(() => lastGlass(page)).toMatchObject({ x: c.x, y: c.y, w: c.width, h: c.height, radius: 18 });
+  await expect.poll(async () => (await lastFrame(page))?.glass.map((g) => g.shown)).toEqual([false, false, false]);
+  for (const style of STYLES) {
+    await emit(page, "pill-look", { style, place: "bottom" });
+    await say(page, "listening");
+    await expect.poll(async () => {
+      const g = (await lastFrame(page))?.glass;
+      return g?.length === 3 && glassIs(g[0], await box(dictationPill(page))) && g[0].radius === RADIUS[style] && g[0].shown && !g[1].shown && !g[2].shown;
+    }, { message: `${style}: the dictation pill` }).toBe(true);
+    await say(page, "added");
+    await emit(page, "dictation-ask", 7);
+    await expect(thumbs(page)).toBeVisible();
+    await expect.poll(async () => {
+      const g = (await lastFrame(page))?.glass;
+      const b = await box(thumbs(page));
+      if (g?.length !== 3 || !b) return false;
+      const corner = await thumbs(page).evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
+      return glassIs(g[1], b) && g[1].radius === Math.min(corner, b.width / 2, b.height / 2) && g[1].shown && g[0].shown && glassIs(g[0], await box(dictationPill(page)));
+    }, { message: `${style}: the thumbs segment` }).toBe(true);
+  }
+  await say(page, "idle");
+  await emit(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
+  await expect.poll(async () => {
+    const g = (await lastFrame(page))?.glass;
+    return g?.length === 3 && glassIs(g[2], await box(meetingPill(page))) && g[2].radius === 20 && g[2].shown && !g[0].shown && !g[1].shown;
+  }, { message: "the meeting pill" }).toBe(true);
+  await page.locator(".spot").nth(1).getByRole("button", { name: "Hide recording pill" }).click();
+  await expect.poll(async () => {
+    const g = (await lastFrame(page))?.glass;
+    return g?.length === 3 && glassIs(g[2], await box(meetingPill(page))) && g[2].radius === 17 && g[2].shown;
+  }, { message: "the hidden recording pill" }).toBe(true);
+
+  // With Liquid Glass off the glass is empty in every frame.
+  const off = await page.context().newPage();
+  await openGlass(off, { experimental: false });
+  await say(off, "listening");
+  await expect.poll(async () => (await frames(off)).length).toBeGreaterThan(0);
+  await expect(off.locator(".hud")).toBeVisible();
+  await off.waitForTimeout(300);
+  expect((await frames(off)).every((f) => f.glass.length === 0)).toBe(true);
+  await off.close();
 });
 
+// #517 AC37: the glass behind the pill stays put when the thumbs buttons appear.
+test("Liquid Glass: the pill's glass rect stays when the thumbs buttons appear", async ({ page }) => {
+  await openGlass(page, {});
+  await say(page, "added");
+  await expect.poll(async () => (await glassOf(page, 0))?.shown).toBe(true);
+  const before = (await frames(page)).length;
+  const first = (await glassOf(page, 0))!;
+  await emit(page, "dictation-ask", 7);
+  await expect.poll(async () => (await glassOf(page, 1))?.shown).toBe(true);
+  await page.waitForTimeout(300);
+  const run = (await frames(page)).slice(before - 1);
+  expect(run.length).toBeGreaterThan(1);
+  for (const f of run) {
+    expect(f.glass).toHaveLength(3);
+    expect(f.glass[0].shown).toBe(true);
+    expect(glassIs(f.glass[0], { x: first.x, y: first.y, width: first.w, height: first.h })).toBe(true);
+  }
+});
+
+// #517 AC63: a new tint sends one more frame, and turning Liquid Glass off sends an empty glass.
 test("Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away", async ({ page }) => {
   await openGlass(page, { glass: "tinted" });
-  await expect.poll(() => lastGlass(page)).toBeTruthy();
-  const sends = () => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "glass_set").length);
+  await say(page, "listening");
+  await expect.poll(async () => (await glassOf(page, 0))?.shown).toBe(true);
+  await page.waitForTimeout(300);
+  const sends = async () => (await frames(page)).length;
   const before = await sends();
   await emit(page, "look", { theme: "auto", accent: "pink", glass: "tinted", liquid: true, experimental: true });
-  await expect.poll(sends).toBeGreaterThan(before);
+  await expect.poll(sends).toBe(before + 1);
+  await page.waitForTimeout(300);
+  expect(await sends()).toBe(before + 1);
   await emit(page, "look", { theme: "auto", accent: "pink", glass: "tinted", liquid: true, experimental: false });
-  await expect.poll(() => lastGlass(page)).toBeNull(); // the master switch alone takes it away
-  await say(page, "listening");
+  await expect.poll(async () => (await lastFrame(page))?.glass).toEqual([]); // the master switch alone takes it away
   await expect(page.locator(".hud")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)"); // today's pill again
+});
+
+// #517 AC62: the click rects and the glass follow a new Position and a new style.
+test("the rects follow a new Position and a new style", async ({ page }) => {
+  await openGlass(page, {});
+  await emit(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
+  await expect.poll(async () => rectIs((await lastFrame(page))?.hits[0], await box(meetingPill(page)))).toBe(true);
+  const was = (await box(meetingPill(page)))!;
+  await emit(page, "pill-look", { style: "capsule", place: "top" });
+  await expect.poll(async () => { const b = await box(meetingPill(page)); return b!.y !== was.y && rectIs((await lastFrame(page))?.hits[0], b) && (await lastFrame(page))!.hits.length === 1; }).toBe(true);
+
+  await emit(page, "meeting", { started: null });
+  await say(page, "added");
+  await emit(page, "dictation-ask", 7);
+  await expect(thumbs(page)).toBeVisible();
+  await emit(page, "pill-look", { style: "card", place: "top" });
+  const [up, down] = [page.getByRole("button", { name: "Good dictation" }), page.getByRole("button", { name: "Bad dictation" })];
+  await expect.poll(async () => {
+    const f = await lastFrame(page);
+    if (!f || f.glass.length !== 3) return false;
+    return (await box(up).then((b) => f.hits.some((r) => rectHolds(r, b)))) && (await box(down).then((b) => f.hits.some((r) => rectHolds(r, b))))
+      && glassIs(f.glass[0], await box(dictationPill(page))) && f.glass[0].radius === 18
+      && glassIs(f.glass[1], await box(thumbs(page))) && f.glass[1].radius === 18;
+  }).toBe(true);
+});
+
+// #517 AC38
+test("the pill page reports only pill_frame", async ({ page }) => {
+  await openGlass(page, {});
+  await say(page, "added");
+  await emit(page, "dictation-ask", 7);
+  await emit(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
+  await emit(page, "look", { theme: "auto", accent: "pink", glass: "clear", liquid: true, experimental: true });
+  await expect.poll(async () => (await frames(page)).length).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  const calls = await page.evaluate(() => (window as any).__calls.map((c: any) => c[0]));
+  expect(calls).not.toContain("pill_hit");
+  expect(calls).not.toContain("glass_set");
 });
 
 test("Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse", async ({ page }) => {
@@ -231,10 +327,10 @@ test("Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the button
   expect(await calls("feedback_set")).toEqual([{ trace: 7, rating: "up", corrected: null }]);
   await expect(page.getByRole("button", { name: "Good dictation" })).toHaveAttribute("aria-pressed", "true");
   expect(await across()).toEqual(box); // the pill didn't move sideways
-  expect((await calls("pill_hit")).some((c: any) => c.rect?.length === 4)).toBe(true); // where the buttons are
+  await expect.poll(async () => (await frames(page)).some((f) => f.hits.length === 1)).toBe(true); // where the buttons are
   await page.clock.runFor(1300);
   await expect(pill).toBeHidden();
-  expect((await calls("pill_hit")).at(-1)).toEqual({ rect: null });
+  await expect.poll(async () => (await lastFrame(page))?.hits).toEqual([]);
 
   await say(page, "added");
   await emit(page, "dictation-ask", 8);
@@ -275,4 +371,68 @@ test("the question goes away by itself; hovering the buttons holds it 8 s at mos
   await emit(page, "pill-hover", false);
   await page.clock.runFor(1600);
   await expect(pill).toBeHidden();
+});
+
+// #517 AC30: every thumbs button is inside the click rects, in each style.
+test("the thumbs buttons are inside the click rects", async ({ page }) => {
+  await open(page);
+  const [up, down, fix] = [page.getByRole("button", { name: "Good dictation" }), page.getByRole("button", { name: "Bad dictation" }), page.getByRole("button", { name: "Fix it" })];
+  const inside = async (...buttons: typeof up[]) => {
+    const f = await lastFrame(page);
+    const boxes = await Promise.all(buttons.map(box));
+    return !!f && boxes.every((b) => f.hits.some((r) => rectHolds(r, b)));
+  };
+  for (const style of STYLES) {
+    await emit(page, "pill-look", { style, place: "bottom" });
+    await say(page, "added");
+    await emit(page, "dictation-ask", 7);
+    await expect(up).toBeVisible();
+    await expect.poll(() => inside(up, down), { message: `${style}: the Ask` }).toBe(true);
+    await down.click();
+    await expect(fix).toBeVisible();
+    await expect.poll(() => inside(down, fix), { message: `${style}: after thumbs down` }).toBe(true);
+  }
+});
+
+// #517 AC33: no click rect once the pill has gone, nor while a state with no buttons shows.
+test("no click rect when the pill has no buttons or has gone", async ({ page }) => {
+  await open(page);
+  await expect.poll(async () => (await lastFrame(page))?.hits).toEqual([]); // nothing shows yet
+  for (const style of STYLES) {
+    await emit(page, "pill-look", { style, place: "bottom" });
+    for (const show of [() => say(page, "listening"), () => say(page, "writing"), () => say(page, "cleaning"), () => say(page, "added"), () => fallback(page, "AI took too long"), () => fail(page, "Needs Accessibility", "Allow it in Settings")]) {
+      await say(page, "added");
+      await emit(page, "dictation-ask", 7); // the buttons showed a moment ago, so a stale rect would still be there
+      await expect(page.getByRole("button", { name: "Good dictation" })).toBeVisible();
+      await expect.poll(async () => (await lastFrame(page))?.hits.length).toBe(1);
+      await show();
+      await expect(page.getByRole("button", { name: "Good dictation" })).toHaveCount(0);
+      await expect.poll(async () => (await lastFrame(page))?.hits, { message: style }).toEqual([]);
+    }
+  }
+  await say(page, "added");
+  await emit(page, "dictation-ask", 8);
+  await expect.poll(async () => (await lastFrame(page))?.hits.length).toBe(1);
+  await page.clock.runFor(4100);
+  await expect(page.locator(".spot.on")).toHaveCount(0);
+  await expect.poll(async () => (await lastFrame(page))?.hits).toEqual([]);
+});
+
+// #517 AC70: states 50 ms apart still end with the thumbs buttons inside the click rects.
+test("a quick run of states ends with the thumbs buttons inside the click rects", async ({ page }) => {
+  await open(page);
+  await say(page, "listening");
+  await page.waitForTimeout(50);
+  await say(page, "writing");
+  await page.waitForTimeout(50);
+  await say(page, "added");
+  await page.waitForTimeout(50);
+  await emit(page, "dictation-ask", 7);
+  const [up, down] = [page.getByRole("button", { name: "Good dictation" }), page.getByRole("button", { name: "Bad dictation" })];
+  await expect(up).toBeVisible();
+  await expect.poll(async () => {
+    const f = await lastFrame(page);
+    const [a, b] = [await box(up), await box(down)];
+    return !!f && f.hits.some((r) => rectHolds(r, a)) && f.hits.some((r) => rectHolds(r, b));
+  }).toBe(true);
 });

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "./coverage";
 import { fakeTauri } from "./tauri";
+import { box, frames, glassIs, lastFrame, meetingPill, rectHolds, rectIs } from "./pill-frame";
 
 // `meeting_set` fails for Ctrl+Alt+N, like a save that couldn't be written, for a key with fn, and for a key a voice typing shortcut has (the backend's message). Asking for System Audio allows it.
 // `extra` adds or replaces handlers; `addon_get` can answer late, to show the page waits for it.
@@ -276,8 +277,8 @@ test("while the notes are being written the pill takes the mouse and a drag move
   const pill = page.getByRole("status");
   await emit(page, "meeting-notes", { id: 7, state: "transcribing", progress: 0.3, error: null });
   await expect(pill).toContainText("Writing up your notes…");
-  // pill.rs makes the window click-through outside this rect: null would let every press fall through to the app below.
-  await expect.poll(async () => (await calls(page, "pill_hit")).at(-1)?.rect).not.toBeNull();
+  // pill.rs makes the window click-through outside these rects: none would let every press fall through to the app below.
+  await expect.poll(async () => (await lastFrame(page))?.hits.length).toBe(1);
   const box = (await pill.locator(".hud").boundingBox())!;
   await page.mouse.move(box.x + 20, box.y + 10);
   await page.mouse.down();
@@ -604,4 +605,178 @@ test("Cleanup instructions: an edit is kept, a newer default is offered, and Res
   await text.blur();
   await expect(page.getByRole("button", { name: "Reset to default" })).toBeEnabled();
   expect((await calls(page, "transcript_prefs_set")).at(-1).prefs.prompt).toBe("Only punctuation.");
+});
+
+// The pill page of the tests below: the pill window's page with its 13 listeners up.
+async function openPill(page: Page, handlers = "{}", motion: "reduce" | "no-preference" = "reduce") {
+  await fakeTauri(page, handlers);
+  await page.emulateMedia({ reducedMotion: motion });
+  await page.goto("/pill");
+  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
+}
+const emitPill = (page: Page, event: string, payload: unknown) => page.evaluate(([e, p]) => (window as any).__emit(e, p), [event, payload] as const);
+const GLASS_ON = (extra = "") => `{ look_get: () => ({ theme: "auto", accent: "green", glass: "clear", liquid: true, experimental: true }), ${extra} }`;
+
+// #517 AC31: in each of today's meeting states the click rect is the meeting pill; Recording also in each style.
+test("a meeting pill's click rect is the pill", async ({ page }) => {
+  await page.clock.install();
+  const rec = (mic: string | null = null) => emitPill(page, "meeting", { started: Date.now() - 5000, mic, words: mic === "paused" ? "Paused" : "Mic live" });
+  const stop = () => page.getByRole("button", { name: "Stop recording" }).click();
+  const hide = () => page.getByRole("button", { name: "Hide recording pill" }).click();
+  const STATES: [string, () => Promise<unknown>][] = [
+    ["Call detected", () => emitPill(page, "call", { state: "offer", title: "Meeting detected", label: "Microsoft Teams" })],
+    ["Recording", () => rec()],
+    ["Stop?", async () => (await rec(), await stop())],
+    ["Paused", () => rec("paused")],
+    ["Paused with Stop?", async () => (await rec("paused"), await stop())],
+    ["Hidden", async () => (await rec(), await hide())],
+    ["Hidden, paused", async () => (await rec("paused"), await hide())],
+    ["Call ended", async () => (await rec(), await emitPill(page, "call", { state: "ending", at: Date.now() + 30_000 }))],
+    ["Transcribe with Local and a provider", () => emitPill(page, "meeting-stt-ask", { id: 1, at: Date.now() + 60_000, default: "local", name: "OpenAI", off: true, skip: false })],
+    ["Transcribe now", () => emitPill(page, "meeting-stt-ask", { id: 1, at: Date.now() + 60_000, default: "local", name: null, off: null, skip: false })],
+    ["Writing up notes", () => emitPill(page, "meeting-notes", { id: 7, state: "transcribing", progress: 0.3, error: null })],
+    ["Notes saved", () => emitPill(page, "meeting-notes", { id: 7, state: "done", progress: 1, error: null })],
+    ["Notes failed with Try again", () => emitPill(page, "meeting-notes", { id: 7, state: "failed", progress: 0, error: "Download Parakeet v3 in Settings" })],
+    ["Notes failed with an unread pick", () => emitPill(page, "meeting-notes", { id: 7, state: "failed", progress: 0, error: "Myna couldn't read your pick.", unread_pick: true })],
+  ];
+  const check = async (what: string) => {
+    await expect(meetingPill(page)).toBeVisible();
+    await expect.poll(async () => { const f = await lastFrame(page); return f?.hits.length === 1 && rectIs(f.hits[0], await box(meetingPill(page))); }, { message: what }).toBe(true);
+  };
+  await fakeTauri(page, "{}");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [name, show] of STATES) {
+    await page.goto("/pill");
+    await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
+    await show();
+    await check(name);
+  }
+  for (const style of ["capsule", "orb", "wave", "card"]) {
+    await page.goto("/pill");
+    await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
+    await emitPill(page, "pill-look", { style, place: "bottom" });
+    await rec();
+    await check(`Recording, ${style} stored`);
+  }
+});
+
+// #517 AC32: the clock gets a new digit and the pill wider; a later frame has the wider rect, with the Stop button inside it.
+test("the click rect follows the clock from 9:59 to 10:00", async ({ page }) => {
+  await page.clock.install({ time: 1_000_000 });
+  await openPill(page);
+  await emitPill(page, "meeting", { started: 1_000_000 - 598_500, mic: null, words: "Mic live" }); // 9:58
+  const clock = meetingPill(page).locator("time");
+  await expect(clock).toHaveText(/^9:\d\d$/);
+  await expect.poll(async () => rectIs((await lastFrame(page))?.hits[0], await box(meetingPill(page)))).toBe(true);
+  const narrow = (await lastFrame(page))!.hits[0][2];
+  await page.clock.runFor(2500); // 10:00
+  await expect(clock).toHaveText(/^10:0\d$/);
+  const stop = page.getByRole("button", { name: "Stop recording" });
+  await expect.poll(async () => {
+    const r = (await lastFrame(page))?.hits[0];
+    return !!r && r[2] > narrow && rectIs(r, await box(meetingPill(page))) && rectHolds(r, await box(stop));
+  }).toBe(true);
+});
+
+// #517 AC34: while the pill slides in, the click rect has the settled pill's y and height.
+test("the rects are layout coordinates, not moved by the slide", async ({ page }) => {
+  await openPill(page, `{ pill_frame: () => { (window.__slides ??= []).push(document.querySelectorAll(".spot")[1].getAnimations().length > 0); } }`, "no-preference");
+  const before = (await frames(page)).length;
+  await emitPill(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
+  await expect(page.locator(".spot").nth(1)).toHaveClass(/on/);
+  await page.waitForTimeout(100); // the slide runs 180 ms
+  await page.locator(".spot").nth(1).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await page.waitForTimeout(100);
+  const settled = (await box(meetingPill(page)))!;
+  const sent = (await frames(page)).slice(before);
+  const slides = await page.evaluate(() => ((window as any).__slides ?? []).slice());
+  const withRect = sent.map((f, i) => ({ f, slid: slides[before + i] })).filter((x) => x.f.hits.length > 0);
+  expect(withRect.length).toBeGreaterThan(0);
+  expect(withRect.some((x) => x.slid)).toBe(true); // at least one went out while the slide ran
+  for (const { f } of withRect) {
+    expect(Math.abs(f.hits[0][1] - settled.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(f.hits[0][3] - settled.height)).toBeLessThanOrEqual(1);
+  }
+});
+
+// #517 AC35: at most one pill_frame per animation frame, and the last one is right.
+test("one pill_frame per animation frame at most", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__raf = 0;
+    const loop = () => ((window as any).__raf++, requestAnimationFrame(loop));
+    requestAnimationFrame(loop);
+  });
+  await openPill(page, `{ pill_frame: () => { (window.__perFrame ??= []).push(window.__raf); } }`);
+  await emitPill(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
+  await expect(meetingPill(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  const n0 = (await frames(page)).length;
+  await page.evaluate(() => { // one task
+    const e = (window as any).__emit;
+    e("meeting", { started: Date.now(), mic: "muted", words: "Muted · mirrored from Teams" });
+    e("pill-look", { style: "capsule", place: "top" });
+    e("look", { theme: "auto", accent: "pink", glass: "clear", liquid: false, experimental: false });
+  });
+  await page.waitForTimeout(300);
+  const perFrame: number[] = await page.evaluate(() => ((window as any).__perFrame ?? []).slice());
+  expect((await frames(page)).length).toBeGreaterThan(n0);
+  expect(new Set(perFrame).size).toBe(perFrame.length); // no two calls in one animation frame
+  const last = await lastFrame(page);
+  expect(last?.hits).toHaveLength(1);
+  expect(rectIs(last?.hits[0], await box(meetingPill(page)))).toBe(true);
+});
+
+// #517 AC64: with Liquid Glass on, the glass takes a wider and a narrower pill at once.
+test("Liquid Glass: the glass takes a wider and a narrower pill at once", async ({ page }) => {
+  await page.clock.install();
+  await openPill(page, GLASS_ON());
+  await emitPill(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
+  await expect.poll(async () => (await lastFrame(page))?.glass[2]?.shown).toBe(true);
+  await page.waitForTimeout(200);
+  const was = (await box(meetingPill(page)))!;
+  const n1 = (await frames(page)).length;
+  await page.getByRole("button", { name: "Stop recording" }).click(); // Stop?: wider
+  await expect(page.getByRole("button", { name: "Stop recording now" })).toBeVisible();
+  await page.waitForTimeout(300);
+  const wide = (await box(meetingPill(page)))!;
+  expect(wide.width).toBeGreaterThan(was.width);
+  const afterWider = (await frames(page)).slice(n1);
+  expect(afterWider.length).toBeGreaterThan(0);
+  for (const f of afterWider) expect(glassIs(f.glass[2], wide)).toBe(true);
+
+  const n2 = (await frames(page)).length;
+  await page.clock.runFor(3100); // the question lapses: back to Recording
+  await expect(page.getByRole("button", { name: "Stop recording", exact: true })).toBeVisible();
+  await page.waitForTimeout(300);
+  const narrow = (await box(meetingPill(page)))!;
+  expect(narrow.width).toBeLessThan(wide.width);
+  const afterNarrower = (await frames(page)).slice(n2);
+  expect(afterNarrower.length).toBeGreaterThan(0);
+  for (const f of afterNarrower) expect(glassIs(f.glass[2], narrow)).toBe(true);
+});
+
+// #517 AC71: a dictation over a recording takes the click rect away, and gives it back when it has gone.
+test("a dictation over a recording takes the click rect away and gives it back", async ({ page }) => {
+  await openPill(page);
+  await emitPill(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
+  await expect.poll(async () => rectIs((await lastFrame(page))?.hits[0], await box(meetingPill(page)))).toBe(true);
+  await emitPill(page, "dictation", { state: "listening", hold: true, key: "Alt+Space", limit: 300 });
+  await expect(page.locator(".spot").first()).toHaveClass(/on/);
+  await expect.poll(async () => (await lastFrame(page))?.hits).toEqual([]);
+  await emitPill(page, "dictation", { state: "idle" });
+  await expect(page.locator(".spot").nth(1)).toHaveClass(/on/);
+  await expect.poll(async () => { const f = await lastFrame(page); return f?.hits.length === 1 && rectIs(f.hits[0], await box(meetingPill(page))); }).toBe(true);
+});
+
+// #517 AC55: a drag on a meeting pill, outside its buttons, moves the window as today.
+test("a drag on a meeting pill moves the window as today", async ({ page }) => {
+  await openPill(page);
+  await emitPill(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
+  await expect(page.locator(".spot").nth(1)).toContainText("Recording");
+  const b = (await box(meetingPill(page)))!;
+  await page.mouse.move(b.x + 20, b.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 60, b.y + 10);
+  await page.mouse.up();
+  expect(await calls(page, "plugin:window|start_dragging")).toHaveLength(1);
 });
