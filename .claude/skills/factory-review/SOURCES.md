@@ -31,7 +31,7 @@ Every rule of every source, and where it went.
 | Spec reviewer: restatement against `Q1`, every line traces, *Shipping* updates count, `[reading]` criteria, wiki pages | kept | `spec-reviewer.md` |
 | Standards reviewer: matching `CODE_STANDARDS.md` rules copied whole, plus the smell baseline | kept | `SKILL.md` step 5, `smells.md` |
 | Correctness reviewer: state, input or order, and the wrong outcome; *Must never happen* first; no style | kept | `correctness.md` header |
-| Finding format `### F<n>`, axis, where, failure, source | kept | `SKILL.md` step 5 |
+| Finding format `### F<n>`, axis, where, failure, impact, source | kept, impact added | `SKILL.md` step 5 |
 | Four rulings and what blocks | kept | `SKILL.md` step 6 |
 | `spec-change`: `waiting: spec-change`, record in `questions.md`, rerun step 3c | kept, factory-only | stays in the factory's step 5 |
 | Follow-ups in one `needs-triage` issue in the milestone | kept | `SKILL.md` step 6 |

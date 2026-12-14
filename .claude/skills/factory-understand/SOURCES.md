@@ -38,7 +38,7 @@ Every rule of every source, and where it went.
 | Map decisions as a design tree | kept | `SKILL.md` step 4 |
 | The frontier: decisions whose prerequisites are settled | kept | `SKILL.md` step 4 |
 | Ask the whole frontier in one round, numbered, each with a recommendation; then wait | kept | `SKILL.md` step 5, `questions.md` |
-| The round format (`❓ **Q<n>** - title`, `➡️` recommendation) | kept, merged with the factory's form (blocking label, options list) | `questions.md` |
+| The round format (`❓ **Q<n>** - title`, `➡️` recommendation) | kept, merged with the factory's form (blocking label, options list, `💥` impact line) | `questions.md` |
 | Word each question so "yes" takes the recommendation | kept | `questions.md` |
 | Each round's answers move the frontier; recompute it | kept | `SKILL.md` step 7, `questions.md` |
 | A question that depends on another open one in this round waits for a later round | kept | `questions.md` |

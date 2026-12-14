@@ -53,7 +53,8 @@ A job that changes no code (docs, data, issues only) skips the gate and records 
 ```yaml
 auto_merge: [low]       # tiers the foreman merges itself; others wait for /factory approve
 merge: squash
-max_rounds: 2           # build rounds (a build and a fix); the spec review (enrich) has no cap
+max_rounds: 2           # build rounds (a build and a fix)
+max_enrich_cycles: 5    # spec review cycles before the owner decides whether to stop it
 ```
 
 ## Prices
@@ -67,7 +68,7 @@ One person can change these settings on their own machine without changing them 
 - **The file:** `.claude/factory/config.local.md`, in the main checkout. It is optional, written by hand, and gitignored, so it is never committed. Nothing creates it, and without it the factory works from this file alone. Every reader (the foreman, `factory-builder`) reads the main checkout's copy, also for a job in a worktree; a `config.local.md` inside a worktree is not read. For what worktree setup copies, see `AGENTS.md`, *Worktrees*.
 - **Its format:** the sections and format of this file, holding only what changes. For example, a `## Models` table with the row `| builder | sonnet (effort high) | sonnet |`, a `## Gate` table with a `Rust tests` row, and `auto_merge: []` in a `yaml` fence.
 - **How it merges:**
-  - A `key: value` line replaces the whole value of the same key here (`tracker`, `auto_merge`, `merge`, `max_rounds`). So `auto_merge: []` means the foreman merges no tier itself.
+  - A `key: value` line replaces the whole value of the same key here (`tracker`, `auto_merge`, `merge`, `max_rounds`, `max_enrich_cycles`). So `auto_merge: []` means the foreman merges no tier itself.
   - A row of its *Models* or *Gate* table replaces the whole row here with the same first cell (the stage, or the check's name). A replaced check keeps its place in this file's order.
   - A key or row it doesn't list stays as this file has it.
   - Only keys and rows are read. Its sentences change nothing, and this file's sentences (the gate's order and deadlines, the skipped gate for a job that changes no code) still apply.

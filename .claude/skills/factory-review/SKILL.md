@@ -14,7 +14,7 @@ description: Review a diff against its spec, the code standards and for bugs, wi
    - **Standards:** the `CODE_STANDARDS.md` rules whose `paths` match a changed file, copied whole, and [smells.md](smells.md).
    - **Correctness:** [correctness.md](correctness.md); plus [security.md](security.md) when the *Agent sandbox*, *Permissions & signing*, *IPC* or *Browser extension* row matched, or outside input reaches HTML, a path, SQL or a command; plus [ui.md](ui.md) when the diff touches `src/routes/`, `.svelte` or `extension/`.
 
-   A finding: `### F<n>: <claim>`, then `- axis: spec | standards | correctness`, `- where: <file:line>`, `- failure: <state or input, and the wrong outcome>`, `- source: <spec line, rule id, or none>`.
+   A finding: `### F<n>: <claim>`, then `- axis: spec | standards | correctness`, `- where: <file:line>`, `- failure: <state or input, and the wrong outcome>`, `- impact: <what goes wrong in the app> — <who notices> — <how often> (`factory/formats/questions.md`, *The impact line*)`, `- source: <spec line, rule id, or none>`.
 6. **Rule each finding** after reading its cited lines.
    - `blocking`: a criterion missing, partial or wrong; a changed line no criterion asks for; a `must` rule broken; a correctness failure; a frozen test changed; a failed manual check (`[screenshot]` criteria go to the owner).
    - `spec-change`: the fix changes a criterion, what the user sees or the scope, or a `must` rule reads two ways. The owner decides.

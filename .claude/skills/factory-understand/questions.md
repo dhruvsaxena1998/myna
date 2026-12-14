@@ -11,6 +11,8 @@ Read before you ask. The factory shows its questions the same way (`.claude/skil
   - <option>
   - <option>
 
+  💥 <the impact: what goes wrong in the app, who notices, how often, cost to change later>
+
   ➡️ <the recommended option and why>
   ```
 
