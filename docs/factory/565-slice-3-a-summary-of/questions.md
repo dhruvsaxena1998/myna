@@ -1,10 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q25: Keep the spec review's fixes?
 
-**Blocking:** yes — the review step before the proof (factory step 3, *On pass*).
-
-**Impact:** a fix the owner disagrees with gets built into the summary — the owner — normal use — a changed answer reruns the spec review.
+**Answer:** (a) Keep them all. (user)
 
 The spec review settled Q13 to Q21, Q23 and Q24 from the recorded answers, without asking.
 
@@ -15,9 +15,7 @@ Recommendation: (a).
 
 ### Q22: With `--csv` and no ledger to show, what happens to the CSV file?
 
-**Blocking:** no — one small default when no row prints, and a later change is a few lines.
-
-**Impact:** the owner asks for a CSV and gets an old file, or a header with no rows, that doesn't match what they expected — the owner — after one fault (today one damaged ledger is enough, as there is one ledger) — a few lines.
+**Answer:** (a) Write `<file>` with the header line only, replacing an existing one. Recommendation taken. (user)
 
 With no ledger, or every ledger left out, the command prints `ledgers: no ledger to show` and exits 0 (AC9). The spec didn't say whether `--csv <file>` writes anything then.
 
@@ -25,8 +23,6 @@ With no ledger, or every ledger left out, the command prints `ledgers: no ledger
 - (b) Write no file, print one more line that says the CSV was not written, and exit 0. An existing file stays as it was.
 
 Recommendation: (a). It keeps one rule for the file, as AC6 replaces an existing file on every run, and a spreadsheet that reads the file shows no rows instead of old ones.
-
-## Answered
 
 ### Q24: The tests' environment and `INIT_CWD`
 
