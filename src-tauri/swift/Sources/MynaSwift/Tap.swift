@@ -89,6 +89,8 @@ private final class Recording {
     var tap = AudioObjectID(kAudioObjectUnknown)
     var device = AudioObjectID(kAudioObjectUnknown)
     var proc: AudioDeviceIOProcID?
+    let stats = ProbeStats()
+    var polls = 0
 
     init(_ ctx: UnsafeMutableRawPointer, _ audio: @escaping Audio, _ event: @escaping Event) {
         self.ctx = ctx
@@ -103,6 +105,7 @@ private final class Recording {
     /// Picks up apps that started using the mic, and taps them all afresh: simpler than changing a live tap,
     /// and the gap is a few milliseconds that Rust fills with silence.
     func poll() {
+        report()
         let now = micApps()
         guard !now.keys.allSatisfy({ tapped[$0] != nil }) else { return }
         tapped.merge(now) { a, _ in a }
@@ -115,6 +118,22 @@ private final class Recording {
         } catch {
             stop()
             say(["error": "\(error)"])
+        }
+    }
+
+    /// MYNA_PROBE only: what the IO block saw since the last poll, the devices and processes, and every 10 s the call app's mute controls.
+    func report() {
+        guard probePath != nil else { return }
+        polls += 1
+        let secs = Date().timeIntervalSince(stats.since)
+        probe(String(format: "io callbacks=%ld frames=%ld frames/s=%.0f buffers=%ld buf0=%dch/%dB buf1=%dch/%dB tapped=%@", stats.callbacks, stats.frames, Double(stats.frames) / max(secs, 0.001), stats.buffers, stats.ch0, stats.bytes0, stats.ch1, stats.bytes1, "\(tapped)"))
+        (stats.callbacks, stats.frames, stats.since) = (0, 0, Date())
+        if device != kAudioObjectUnknown { probe("aggregate: " + describeDevice(device)) }
+        if tap != kAudioObjectUnknown, let f = read(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription()) { probe("tap format now: " + describe(f)) }
+        probeSystem()
+        if polls % 5 == 1 {
+            let pids = (audioProcesses() ?? []).filter(\.input).map(\.app.processIdentifier)
+            probeMuteControls(pids: pids)
         }
     }
 
@@ -132,6 +151,7 @@ private final class Recording {
         desc.muteBehavior = .unmuted
         try check(AudioHardwareCreateProcessTap(desc, &tap), "tap the call's audio")
         guard let format = read(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription()) else { throw Failed(description: "Couldn't read the call audio's format.") }
+        probe("tap start processes=\(processes) format: " + describe(format))
         // shortcut: assumes Float32 like every tap seen so far; convert in Rust if one ever reports another format.
         guard format.mFormatID == kAudioFormatLinearPCM, format.mFormatFlags & kAudioFormatFlagIsFloat != 0, format.mBitsPerChannel == 32 else { throw Failed(description: "The call's audio comes in a format Myna can't read yet.") }
         // The default output device clocks the private aggregate device that carries the tap.
@@ -148,8 +168,17 @@ private final class Recording {
             kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: desc.uuid.uuidString]],
         ]
         try check(AudioHardwareCreateAggregateDevice(spec as CFDictionary, &device), "set up the call's audio")
-        let (ctx, audio, rate) = (ctx, audio, format.mSampleRate)
+        probe("aggregate created, main output: " + describeDevice(out) + " | aggregate: " + describeDevice(device))
+        let (ctx, audio, rate, stats) = (ctx, audio, format.mSampleRate, stats)
         try check(AudioDeviceCreateIOProcIDWithBlock(&proc, device, nil) { _, input, _, _, _ in
+            if probePath != nil {
+                let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
+                stats.callbacks += 1
+                stats.buffers = list.count
+                if list.count > 0 { (stats.ch0, stats.bytes0) = (list[0].mNumberChannels, list[0].mDataByteSize) }
+                if list.count > 1 { (stats.ch1, stats.bytes1) = (list[1].mNumberChannels, list[1].mDataByteSize) }
+                if let b = list.first, b.mNumberChannels > 0 { stats.frames += Int(b.mDataByteSize) / (4 * Int(b.mNumberChannels)) }
+            }
             // Interleaved, or just the first channel when a tap ever hands them over separately.
             guard let b = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)).first, let data = b.mData else { return }
             audio(ctx, data.assumingMemoryBound(to: Float.self), Int(b.mDataByteSize) / MemoryLayout<Float>.size, b.mNumberChannels, rate)

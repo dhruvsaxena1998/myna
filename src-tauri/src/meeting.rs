@@ -89,6 +89,21 @@ pub trait Mic: Send + Sync {
     fn open(&self, on: Sink) -> Result<Stop, String>;
 }
 
+/// Debug probe: with `MYNA_PROBE=<file>` set, appends a line to that file (the Swift tap writes there too). Never audio
+/// or words said.
+fn probe(line: impl FnOnce() -> String) {
+    use std::io::Write;
+    let Some(path) = probe_file() else { return };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "         rust  {}", line());
+    }
+}
+
+/// The probe's file: `MYNA_PROBE`, unless it's unset, empty or "0".
+fn probe_file() -> Option<std::ffi::OsString> {
+    std::env::var_os("MYNA_PROBE").filter(|p| !p.is_empty() && p != "0")
+}
+
 /// The default input device through cpal, on its own thread (a cpal stream can't move between threads).
 pub struct Cpal;
 
@@ -105,6 +120,7 @@ impl Mic for Cpal {
                 if cfg.sample_format() != cpal::SampleFormat::F32 {
                     return Err(format!("The microphone gives {} samples, which Myna can't read yet.", cfg.sample_format()));
                 }
+                probe(|| format!("mic open: {:?} rate={} channels={} format={}", dev.description().map(|d| d.name().to_string()).ok(), cfg.sample_rate(), cfg.channels(), cfg.sample_format()));
                 let mut chunks = Chunks::new(cfg.sample_rate(), cfg.channels());
                 let emit = move |data: &[f32], last: bool| chunks.push(data, last, &mut |lo, hi| on(lo, hi));
                 let shared = Arc::new(Mutex::new(emit));
@@ -226,6 +242,7 @@ extern "C" fn tap_audio(ctx: *mut c_void, data: *const f32, count: isize, channe
     let TapCtx { on, chunks } = &mut *ctx;
     // A new tap after an app joined can come at another rate.
     if (chunks.rate, chunks.channels) != (rate as u32, channels as u16) {
+        probe(|| format!("tap audio format change: {}Hz/{}ch -> {rate}Hz/{channels}ch (count {count})", chunks.rate, chunks.channels));
         chunks.push(&[], true, &mut |s, h| on(Heard::Audio(Instant::now(), s, h)));
         *chunks = Chunks::new(rate as u32, channels as u16);
     }
