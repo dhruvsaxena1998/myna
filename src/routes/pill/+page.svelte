@@ -189,7 +189,7 @@
     if (!appearance || !glassOn(appearance)) return { hits, glass: [] };
     return { hits, glass: [glassOf(hud, spot, on), glassOf(ask && askEl, spot, on), glassOf(meetHud, meetSpot, meeting)] };
   }
-  const report = reporter(measure, (frame) => void invoke("pill_frame", frame).catch(() => {})); // a failed call is dropped; the next change sends a new frame
+  const report = reporter(measure, (frame) => void invoke("pill_frame", { hits: frame.hits, glass: frame.glass }).catch(() => {})); // a failed call is dropped; the next change sends a new frame
   const drawn = $derived(shown !== null); // the meeting pill is drawn only while recording, offering, asking or showing notes
   $effect(() => {
     void [on, meeting, !!ask, ask?.rated, look.place, look.style, drawn]; // what moves or shows an element without resizing it
