@@ -418,6 +418,11 @@ mod tests {
     }
 
     #[test]
+    fn the_search_browser_is_a_call_app_like_the_others() {
+        assert_eq!(call_app("com.officecommun.search"), Some(("Call in Search", 20_000)));
+    }
+
+    #[test]
     fn meets_button_says_muted_or_live_and_live_wins() {
         assert_eq!(muted(&[button("Brave Browser", "Turn on microphone")]), Some((true, "Brave Browser".into())));
         assert_eq!(muted(&[button("Brave Browser", "Turn off microphone (⌘ + d)")]), Some((false, "Brave Browser".into())));
