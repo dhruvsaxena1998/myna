@@ -820,6 +820,9 @@ pub struct Meetings {
     /// Paused from the pill: the mic writes silence, so the meeting clock keeps its time, and the call's audio and
     /// captions are left out until it resumes.
     paused: Arc<std::sync::atomic::AtomicBool>,
+    /// Muted in the call app, read from its mic button: the mic writes silence, so the meeting clock keeps its time,
+    /// and the call's audio goes on.
+    call_muted: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// `at` on the meeting clock that starts at `origin`.
@@ -829,7 +832,7 @@ fn on_clock(origin: Instant, at: Instant) -> u64 {
 
 impl Meetings {
     pub fn new(db: Arc<Mutex<Connection>>, dir: PathBuf, mic: Box<dyn Mic>, them: Box<dyn Them>) -> Self {
-        Meetings { db, dir, mic, them, active: Default::default(), job: Default::default(), chunk: CHUNK, backoff: Duration::from_secs(2), mirrored: Default::default(), level: Default::default(), paused: Default::default() }
+        Meetings { db, dir, mic, them, active: Default::default(), job: Default::default(), chunk: CHUNK, backoff: Duration::from_secs(2), mirrored: Default::default(), level: Default::default(), paused: Default::default(), call_muted: Default::default() }
     }
 
     /// For another module's tests: a failing Endpoint chunk is tried again at once.
@@ -918,6 +921,22 @@ impl Meetings {
         recording
     }
 
+    /// Whether the call app shows the user muted.
+    pub fn call_muted(&self) -> bool {
+        self.call_muted.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// The call app's mic button says muted or live during meeting `id`; false when that meeting isn't the one
+    /// recording, so a reading taken before a stop never reaches the next meeting.
+    pub fn call_mute(&self, id: i64, on: bool) -> bool {
+        let active = self.active.lock().unwrap();
+        let recording = active.as_ref().is_some_and(|a| a.id == id);
+        if recording {
+            self.call_muted.store(on, std::sync::atomic::Ordering::Relaxed);
+        }
+        recording
+    }
+
     pub fn start(&self, now: i64) -> Result<i64, String> {
         let begun = Instant::now();
         let mut slot = self.active.lock().unwrap();
@@ -925,6 +944,7 @@ impl Meetings {
             return Ok(a.id);
         }
         self.paused.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.call_muted.store(false, std::sync::atomic::Ordering::Relaxed);
         let db = self.db.lock().unwrap();
         db.execute("INSERT INTO meeting(started, state) VALUES (?1, 'recording')", [now]).map_err(|e| format!("Couldn't save the meeting: {e}"))?;
         let id = db.last_insert_rowid();
@@ -951,13 +971,13 @@ impl Meetings {
             let them = Arc::new(Mutex::new(Track { wav: Some(Rec::create(&folder, "them")?), ..Default::default() }));
             // The meeting clock starts with the mic's first sample.
             let origin = Arc::new(OnceLock::<Instant>::new());
-            let (w, o, level, paused) = (wav.clone(), origin.clone(), self.level.clone(), self.paused.clone());
+            let (w, o, level, paused, muted) = (wav.clone(), origin.clone(), self.level.clone(), self.paused.clone(), self.call_muted.clone());
             let on = move |samples: &[f32], hi: Option<&[f32]>| {
-                let silent = paused.load(std::sync::atomic::Ordering::Relaxed);
+                let silent = paused.load(std::sync::atomic::Ordering::Relaxed) || muted.load(std::sync::atomic::Ordering::Relaxed);
                 level.store(if silent { 0 } else { crate::dictation::loudness(samples).to_bits() }, std::sync::atomic::Ordering::Relaxed);
                 o.get_or_init(|| Instant::now().checked_sub(Duration::from_secs_f64(samples.len() as f64 / RATE as f64)).unwrap_or_else(Instant::now));
                 if let Some(wav) = w.lock().unwrap().as_mut() {
-                    // Paused: silence of the same length, so what's said after it keeps its place on the clock.
+                    // Paused or muted in the call: silence of the same length, so what's said after it keeps its place on the clock.
                     if silent { wav.put(&vec![0.0; samples.len()], None) } else { wav.put(samples, hi) }
                 }
             };
@@ -1518,6 +1538,7 @@ impl Meetings {
         (a.stop)();
         self.level.store(0, std::sync::atomic::Ordering::Relaxed);
         self.paused.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.call_muted.store(false, std::sync::atomic::Ordering::Relaxed);
         if let Some(stop) = a.stop_them {
             stop();
         }

@@ -1083,6 +1083,30 @@ fn watch_calls(app: AppHandle) {
     });
 }
 
+/// Muted in the call: macOS can't tell (Meet keeps the mic open while muted), so 4 times a second while a meeting
+/// records, the call app's own mic button is read, and which apps hold the mic (`calls::MicWatch`).
+fn watch_mic_button(app: AppHandle) {
+    std::thread::spawn(move || {
+        let (mut watch, mut was) = (calls::MicWatch::default(), None);
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let s = app.state::<Arc<MeetingSession>>();
+            let now = s.meeting_id();
+            if was.is_some() && now != was {
+                calls::mic_buttons_done();
+            }
+            was = now;
+            let Some(id) = now else {
+                watch.idle();
+                continue;
+            };
+            if let Some((muted, name)) = watch.read(id, calls::read().as_deref(), calls::mic_buttons().as_deref()) {
+                s.call_mute(id, muted, &name);
+            }
+        }
+    });
+}
+
 /// "Start notes" on the Meeting detected offer.
 #[tauri::command]
 fn call_start(app: AppHandle, calls: tauri::State<Calls>) {
@@ -1871,6 +1895,7 @@ pub fn run() {
                 sync_recent(app.handle());
                 app.state::<Arc<MeetingSession>>().resume();
                 watch_calls(app.handle().clone());
+                watch_mic_button(app.handle().clone());
             }
             if failed {
                 open_window(app.handle(), "settings"); // never fail silently: Settings shows the error

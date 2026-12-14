@@ -16,6 +16,8 @@ pub struct App {
 
 unsafe extern "C" {
     fn myna_audio_apps() -> *mut c_char;
+    fn myna_mic_buttons(labels: *const c_char) -> *mut c_char;
+    fn myna_mic_buttons_done();
     fn free(p: *mut c_void);
 }
 
@@ -260,6 +262,88 @@ impl Watcher {
         if let Some(e) = &mut self.end {
             e.deadline = None;
         }
+    }
+}
+
+/// The mic buttons of call apps, lowercase: (its label while the user is muted, its label while live). A button names
+/// what it does, so "turn on microphone" means the mic is off. A label matches when the button's starts with it.
+const MIC_LABELS: [(&str, &str); 1] = [
+    ("turn on microphone", "turn off microphone"), // Google Meet, in English
+];
+
+/// A call app's mic button as Accessibility shows it now.
+#[derive(serde::Deserialize, Clone, Debug, PartialEq)]
+pub struct Button {
+    pub app: String,
+    pub label: String,
+}
+
+/// The mic buttons of the apps using the mic right now; none without the Accessibility permission.
+pub fn mic_buttons() -> Option<Vec<Button>> {
+    let labels: Vec<&str> = MIC_LABELS.iter().flat_map(|(m, l)| [*m, *l]).collect();
+    let labels = std::ffi::CString::new(serde_json::to_string(&labels).ok()?).ok()?;
+    let p = unsafe { myna_mic_buttons(labels.as_ptr()) };
+    if p.is_null() {
+        return None;
+    }
+    let json = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
+    unsafe { free(p.cast()) };
+    serde_json::from_str(&json).ok()
+}
+
+/// The recording ended: apps whose accessibility Myna turned up get it back as it was.
+pub fn mic_buttons_done() {
+    unsafe { myna_mic_buttons_done() }
+}
+
+/// Whether the user is muted in the call, and the app whose button says so; None when no button says. A button that
+/// says live wins, so a second app showing muted never silences the user in the call they're talking in.
+pub fn muted(buttons: &[Button]) -> Option<(bool, String)> {
+    let says = |b: &Button, live: bool| {
+        let l = b.label.to_lowercase();
+        MIC_LABELS.iter().any(|(m, on)| l.starts_with(if live { on } else { m }))
+    };
+    let pick = |live: bool| buttons.iter().find(|b| says(b, live)).map(|b| (!live, b.app.clone()));
+    pick(true).or_else(|| pick(false))
+}
+
+/// Muted in the call, for one recording at a time. A readable mic button says it best. Without one, the call apps
+/// (`CALL_APPS`) that held the mic during the recording letting go of it all is muted (Gather does this, unlike
+/// Meet), and taking it back is live; holding it alone proves nothing, since Meet holds it while muted. Other apps on
+/// the mic, such as Voice Memos, never count.
+#[derive(Default)]
+pub struct MicWatch {
+    meeting: i64,
+    seen: HashSet<String>,
+    /// The app whose letting go muted the mic, until it takes it back.
+    released: Option<String>,
+}
+
+impl MicWatch {
+    /// Nothing is recording: forget the last meeting, so a new one, even with a deleted meeting's id, starts clean.
+    pub fn idle(&mut self) {
+        *self = MicWatch::default();
+    }
+
+    /// One read during meeting `meeting`: the apps on the mic (None when Core Audio couldn't be read) and the mic
+    /// buttons read. Whether the user is muted and the app that says so, or None to keep the last state.
+    pub fn read(&mut self, meeting: i64, apps: Option<&[App]>, buttons: Option<&[Button]>) -> Option<(bool, String)> {
+        if meeting != self.meeting {
+            *self = MicWatch { meeting, ..Default::default() };
+        }
+        let holding: Vec<&App> = apps.into_iter().flatten().filter(|a| a.input && call_app(&a.bundle).is_some()).collect();
+        self.seen.extend(holding.iter().map(|a| a.name.clone()));
+        let button = buttons.and_then(muted);
+        if apps.is_some() && holding.is_empty() && !self.seen.is_empty() {
+            // `seen` isn't empty here, so `min` always has an app.
+            let app = self.released.clone().or_else(|| button.as_ref().map(|b| b.1.clone())).unwrap_or_else(|| self.seen.iter().min().unwrap().clone());
+            self.released = Some(app.clone());
+            return Some((true, app));
+        }
+        if !holding.is_empty() && let Some(app) = self.released.take() {
+            return Some(button.unwrap_or((false, app)));
+        }
+        button
     }
 }
 

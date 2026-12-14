@@ -22,7 +22,7 @@ private typealias Responsible = @convention(c) (pid_t) -> pid_t
 // The app a helper process works for (Chrome's audio helper is Google Chrome). Private, so only if it's there.
 private let responsible = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid").map { unsafeBitCast($0, to: Responsible.self) }
 
-private struct AudioProcess {
+struct AudioProcess {
     let id: AudioObjectID
     let app: NSRunningApplication
     let input: Bool
@@ -32,7 +32,7 @@ private struct AudioProcess {
 /// Every Core Audio process object of a regular app (not Myna), folded into the app it works for, with whether it's
 /// using the mic and playing sound right now. Nil when Core Audio can't be read. System listeners like Siri's aren't
 /// regular apps, so they're left out. The tap and the call watcher share this one read.
-private func audioProcesses() -> [AudioProcess]? {
+func audioProcesses() -> [AudioProcess]? {
     var addr = address(kAudioHardwarePropertyProcessObjectList)
     var size: UInt32 = 0
     guard AudioObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == noErr else { return nil }

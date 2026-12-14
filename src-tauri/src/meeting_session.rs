@@ -70,6 +70,8 @@ pub struct MeetingSession {
     unsaved: Mutex<std::collections::HashMap<i64, (stt::Pick, i64)>>,
     /// The page's note for each write-up running with an unsaved pick, for a main window that opens after it was said.
     notes: Mutex<std::collections::HashMap<i64, String>>,
+    /// The app whose mic button was last read during this recording; None until one is read.
+    call_app: Mutex<Option<String>>,
 }
 
 /// What a write-up transcribes with.
@@ -93,7 +95,7 @@ struct Pending {
 
 impl MeetingSession {
     pub fn new(world: Box<dyn World>, db: Arc<Mutex<Connection>>, meetings: Meetings, tick: Duration, countdown: Duration) -> Arc<Self> {
-        Arc::new(MeetingSession { world, db, meetings, tick, countdown, pending: Mutex::new(None), unsaved: Mutex::default(), notes: Mutex::default() })
+        Arc::new(MeetingSession { world, db, meetings, tick, countdown, pending: Mutex::new(None), unsaved: Mutex::default(), notes: Mutex::default(), call_app: Mutex::default() })
     }
 
     /// The shortcut, the menu item or the Meetings list: start, or stop if recording.
@@ -122,6 +124,7 @@ impl MeetingSession {
             self.world.place(look.place);
         }
         let now = now_ms();
+        *self.call_app.lock().unwrap() = None; // read again for this meeting
         self.world.pill(Some(now), mic_word(self.meetings.muted()), Some(&self.mic_words()));
         let id = match self.meetings.start(now) {
             Ok(id) => id,
@@ -160,6 +163,11 @@ impl MeetingSession {
 
     pub fn recording(&self) -> bool {
         self.meetings.running().is_some()
+    }
+
+    /// The meeting recording now, if any.
+    pub fn meeting_id(&self) -> Option<i64> {
+        self.meetings.running().map(|(id, _)| id)
     }
 
     /// Until meeting `id` ends: the menu clock, and the warning, said once per meeting over the pill.
@@ -443,13 +451,37 @@ impl MeetingSession {
         self.mute(MuteState::Unknown, self.meetings.site(), now_ms());
     }
 
-    fn mic_words(&self) -> String {
-        if self.meetings.paused() { "Paused".into() } else { mic_words(self.meetings.muted(), self.meetings.site()) }
+    /// The call app's mic button says muted or live during meeting `id`, read from `app`: the mic records silence
+    /// while muted. Nothing when `id` isn't the meeting recording.
+    pub fn call_mute(&self, id: i64, muted: bool, app: &str) {
+        let same = self.meetings.call_muted() == muted && self.call_app.lock().unwrap().as_deref() == Some(app);
+        if !same && self.meetings.call_mute(id, muted) {
+            *self.call_app.lock().unwrap() = Some(app.into());
+            self.show_running();
+        }
     }
 
-    /// The mic for the pill and the live card: "paused" from the pill, else "live" or "muted" while the add-on mirrors it.
+    fn mic_words(&self) -> String {
+        if self.meetings.paused() {
+            return "Paused".into();
+        }
+        match self.call_app.lock().unwrap().as_deref() {
+            Some(app) if self.meetings.call_muted() => format!("Muted in {app}"),
+            Some(app) => format!("Mic live in {app}"),
+            None => mic_words(self.meetings.muted(), self.meetings.site()),
+        }
+    }
+
+    /// The mic for the pill and the live card: "paused" from the pill, else "live" or "muted" as the call app's button
+    /// or the add-on says.
     fn mic_word(&self) -> Option<&'static str> {
-        if self.meetings.paused() { Some("paused") } else { mic_word(self.meetings.muted()) }
+        if self.meetings.paused() {
+            Some("paused")
+        } else if self.call_app.lock().unwrap().is_some() {
+            mic_word(Some(self.meetings.call_muted()))
+        } else {
+            mic_word(self.meetings.muted())
+        }
     }
 
     /// Pause or Resume in the menu bar menu: whichever it isn't.
