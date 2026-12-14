@@ -1,10 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q58: Keep the spec review's fix since Q53?
 
-**Blocking:** yes — the review step before the proof (factory step 3, *On pass*).
-
-**Impact:** a fix the owner disagrees with gets built into the ledger — the owner — normal use — a changed answer reruns the spec review.
+**Answer:** Keep it. (user)
 
 Q53 kept the fixes up to Q52. Since then the spec review made one: Q57, which carries Q54 to Q56 into the pack, with two notes: an Esc followed by a `!` command can count the wait after the Esc as machine time with no mark (in *Risk*), and the few seconds of a `!` command's reply count as owner wait, since the log can't place them.
 
@@ -12,8 +12,6 @@ Q53 kept the fixes up to Q52. Since then the spec review made one: Q57, which ca
 - (b) Overturn it.
 
 Recommendation: (a).
-
-## Answered
 
 ### Q57: Q54 to Q56 carried into the pack
 
