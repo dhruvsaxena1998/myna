@@ -1,5 +1,9 @@
 Run 2: 1 probe and 3 carried. A3, A9 and A10 hold; A11 is wrong. A11 needs the owner: a glass rect made of `offsetLeft` and `offsetWidth` can leave a line of glass beside the pill.
 
+## Run 3
+
+No probe. A13 replaces A11 after Q35. The owner settled it without a probe of its own (Q37): run 2's `bcr` control is the rect A13 describes whenever Liquid Glass is on, because the CSS runs no slide then. Every `probe needed` assumption is now proved or settled.
+
 ## Run 2
 
 A11 ran in one `pnpm tauri dev` build of this branch on macOS 27.0 (26A428), screen scale 2, with temporary code that was removed afterwards: a `probe_a11.rs` module in `src-tauri/src/` with a `probe_log` command and a thread that took triggers from files in `.scratch/probes/a11/ctl/`, a white window (a `probe-white` route, `position: fixed; inset: 0; background: #fff`, 870 × 256 points at x 300, y 700, always on top) under the pill, and a `probe-mode` listener in the pill page. The saved look was Liquid Glass on, experimental features on, See-through panels Clear (no tint), style Capsule, Position bottom. The listener set `--frost` to 0, the clear end of Glass opacity.
