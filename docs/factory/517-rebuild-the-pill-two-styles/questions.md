@@ -1,5 +1,18 @@
 ## Open
 
+### Q35: The glass rect when whole-point offsets leave a line of glass
+
+**Blocking:** yes — the proof found A11 wrong, and the fix changes how `rect(el)` measures (design.md) and what AC36, AC37, AC45, AC62 and AC64 check
+**Impact:** with Liquid Glass at Clear, a 1-pixel line of glass shows beside the pill at some widths — the user — normal use — cheap now, a rework after the build
+
+The probe (proof.md, A11): WebKit rounds `offsetLeft` and `offsetWidth` each on its own, so a rect made of them can sit up to 0.75 points outside the pill. At widths 300.5 to 300.875 and 301.5 a 1-pixel line of glass showed past the pill over white, the same mark as a control rect made 1 point wider on purpose. `getBoundingClientRect` showed no line at any width. Today's Listening (300.0625 wide) shows none either way. The tests' 1-point tolerance passes with the line showing.
+
+- (a) The glass rect keeps fractions: `getBoundingClientRect` with the slide's own translate taken out (the page knows it), so the rect is exact and still doesn't move while the pill slides. Click rects can stay whole points, since half a point doesn't matter for a click. The glass criteria's tolerance drops to 0.25 points.
+- (b) Round the glass rect inward so it never passes the pill's edge. The pill's edge may then have up to 0.75 points with no glass behind it; whether that shows needs another probe.
+- (c) Keep whole points, and accept the line as a known risk in *Risk*.
+
+**Recommendation:** (a). It's the one the probe showed with no line, and it keeps AC34's rule that a slide doesn't move the rects.
+
 ## Answered
 
 ### Q34: Keep the spec review's fixes (cycle 5)?

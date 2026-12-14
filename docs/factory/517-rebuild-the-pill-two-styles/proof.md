@@ -1,8 +1,56 @@
-4 probes: 4 hold, 0 wrong, 0 unproven. Nothing needs the owner.
+Run 2: 1 probe and 3 carried. A3, A9 and A10 hold; A11 is wrong. A11 needs the owner: a glass rect made of `offsetLeft` and `offsetWidth` can leave a line of glass beside the pill.
+
+## Run 2
+
+A11 ran in one `pnpm tauri dev` build of this branch on macOS 27.0 (26A428), screen scale 2, with temporary code that was removed afterwards: a `probe_a11.rs` module in `src-tauri/src/` with a `probe_log` command and a thread that took triggers from files in `.scratch/probes/a11/ctl/`, a white window (a `probe-white` route, `position: fixed; inset: 0; background: #fff`, 870 × 256 points at x 300, y 700, always on top) under the pill, and a `probe-mode` listener in the pill page. The saved look was Liquid Glass on, experimental features on, See-through panels Clear (no tint), style Capsule, Position bottom. The listener set `--frost` to 0, the clear end of Glass opacity.
+
+### A3: The native Liquid Glass view takes a new frame on every animation frame, and a change from one rect to none and back, without a flicker
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A9: `requestAnimationFrame` runs on every frame in the real pill window
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A10: `pill_frame` calls reach Rust in the order the page sent them
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A11: A glass rect in whole points leaves no glass edge to see beside the pill
+
+**Result:** wrong
+
+- Probe: `syncGlass` in `src/routes/pill/+page.svelte` sent the dictation pill's glass rect in one of four ways, picked by a `probe-mode` event:
+  - `bcr`: today's `getBoundingClientRect`.
+  - `offset`: the rect A11 is about, `offsetLeft` and `offsetTop` summed up the `offsetParent` chain, with `offsetWidth` and `offsetHeight`.
+  - `none`: no glass, as a baseline.
+  - `wide1`: the offset rect 1 point wider on each side, as a control that shows a line on purpose.
+- An optional `_<width>` set the `.hud`'s CSS width to a fraction of a point, as text can make it. The pill showed Listening (`pill::listening`, hold) at the bottom Position over the white window. For each mode the page logged both rects, then `screencapture -x -R575,882,320,60` took the pill's 640 × 120 pixels. A script read the mean grey level of rows 56 to 64 (the pill's middle, where its end is upright) in the columns at its left edge (pixels 14 to 26) and its right edge (614 to 626). Run twice, with the same numbers.
+- Command: `touch ctl/listen`, then for each mode `touch ctl/mode-<mode>; sleep 2; screencapture -x -R575,882,320,60 shots2/<mode>.png`, then `python3 -I edge.py shots2/*.png`.
+- Output, the rects (`grep "PROBE a11" dev.log`):
+  - Today's Listening: `bcr x=209.96875 w=300.0625 right=510.03125 | offsets x=210 w=300 right=510`.
+  - Width 300.5: `bcr x=209.75 right=510.25 | offsets x=210 w=301 right=511`.
+  - Width 300.75: `bcr x=209.625 right=510.375 | offsets x=210 w=301 right=511`.
+  - Width 301.5: `bcr x=209.25 right=510.75 | offsets x=209 w=302 right=511`.
+  - WebKit rounds `offsetLeft` and snaps `offsetWidth` each on its own, so the rect's edge can sit outside the pill's edge: 0.75 points at width 300.5, more than the half point A11 expects.
+- Output, the grey levels at the right edge (255 is the white window, 94 the pill):
+  - `wide1`, the control: `[94, 94, 94, 94, 94, 106, 207, 206, 154, 255, …]`. A line of glass shows as 206 and 154 past the pill.
+  - `offset` at width 300.5, 300.625, 300.75 and 300.875, each the same: `[94, 94, 94, 94, 94, 94, 106, 206, 154, 255, …]`. The control's line, one pixel narrower.
+  - `bcr` at the same widths: `[…, 94, 94, 97, 255]` (300.5), `[…, 94, 101, 203, 255]` (300.625), `[…, 94, 103, 189, 255]` (300.75), `[…, 94, 105, 172, 255]` (300.875): one pixel of the pill's own soft edge, no line.
+  - At width 301.5 the line is on the left: `offset_301p5 L14-26 [255, 255, 255, 154, 206, 106, 94, …]`.
+  - Today's Listening (width 300.0625) and width 300.25 hold: the offset rect is inside the pill, `[…, 94, 106, 154, 255, …]` on both sides, the same as `bcr`.
+- A zoomed screenshot of the right end at width 300.75, `bcr` next to `offset` next to `wide1`, shows a light crescent along the pill's curve with `offset` and `wide1`, and none with `bcr`.
+- What is true instead: a rect of offsets whole points is within a point of the pill. With Glass opacity at Clear, though, it leaves a line of glass beside the pill whenever its rounded edge falls outside the pill's real edge, by a quarter of a point or more. That depends on the pill's width and its centred `x`, so it comes and goes as the words change. Two rects showed no line here: an offset rect that fell inside the pill (width 300.25), and `getBoundingClientRect`'s fractions once the pill had settled. A rect rounded inward on every side (left and top up, right and bottom down) was not tried.
+- Items it touches:
+  - AC45: no glass shows past the pill's edge once it has settled.
+  - AC36, AC37, AC62 and AC64: they compare the glass rect to the box within 1 point, so they pass with the line showing.
+  - `design.md` *rect(el)* (line 38) uses the offsets for the glass rects too.
+  - The check by eye at design line 111 would stop the build on it.
+  - No *Must never happen* item: both are about clicks.
 
 ## Run 1
 
-All four ran in one `pnpm tauri dev` build of this branch on macOS 27.0 (26A428), with temporary code that was removed afterwards: a `probe_tmp.rs` module in `src-tauri/src/` with the commands `probe_log` and `probe_glass` and a thread that took triggers from files in `.scratch/probes/ctl/`, plus a listener at the end of the pill page's script. `probe_glass(app, n, glass: Vec<look::Glass>, tint)` is a sync command shaped like the design's `pill_frame`: it logs `n`, counts any `n` lower than the last one, and calls `look::glass(&app, "pill", glass, tint)`. The pill window sat at the bottom Position (x 375, y 0, 720 × 100 points, scale 2), was never key, and another app ("Rex") was in front for A3, A9 and A10.
+A4 (Svelte's `Spring` in the Tauri WebKit view) held in this run. Its entry is dropped: the spec was narrowed to slice 1a, and `spec.md` *Assumptions* no longer lists A4. All four ran in one `pnpm tauri dev` build of this branch on macOS 27.0 (26A428), with temporary code that was removed afterwards: a `probe_tmp.rs` module in `src-tauri/src/` with the commands `probe_log` and `probe_glass` and a thread that took triggers from files in `.scratch/probes/ctl/`, plus a listener at the end of the pill page's script. `probe_glass(app, n, glass: Vec<look::Glass>, tint)` is a sync command shaped like the design's `pill_frame`: it logs `n`, counts any `n` lower than the last one, and calls `look::glass(&app, "pill", glass, tint)`. The pill window sat at the bottom Position (x 375, y 0, 720 × 100 points, scale 2), was never key, and another app ("Rex") was in front for A3, A9 and A10.
 
 ### A3: The native Liquid Glass view takes a new frame on every animation frame, and a change from one rect to none and back, without a flicker
 
@@ -19,17 +67,6 @@ All four ran in one `pnpm tauri dev` build of this branch on macOS 27.0 (26A428)
   - Every show: `ON red over next 12 frames: [132, 120, 137, 148, 157, 163, 167, 169, 170, 170, 170, 170]`, a fade in over about 8 frames (0.13 s).
   - This was the same for `shown` and for `[]` ↔ `[rect]`. No frame dropped out or flashed back in the middle of a change.
 - Note for the builder: a show fades in from alpha 0 and a hide is a cut, because `look::glass` (`src-tauri/src/look.rs:137`) calls `setHidden(!shown)` at once and animates only the alpha back in. The design's rule (`shown` false only once the pill has gone) fits this.
-
-### A4: Svelte's `Spring` from `svelte/motion` moves in the Tauri WebKit view as it does in the prototype in a browser
-
-**Result:** holds
-
-- Probe: the prototype's two files, `git show origin/prototype/pill-motion:src/routes/prototype-pill/{+page.svelte,Morph.svelte}`, copied as they are into this branch's `src/routes/prototype-pill/`, with a few lines added to its script. Those lines played the Dictation scenario twice (at 0.8 s and 13.3 s), read `.shell`'s width on every frame, and logged once a second the page's own `fps` and `worst` counters, how many frames the width changed on, and the largest change in one frame. Myna's main window was sent to `/prototype-pill`, shown and focused. Installed Svelte is 5.57.3, not 5.56. The prototype branch asks for `^5.56.3` too.
-- Command: `pnpm tauri dev`, then `touch .scratch/probes/ctl/proto`, then `grep "PROBE a4" dev.log`.
-- Output:
-  - `fps=60` in each second from t=3 to t=25, and `fps=57 worst=74ms` in second 2, while the page loaded. Second 1 shows `fps=0` because the counter's first second had not ended.
-  - Each width change took many frames: `state=added shellW=90.3 widthFrames=60 maxStep=39.8px` (400 → 90 points over 60 frames), `state=lines1 shellW=399.8 widthFrames=41 maxStep=9.1px`, `state=ask shellW=154.0 widthFrames=42 maxStep=2.0px`.
-  - `reduced=false focus=true` throughout. The pill glides on the springs rather than jumping.
 
 ### A9: `requestAnimationFrame` and `Spring` run on every frame in the real pill window, a non-key panel that ignores the mouse while another app is in front
 
