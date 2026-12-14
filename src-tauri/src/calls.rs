@@ -18,6 +18,7 @@ unsafe extern "C" {
     fn myna_audio_apps() -> *mut c_char;
     fn myna_mic_buttons(labels: *const c_char) -> *mut c_char;
     fn myna_mic_buttons_done();
+    fn myna_webkit_on_mic() -> bool;
     fn free(p: *mut c_void);
 }
 
@@ -294,6 +295,11 @@ pub fn mic_buttons() -> Option<Vec<Button>> {
 /// The recording ended: apps whose accessibility Myna turned up get it back as it was.
 pub fn mic_buttons_done() {
     unsafe { myna_mic_buttons_done() }
+}
+
+/// Whether a WebKit browser (Safari, Search) is using the mic, which turns it down for every other app.
+pub fn webkit_on_mic() -> bool {
+    unsafe { myna_webkit_on_mic() }
 }
 
 /// Whether the user is muted in the call, and the app whose button says so; None when no button says. A button that

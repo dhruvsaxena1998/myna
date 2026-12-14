@@ -5,6 +5,7 @@ mod agent_read;
 mod ai;
 mod ai_log;
 mod apple;
+mod boost;
 mod calls;
 mod cli_link;
 mod chat;
@@ -1096,6 +1097,8 @@ fn watch_mic_button(app: AppHandle) {
                 calls::mic_buttons_done();
             }
             was = now;
+            // The mic is raised only while a WebKit browser holds it (`boost.rs`).
+            boost::WEBKIT_ON_MIC.store(now.is_some() && calls::webkit_on_mic(), std::sync::atomic::Ordering::Relaxed);
             let Some(id) = now else {
                 watch.idle();
                 continue;

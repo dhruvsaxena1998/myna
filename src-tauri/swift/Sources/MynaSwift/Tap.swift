@@ -72,6 +72,20 @@ public func audioApps() -> UnsafeMutablePointer<CChar>? {
     return strdup(json(Array(apps.values)))
 }
 
+/// Whether a WebKit process (Safari's, or any app built on WebKit) is using the mic. WebKit's voice processing turns
+/// the built-in mic down by about 40 dB for every other app while it does.
+@_cdecl("myna_webkit_on_mic")
+public func webkitOnMic() -> Bool {
+    var addr = address(kAudioHardwarePropertyProcessObjectList)
+    var size: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == noErr else { return false }
+    var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+    guard AudioObjectGetPropertyData(system, &addr, 0, nil, &size, &ids) == noErr else { return false }
+    return ids.contains { id in
+        read(id, kAudioProcessPropertyIsRunningInput, UInt32(0)) == 1 && (read(id, kAudioProcessPropertyBundleID, "" as CFString) as String? ?? "").hasPrefix("com.apple.WebKit")
+    }
+}
+
 private func json(_ value: Any) -> String {
     String(decoding: (try? JSONSerialization.data(withJSONObject: value)) ?? Data("{}".utf8), as: UTF8.self)
 }

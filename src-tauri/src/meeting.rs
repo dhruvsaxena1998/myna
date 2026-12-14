@@ -122,7 +122,32 @@ impl Mic for Cpal {
                 }
                 probe(|| format!("mic open: {:?} rate={} channels={} format={}", dev.description().map(|d| d.name().to_string()).ok(), cfg.sample_rate(), cfg.channels(), cfg.sample_format()));
                 let mut chunks = Chunks::new(cfg.sample_rate(), cfg.channels());
-                let emit = move |data: &[f32], last: bool| chunks.push(data, last, &mut |lo, hi| on(lo, hi));
+                let (n, rate) = (cfg.channels().max(1) as usize, cfg.sample_rate() as usize);
+                let (mut peaks, mut frames) = (vec![0f32; n], 0usize);
+                let (mut boost, mut raised) = (crate::boost::Boost::new(cfg.sample_rate(), cfg.channels(), &crate::boost::WEBKIT_ON_MIC), Vec::new());
+                let probing = probe_file().is_some();
+                let emit = move |data: &[f32], last: bool| {
+                    if probing {
+                        // Each channel's loudest sample, every 2 s: a quiet mic shows which channels carry the voice.
+                        for f in data.chunks(n) {
+                            for (p, v) in peaks.iter_mut().zip(f) {
+                                *p = p.max(v.abs());
+                            }
+                        }
+                        frames += data.len() / n;
+                        if frames >= rate * 2 {
+                            let db: Vec<String> = peaks.iter().map(|p| format!("{:.0}", crate::boost::db(*p))).collect();
+                            probe(|| format!("mic channel peaks dBFS: [{}] raised {:.0} dB", db.join(", "), boost.gain_db()));
+                            peaks.iter_mut().for_each(|p| *p = 0.0);
+                            frames = 0;
+                        }
+                    }
+                    // A mic handed over far too quietly (a WebKit browser holding it for a call) is raised first.
+                    raised.clear();
+                    raised.extend_from_slice(data);
+                    boost.apply(&mut raised);
+                    chunks.push(&raised, last, &mut |lo, hi| on(lo, hi))
+                };
                 let shared = Arc::new(Mutex::new(emit));
                 let cb = shared.clone();
                 let stream = dev
