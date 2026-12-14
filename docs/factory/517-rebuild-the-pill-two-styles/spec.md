@@ -9,7 +9,7 @@ created: 2026-12-14
 
 Slice 1a of #576 ([Q27](questions.md), [Q28](questions.md)). On today's [pill](context.md#glossary), in today's four [styles](context.md#glossary), every button that shows takes clicks, also after the clock gets a new digit, and the window lets clicks through everywhere else. The page reports its [click rects](context.md#glossary) and its glass rects in one message, [`pill_frame`](context.md#glossary), and the Liquid Glass behind the pill no longer fades when buttons appear.
 Out of scope: the two new styles, the row of slots and everything else of slice 1 (#581), the window (#577), the drag (#578), the live card (#579).
-Risk tier: high. 27 criteria: 18 by test, 7 by reading, 2 after apply.
+Risk tier: high. 28 criteria: 18 by test, 8 by reading, 2 after apply.
 
 ## Problem
 
@@ -53,6 +53,7 @@ Neither item is of class security or data loss: the pill draws state, and this j
    - a dictation state with no buttons shows: [AC33](#the-click-area-and-the-glass)
    - a dictation state with no buttons shows over a recording: [AC71](#the-click-area-and-the-glass)
    - no rect is set while the poll's last pass runs: [AC39](#the-click-area-and-the-glass), [AC41](#the-click-area-and-the-glass)
+   - the pill goes while the pointer is over a button, so the window is taking the mouse: [AC73](#the-click-area-and-the-glass)
 
 ## Acceptance criteria
 
@@ -69,7 +70,7 @@ Words: [context.md](context.md#glossary). A pill that has [gone](context.md#glos
 | AC31 | [test] | In each of today's meeting states, once the pill has settled, the `hits` of the last `pill_frame` are one rect equal to the meeting pill's box, within 1 point. The same holds for Recording with each of the four styles stored. Proved by: `tests/meeting.spec.ts`, `a meeting pill's click rect is the pill`. |
 | AC32 | [test] | When the recording's clock goes from 9:59 to 10:00 and the pill gets wider, a later `pill_frame` has the rect of the wider pill, and the Stop button's box is inside it. Proved by: `tests/meeting.spec.ts`, `the click rect follows the clock from 9:59 to 10:00`. |
 | AC33 | [test] | The `hits` of the last `pill_frame` are empty once the pill has gone, and in each of today's dictation states with no buttons, in each of the four styles. Proved by: `tests/pill.spec.ts`, `no click rect when the pill has no buttons or has gone`. |
-| AC34 | [test] | With Reduce Motion off and Liquid Glass off, every `pill_frame` sent while a Recording pill slides in has the same `y` and `h` for its click rect as the one sent after the pill settled. Proved by: `tests/meeting.spec.ts`, `the rects are layout coordinates, not moved by the slide`. |
+| AC34 | [test] | With Reduce Motion off and Liquid Glass off, at least one `pill_frame` with a click rect is sent between the `meeting` event that starts a Recording pill's slide and the moment the pill has settled, and in every one of them the click rect's `y` and `h` are those of the settled meeting pill's box, within 1 point. No `pill_frame` has to follow the end of the slide. Proved by: `tests/meeting.spec.ts`, `the rects are layout coordinates, not moved by the slide`. |
 | AC35 | [test] | The page sends at most one `pill_frame` per animation frame: when a `meeting` event, a `pill-look` event with a new Position and a `look` event arrive in the same task while Recording shows, no two `pill_frame` calls fall in one animation frame, and the click rect of the last one equals the meeting pill's box, within 1 point. Proved by: `tests/meeting.spec.ts`, `one pill_frame per animation frame at most`. |
 | AC36 | [test] | With Liquid Glass on, the `glass` of every `pill_frame` is the [glass list](context.md#glossary): three rects, for the dictation pill, the thumbs segment and the meeting pill, in that order. Each element that is drawn has its box, within 1 point, and as `radius` the smallest of its corner radius, half its width and half its height: 20 for the Capsule pill, 16 for Orb, 14 for Waveform, 18 for Card, 17 for the hidden recording pill. `shown` is true for the dictation pill while a dictation state or the Ask shows, for the thumbs segment while the Ask shows, and for the meeting pill while it shows; else it is false, also for an element that is not drawn. With Liquid Glass off, `glass` is empty. Proved by: `tests/pill.spec.ts`, `Liquid Glass: the glass rects are the pill, the thumbs segment and the meeting pill`. |
 | AC37 | [test] | With Liquid Glass on, on the change from Added to the Ask, the dictation pill's glass rect is the same in every `pill_frame` from before the change to after it, within 1 point, with `shown` true throughout, and the `glass` has three rects throughout. Proved by: `tests/pill.spec.ts`, `Liquid Glass: the pill's glass rect stays when the thumbs buttons appear`. |
@@ -82,6 +83,7 @@ Words: [context.md](context.md#glossary). A pill that has [gone](context.md#glos
 | AC39 | [test] | In Rust, the pointer counts as over the pill when it is inside any one of several rects, and never when no rect is set. Proved by: `src-tauri/src/pill.rs`, `the_pointer_is_over_any_of_several_rects`. |
 | AC40 | [test] | In Rust, `pill-hover` is due only when the window starts or stops taking the mouse: a pointer that moves from one rect to another gives no event. Proved by: `src-tauri/src/pill.rs`, `pill_hover_is_sent_only_when_the_window_starts_or_stops_taking_the_mouse`. |
 | AC41 | [test] | In Rust, the poll starts when rects are set and no poll runs, doesn't start again while one runs (also when the rects were cleared and set again before the poll's next pass), and ends on the pass that finds no rect. Proved by: `src-tauri/src/pill.rs`, `the_poll_starts_once_and_ends_when_no_rect_is_set`. |
+| AC73 | [reading] | The poll's thread takes the rects of each pass from `pass`, and decides with `over` and `hover`: it has no other test of the pointer. On the pass that finds no rect it makes the window ignore the mouse, sends `pill-hover` with `false` when the window was taking the mouse, and then ends. |
 | AC42 | [reading] | `pill_frame` applies the click rects and the glass in the one call. It is a command with no `async`. It takes the look from memory and never locks the database. `look_set` refreshes that look before it sends `look`, and the app's setup fills it once. |
 | AC43 | [reading] | In `look::glass`, a change in the number of rects keeps the glass views that stay: it removes only the extra views and adds only the missing ones. |
 | AC44 | [reading] | `glass_set` and Settings' use of it are unchanged. `pill_hit` is gone from Rust, from `generate_handler!` and from `tests/tauri.ts`. |
@@ -101,7 +103,7 @@ Words: [context.md](context.md#glossary). A pill that has [gone](context.md#glos
 ## Out of scope
 
 - The rest of slice 1, which is AC1 to AC29, AC47 to AC54, AC56 to AC58 and AC65 to AC69 of the slice 1 spec (this pack at commit `e9785105`): #581.
-- A wide pill that pushes the thumbs segment out of the window. The thumbs segment stays beside the pill, so a pill wider than about 500 points still does that until #581 puts the buttons in the row ([Q29](questions.md), open, not blocking).
+- A wide pill that pushes the thumbs segment out of the window. The thumbs segment stays beside the pill, so a pill wider than about 500 points still does that until #581 puts the buttons in the row ([Q29](questions.md)).
 - A glass rect that runs ahead of a pill on a width spring. Today's pill changes width in one frame, so the glass rect is the pill's box on every frame. The rule for a spring ([Q13](questions.md)) is #581's.
 - The fixed 480 × 170 window, placing per Position and screen: #577. The drag's lift and `pill_drag`: #578. The live card and its lines: #579.
 

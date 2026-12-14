@@ -8,7 +8,7 @@
 - [Q18](questions.md): the rects follow a new Position and a new style, and a `look` event always sends a `pill_frame` (AC62, AC63).
 - [Q19](questions.md): after a quick run of states the click rects are the last state's (AC70). Its other half, the slots of the row, is #581's.
 - [Q21](questions.md): `pill_frame` gets an ADR, and the assumptions A9 and A10.
-- [Q29](questions.md): open, not blocking. The thumbs segment beside a very wide pill stays as today until #581.
+- [Q29](questions.md): the thumbs segment beside a very wide pill stays as today until #581.
 - [proof.md](proof.md): A3, A9 and A10 hold. A10 holds for a command with no `async`, which is why `pill_frame` must stay one. A4 there is #581's.
 - [#517](https://github.com/dhruvsaxena1998/myna/issues/517): the full design of the rebuild, written before slicing. Its `pill_frame` rules are this job's source.
 - [#576](https://github.com/dhruvsaxena1998/myna/issues/576): the slices. [#581](https://github.com/dhruvsaxena1998/myna/issues/581) is slice 1b and is blocked by this job.

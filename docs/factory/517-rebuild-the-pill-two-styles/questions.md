@@ -1,10 +1,49 @@
 ## Open
 
+### Q33: Stop the spec review here?
+
+**Blocking:** yes — cycle 5 is `max_enrich_cycles`, and it returned fail
+**Impact:** another cycle costs about five minutes and may find more small wording gaps — the owner — normal use — cheap
+
+Cycle 5 found three gaps and fixed all three itself (Q30 to Q32); none is open. The factory stops at the cycle limit and asks.
+
+- (a) Stop here. The fixes stand, and the builder takes any remaining gap as a note.
+- (b) Run more cycles.
+
+**Recommendation:** (a). Nothing is open, and the three fixes are small.
+
+### Q34: Keep the spec review's fixes (cycle 5)?
+
+**Blocking:** yes — the spec review's own decisions need the owner's sign-off
+**Impact:** the build carries a decision the owner didn't want — the owner — normal use — cheap now
+
+Q30: AC34 compares the frames sent while the pill slides in with the settled pill's box, and asks for at least one frame. Q31: new AC73 [reading], the poll's thread uses the tested functions and its last pass makes the window ignore the mouse. Q32: the pack no longer calls Q29 open.
+
+**Recommendation:** keep them all.
+
+## Answered
+
+### Q32: The pack still called Q29 open
+
+**Answer:** `spec.md` *Out of scope* and `context.md` *Decisions and ADRs* no longer call Q29 open. Nothing else changed for it. (enrich)
+
+The owner took option (a) of Q29 while cycle 5 ran. The spec was already built on (a).
+
+### Q31: Nothing checked what the poll's thread does on its last pass
+
+**Answer:** AC73, by reading: the thread decides with `pass`, `over` and `hover` only, and on the pass that finds no rect it makes the window ignore the mouse, sends `pill-hover` with `false` when the window was taking the mouse, and ends. *Must never happen* 2 lists the state "the pill goes while the pointer is over a button". (enrich)
+
+AC39, AC40 and AC41 test the pure functions, and no criterion said the thread uses them. The most common end of the Ask is a click on a thumbs button, and 1.2 s later the pill goes with the pointer still over the click rect. A thread that ended there without the last step would leave the whole 720 × 100 window taking the mouse, and every test would still pass. Today's thread does this step (`src-tauri/src/pill.rs:129` to `138`), and `design.md` already told the builder to keep it. Now 28 criteria.
+
+### Q30: AC34 compared with a `pill_frame` that is never sent
+
+**Answer:** AC34 compares every `pill_frame` sent during the slide with the settled meeting pill's box, asks for at least one, and says that none has to follow the end of the slide. (enrich)
+
+AC34 named "the one sent after the pill settled". The design removes `slid` and its `ontransitionend`, and the reporter sends only a frame that differs from the last one. The rect is in layout coordinates, so it is the same before and after the slide, and no frame follows the slide's end. A test that waited for one would fail on a correct build.
+
 ### Q29: The thumbs buttons beside a pill so wide that they leave the window
 
-**Blocking:** no — #581 puts the buttons in the row whichever option is taken, so the builder can take (a).
-
-**Impact:** after a fallback with a reason of about 75 characters or more, the thumbs buttons are drawn past the window's edge and can't be clicked, as today — the user — after one fault — nothing, #581 already changes it.
+**Answer:** (a) Leave it to #581; slice 1a doesn't change where the thumbs segment sits. Recommendation taken. (user)
 
 Q27 says slice 1a fixes "the thumbs buttons outside the window". Q28, the goal, says every button that shows takes clicks, on today's pill, and leaves the row to #581. On today's pill the thumbs segment sits beside the pill. At a centred Position it leaves the 720-point window when the pill is wider than about 500 points, which only a long reason after Added without cleanup reaches.
 
@@ -12,8 +51,6 @@ Q27 says slice 1a fixes "the thumbs buttons outside the window". Q28, the goal, 
 - (b) Slice 1a keeps the thumbs segment inside the window, by a limit on the width of today's pill or a new place for the segment.
 
 Recommendation: (a). It is what Q28 says, and (b) changes the layout of a component that #581 replaces. The spec is built on (a): *Out of scope*.
-
-## Answered
 
 ### Q28: The goal, in my words (slice 1a)
 

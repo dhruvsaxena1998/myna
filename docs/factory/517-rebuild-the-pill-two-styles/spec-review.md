@@ -1,5 +1,43 @@
 # Spec review
 
+## Cycle 5 (full)
+
+A full check of the pack as narrowed to slice 1a (Q27, Q28).
+
+### Goal, in my words
+
+From `spec.md`, `design.md` and `context.md` alone:
+
+- **Goal:** On today's pill, in its four styles, every button that shows takes a click at every size and place of the pill, also after the clock gets a new digit or the Position changes, and the window lets clicks through everywhere else. With Liquid Glass on, the glass stays behind the pill: it doesn't fade when the thumbs buttons or a meeting pill appear, and it takes a new size and a new tint at once. The pill looks and behaves as today.
+- **Problem:** For someone who dictates or records a meeting: Stop can stop taking clicks once the clock reaches 10:00, a new Position moves a meeting pill and leaves the click area behind, and the glass fades out and in when the thumbs buttons or a meeting pill appear. Two more faults in the code have the same cause: a measure taken during the slide is 8 points off, and a second poll thread can start.
+- **Not asked:** the two new styles and the row of slots (#581), the 480 × 170 window and placement (#577), the drag's lift (#578), the live card (#579), a fix for a very wide pill that pushes the thumbs segment out of the window, a change to the tint or to Settings' glass.
+- **Unsure:** none.
+
+Differences from `Q28` (the confirmed goal): none. `Q28` names one glass rect and the spec has three, one per element, and the spec adds that a new tint shows at once (Q18); neither changes what `Q28` says. Q27's "the thumbs buttons outside the window" is left to #581 by Q29, which the owner answered with (a) while this cycle ran.
+
+### Gaps
+
+- Testable, AC34: it compared the frames of the slide with "the one sent after the pill settled", and by the design no frame is sent then (`slid` goes, and the reporter skips a frame equal to the last). fixed in Q30
+- *Must never happen* 2, the pill goes while the pointer is over a button (normal use: a click on a thumbs button, then the pill goes): no criterion said the poll's thread uses the tested functions, or that its last pass makes the window ignore the mouse. fixed in Q31
+- Consistent: `spec.md` *Out of scope* and `context.md` called Q29 open after the owner answered it. fixed in Q32
+
+What the full check read against the code, with no gap:
+
+- The problem's five faults are in the code: `hit`'s list has no clock and no Position (`src/routes/pill/+page.svelte:123`), `pill_look_set` moves only the pill inside the window (`src-tauri/src/lib.rs:522`), `look::glass` removes every view when the count changes (`src-tauri/src/look.rs:147`), and `pill_hit` starts a second thread after a clear and a set (`src-tauri/src/pill.rs:119`).
+- One source, the look in memory: `look_set` is the only caller of `look::set` (`src-tauri/src/lib.rs:536`), and the other writes of `experimental` are in tests (`src-tauri/src/ai.rs`, after line 1046). `design.md` names the point and the order.
+- AC36's radii: Capsule is 40 points high, Orb 32, Waveform has `--r-lg` 14, Card `--r-xl` 18, the hidden pill is 34 wide (`src/lib/Pill.svelte:125` to `156`, `design/tokens.css:31` to `37`).
+- *Existing tests that change* names every test that reads `pill_hit` or the page's `glass_set`: `tests/pill.spec.ts:195`, `:212`, `:234`, `:237` and `tests/meeting.spec.ts:280`. `tests/look.spec.ts:156` reads Settings' `glass_set`, which stays.
+- The line numbers in `context.md` *Code* and in A2 and A12 are right. `docs/adr/` ends at 0007, so the ADR is 0008. The three wiki pages exist.
+- Size: 28 criteria in one group, settled by Q2 and Q27. No split question.
+
+### Notes for the builder
+
+- Playwright's `page.clock.install()` also replaces `requestAnimationFrame` (`tests/pill.spec.ts:9`, `tests/meeting.spec.ts:240`). A test that pauses the clock must run it on (`runFor`) before a `pill_frame` is sent, and AC35's frame counter then counts the fake frames, which is what the reporter uses too.
+- Keep the poll's state in a struct with `set` and `pass` as methods, and put one instance in the static. Tests then make their own value and can't disturb each other in a parallel `cargo test`.
+- `send` should end in `.catch(() => {})`, as the page's other `invoke` calls do, so a refused call is not an unhandled rejection.
+- A11 has no run in `proof.md` yet. A3, A9 and A10 hold from run 1.
+- `docs/wiki/testing/coverage.md` gives `pill.rs` the risk "Medium: IPC (`pill_hit`)". With the poll's thread and locks moved, write the row's risk as this job's: High, Concurrency.
+
 ## Cycle 4 (final)
 
 No review. The owner took the recommended option of Q10 to Q14 and kept every fix of Q15 to Q24 (Q25). Each answered entry was read against `spec.md`, `design.md` and `context.md`:

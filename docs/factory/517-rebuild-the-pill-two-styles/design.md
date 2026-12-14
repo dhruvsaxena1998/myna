@@ -19,7 +19,7 @@ The measuring knows nothing about the component it measures. It takes elements a
 ## Order of steps
 
 1. Rust: the poll's pure functions and their tests. Done when: `cargo test pill::` passes AC39, AC40 and AC41.
-2. Rust: the look in memory, `pill_frame`, and `look::glass` keeping its views. Remove `pill_hit`. Done when: AC42, AC43 and AC44 hold on a reading, and clippy gives no new warning.
+2. Rust: the look in memory, `pill_frame`, and `look::glass` keeping its views. Remove `pill_hit`. Done when: AC42, AC43, AC44 and AC73 hold on a reading, and clippy gives no new warning.
 3. `src/lib/pillFrame.ts`. Done when: `pnpm check` passes.
 4. The pill page: `measure()`, the reporter, and what asks for a send. Remove `hit`, `slid` and `syncGlass`. Done when: the Playwright tests of AC30 to AC38, AC55, AC62 to AC64, AC70 and AC71 pass, with the rest of `tests/pill.spec.ts`, `tests/meeting.spec.ts`, `tests/calls.spec.ts` and `tests/pill-glass-contrast.spec.ts`.
 5. The docs. Done when: AC61 holds.
@@ -76,9 +76,9 @@ The rule of [Q13](questions.md) for a pill on a width spring (the glass runs ahe
 - Hold each lock only to copy or replace its value. Never hold one across `run_on_main_thread`, an `emit`, or the other lock, and never hold the look's lock and the database lock together.
 - The poll's state is one value under one `Mutex`: the rects and a flag, `polling`. Keep the decisions in pure functions so the tests need no window:
   - `set(rects) -> bool`: stores the rects. It returns true, and sets `polling`, only when the rects are not empty and `polling` is false. The caller spawns the poll thread on true (AC41).
-  - `pass() -> Option<Vec<[f64; 4]>>`: what the thread calls each 40 ms. With rects it returns them. With none it clears `polling` and returns `None`; the thread then makes the window ignore the mouse once more and ends (AC41, *Must never happen* 2).
+  - `pass() -> Option<Vec<[f64; 4]>>`: what the thread calls each 40 ms. With rects it returns them. With none it clears `polling` and returns `None`; the thread then makes the window ignore the mouse once more, emits `pill-hover` with `false` when the window was taking the mouse, and ends (AC41, AC73, *Must never happen* 2).
   - `over(rects, pointer, frame) -> bool`: today's `inside`, true for any rect, false for none (AC39).
-  - `hover(ignoring, over) -> Option<bool>`: `Some(over)` when the window must flip, else `None`. The thread sets `ignoresMouseEvents` and emits `pill-hover` only on `Some` (AC40).
+  - `hover(ignoring, over) -> Option<bool>`: `Some(over)` when the window must flip, else `None`. The thread sets `ignoresMouseEvents` and emits `pill-hover` only on `Some` (AC40, AC73).
 - `look::glass`: when the number of views differs from the number of rects, keep the first views, remove only the extra ones from the end, and add only the missing ones. A new view starts at alpha 0 and fades in, as today. A view that stays keeps its alpha (AC43).
 - `glass_set` is unchanged (AC44). Settings still calls it through `syncGlass` of `src/lib/look.ts`.
 - The Rust test `the_pointer_is_inside_only_over_the_buttons` uses `inside`; it changes with the code. The two look tests stay as they are.
