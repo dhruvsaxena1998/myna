@@ -5,6 +5,7 @@
   import { fade } from "svelte/transition";
   import Pill, { WAVE, type Look, type Shown } from "$lib/Pill.svelte";
   import { glassOn, type Look as Appearance } from "$lib/look";
+  import { glassRect, rect, reporter, type Frame, type Glass } from "$lib/pillFrame";
   import HostPill from "$lib/HostPill.svelte";
   import { left as secsTo, type SttAsk } from "$lib/meetings"; // `left` is the dictation pill's
 
@@ -110,19 +111,6 @@
   let ask = $state<{ trace: number; rated: "up" | "down" | null } | null>(null);
   let askEl = $state<HTMLElement>();
   const close = (after: number) => (clearTimeout(hide), (hide = setTimeout(() => ((on = false), (ask = null)), after)));
-  // The window takes the mouse only over the 👍/👎 buttons, or the whole meeting pill (to drag it); the rest stays click-through (pill.rs `pill_hit`).
-  // Measured again once the slide-in ends: measured mid-slide, the area sat 8px off the buttons and missed clicks on them.
-  function hit() {
-    const el = ask ? askEl : meeting ? meetSpot.querySelector<HTMLElement>(".hud") : null;
-    if (!el) return void invoke("pill_hit", { rect: null });
-    const r = el.getBoundingClientRect();
-    invoke("pill_hit", { rect: [r.x, r.y, r.width, r.height] });
-  }
-  const slid = (e: TransitionEvent) => e.target === e.currentTarget && e.propertyName === "translate" && hit(); // not the level bars' transitions
-  $effect(() => {
-    void [shown?.state, mini, meetWords, stopAsk, choice]; // the buttons move when the pill's words change
-    hit();
-  });
   async function rate(rating: "up" | "down") {
     if (!ask) return;
     const trace = ask.trace;
@@ -181,44 +169,42 @@
       listen<number>("meeting-level", ({ payload }) => (meetLevel = payload)),
       listen<Look>("pill-look", ({ payload }) => (look = payload)),
       listen<boolean>("meeting-show", ({ payload }) => (showPill = payload)),
-      listen<Appearance>("look", ({ payload }) => (appearance = payload)),
+      listen<Appearance>("look", ({ payload }) => ((appearance = payload), report.request(true))), // the frame holds no tint: Rust applies a new one only on a call
     ];
     return () => (clearInterval(tick), un.forEach((p) => p.then((f) => f())));
   });
 
-  // Liquid Glass: tell the backend where the pill is drawn, so its native glass sits exactly behind it.
-  function syncGlass() {
-    const hud = spot.querySelector<HTMLElement>(".hud");
-    if (!appearance || !glassOn(appearance) || !hud) return void invoke("glass_set", { glass: [] });
-    const r = hud.getBoundingClientRect(), css = getComputedStyle(hud);
-    const glass = [{ x: r.x, y: r.y, w: r.width, h: r.height, radius: Math.min(parseFloat(css.borderTopLeftRadius), r.height / 2), shown: on }];
-    const mh = meetSpot.querySelector<HTMLElement>(".hud");
-    if (mh) {
-      const m = mh.getBoundingClientRect();
-      glass.push({ x: m.x, y: m.y, w: m.width, h: m.height, radius: Math.min(m.width, m.height) / 2, shown: meeting }); // the hidden pill stands upright
-    }
-    if (ask && askEl) {
-      const a = askEl.getBoundingClientRect();
-      glass.push({ x: a.x, y: a.y, w: a.width, h: a.height, radius: Math.min(parseFloat(getComputedStyle(askEl).borderTopLeftRadius), a.height / 2), shown: on });
-    }
-    invoke("glass_set", { glass });
+  // What Rust gets, in one message (pill.rs `pill_frame`): the rects that take clicks (the 👍/👎 segment, or the whole meeting pill,
+  // to drag it; the rest stays click-through) and, with Liquid Glass on, where its native glass goes: the dictation pill, the thumbs
+  // segment and the meeting pill, always in that order, so a glass view never changes which element it is behind.
+  const none: Glass = { x: 0, y: 0, w: 0, h: 0, radius: 0, shown: false };
+  function glassOf(el: HTMLElement | null | undefined, slides: HTMLElement, shown: boolean): Glass {
+    if (!el) return none;
+    const [x, y, w, h] = glassRect(el, slides);
+    return { x, y, w, h, radius: Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius), w / 2, h / 2), shown };
   }
+  function measure(): Frame {
+    const hud = spot.querySelector<HTMLElement>(".hud"), meetHud = meetSpot.querySelector<HTMLElement>(".hud");
+    const hits = ask && askEl ? [rect(askEl)] : meeting && meetHud ? [rect(meetHud)] : [];
+    if (!appearance || !glassOn(appearance)) return { hits, glass: [] };
+    return { hits, glass: [glassOf(hud, spot, on), glassOf(ask && askEl, spot, on), glassOf(meetHud, meetSpot, meeting)] };
+  }
+  const report = reporter(measure, (frame) => void invoke("pill_frame", frame).catch(() => {})); // a failed call is dropped; the next change sends a new frame
+  const drawn = $derived(shown !== null); // the meeting pill is drawn only while recording, offering, asking or showing notes
   $effect(() => {
-    void [appearance && glassOn(appearance), appearance?.glass, appearance?.accent, look.style, look.place, on, meeting, meetStarted, notes?.state, call?.state, ask?.rated, askEl, choice]; // any of these moves or restyles the glass (the backend picks the tint)
-    syncGlass();
+    void [on, meeting, !!ask, ask?.rated, look.place, look.style, drawn]; // what moves or shows an element without resizing it
+    report.request();
   });
   $effect(() => {
-    const ro = new ResizeObserver(() => syncGlass()); // the pill's words change its width
-    ro.observe(spot.querySelector(".hud")!);
-    void [meetStarted, notes?.state, call?.state, choice]; // the pill is drawn only while recording, offering, asking or showing notes
-    const mh = meetSpot.querySelector(".hud");
-    if (mh) ro.observe(mh);
+    void [askEl, drawn];
+    const ro = new ResizeObserver(() => report.request()); // a new digit on the clock, Stop?, a provider's name
+    for (const el of [spot.querySelector(".hud"), askEl, meetSpot.querySelector(".hud")]) if (el) ro.observe(el);
     return () => ro.disconnect();
   });
 </script>
 
 <!-- The window sits against the same screen edges (pill.rs `place`), so the pill keeps clear of the menubar and Dock. -->
-<div class="spot {look.place}" class:on role="status" bind:this={spot} ontransitionend={slid}>
+<div class="spot {look.place}" class:on role="status" bind:this={spot}>
   <span class="anchor {look.style}">
   <Pill style={look.style} {pill} {wave} {secs} {left} />
   {#if ask}
@@ -237,7 +223,7 @@
 </div>
 <!-- The recording isn't clickable yet (live notes will open from it); a detected call, its countdown and the written-up notes have buttons. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (dragging is pointer-only; the window never takes keyboard focus) -->
-<div class="spot {look.place}" class:on={meeting} class:drag={meeting} role="status" bind:this={meetSpot} ontransitionend={slid} onpointerdown={down} onpointermove={drag} onpointerup={up}>
+<div class="spot {look.place}" class:on={meeting} class:drag={meeting} role="status" bind:this={meetSpot} onpointerdown={down} onpointermove={drag} onpointerup={up}>
   {#if shown}
     <Pill style="capsule" pill={shown} wave={[meetLevel]} secs={meetSecs}>
       {#snippet actions()}

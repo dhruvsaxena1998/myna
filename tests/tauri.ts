@@ -19,7 +19,7 @@ export async function fakeTauri(page: Page, handlers: string) {
         if (cmd === "plugin:event|listen") return void (listeners[(args as any).event] ??= []).push((args as any).handler);
         if (cmd === "plugin:event|unlisten") return;
         if (cmd === "plugin:window|hide") return;
-        if (["pill_hit", "pill_frame", "dictation_fix", "feedback_set", "fix_take"].includes(cmd) && !(cmd in h)) return cmd === "feedback_set" ? [] : cmd === "fix_take" ? null : undefined;
+        if (["pill_frame", "dictation_fix", "feedback_set", "fix_take"].includes(cmd) && !(cmd in h)) return cmd === "feedback_set" ? [] : cmd === "fix_take" ? null : undefined;
         if (cmd === "permissions_state" && !(cmd in h)) return { mic: "allowed", ax: true, audio: "allowed", input: true, ...(window as any).__perms };
         if (cmd === "permission_ask" && !(cmd in h)) return;
         if (cmd === "stt_unload_get" && !(cmd in h)) return -1;
