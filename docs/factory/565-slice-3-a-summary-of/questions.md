@@ -1,6 +1,57 @@
 ## Open
 
+### Q22: With `--csv` and no ledger to show, what happens to the CSV file?
+
+**Blocking:** no — one small default when no row prints, and a later change is a few lines.
+
+**Impact:** the owner asks for a CSV and gets an old file, or a header with no rows, that doesn't match what they expected — the owner — after one fault (today one damaged ledger is enough, as there is one ledger) — a few lines.
+
+With no ledger, or every ledger left out, the command prints `ledgers: no ledger to show` and exits 0 (AC9). The spec didn't say whether `--csv <file>` writes anything then.
+
+- (a) Write `<file>` with the header line only, replacing an existing one, so the file always matches the run.
+- (b) Write no file, print one more line that says the CSV was not written, and exit 0. An existing file stays as it was.
+
+Recommendation: (a). It keeps one rule for the file, as AC6 replaces an existing file on every run, and a spreadsheet that reads the file shows no rows instead of old ones.
+
 ## Answered
+
+### Q21: The stage table's units in AC4, and the wiki decision in AC12
+
+**Answer:** AC4 now carries the owner's Q11 (a): raw sums rounded to hours with one decimal and dollars with two, the share as a whole percent, `0%` when the summed cost is 0. AC12 now also checks the decision under *Decisions* of `docs/wiki/factory/overview.md` that `context.md` *Wiki pages* promises. (enrich)
+
+Before, a stage cell's text had no clear pass or fail, and nothing checked the decision entry.
+
+### Q20: Wrong arguments, and a run outside a git repository
+
+**Answer:** New AC13: an unknown argument or `--csv` with no file prints one usage line to stderr, writes no file and exits 1; outside a git repository, one line, no file, exit 1. This is what `design.md` already did; the criterion makes the first *Must never happen* item hold for a mistyped command. (enrich)
+
+### Q19: Assumptions the tests rely on
+
+**Answer:** Added A6 (a rename onto a folder fails, so `writeAtomic` throws and cleans up; settled by POSIX `rename(2)`), A7 (the tests don't run as root, so `chmod` refuses reads and writes; probe needed) and A8 (`pnpm` keeps the folder the command was typed in in `INIT_CWD`; probe needed, checked by hand). (enrich)
+
+### Q18: Which folder a relative `--csv` path is taken from
+
+**Answer:** The folder the command was typed in: `INIT_CWD` when `pnpm` set it, else the current folder (AC6). `pnpm` runs a script from the package root, so taking the path from the current folder would write `<root>/out.csv` when the owner typed `--csv out.csv` in `docs/`: a file the owner didn't ask for, which the first *Must never happen* item forbids. (enrich)
+
+### Q17: Every case that leaves a ledger out
+
+**Answer:** AC7 now lists every check of `design.md` *Reading a ledger*: a `started` that is not a real date in the form `pnpm factory:ledger` writes, a `partial` line that is not a list, a stage missing from `stages`, a `cost.stages` that is not an object, a value that is not a finite number, and a count that is not a whole number of 0 or more. Each is a damaged key, which the owner's Q10 (a) leaves out whole. The `started` check is now a strict ISO form, because `Date.parse` reads text such as `CANARY-565` as a date in year 565. (enrich)
+
+### Q16: What the CSV's `started` and `partial` columns hold
+
+**Answer:** `started` is the ISO string `toISOString()` gives, never the raw text, as `design.md` does for the second *Must never happen* item. The `partial` column holds the items that are a partial key name (`context.md` *Glossary*: `NAME` of `scripts/factory-state.mjs`), joined by a space. AC11's canary in the `partial` list holds a space, so it is not a name: the canary `CANARY-565` matched `NAME`, so AC5 put it in the CSV and AC11 failed. (enrich)
+
+### Q15: The median's `*` when equal numbers tie
+
+**Answer:** A `Median` cell has `*` when a cell of its column holds the same rounded number as a middle value it took and has `*` (AC3). Equal numbers can't be told apart, so this is the one reading that doesn't depend on how the sort orders them, and it follows Q6: a median that may have used a partial number gets the mark. (enrich)
+
+### Q14: How the tables round a half
+
+**Answer:** A value exactly halfway rounds up, judged on its decimal value: a count median of 20.5 shows `21`, 1.25 hours `1.3`, 9 minutes `0.2` hours (AC2). Before, `Math.round` and `toFixed` gave different cells for the same number, so a frozen test could fail a correct build. Half up is how a person rounds by hand. (enrich)
+
+### Q13: Q10 to Q12 answered; a failed write over an existing CSV
+
+**Answer:** The pack now cites the owner's answers to Q10 to Q12 instead of calling them open. The first *Must never happen* item says a failed CSV write leaves the old file unchanged, or nothing when there was none, as Q12 (a) and `writeAtomic` do, and AC6 now checks that an existing CSV keeps its old bytes when the write fails (a read-only folder). (enrich)
 
 ### Q12: What happens to the CSV file when the write fails, or the file is already there?
 
