@@ -129,3 +129,149 @@ impl Boost {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A WebKit browser on the mic, or not, for the whole test.
+    static ON: AtomicBool = AtomicBool::new(true);
+    static OFF: AtomicBool = AtomicBool::new(false);
+
+    /// Talking every other second, in syllables: speech always has short gaps between them.
+    fn pauses(t: f32) -> bool {
+        (t as u32) % 2 == 1 && syllables(t)
+    }
+
+    /// Talking without pauses: syllables of 190 ms with 60 ms gaps.
+    fn syllables(t: f32) -> bool {
+        (t * 4.0).fract() < 0.75
+    }
+
+    /// `secs` of interleaved audio: noise at `floor` dBFS, and a 300 Hz voice at `voice` dBFS whenever `talking(t)`.
+    fn room(rate: u32, channels: u16, secs: f32, floor: f32, voice: f32, talking: fn(f32) -> bool) -> Vec<f32> {
+        let (n, mut seed) = ((rate as f32 * secs) as usize, 7u32);
+        let (f, v) = (10f32.powf(floor / 20.0), 10f32.powf(voice / 20.0));
+        let mut out = Vec::with_capacity(n * channels as usize);
+        for i in 0..n {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let noise = (seed as f32 / u32::MAX as f32 * 2.0 - 1.0) * f;
+            let t = i as f32 / rate as f32;
+            let speech = if talking(t) { (t * 300.0 * std::f32::consts::TAU).sin() * v } else { 0.0 };
+            out.extend(std::iter::repeat_n(noise + speech, channels as usize));
+        }
+        out
+    }
+
+    fn peak_db(s: &[f32]) -> f32 {
+        db(s.iter().fold(0f32, |m, v| m.max(v.abs())))
+    }
+
+    /// Runs `audio` through in 10 ms pieces, as a mic's callback hands it over.
+    fn run(b: &mut Boost, audio: &mut [f32], piece: usize) {
+        for c in audio.chunks_mut(piece) {
+            b.apply(c);
+        }
+    }
+
+    #[test]
+    fn a_normal_mic_is_left_alone() {
+        let (rate, ch) = (48_000, 1);
+        let mut audio = room(rate, ch, 6.0, -45.0, -15.0, pauses);
+        let before = audio.clone();
+        run(&mut Boost::new(rate, ch, &ON), &mut audio, 480);
+        assert_eq!(audio, before);
+    }
+
+    #[test]
+    fn a_mic_handed_over_40_db_down_is_raised_to_a_normal_level() {
+        let (rate, ch) = (48_000, 3);
+        let mut audio = room(rate, ch, 12.0, -77.0, -60.0, pauses);
+        let mut b = Boost::new(rate, ch, &ON);
+        run(&mut b, &mut audio, 480 * 3);
+        let second = rate as usize * ch as usize;
+        let (quiet, voice) = (&audio[10 * second..11 * second], &audio[11 * second..12 * second]);
+        assert!((peak_db(quiet) - -45.0).abs() < 4.0, "the room comes up to a normal mic's: {}", peak_db(quiet));
+        assert!(peak_db(voice) > -35.0, "the voice is loud enough to transcribe: {}", peak_db(voice));
+        assert!(b.gain_db() <= MAX_DB);
+    }
+
+    #[test]
+    fn the_raise_comes_in_smoothly() {
+        let (rate, ch) = (48_000, 1);
+        let mut b = Boost::new(rate, ch, &ON);
+        let mut last = 0.0;
+        for c in room(rate, ch, 12.0, -77.0, -60.0, pauses).chunks(rate as usize / 10) {
+            b.apply(&mut c.to_vec());
+            assert!(b.gain_db() - last <= RISE_DB_PER_S / 10.0 + 0.01, "up {} dB in 100 ms", b.gain_db() - last);
+            last = b.gain_db();
+        }
+    }
+
+    #[test]
+    fn talking_without_pauses_keeps_the_raise() {
+        let (rate, ch) = (48_000, 3);
+        let mut b = Boost::new(rate, ch, &ON);
+        run(&mut b, &mut room(rate, ch, 12.0, -85.0, -60.0, pauses), 480 * 3);
+        let before = b.gain_db();
+        run(&mut b, &mut room(rate, ch, 6.0, -85.0, -60.0, syllables), 480 * 3);
+        assert!(before - b.gain_db() < 3.0, "the raise went from {before} to {} dB while talking", b.gain_db());
+    }
+
+    #[test]
+    fn the_raise_goes_within_two_seconds_once_the_mic_is_back_to_normal() {
+        let (rate, ch) = (48_000, 1);
+        let mut b = Boost::new(rate, ch, &ON);
+        run(&mut b, &mut room(rate, ch, 12.0, -77.0, -60.0, pauses), 480);
+        assert!(b.gain_db() > 20.0);
+        run(&mut b, &mut room(rate, ch, 2.0, -50.0, -20.0, pauses), 480);
+        assert_eq!(b.gain_db(), 0.0, "the browser let go of the mic: no raise on a normal mic");
+    }
+
+    #[test]
+    fn a_quiet_room_on_a_good_mic_is_left_alone() {
+        for (floor, voice) in [(-75.0, -25.0), (-80.0, -20.0), (-72.0, -30.0)] {
+            let (rate, ch) = (48_000, 1);
+            let mut audio = room(rate, ch, 30.0, floor, voice, pauses);
+            let before = audio.clone();
+            run(&mut Boost::new(rate, ch, &ON), &mut audio, 480);
+            let changed = audio.iter().zip(&before).filter(|(a, b)| a != b).count();
+            assert!(changed < rate as usize, "a good mic in a quiet room ({floor} dB room, {voice} dB voice): {changed} samples raised");
+        }
+    }
+
+    #[test]
+    fn a_good_mic_silent_for_a_while_is_left_alone_and_the_first_words_too() {
+        let (rate, ch) = (48_000, 1);
+        let mut b = Boost::new(rate, ch, &ON);
+        let mut listening = room(rate, ch, 15.0, -75.0, -15.0, |_| false);
+        let before = listening.clone();
+        run(&mut b, &mut listening, 480);
+        let changed = listening.iter().zip(&before).filter(|(a, b)| a != b).count();
+        assert_eq!(changed, 0, "15 s of listening on a good mic: nothing raised");
+        let mut talking = room(rate, ch, 2.0, -75.0, -15.0, syllables);
+        run(&mut b, &mut talking, 480);
+        assert!(peak_db(&talking) < -14.0, "the first words stay as said: {}", peak_db(&talking));
+    }
+
+    #[test]
+    fn with_no_webkit_browser_on_the_mic_nothing_is_raised() {
+        let (rate, ch) = (48_000, 1);
+        // A good mic in a quiet room with keystrokes at -60 dBFS looks just like a turned-down one.
+        let mut audio = room(rate, ch, 15.0, -77.0, -60.0, pauses);
+        let before = audio.clone();
+        run(&mut Boost::new(rate, ch, &OFF), &mut audio, 480);
+        let changed = audio.iter().zip(&before).filter(|(a, b)| a != b).count();
+        assert_eq!(changed, 0);
+    }
+
+    #[test]
+    fn a_loud_sound_on_a_raised_mic_never_clips() {
+        let (rate, ch) = (48_000, 1);
+        let mut b = Boost::new(rate, ch, &ON);
+        run(&mut b, &mut room(rate, ch, 10.0, -77.0, -60.0, pauses), 480);
+        assert!(b.gain_db() > 20.0);
+        let mut bang = room(rate, ch, 2.0, -77.0, -20.0, pauses);
+        run(&mut b, &mut bang, 480);
+        assert!(peak_db(&bang) <= CEILING_DB + 0.1, "peak {}", peak_db(&bang));
+    }
+}
