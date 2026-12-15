@@ -1,10 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q21: Myna's own meeting warning is longer than the pill's text maximums
 
-**Blocking:** yes — the answer changes what the user reads on the warning, and option (b) adds two strings in Rust to the job.
-
-**Impact:** the warning that the call's other side is not recorded is cut before the part that says what to do — the user — normal use — two strings and one test.
+**Answer:** (b) Shorten them, with the suggested words: the title "Can’t hear the call" and the hint "Allow System Audio in Settings". The "Talk, then stop it from the menu bar" hint is shortened only if it is cut. One criterion more: each error or warning text Myna sends shows in full in both styles. (user)
 
 A label ends in "…" at 160 points and a detail at 200 points (AC13). The pack treats that as the answer to rare long text, and *Out of scope* gives a cut label or detail no tooltip. One text that Myna itself sends is longer every time: the meeting warning's title, "Myna can’t hear the other people on the call" (44 characters, `src-tauri/src/meeting_session.rs:170`), and its hint, "Your mic is still recording. Allow System Audio in Settings › Meeting notes." (76 characters). Both are cut, and the hint loses "Allow System Audio in Settings › Meeting notes". Today the pill shows both in full. The hint "Talk, then stop it from the menu bar" (`src-tauri/src/session.rs:789`) is at about 200 points and may lose its last letters.
 
@@ -13,8 +13,6 @@ A label ends in "…" at 160 points and a detail at 200 points (AC13). The pack 
 - (c) The Error row's title has no 160-point maximum: it shows in full, and the hint gets what is left of the 480 points, so it is still cut.
 
 Recommendation: (b). The part that says what to do must show, and no later slice adds a tooltip. The owner picks the words.
-
-## Answered
 
 ### Q20: Smaller fixes of spec review cycle 1
 
