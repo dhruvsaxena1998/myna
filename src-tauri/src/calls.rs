@@ -751,6 +751,17 @@ mod tests {
     }
 
     #[test]
+    fn a_browser_using_the_mic_briefly_in_a_recording_with_no_call() {
+        let chrome = App { bundle: "com.google.Chrome".into(), name: "Google Chrome".into(), input: true, output: false };
+        let mut w = MicWatch::default();
+        assert_eq!(w.read(1, Some(&[]), None), None);
+        assert_eq!(w.read(1, Some(&[chrome]), None), None);
+        for _ in 0..2400 {
+            assert_eq!(w.read(1, Some(&[]), None), None, "a browser goes by its mic button alone: the mic stays live");
+        }
+    }
+
+    #[test]
     fn a_readable_button_wins_over_the_mic_being_held() {
         let mut w = MicWatch::default();
         let brave = [on_mic("Brave Browser")];
@@ -894,6 +905,13 @@ mod tests {
     }
 
     #[test]
+    fn the_call_app_leaving_starts_the_countdown_at_once_and_30_s_later_it_stops() {
+        let mut w = in_a_call();
+        let d = run(&mut w, 500, 40_000, Some(&[]), true);
+        assert_eq!(d, [(500, Do::Countdown(30_500)), (30_500, Do::Stop)]);
+    }
+
+    #[test]
     fn playing_sound_without_the_mic_is_still_in_the_call() {
         let mut w = in_a_call();
         assert!(run(&mut w, 500, 60_000, Some(&[app(TEAMS, false, true)]), true).is_empty()); // muted in Meet
@@ -961,6 +979,14 @@ mod tests {
         assert_eq!(w.poll(7_500, Some(&both[..1]), false, true, true)[0], Do::Cancel); // then Slack, still on the mic, is offered
     }
 
+    #[test]
+    fn turning_stop_when_the_call_ends_off_ends_a_countdown_with_the_mic_live() {
+        let mut w = in_a_call();
+        run(&mut w, 500, 5_000, Some(&[]), true);
+        assert_eq!(w.poll(5_500, Some(&[]), true, true, false), [Do::Live]);
+        assert!((6_000..=60_000).step_by(500).flat_map(|t| w.poll(t, Some(&[]), true, true, false)).next().is_none());
+    }
+
     /// Starts recording a Meet call in Chrome at 0, with its mic button read.
     fn in_a_meet() -> Watcher {
         let mut w = Watcher::default();
@@ -972,7 +998,320 @@ mod tests {
 
     const BRAVE: &str = "com.brave.Browser";
 
+    #[test]
+    fn the_same_app_in_a_call_again_asks_and_never_goes_on_by_itself() {
+        let mut w = in_a_call();
+        let mut d = run(&mut w, 500, 10_000, Some(&[]), true);
+        d.extend(run(&mut w, 10_500, 60_000, Some(&mic(TEAMS)), true));
+        assert_eq!(d[..3], [(500, Do::Countdown(30_500)), (11_500, Do::Back(41_500)), (41_500, Do::Stop)]);
+        // Meet is known by its button, at once.
+        let mut w = in_a_meet();
+        run(&mut w, 500, 3_000, Some(&[]), true);
+        assert!(run(&mut w, 3_500, 3_500, Some(&mic(CHROME)), true).is_empty());
+        w.button(3_750, "Chrome");
+        assert_eq!(run(&mut w, 4_000, 5_000, Some(&mic(CHROME)), true), [(4_000, Do::Back(34_000))]);
+        assert_eq!(run(&mut w, 5_500, 40_000, Some(&[]), true), [(5_500, Do::Countdown(34_000)), (34_000, Do::Stop)], "left again: the same 30 s");
+    }
+
+    #[test]
+    fn an_unanswered_return_is_saved_and_its_call_offered() {
+        let mut w = in_a_meet();
+        run(&mut w, 500, 3_000, Some(&[]), true);
+        run(&mut w, 3_500, 3_500, Some(&mic(CHROME)), true);
+        w.button(3_750, "Chrome");
+        assert_eq!(run(&mut w, 4_000, 34_000, Some(&mic(CHROME)), true).last(), Some(&(34_000, Do::Stop)));
+        let d = run(&mut w, 34_500, 35_000, Some(&mic(CHROME)), false);
+        assert!(matches!(&d[..], [(34_500, Do::Offer(o))] if o.saved && o.label == "Call in Chrome"), "{d:?}");
+    }
+
+    #[test]
+    fn resume_goes_on_with_the_call_and_its_end_asks_again() {
+        let mut w = in_a_call();
+        run(&mut w, 500, 10_000, Some(&[]), true);
+        run(&mut w, 10_500, 12_000, Some(&mic(TEAMS)), true);
+        w.resume(12_100);
+        assert!(run(&mut w, 12_500, 60_000, Some(&mic(TEAMS)), true).is_empty());
+        assert_eq!(run(&mut w, 60_500, 61_000, Some(&[]), true), [(60_500, Do::Countdown(90_500))]);
+    }
+
+    #[test]
+    fn a_call_that_counts_only_after_the_stop_is_still_offered() {
+        let mut w = in_a_meet();
+        run(&mut w, 500, 14_500, Some(&[]), true);
+        assert_eq!(run(&mut w, 15_000, 30_500, Some(&mic(CHROME)), true), [(30_500, Do::Stop)]);
+        let d = run(&mut w, 31_000, 60_000, Some(&mic(CHROME)), false);
+        assert!(matches!(&d[..], [(35_000, Do::Offer(o))] if o.saved), "{d:?}");
+        // Also after Stop now.
+        let mut w = in_a_meet();
+        run(&mut w, 500, 5_000, Some(&[]), true);
+        run(&mut w, 5_500, 9_500, Some(&[]), false);
+        assert_eq!(offered(&run(&mut w, 10_000, 40_000, Some(&mic(CHROME)), false)).len(), 1);
+    }
+
+    #[test]
+    fn a_button_read_while_the_recording_stops_never_takes_the_offer_away() {
+        let mut w = in_a_meet();
+        run(&mut w, 500, 3_000, Some(&[]), true);
+        run(&mut w, 3_500, 3_500, Some(&mic(CHROME)), true);
+        w.button(3_750, "Chrome");
+        run(&mut w, 4_000, 34_000, Some(&mic(CHROME)), true);
+        w.button(34_010, "Chrome");
+        assert_eq!(offered(&run(&mut w, 34_500, 40_000, Some(&mic(CHROME)), false)).len(), 1);
+    }
+
+    #[test]
+    fn resume_says_whether_the_new_calls_mute_can_be_read() {
+        let mut w = in_a_meet();
+        run(&mut w, 500, 3_000, Some(&[]), true);
+        run(&mut w, 3_500, 24_000, Some(&mic(CHROME)), true);
+        assert!(!w.resume(24_100), "another call page: the Meet's mute is over");
+        let mut w = in_a_meet();
+        run(&mut w, 500, 3_000, Some(&[]), true);
+        run(&mut w, 3_500, 3_500, Some(&mic(CHROME)), true);
+        w.button(3_750, "Chrome");
+        run(&mut w, 4_000, 4_000, Some(&mic(CHROME)), true);
+        assert!(w.resume(4_100));
+    }
+
     const GATHER: &str = "com.gather.GatherV2";
+
+    #[test]
+    fn gather_is_followed_from_its_first_moment_on_the_mic() {
+        let mut w = Watcher::default();
+        run(&mut w, 0, 5_000, Some(&[]), true);
+        run(&mut w, 5_500, 5_500, Some(&mic(GATHER)), true);
+        assert_eq!(w.app().unwrap().0, GATHER);
+    }
+
+    #[test]
+    fn a_recording_never_moves_to_another_apps_call() {
+        let gather = |input: bool| vec![app(GATHER, input, true), app(CHROME, true, true)];
+        // Started by hand or from the offer; in the call, or muted in it, for minutes, with a Meet left open beside it.
+        for by_offer in [false, true] {
+            let mut w = Watcher::default();
+            run(&mut w, 0, 20_000, Some(&mic(GATHER)), !by_offer);
+            run(&mut w, 20_500, 26_000, Some(&mic(GATHER)), true);
+            for t in (26_500..=300_000).step_by(500) {
+                assert!(w.poll(t, Some(&gather(t / 30_000 % 2 == 0)), true, true, true).is_empty(), "at {t}");
+                w.button(t + 250, "Chrome");
+                assert_eq!(w.app().unwrap().0, GATHER);
+            }
+            // Gather's call ends: it's asked about, and the Meet, open all along, isn't taken for a new one.
+            assert_eq!(run(&mut w, 300_500, 303_500, Some(&mic(CHROME)), true).len(), 1);
+            assert_eq!(w.app().unwrap().0, GATHER);
+        }
+        // And the other way round.
+        let mut w = in_a_meet();
+        for t in (500..=100_000).step_by(500) {
+            assert!(w.poll(t, Some(&[app(CHROME, true, true), app(GATHER, t % 20_000 < 10_000, true)]), true, true, true).is_empty());
+        }
+        assert_eq!(w.app().unwrap().0, CHROME);
+    }
+
+    #[test]
+    fn with_stop_when_the_call_ends_off_only_the_mic_goes_on_and_a_later_call_is_offered() {
+        let mut w = in_a_meet();
+        let off = |w: &mut Watcher, from: i64, to: i64, apps: &[App]| -> Vec<(i64, Do)> {
+            (from..=to).step_by(500).flat_map(|t| w.poll(t, Some(apps), true, true, false).into_iter().map(move |d| (t, d))).collect()
+        };
+        assert!(off(&mut w, 500, 1_500, &[]).is_empty() && off(&mut w, 2_000, 5_000, &mic(CHROME)).is_empty(), "a short drop never unmutes");
+        assert_eq!(off(&mut w, 5_500, 10_000, &[]), [(7_000, Do::Live)]);
+        let d = off(&mut w, 10_500, 40_000, &mic(BRAVE));
+        assert!(matches!(&d[..], [(30_500, Do::Fresh(_))]), "{d:?}");
+        assert_eq!(off(&mut w, 40_500, 50_000, &[]), [(42_000, Do::Live)]);
+    }
+
+    #[test]
+    fn with_it_off_gather_never_goes_live_by_itself_and_a_later_call_is_offered_once() {
+        let off = |w: &mut Watcher, from: i64, to: i64, apps: &[App]| -> Vec<(i64, Do)> {
+            (from..=to).step_by(500).flat_map(|t| w.poll(t, Some(apps), true, true, false).into_iter().map(move |d| (t, d))).collect()
+        };
+        for sound in [false, true] {
+            let mut w = Watcher::default();
+            off(&mut w, 0, 5_000, &mic(GATHER));
+            assert!(off(&mut w, 5_500, 10_000, &[app(GATHER, false, sound)]).is_empty());
+            let d = off(&mut w, 10_500, 120_000, &[app(GATHER, false, sound), app(CHROME, true, true)]);
+            assert!(matches!(&d[..], [(30_500, Do::Fresh(_)), (60_500, Do::Cancel)]), "{d:?}");
+            assert_eq!(w.app().unwrap().0, GATHER, "its mute still counts");
+        }
+    }
+
+    #[test]
+    fn a_call_after_the_kept_recording_was_stopped_by_hand_is_offered() {
+        let mut w = in_a_call();
+        run(&mut w, 500, 5_000, Some(&[]), true);
+        w.keep();
+        run(&mut w, 5_500, 20_000, Some(&[]), true);
+        run(&mut w, 20_500, 30_000, Some(&[]), false);
+        assert_eq!(offered(&run(&mut w, 30_500, 40_000, Some(&mic(TEAMS)), false)).len(), 1);
+    }
+
+    #[test]
+    fn a_new_call_during_a_dictation_is_offered_after_it() {
+        let mut w = in_a_call();
+        run(&mut w, 500, 5_000, Some(&[]), true);
+        w.keep();
+        run(&mut w, 5_500, 10_000, Some(&[]), true);
+        let dictating = |t: i64| (10_500..=14_000).contains(&t);
+        let d: Vec<_> = (10_500..=20_000).step_by(500).flat_map(|t| w.poll(t, Some(&mic(TEAMS)), true, !dictating(t), true).into_iter().map(move |d| (t, d))).collect();
+        assert!(matches!(&d[..], [(14_500, Do::Fresh(_))]), "{d:?}");
+    }
+
+    #[test]
+    fn gather_quitting_while_muted_asks_even_with_another_call_already_open() {
+        let mut w = Watcher::default();
+        run(&mut w, -500, -500, Some(&mic(GATHER)), false);
+        run(&mut w, 0, 0, Some(&mic(GATHER)), true);
+        run(&mut w, 500, 5_000, Some(&[app(GATHER, false, true)]), true);
+        assert!(run(&mut w, 5_500, 60_000, Some(&[app(GATHER, false, true), app(TEAMS, true, true)]), true).is_empty());
+        assert_eq!(run(&mut w, 60_500, 70_000, Some(&mic(TEAMS)), true), [(63_000, Do::Countdown(93_000))]);
+    }
+
+    #[test]
+    fn gathers_mute_is_known_as_soon_as_its_followed() {
+        let mut w = MicWatch::default();
+        w.follow(GATHER, "Gather");
+        assert_eq!(w.read(1, Some(&[]), None), Some((true, "Gather".into())));
+        w.follow(GATHER, "Gather");
+        assert_eq!(w.read(1, Some(&[on_mic("Gather")]), None), Some((false, "Gather".into())));
+        w.follow(CHROME, "Chrome");
+        assert_eq!(w.read(1, Some(&[]), None), None);
+    }
+
+    #[test]
+    fn only_a_2_s_drop_with_a_new_microphone_goes_on_by_itself() {
+        let back = |gone: i64, switched: bool| {
+            let mut w = in_a_meet();
+            w.mic(0, Some("built-in".into()));
+            let mut d = run(&mut w, 500, gone, Some(&[]), true);
+            if switched {
+                w.mic(gone, Some("airpods".into()));
+            }
+            d.extend(run(&mut w, gone + 500, gone + 500, Some(&mic(CHROME)), true));
+            d
+        };
+        assert_eq!(back(1_000, true), [(500, Do::Countdown(30_500)), (1_500, Do::Cancel)]);
+        assert_eq!(back(1_000, false), [(500, Do::Countdown(30_500))], "perhaps another call");
+        assert_eq!(back(3_000, true), [(500, Do::Countdown(30_500))], "too long for a switch");
+        // The browser lets go some seconds after the Mac switched.
+        let mut w = in_a_meet();
+        w.mic(0, Some("built-in".into()));
+        run(&mut w, 500, 1_000, Some(&mic(CHROME)), true);
+        w.mic(1_000, Some("airpods".into()));
+        run(&mut w, 1_500, 8_000, Some(&mic(CHROME)), true);
+        assert_eq!(run(&mut w, 8_500, 9_000, Some(&[]), true).len() + run(&mut w, 9_500, 20_000, Some(&mic(CHROME)), true).len(), 2, "asks, then goes on");
+        assert_eq!(w.end.as_ref().map(|e| e.phase == Phase::In), Some(true));
+    }
+
+    #[test]
+    fn another_apps_new_call_saves_this_one_at_once_and_is_offered() {
+        let mut w = in_a_call();
+        run(&mut w, 500, 5_000, Some(&[]), true);
+        assert_eq!(run(&mut w, 5_500, 6_500, Some(&mic(SLACK)), true), [(6_500, Do::Stop)]);
+        let d = run(&mut w, 7_000, 8_000, Some(&mic(SLACK)), false);
+        assert!(matches!(&d[..], [(7_000, Do::Offer(o))] if o.saved && o.label == "Slack"), "{d:?}");
+        // One that was open all along isn't a new call.
+        let mut w = in_a_call();
+        let both = [app(TEAMS, true, true), app(SLACK, true, true)];
+        run(&mut w, 500, 5_000, Some(&both), true);
+        assert_eq!(run(&mut w, 5_500, 40_000, Some(&both[1..]), true), [(5_500, Do::Countdown(35_500)), (35_500, Do::Stop)]);
+    }
+
+    #[test]
+    fn a_meet_opened_beside_the_recorded_call_changes_nothing() {
+        let mut w = in_a_call();
+        let both = [app(CHROME, true, true), app(TEAMS, true, true)];
+        assert!(run(&mut w, 500, 10_000, Some(&both), true).is_empty());
+        w.button(10_000, "Chrome");
+        assert_eq!(w.app().unwrap().0, TEAMS);
+        assert!(run(&mut w, 10_500, 60_000, Some(&both[1..]), true).is_empty());
+    }
+
+    #[test]
+    fn a_start_by_hand_with_two_apps_on_the_mic_records_the_one_with_a_mic_button() {
+        let both = [app(BRAVE, true, true), app("com.gather.GatherV2", true, true)];
+        let mut w = Watcher::default();
+        run(&mut w, -500, -500, Some(&both[1..]), false);
+        run(&mut w, 0, 500, Some(&both), true);
+        w.button(750, "Browser");
+        assert_eq!(w.app().unwrap().0, BRAVE);
+    }
+
+    #[test]
+    fn after_keep_recording_a_new_call_is_only_offered_and_its_end_turns_the_mic_live() {
+        for (bundle, name) in [(CHROME, "Chrome"), (BRAVE, "Browser")] {
+            let mut w = in_a_meet();
+            run(&mut w, 500, 2_000, Some(&[]), true);
+            w.keep();
+            assert!(w.app().is_none(), "no call mutes the mic");
+            assert!(run(&mut w, 2_500, 10_000, Some(&[]), true).is_empty());
+            assert!(run(&mut w, 10_500, 11_000, Some(&mic(bundle)), true).is_empty());
+            w.button(11_250, name);
+            let d = run(&mut w, 11_500, 60_000, Some(&mic(bundle)), true);
+            assert!(matches!(&d[..], [(11_500, Do::Fresh(o)), (41_500, Do::Cancel)] if !o.saved), "{d:?}");
+            assert_eq!(run(&mut w, 60_500, 70_000, Some(&[]), true), [(62_000, Do::Live)]);
+        }
+    }
+
+    #[test]
+    fn a_new_recording_takes_the_call_the_pill_asked_about() {
+        let mut w = in_a_call();
+        run(&mut w, 500, 10_000, Some(&[]), true);
+        run(&mut w, 10_500, 12_000, Some(&mic(TEAMS)), true);
+        let (bundle, name) = w.renew().unwrap();
+        assert_eq!((bundle.as_str(), name.as_str()), (TEAMS, "teams2"));
+        assert!(run(&mut w, 12_500, 12_500, Some(&mic(TEAMS)), false).is_empty(), "the old one stopping offers nothing");
+        w.renewed(bundle);
+        assert_eq!(run(&mut w, 13_000, 20_000, Some(&mic(TEAMS)), true), [(13_000, Do::Withdraw)]);
+        assert_eq!(run(&mut w, 20_500, 20_500, Some(&[]), true), [(20_500, Do::Countdown(50_500))]);
+    }
+
+    #[test]
+    fn gather_taking_the_mic_back_is_an_unmute_so_it_goes_on() {
+        let mut w = Watcher::default();
+        run(&mut w, -500, -500, Some(&mic(GATHER)), false);
+        run(&mut w, 0, 0, Some(&mic(GATHER)), true);
+        let mut d = run(&mut w, 500, 10_000, Some(&[]), true);
+        d.extend(run(&mut w, 10_500, 20_000, Some(&mic(GATHER)), true));
+        assert_eq!(d, [(3_000, Do::Countdown(33_000)), (10_500, Do::Cancel)]);
+    }
+
+    #[test]
+    fn meet_letting_go_of_the_mic_is_the_end_even_while_another_tab_plays_sound() {
+        let mut w = in_a_meet();
+        let d = run(&mut w, 500, 40_000, Some(&[app(CHROME, false, true)]), true);
+        assert_eq!(d, [(500, Do::Countdown(30_500)), (30_500, Do::Stop)]);
+    }
+
+    #[test]
+    fn a_second_copy_of_the_browser_only_playing_sound_doesnt_hide_the_one_on_the_call() {
+        let mut w = in_a_meet();
+        let two = [app(CHROME, false, true), app(CHROME, true, true)];
+        assert!(run(&mut w, 500, 60_000, Some(&two), true).is_empty());
+    }
+
+    #[test]
+    fn gather_letting_go_waits_3_s_and_never_goes_live_by_itself() {
+        let start = || {
+            let mut w = Watcher::default();
+            run(&mut w, -500, -500, Some(&mic(GATHER)), false);
+            run(&mut w, 0, 0, Some(&mic(GATHER)), true);
+            w
+        };
+        let mut w = start();
+        assert_eq!(run(&mut w, 500, 10_000, Some(&[]), true), [(3_000, Do::Countdown(33_000))]);
+        let mut w = start();
+        assert!((500..=60_000).step_by(500).flat_map(|t| w.poll(t, Some(&[]), true, true, false)).next().is_none(), "it may only be muted");
+    }
+
+    #[test]
+    fn a_meet_joined_after_the_start_is_watched_as_soon_as_its_button_is_read() {
+        let mut w = Watcher::default();
+        run(&mut w, 0, 5_000, Some(&[]), true);
+        run(&mut w, 5_500, 6_000, Some(&mic(CHROME)), true);
+        w.button(6_000, "Chrome");
+        assert_eq!(run(&mut w, 6_500, 10_000, Some(&[]), true), [(6_500, Do::Countdown(36_500))]);
+    }
 
     #[test]
     fn safari_is_known_by_its_webkit_audio_process() {

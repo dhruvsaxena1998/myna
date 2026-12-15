@@ -1341,6 +1341,32 @@ mod tests {
     }
 
     #[test]
+    fn a_call_that_ended_muted_holds_the_recording_and_going_on_turns_the_mic_live() {
+        let (s, saw_, _tmp) = recording();
+        let id = s.meeting_id().unwrap();
+        s.call_mute(id, true, "Brave Browser");
+        s.hold();
+        assert_eq!(shown(&saw(&saw_)), ("Call ended · not recording".into(), Some("muted".into()), "muted".into()));
+        assert!(s.meetings.held());
+        s.after_call();
+        assert_eq!(shown(&saw(&saw_)), ("Call ended · mic live".into(), Some("live".into()), "live".into()));
+        assert!(!s.meetings.held() && !s.meetings.call_muted());
+        s.back_in_call(); // a second call
+        assert_eq!(shown(&saw(&saw_)).0, "Mic live");
+        s.call_mute(id, true, "Brave Browser");
+        assert_eq!(shown(&saw(&saw_)).0, "Muted in Brave Browser");
+        s.hold();
+        s.back_in_call();
+        assert!(s.meetings.call_muted() && !s.meetings.held(), "back within the countdown, still muted");
+        s.hold();
+        s.in_another_call();
+        assert!(!s.meetings.call_muted() && !s.meetings.held());
+        assert_eq!(shown(&saw(&saw_)).0, "Mic live");
+        s.stop();
+        until(&saw_, |v| recents(v) >= 1);
+    }
+
+    #[test]
     fn muted_in_the_call_app_while_not_recording_does_nothing() {
         let (s, saw_, _, _tmp) = rig(true, Mic::Allowed, false, Call(vec![]), Duration::from_secs(3600));
         s.call_mute(1, true, "Brave Browser");

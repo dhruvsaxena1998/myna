@@ -2848,6 +2848,32 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn while_the_pill_asks_after_a_call_neither_track_is_recorded_and_both_keep_their_time() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mic, kept) = (Held::default(), Kept::default());
+        let m = meetings_with(tmp.path(), mic.clone(), kept.clone());
+        assert!(!m.hold(true) && !m.held(), "nothing is recording");
+        let id = m.start(1_000).unwrap();
+        let say = |v: f32| (mic.0.lock().unwrap().as_mut().unwrap())(&[v; 4], None);
+        say(0.5);
+        let o = origin(&m);
+        assert!(m.hold(true));
+        say(0.5);
+        (kept.0.lock().unwrap().as_mut().unwrap())(Heard::Audio(o + Duration::from_secs_f64(8.0 / RATE as f64), &[0.25; 4], None));
+        assert_eq!(m.level(), 0.0);
+        m.hold(false);
+        say(0.5);
+        m.alone();
+        (kept.0.lock().unwrap().as_mut().unwrap())(Heard::Audio(o + Duration::from_secs_f64(12.0 / RATE as f64), &[0.25; 4], None));
+        m.hold(true);
+        m.stop().unwrap();
+        assert!(!m.held(), "a stop ends it");
+        let half = (0.5 * i16::MAX as f32) as i16;
+        assert_eq!(samples(tmp.path().join(format!("meetings/{id}/mic.wav"))), [[half; 4], [0; 4], [half; 4]].concat());
+        assert!(samples(tmp.path().join(format!("meetings/{id}/them.wav"))).iter().all(|v| *v == 0), "nor is the other side, then or once only the mic goes on");
+    }
+
+    #[test]
     fn mix_sums_both_tracks_clips_and_runs_to_the_longer() {
         let m: Vec<i16> = mix([1, 30_000, -30_000, 5].into_iter(), [2, 30_000, -30_000].into_iter()).collect();
         assert_eq!(m, [3, i16::MAX, i16::MIN, 5]);
