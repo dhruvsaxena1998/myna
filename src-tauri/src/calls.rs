@@ -121,6 +121,8 @@ pub enum Do {
     Live,
     /// A new call while the recording goes on after its own: "New recording" ends this one for it. Ignored, this one goes on without the call.
     Fresh(Offer),
+    /// The fresh offer timed out: the call state clears, the recording and its call state stay as they were.
+    Expire,
 }
 
 /// Since when, and until when last, an app has held the mic.
@@ -332,7 +334,7 @@ impl Watcher {
         }
         if self.fresh.as_ref().is_some_and(|(_, until)| now >= *until) {
             self.fresh = None;
-            out.push(Do::Cancel);
+            out.push(Do::Expire);
         }
         if offer && let Some(b) = self.owed.take_if(|b| self.runs.get(b).is_none_or(|r| r.last == now)) && self.runs.contains_key(&b) {
             self.propose(now, b, offer, out);
@@ -1131,7 +1133,7 @@ mod tests {
             off(&mut w, 0, 5_000, &mic(GATHER));
             assert!(off(&mut w, 5_500, 10_000, &[app(GATHER, false, sound)]).is_empty());
             let d = off(&mut w, 10_500, 120_000, &[app(GATHER, false, sound), app(CHROME, true, true)]);
-            assert!(matches!(&d[..], [(30_500, Do::Fresh(_)), (60_500, Do::Cancel)]), "{d:?}");
+            assert!(matches!(&d[..], [(30_500, Do::Fresh(_)), (60_500, Do::Expire)]), "{d:?}");
             assert_eq!(w.app().unwrap().0, GATHER, "its mute still counts");
         }
     }
@@ -1352,7 +1354,7 @@ mod tests {
             assert!(run(&mut w, 10_500, 11_000, Some(&mic(bundle)), true).is_empty());
             w.button(11_250, name);
             let d = run(&mut w, 11_500, 60_000, Some(&mic(bundle)), true);
-            assert!(matches!(&d[..], [(11_500, Do::Fresh(o)), (41_500, Do::Cancel)] if !o.saved), "{d:?}");
+            assert!(matches!(&d[..], [(11_500, Do::Fresh(o)), (41_500, Do::Expire)] if !o.saved), "{d:?}");
             assert_eq!(run(&mut w, 60_500, 70_000, Some(&[]), true), [(62_000, Do::Live)]);
         }
     }

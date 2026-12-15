@@ -1108,7 +1108,7 @@ fn watch_calls(app: AppHandle) {
                     after_call(&app);
                     serde_json::json!({ "state": "none" })
                 }
-                Do::Withdraw => serde_json::json!({ "state": "none" }),
+                Do::Withdraw | Do::Expire => serde_json::json!({ "state": "none" }), // the recording and its call state stay
                 Do::Stop => {
                     s.stop();
                     serde_json::json!({ "state": "none" })
