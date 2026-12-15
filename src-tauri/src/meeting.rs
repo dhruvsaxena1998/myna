@@ -91,7 +91,7 @@ pub trait Mic: Send + Sync {
 
 /// Debug probe: with `MYNA_PROBE=<file>` set, appends a line to that file (the Swift tap writes there too). Never audio
 /// or words said.
-fn probe(line: impl FnOnce() -> String) {
+pub(crate) fn probe(line: impl FnOnce() -> String) {
     use std::io::Write;
     let Some(path) = probe_file() else { return };
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
@@ -848,6 +848,10 @@ pub struct Meetings {
     /// Muted in the call app, read from its mic button: the mic writes silence, so the meeting clock keeps its time,
     /// and the call's audio goes on.
     call_muted: Arc<std::sync::atomic::AtomicBool>,
+    /// The call ended and the pill asks whether to keep recording: like a pause, until the answer or the call's return.
+    held: Arc<std::sync::atomic::AtomicBool>,
+    /// The user kept recording after the call: only the mic, so no other call gets into this meeting.
+    alone: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// `at` on the meeting clock that starts at `origin`.
@@ -857,7 +861,7 @@ fn on_clock(origin: Instant, at: Instant) -> u64 {
 
 impl Meetings {
     pub fn new(db: Arc<Mutex<Connection>>, dir: PathBuf, mic: Box<dyn Mic>, them: Box<dyn Them>) -> Self {
-        Meetings { db, dir, mic, them, active: Default::default(), job: Default::default(), chunk: CHUNK, backoff: Duration::from_secs(2), mirrored: Default::default(), level: Default::default(), paused: Default::default(), call_muted: Default::default() }
+        Meetings { db, dir, mic, them, active: Default::default(), job: Default::default(), chunk: CHUNK, backoff: Duration::from_secs(2), mirrored: Default::default(), level: Default::default(), paused: Default::default(), call_muted: Default::default(), held: Default::default(), alone: Default::default() }
     }
 
     /// For another module's tests: a failing Endpoint chunk is tried again at once.
@@ -901,7 +905,7 @@ impl Meetings {
 
     /// The call's captions showed `name` speaking at `at` (unix ms); `now` is the clock now. Kept only while recording, trimmed and capped.
     pub fn caption(&self, name: &str, at: i64, text: Option<&str>, now: i64) {
-        let Some((id, started)) = self.running().filter(|_| !self.paused()) else { return };
+        let Some((id, started)) = self.running().filter(|_| !self.call_off()) else { return };
         let cap = |s: &str, n| s.trim().chars().take(n).collect::<String>();
         let (name, text) = (cap(name, 80), text.map(|t| cap(t, 300)).filter(|t| !t.is_empty()));
         if name.is_empty() {
@@ -946,6 +950,32 @@ impl Meetings {
         recording
     }
 
+    /// Whether the recording waits on the call-ended question.
+    pub fn held(&self) -> bool {
+        self.held.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// From here to the stop, only the mic is recorded: the call is over and another one isn't part of this meeting.
+    pub fn alone(&self) {
+        if self.active.lock().unwrap().is_some() {
+            self.alone.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// Whether the call's side is left out now.
+    fn call_off(&self) -> bool {
+        self.paused() || self.held() || self.alone.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Holds both tracks while the pill asks, or lets them go on; false when nothing is recording.
+    pub fn hold(&self, on: bool) -> bool {
+        let active = self.active.lock().unwrap();
+        if active.is_some() {
+            self.held.store(on, std::sync::atomic::Ordering::Relaxed);
+        }
+        active.is_some()
+    }
+
     /// Whether the call app shows the user muted.
     pub fn call_muted(&self) -> bool {
         self.call_muted.load(std::sync::atomic::Ordering::Relaxed)
@@ -970,6 +1000,8 @@ impl Meetings {
         }
         self.paused.store(false, std::sync::atomic::Ordering::Relaxed);
         self.call_muted.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.held.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.alone.store(false, std::sync::atomic::Ordering::Relaxed);
         let db = self.db.lock().unwrap();
         db.execute("INSERT INTO meeting(started, state) VALUES (?1, 'recording')", [now]).map_err(|e| format!("Couldn't save the meeting: {e}"))?;
         let id = db.last_insert_rowid();
@@ -996,25 +1028,25 @@ impl Meetings {
             let them = Arc::new(Mutex::new(Track { wav: Some(Rec::create(&folder, "them")?), ..Default::default() }));
             // The meeting clock starts with the mic's first sample.
             let origin = Arc::new(OnceLock::<Instant>::new());
-            let (w, o, level, paused, muted) = (wav.clone(), origin.clone(), self.level.clone(), self.paused.clone(), self.call_muted.clone());
+            let (w, o, level, quiet) = (wav.clone(), origin.clone(), self.level.clone(), [self.paused.clone(), self.call_muted.clone(), self.held.clone()]);
             let on = move |samples: &[f32], hi: Option<&[f32]>| {
-                let silent = paused.load(std::sync::atomic::Ordering::Relaxed) || muted.load(std::sync::atomic::Ordering::Relaxed);
+                let silent = quiet.iter().any(|q| q.load(std::sync::atomic::Ordering::Relaxed));
                 level.store(if silent { 0 } else { crate::dictation::loudness(samples).to_bits() }, std::sync::atomic::Ordering::Relaxed);
                 o.get_or_init(|| Instant::now().checked_sub(Duration::from_secs_f64(samples.len() as f64 / RATE as f64)).unwrap_or_else(Instant::now));
                 if let Some(wav) = w.lock().unwrap().as_mut() {
-                    // Paused or muted in the call: silence of the same length, so what's said after it keeps its place on the clock.
+                    // Paused, muted in the call, or the call ended and the pill asks: silence of the same length, so what's said after it keeps its place on the clock.
                     if silent { wav.put(&vec![0.0; samples.len()], None) } else { wav.put(samples, hi) }
                 }
             };
             let stop = self.mic.open(Box::new(on))?;
-            let (t, db, clock, paused) = (them.clone(), self.db.clone(), origin.clone(), self.paused.clone());
+            let (t, db, clock, off) = (them.clone(), self.db.clone(), origin.clone(), [self.paused.clone(), self.held.clone(), self.alone.clone()]);
             let ear = move |h: Heard| {
                 let mut t = t.lock().unwrap();
                 match h {
                     // Before the mic's first sample there's no meeting clock yet; that's a moment at most. Paused: left
                     // out, and the gap is silence once it resumes.
                     Heard::Audio(at, samples, hi) => {
-                        if let Some(o) = origin.get().filter(|_| !paused.load(std::sync::atomic::Ordering::Relaxed)) {
+                        if let Some(o) = origin.get().filter(|_| !off.iter().any(|q| q.load(std::sync::atomic::Ordering::Relaxed))) {
                             t.tap(on_clock(*o, at), samples, hi)
                         }
                     }
@@ -1063,7 +1095,7 @@ impl Meetings {
     /// A tab frame (see `Track::put_tab`); dropped when nothing is recording or the meeting clock hasn't started.
     pub fn tab_audio(&self, at: Instant, ts: i64, samples: &[f32]) {
         let slot = self.active.lock().unwrap();
-        let Some(a) = slot.as_ref().filter(|_| !self.paused()) else { return };
+        let Some(a) = slot.as_ref().filter(|_| !self.call_off()) else { return };
         if let Some(o) = a.origin.get() {
             a.them.lock().unwrap().put_tab(on_clock(*o, at), ts, samples);
         }
@@ -1564,6 +1596,7 @@ impl Meetings {
         self.level.store(0, std::sync::atomic::Ordering::Relaxed);
         self.paused.store(false, std::sync::atomic::Ordering::Relaxed);
         self.call_muted.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.held.store(false, std::sync::atomic::Ordering::Relaxed);
         if let Some(stop) = a.stop_them {
             stop();
         }
