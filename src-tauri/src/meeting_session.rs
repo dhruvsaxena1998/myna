@@ -151,8 +151,8 @@ impl MeetingSession {
         }
         let Some((id, _)) = self.meetings.running() else {
             // The offer is gone by now, and a notification may not show, so the pill says it.
-            let hint = if self.world.mic() == Mic::Allowed { "Try the Recording shortcut, or Start in the menu." } else { "Allow the Microphone in Settings › Meeting notes." };
-            return self.world.pill_warning("Couldn’t start meeting notes", hint);
+            let hint = if self.world.mic() == Mic::Allowed { "Try the shortcut or the menu" } else { "Allow Microphone in Settings" };
+            return self.world.pill_warning("Couldn’t start notes", hint);
         };
         let _ = self.db.lock().unwrap().execute("UPDATE meeting SET source_app = ?1 WHERE id = ?2", (source, id));
         self.show_running();
@@ -167,7 +167,7 @@ impl MeetingSession {
         let mut warned = false;
         let mut warn = || {
             if !std::mem::replace(&mut warned, true) {
-                self.world.pill_warning("Myna can’t hear the other people on the call", "Your mic is still recording. Allow System Audio in Settings › Meeting notes.");
+                self.world.pill_warning("Can’t hear the call", "Allow System Audio in Settings");
             }
         };
         if self.world.audio_denied() {

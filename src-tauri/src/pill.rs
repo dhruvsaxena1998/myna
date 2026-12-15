@@ -12,7 +12,7 @@ use crate::{look, storage};
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-pub const STYLES: [&str; 4] = ["capsule", "orb", "wave", "card"];
+pub const STYLES: [&str; 2] = ["capsule", "wave"];
 pub const PLACES: [&str; 4] = ["bottom", "top", "bottom-right", "top-right"];
 /// The hint on every "permission missing" error.
 pub const ALLOW: &str = "Allow it in Settings › Voice typing";
