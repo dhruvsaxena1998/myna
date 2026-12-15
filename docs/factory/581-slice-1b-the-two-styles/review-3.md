@@ -40,6 +40,6 @@ No finding.
 
 ## Manual checks
 
-- AC19: the dictation sheet signed off by the owner; the meeting sheet, retaken in round 3, waits for the owner.
-- AC20: the dictation sheet signed off by the owner; the meeting sheet, retaken in round 3, waits for the owner.
+- AC19: signed off by the owner, the dictation sheet and the meeting sheet with the solid cloud (Q31).
+- AC20: signed off by the owner, the dictation sheet and the meeting sheet with the solid cloud (Q31).
 - AC53: signed off by the owner.
