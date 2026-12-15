@@ -1167,6 +1167,110 @@ mod tests {
         assert_eq!(run(&mut w, 60_500, 70_000, Some(&mic(TEAMS)), true), [(63_000, Do::Countdown(93_000))]);
     }
 
+    fn bar(look: &str, buttons: usize) -> Bar {
+        Bar { app: "Gather".into(), pid: 1, look: vec!["u51l8l0".into(), look.into()], buttons }
+    }
+
+    #[test]
+    fn gathers_look_is_learned_only_from_a_long_quiet_and_for_that_start_of_gather() {
+        let teach = |b: &mut BarWatch, bar: &Bar, secs: i64| (0..=secs * 4).for_each(|i| { b.read(i * 250, bar, false); });
+        // Live in a conversation, with a mic switch: nothing to learn, and it stays live and inside.
+        let mut b = BarWatch::default();
+        teach(&mut b, &bar("jroftrn", 10), 60);
+        assert_eq!(b.read(70_000, &bar("jroftrn", 10), true), Some((false, true)));
+        let mut b = BarWatch::default();
+        teach(&mut b, &bar("x2", 10), 9);
+        assert_eq!(b.read(9_500, &bar("x2", 10), true), None, "a short drop teaches nothing");
+        teach(&mut b, &bar("x1", 8), 10);
+        assert_eq!(b.read(11_000, &bar("x2", 10), true), Some((false, true)));
+        assert_eq!(b.read(11_000, &bar("x1", 10), true), Some((true, true)));
+        assert_eq!(b.read(12_000, &Bar { pid: 2, ..bar("x1", 10) }, true), None, "perhaps an update");
+        // A toolbar with one more outside a conversation.
+        let mut b = BarWatch::default();
+        teach(&mut b, &bar("jroftrm", 10), 10);
+        assert_eq!(b.read(11_000, &bar("jroftrn", 10), true), Some((false, false)));
+        assert_eq!(b.read(11_250, &bar("jroftrn", 11), true), Some((false, true)));
+    }
+
+    #[test]
+    fn a_gather_call_that_ended_never_goes_on_because_its_window_was_closed() {
+        let mut w = Watcher::default();
+        let go = |w: &mut Watcher, from: i64, to: i64, inside: Option<bool>, recording: bool| -> Vec<(i64, Do)> {
+            (from..=to).step_by(500).flat_map(|t| { inside.iter().for_each(|i| w.inside(t, *i)); w.poll(t, Some(&mic(GATHER)), recording, true, true).into_iter().map(move |d| (t, d)) }).collect()
+        };
+        go(&mut w, 0, 20_000, Some(true), false);
+        go(&mut w, 20_500, 60_000, Some(true), true);
+        assert_eq!(go(&mut w, 60_500, 65_000, Some(false), true), [(60_500, Do::Countdown(90_500))]);
+        let d = go(&mut w, 65_500, 130_000, None, true);
+        assert!(!d.iter().any(|(_, d)| *d == Do::Cancel), "{d:?}");
+        assert!(matches!(d[0], (88_500, Do::Back(_))), "{d:?}");
+    }
+
+    /// A real call in Gather with someone else (2026-12-15), in seconds from the start of the recording: the mic button's
+    /// look, the number of buttons, and whether Gather was on the mic and played sound.
+    const CALL: [(f64, bool, usize, bool, bool); 11] = [
+        (0.0, false, 10, true, true),
+        (26.8, true, 10, true, true), // muted in the conversation: Gather keeps the mic
+        (31.4, false, 10, true, true),
+        (47.4, false, 8, true, true), // left it unmuted: Gather still keeps the mic
+        (56.6, false, 10, true, true),
+        (64.7, true, 10, true, true),
+        (65.9, true, 8, false, true), // left it muted: off the mic, and its sound runs on
+        (77.1, true, 8, false, false),
+        (78.4, true, 8, false, true),
+        (84.1, true, 10, true, true),
+        (86.5, false, 10, true, true),
+    ];
+
+    #[test]
+    fn a_real_gather_call_is_muted_and_ended_by_its_toolbar() {
+        // As shipped, after time alone in the space, whose toolbar is shorter than near people, and after an update renamed
+        // the classes.
+        for (off, on, learned) in [("jroftrm", "jroftrn", false), ("jroftrm", "jroftrn", true), ("x1", "x2", true)] {
+            let (mut b, mut w, mut m) = (BarWatch::default(), Watcher::default(), MicWatch::default());
+            if learned {
+                assert_eq!(b.read(-60_000, &bar(on, 10), true).is_none(), on == "x2", "not known yet");
+                b.read(-50_000, &bar(off, 7), false);
+                b.read(-40_000, &bar(off, 7), false);
+            }
+            let (mut said, mut muted, mut at_mute) = (vec![], false, vec![]);
+            for t in (-25_000..=90_000).step_by(250) {
+                let now = CALL.iter().rev().find(|c| c.0 * 1000.0 <= t as f64).unwrap_or(&CALL[0]);
+                let (quiet, inside) = b.read(t, &bar(if now.1 { off } else { on }, now.2), now.3).unwrap();
+                w.inside(t, inside);
+                w.button(t, "GatherV2");
+                if let Some((is, _)) = m.read(1, None, Some(&[as_button("GatherV2", quiet)])).filter(|r| r.0 != muted) {
+                    muted = is;
+                    at_mute.push((t, is));
+                }
+                if t % 500 == 0 {
+                    let apps = [App { name: "GatherV2".into(), ..app(GATHER, now.3, now.4) }];
+                    said.extend(w.poll(t, Some(&apps), t >= 0, true, true).into_iter().filter(|d| !matches!(d, Do::Offer(_) | Do::Withdraw)).map(|d| (t, d)));
+                    if matches!(said.last(), Some((at, Do::Back(_))) if *at == t) {
+                        w.resume(t);
+                    }
+                }
+            }
+            assert_eq!(at_mute, [(27_000, true), (31_500, false), (64_750, true), (86_500, false)]);
+            assert_eq!(said, [(47_500, Do::Countdown(77_500)), (57_000, Do::Back(87_000)), (66_000, Do::Countdown(96_000)), (84_500, Do::Back(114_500))]);
+        }
+    }
+
+    #[test]
+    fn sitting_unmuted_in_a_gather_space_is_no_call() {
+        let mut w = Watcher::default();
+        let go = |w: &mut Watcher, from: i64, to: i64, inside: bool, recording: bool| -> Vec<(i64, Do)> {
+            (from..=to).step_by(500).flat_map(|t| { w.inside(t, inside); w.poll(t, Some(&mic(GATHER)), recording, true, true).into_iter().map(move |d| (t, d)) }).collect()
+        };
+        assert!(go(&mut w, 0, 60_000, false, false).is_empty());
+        assert_eq!(offered(&go(&mut w, 60_500, 90_000, true, false)), [(80_500, "Gather".into(), "Meeting detected")]);
+        go(&mut w, 90_500, 100_000, true, true);
+        // Left unmuted, unanswered: saved, and the space the user still sits in is no new call.
+        assert_eq!(go(&mut w, 100_500, 130_500, false, true), [(100_500, Do::Countdown(130_500)), (130_500, Do::Stop)]);
+        assert!(go(&mut w, 131_000, 200_000, false, false).is_empty());
+        assert_eq!(offered(&go(&mut w, 200_500, 230_000, true, false)).len(), 1, "the next conversation is");
+    }
+
     #[test]
     fn gathers_mute_is_known_as_soon_as_its_followed() {
         let mut w = MicWatch::default();
