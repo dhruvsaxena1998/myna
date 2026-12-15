@@ -1,5 +1,15 @@
 ## Open
 
+### Q24: Keep the spec review's fixes?
+
+**Blocking:** yes — the step rule asks the owner to keep or overturn the spec review's own answers before the proof.
+
+**Impact:** a fix the owner disagrees with is built — the user — normal use — a changed answer reruns the spec review.
+
+The spec review settled Q12 to Q20, Q22 and Q23 itself (`(enrich)`). The owner names any to overturn.
+
+Recommendation: keep them all.
+
 ## Answered
 
 ### Q23: An error text that carries a model's name or an error from outside Myna
