@@ -2,6 +2,16 @@
 
 ## Answered
 
+### Q27: Three frozen tests the builder found wrong in round 1
+
+**Answer:** All three are wrong; the test writer fixes them as below, and the tests are frozen again. (user)
+
+From `build.md` Round 1, checked by the foreman against the test code:
+
+1. `tests/pill-glass-contrast.spec.ts:88` (4 tests): the keycap colour line runs in Waveform too, where Listening has no detail slot (AC8) and AC75 holds the keycap clause to Capsule. Fix: run it for Capsule only.
+2. `tests/calls.spec.ts:94`: the second question is sent with `{ off: false }`, so the helper's `default: "local"` holds, yet the test expects "Whisper, default" (AC49). Fix: send `{ default: "endpoint", off: false }`.
+3. `tests/pill.spec.ts:92`: `settle()` takes about 212 ms of page time, then `runFor(2500)` passes AC26's 2.6 s. Fix: time from the fallback event with no `settle` before it, or `runFor(2300)`.
+
 ### Q26: The proof's results, and Q25's answer, carried into the pack
 
 **Answer:** A17 and A18 are settled by `proof.md`. The Talk hint becomes "Talk, then stop it in the menu"; `pill::ALLOW` keeps its words. A16 is a known risk in `spec.md` *Risk*. (enrich)
