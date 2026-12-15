@@ -1,5 +1,29 @@
 # Build
 
+## Round 2
+
+Status: the two blocking review findings are fixed in the wiki, and the screenshots of AC19, AC20 and AC53 are in `exhibits/`. No code changed.
+
+### What changed
+
+- `docs/wiki/product/stories/04-dictation.md`: *How it works today* has a line on the hidden status element: it says each state's label and detail once, never the clock, a countdown or the trace; whether VoiceOver speaks it from the pill's panel is checked on a build (F1).
+- `docs/wiki/product/stories/05-meeting-capture.md`: the write-up line says the pill shows "Writing up notes" and the Meetings list "Writing up your notes…", as `Meetings.svelte` and `Meeting.svelte` still do (F2).
+- `exhibits/pill-capsule-dictation-dark.png`, `pill-capsule-meeting-dark.png`, `pill-wave-dictation-dark.png`, `pill-wave-meeting-dark.png` (AC19, AC20): each fixture row of this build beside the prototype's same state, from `/prototype-pill` on `origin/prototype/pill-motion` (a164b2bc), both in headless WebKit at 2x, Reduce Motion on, dark. A row the prototype has no state for is shown alone: Paused with Stop?, a muted recording with Stop?, and the three Ask rows after Added without cleanup. The muted recording is added to the fixture's rows and has a prototype state.
+- `exhibits/settings-voice-typing-pill-{capsule,wave}-{light,dark}.png` (AC53): Settings > Listen > Pill with the preview in each style and theme.
+
+Read from the sheets, against *Where the prototype is not the source*:
+
+- Sizes, corners, type, icons and the row's slots match in every row. The differences are the listed ones: the sample data (the prototype's simulated level gives its trace and bars height and the glyph's wave an amplitude; the fixture has no mic level, so this build shows dots, a flat trace and a flat glyph wave; the clock, the Call ended and Transcribe countdowns and the percentage are the prototype's simulated numbers), the Error, Notes failed and provider rows (the fixture's own words and provider name), the Off Mac chip and the Stop? button's red, which is a little darker than the prototype's `#ff453a` (it is the contrast fix of `build.md` round 1).
+- One thing outside the spec, seen while shooting, and not changed: `.b:hover:not(:disabled)` in `src/lib/Pill.svelte:189` has more weight than `.b.danger`, so Stop? turns grey while the mouse is on it. The prototype has no hover state. The sheets were shot with the mouse away. Whether that is wanted is for the owner.
+
+### Gate
+
+gate: no code changed since round 1 (989a3c16), whose gate passed. This round changes two wiki pages, `build.md` and eight PNGs. `git diff 989a3c16 HEAD -- src src-tauri tests` is empty.
+
+### Left running
+
+None.
+
 ## Round 1
 
 Status: the gate passes. The first run failed on six frozen tests that were wrong, not the build (three defects, below). The owner ruled them wrong in `questions.md` Q27, the test writer fixed and re-froze them, and the whole gate passed on the rerun (*Gate*).
