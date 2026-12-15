@@ -1,5 +1,121 @@
 # Spec review
 
+## Cycle 2 (focused, then full)
+
+Slice 2b. The focused check read what cycle 1 changed in `spec.md`, `design.md`, `context.md` and `questions.md` (the diff against `42bf3a89`), and found no gap. The full check then read the whole pack as if no cycle had run.
+
+### Goal, in my words
+
+Written from `spec.md`, `design.md` and `context.md`.
+
+- **Goal:** At a dictation's start, a meeting's start and a call's offer, the pill shows at its Position on the screen that holds the centre of the frontmost app's focused window, and on the main screen when Myna can't read that window. The window is placed once at launch. A new Position saved in Settings moves the pill at once, on the screen it is on. When a monitor goes away or a resolution changes, the pill is still whole on a screen: a pill at its Position is placed again on its own screen, or on the focused screen when its own is gone, and a dragged meeting pill moves back inside its screen or goes to its Position.
+- **Problem:** The window is placed only at a start, and always on AppKit's main screen. A new Position moves the pill inside a window that stays, a screen change places nothing, and a call's offer shows where the window last was. A user with two screens, or one who unplugs a monitor or changes the resolution during a meeting, sees the pill on the wrong screen, at a wrong place or not at all.
+- **Not asked:** the window's size and the click area (slice 2a), the new drag with its lift (#578), the springs (#586), the live card (#579), Liquid Glass on the pill (#587), a pill that follows the focus while it shows, a dragged spot kept across dictations, a placement for "Needs Input Monitoring" and the notes pill, and any stored data.
+- **Unsure:** none. Q33 to Q35 are open and not blocking, and the pack is read with the recommended option of each.
+
+Differences from the confirmed goal (Q32): none. Q32's "a call's offer is placed at launch and when it shows" is the launch placement of AC49 plus the offer's placement of AC50, as Q5 decided.
+
+### Gaps
+
+No gaps.
+
+**Focused: what cycle 1 changed.**
+
+- Counts: `spec.md` has 35 criteria, 14 by test, 13 by reading and 8 after apply, as *Summary* says. `design.md` names the same 14 tests, 13 readings and 8 after-apply criteria.
+- AC44, AC48, *What changes*, *Must never happen* 1, *Out of scope* and `pick`'s `Own` branch say the same thing for a smaller resolution (Q33, option (a)).
+- AC53, *Must never happen* 4 and A11's probe agree (Q34, option (a)). AC43 still proves that Myna's own code sets only the origin.
+- AC42 against the pages: `04-dictation.md` line 31 says "on the screen you type on" and line 33 "on the main screen"; `05-meeting-capture.md` line 21 is the line on a call's offer; `README.md` line 11 is the pill's line. Each page exists.
+- AC47, AC48 and *Must never happen* 3 use the words of `context.md`'s glossary, and the three new glossary rows match `design.md` (`PLACING`, `pill::look`, the observer's block).
+- A19: `processIdentifier` returns `libc::pid_t` (`objc2-app-kit-0.3.2`, `NSRunningApplication.rs:161`), `src-tauri/Cargo.toml:37` has no `libc` feature, and `src-tauri/src/pill.rs:61` already uses `objc2::msg_send!`.
+- `design.md`, `place_on` step 1: `tauri-runtime-wry`'s `send_user_message` (line 264) runs the task at once on the main thread, so the guard must be a temporary. The design says so.
+- `design.md`, check 4: the `grep` matches lines 57, 71 and 72 of `src-tauri/src/pill.rs` today, as written.
+- *Out of scope*, the pills with no start: `src-tauri/src/session.rs:489` and `src-tauri/src/meeting_session.rs:800` are the lines named.
+- Q36: Q32 is the newest `The goal, in my words` entry that is not superseded, and Q23's heading names it.
+
+**Full: the 13 checks.** Each holds. Check 5: the job was split once (Q11, Q22), so no second split is proposed. Check 7: the job writes no script. Check 12: no decision passes the three tests; the screen a placement picks is one pure function. Check 13: Q33 to Q35 each have a label, an impact line and one recommended option.
+
+**Full: the likely ways each item breaks, and the criterion for each.**
+
+- *Must never happen* 1, the pill off every screen:
+  - A monitor is unplugged, pill at its Position: AC28, AC48, AC37.
+  - A monitor is unplugged, pill dragged: AC30, AC32, AC33.
+  - A resolution change, centre still on its screen: AC28 (at its Position), AC30 and AC31 (dragged), AC44.
+  - A resolution change, centre on no screen: AC48, AC32, AC44.
+  - The read fails, times out or Accessibility is off: AC20, AC22, A4's fifth case.
+  - The focused window's centre is on no screen: AC21.
+  - No screen at all (lid closed, displays asleep): AC23. The next notification places again (AC35).
+  - A pill before any start since launch: AC49, AC50.
+  - The saved look can't be read at launch, then a screen change: AC29. The next start or offer places.
+- *Must never happen* 2, the main thread and the focus:
+  - The frontmost app hangs: AC22, at most 0.3 s on a thread of its own.
+  - The frontmost app is Myna (a save in Settings, a screen change): `place_on` returns right after the spawn, so the main thread answers the read. A4's second case probes it.
+  - Two placements, the first slow: AC27, AC45.
+  - The launch placement runs its closure inside `place_on`: AC52, and `design.md` step 1.
+  - A move takes focus: AC43.
+- *Must never happen* 3, a dragged pill moved by something else:
+  - A style-only save: AC26.
+  - A screen change with the pill inside its screen: AC31.
+  - A call state other than the offer: AC50.
+  - The clamp counts as a placement: `By` takes no ticket and doesn't call `applied` (`design.md`), so the pill still counts as dragged; AC30 and AC34.
+- *Must never happen* 4, the window's size: AC43, and AC53 with A11's probe for a screen of another scale factor.
+- *Must never happen* 5, what an older build reads: AC40.
+- The Position, kept in three places: `design.md`, *One source*, names the single point (`set_look`'s write) and the order (save, emit, ask), with each failure state. A refused save returns before the emit and the placement (`src-tauri/src/lib.rs:524`).
+
+**Assumptions.** A4, A5, A7, A11 and A12 need a probe, and each says what passes. A6, A8, A9 and A14 to A19 are settled, and the lines they name hold. A18: `NSApplicationDidChangeScreenParametersNotification` is in `objc2-app-kit-0.3.2`, `NSApplication.rs:1883`. No assumption is missing.
+
+### Notes for the builder
+
+- `context.md` line 21 points to "*Cycle 1*, *Notes for the builder*" for the notes on `applied` and the observer's queue. That is slice 2a's first cycle, the last `## Cycle 1 (full)` of this file, not slice 2b's above it. `design.md` carries both notes.
+- `src-tauri/src/fnkey.rs:256` adds its observers to `NSWorkspace`'s notification centre. The screen-change observer goes on `NSNotificationCenter::defaultCenter()`, as `design.md` says: copy the call's form from `fnkey.rs`, not the centre.
+- `src-tauri/src/session.rs:1367` reads the frontmost app on a session thread already, so the same call in `focused_centre` is nothing new off the main thread.
+- A resolution change with the pill's centre still on its screen is `Place(want, Own)` on the same screen (AC28). No test needs a case of its own for it.
+- AC25 reads `proof.md`, which is still slice 2a's ("Nothing to probe."). The proof stage writes A12's result there before the build.
+
+## Cycle 1 (full)
+
+Slice 2b, the placement. The cycles below this one are slice 2a's. Four lenses, then this fix: the gaps are the lenses', merged, with no new review.
+
+### Goal, in my words
+
+Written by lens states from `spec.md`, `design.md` and `context.md` alone.
+
+- **Goal:** The pill shows on the screen the user works on: the one that holds the centre of the frontmost app's focused window, at a dictation's start, a meeting's start and a call's offer. When Myna can't find that screen, the pill shows on the main screen. A new Position moves a pill that shows at once, on the screen it is on. The pill is never left off every screen when a monitor goes away or a resolution changes: a pill at its Position is placed again on its own screen, and a dragged meeting pill is moved back inside its screen.
+- **Problem:** Today the window is placed only at a start, and always on AppKit's main screen. A new Position moves the pill inside a window that stays, a screen change places nothing, and a call's offer shows wherever the window last was, or at the window's default spot before any start since launch. The user of a Mac with two screens, or one who unplugs a monitor during a meeting, sees the pill on the wrong screen, at a wrong place or not at all.
+- **Not asked:** the window's size and the click area (slice 2a), the new drag with its lift and drop (#578), the springs (#586), the live card (#579), Liquid Glass (#587), a pill that follows the focus while it shows, a dragged spot kept across dictations, and any stored data.
+- **Unsure:** where the pill goes after a resolution change of its screen (the first gap below), and whether a pill that shows with no start and is not a call's offer is placed (the eighth).
+
+Differences from the confirmed goal (Q32): none. Q32's "a call's offer is placed at launch and when it shows" is read with Q5: the window is placed at launch, and the offer when it shows.
+
+### Gaps
+
+- Check 10 and check 2, AC44 against AC32 and AC48: a smaller resolution can leave the pill's centre on no screen, and the pill then goes to the focused screen, which can be another one than "that screen". AC44 now says "on a screen", and *What changes*, *Must never happen* 1 and *Out of scope* name the case. Asked in Q33, not blocking. [break] [code] [states]
+- *Must never happen* 4, a screen of another scale factor: a placement now moves the window between screens, and the window library may set its size again, with no criterion and no assumption. A11's probe runs with two scale factors, and the new AC53 checks it after apply. Asked in Q34, not blocking. [break]
+- Check 2, a meeting started from the pill's own button: the start places the window on the focused screen, so the pill can move from under the pointer to another screen, and no criterion or *Out of scope* line said so. *Out of scope* names it. Asked in Q35, not blocking. [states]
+- Check 8, the confirmed goal: Q32 was not titled `The goal, in my words`, so the confirmed goal was still slice 2a's Q23. Fixed in Q36. [format]
+- Step 3, an assumption not listed, the thread of the screen-change notification: the block returns when it is not on the main thread, so a notification on another thread places nothing. A5's probe prints the thread, and `design.md` names the main queue as the way out. Fixed in Q37. [break]
+- Step 3, an assumption not listed, the read without the Accessibility permission: nothing showed that it fails at once with no system prompt. A4's probe gets a fifth case. Fixed in Q37. [break]
+- Check 9, the frontmost app's pid: the typed `processIdentifier` needs the `libc` feature that `src-tauri/Cargo.toml:37` doesn't turn on, while `design.md` says `Cargo.toml` doesn't change. `design.md` names `msg_send`, and A19 is settled. Fixed in Q37. [code]
+- Check 2, a pill that shows with no start and is not a call's offer ("Needs Input Monitoring", the notes pill): neither *What changes* nor *Out of scope* named it. Q5 decided it, and *Out of scope* now carries it. Fixed in Q39. [states]
+- Check 1, AC42 allowed two readings of which page says what, and no criterion asked for the offer line of `05-meeting-capture.md`. Fixed in Q38. [format]
+- Check 1, AC25 could not be judged by eye: the owner can't see which screen `NSScreen::mainScreen` names. It now names the screen A12's probe recorded. Fixed in Q38. [format]
+- Words, AC47 and AC48: "a placement that is not a start" also covers a call's offer, the launch and a dragged pill's screen change, which don't pick the own screen. Fixed in Q38. [states]
+- Words, *Must never happen* 3 against AC30: the item said a screen change moves a dragged pill only when the change "leaves it" off its screen, while AC30 moves it whenever it is partly outside the visible frame. Fixed in Q38. [states]
+- Check 8, three words of `spec.md` with no glossary row: "placement state", "saved look", "screen-change block". Fixed in Q38. [format]
+- Check 3, `design.md` against itself: check 3 of *Checks before the builder reports* allowed no `POLL.lock()`, and the screen-change block needs one. Fixed in Q40. [code]
+
+Checked by the fixer in the code, as the code lens's facts: the typed `processIdentifier` returns `libc::pid_t` (`objc2-app-kit-0.3.2`, `NSRunningApplication.rs:161`) and `Cargo.toml:37` has no `libc` feature; `objc2::msg_send!` is already used at `src-tauri/src/pill.rs:61`; `tauri-runtime-wry-2.12.3/src/lib.rs:264` runs the task at once when the caller is on the main thread.
+
+### Notes for the builder
+
+- The `PLACING` guard of `place_on`'s step 1 must be a temporary of its own statement. The launch placement (`Which::Main`) runs the main-thread closure inside `place_on`, so a guard kept in a `let` deadlocks the launch. `design.md` now says so.
+- Several notifications in a row: an early one may see a dragged pill's click rect on no screen while the screens settle and ask for `Place(want, Focused)`, and a later one may return `Stay`. The `Place` still holds the newest ticket and applies. When A5's probe shows such passing states, let `Stay` and `By` for a dragged pill raise the ticket too (one line). Without that evidence, keep the design.
+- `Do::Offer` is sent once per offer, and again after a dictation withdrew it (`src-tauri/src/calls.rs:293` to `299`), so the offer arm places once per offer, not on every 500 ms pass.
+- `measure()` (`src/routes/pill/+page.svelte:209`) also sends the buttons' rect for the thumbs question of a dictation, so `hit` can be set while the pill is not a meeting pill. `dragged` is false then, and `after_screens` doesn't read `hit`. In Q8's accepted case that pill can count as dragged and is clamped by the buttons' rect only: rare, and the next start places it.
+- `Which::Own` runs the focused read also when the own screen exists. The closure could skip the read when the window's centre is on a screen, and move the window a few frames sooner.
+- No main screen while the screen list has screens: `design.md` picks index 0. Rare; keep it.
+- `addObserverForName_object_queue_usingBlock` needs no new feature: `objc2-foundation` has its default features, and `fnkey.rs:264` uses it.
+- `tests.md`, `proof.md`, `build.md`, `review-1.md` and `ledger.md` in the pack are slice 2a's records.
+
 ## Cycle 4 (full)
 
 ### Goal, in my words

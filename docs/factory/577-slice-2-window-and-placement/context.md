@@ -15,6 +15,8 @@
 - [Q9](questions.md): the shorter reach of today's drag is accepted until #578.
 - [Q10](questions.md): one move of the pill on a slow focused-window read is accepted. AC39 and A7 follow it.
 - [Q12](questions.md) to [Q21](questions.md): what the spec review of cycle 1 fixed. The criteria keep the ids of that cycle. [Q13](questions.md) is the one-source note for the Position, [Q15](questions.md) the timeout per element, [Q20](questions.md) the meanings of main screen and meeting pill, [Q21](questions.md) that the pill doesn't follow the focus.
+- [Q33](questions.md) to [Q35](questions.md): open and not blocking, so the pack follows the recommended option of each. Q33: a pill whose centre a smaller resolution leaves on no screen goes to the focused screen (AC44). Q34: the window is 496 × 186 points on a screen of any scale factor (AC53, A11). Q35: a meeting started from the pill's own button is a start, on the focused screen.
+- [Q36](questions.md) to [Q40](questions.md): what the spec review of slice 2b's cycle 1 fixed.
 - [Q23](questions.md) to [Q31](questions.md): slice 2a's goal, tier and spec review. [Q30](questions.md) still matters here: the placed window is inside the visible frame at every Position (A14).
 - [spec-review.md](spec-review.md), *Cycle 1*, *Notes for the builder*: the notes on `applied`, on several notifications in a row and on the observer's queue. `design.md` carries them.
 - [#517](https://github.com/dhruvsaxena1998/myna/issues/517), *Placement*: the source of the focused-window read and the two triggers for placing again. *Dragging a meeting pill* is #578's.
@@ -82,3 +84,6 @@ No decision of this job passes the three tests of `.claude/skills/factory-domain
 | Click rect | A rect of `pill_frame`'s `hits`, as `[x, y, w, h]` in points from the window's top left. The window takes the mouse only while the pointer is over one. |
 | Poll | The Rust thread that checks every 40 ms, while a click rect is set, whether the pointer is over one. |
 | Ticket | The number a placement takes when it is asked for. Only the newest ticket is applied. |
+| Placement state | What Rust keeps in memory about placements, under one lock (`PLACING`): the newest ticket, its Position, the origin of the last placement applied, and whether the poll saw the window dragged. Nothing of it is stored. |
+| Saved look | The pill's style and Position as the database holds them (`pill_style`, `pill_place`), read with `pill::look`. |
+| Screen-change block | The code that the screen-change observer runs at each screen change, on the main thread. It decides whether the window stays, is clamped or is placed again. |

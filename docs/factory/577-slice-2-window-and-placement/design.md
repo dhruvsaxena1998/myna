@@ -18,7 +18,7 @@ Done in 2a, PR #595. Use these as they are, and change none of them:
 |---|---|
 | `src-tauri/src/pill.rs` | The pure functions `flip`, `screen_of`, `pick`, `clamp` and `after_screens`; the `Placing` state and its lock; the focused-window read; `place_on` and the new body of `place`; the screen-change observer in `setup`; the `away` call in the poll; the tests. |
 | `src-tauri/src/lib.rs` | `pill_look_set` asks for a placement when the Position changed (AC26). The launch placement after `pill::setup` (AC49). The `Do::Offer` arm of `watch_calls` calls `pill::place` (AC50). |
-| Docs | The wiki pages of `context.md`, and `README.md`'s pill line (line 11): the pill shows on the screen you type on, a new Position moves it at once, and it stays on a screen when the screens change (AC42). |
+| Docs | `04-dictation.md` and `README.md`'s pill line (line 11): the pill shows on the screen you type on, a new Position moves it at once, and it stays on a screen when the screens change. `05-meeting-capture.md`'s line on a call's offer: the offer shows at the Position on the screen of the focused window (AC42, `context.md` *Wiki pages*). |
 
 `src-tauri/src/session.rs`, `src-tauri/src/meeting_session.rs`, `src-tauri/src/storage.rs`, `src-tauri/src/look.rs`, `src-tauri/src/calls.rs`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/capabilities/`, `src/` and `tests/` don't change.
 
@@ -41,7 +41,7 @@ All of these take and return plain rects, points and indexes, with no window and
 - `pick(which: Which, window: NSPoint, focused: Option<NSPoint>, frames: &[NSRect], main: usize) -> usize`, where `window` is the centre of the pill's window:
   - `Main`: `main`.
   - `Focused`: `screen_of(focused, frames, main)`.
-  - `Own`: the index of the first frame that holds `window` (AC47), else `screen_of(focused, frames, main)` (AC48).
+  - `Own`: the index of the first frame that holds `window` (AC47), else `screen_of(focused, frames, main)` (AC48). A smaller resolution that leaves `window` in no frame is this second case, with no rule of its own ([Q33](questions.md)).
 - `clamp(pill: NSRect, visible: NSRect) -> (f64, f64)`: the smallest move, per axis, that puts `pill` inside `visible`; `(0, 0)` when it is inside. When `pill` is wider or taller than `visible`, its left or bottom edge goes to `visible`'s.
 - `Move` is `Stay`, `By(f64, f64)` or `Place(String, Which)`.
 - `after_screens(window: NSRect, want: Option<&str>, dragged: bool, hit: Option<[f64; 4]>, screens: &[(NSRect, NSRect)]) -> Move`, where a screen is its frame and its visible frame:
@@ -88,7 +88,7 @@ The Position is kept in three places: the database (`pill_place`), the page (`lo
 
 `focused_centre() -> Option<NSPoint>`, in Accessibility's coordinates (from the top left of the first screen, y downward). It runs off the main thread only (AC22).
 
-1. The frontmost app's pid: `NSWorkspace::sharedWorkspace().frontmostApplication()`, as `src-tauri/src/session.rs:1367` reads it.
+1. The frontmost app: `NSWorkspace::sharedWorkspace().frontmostApplication()`, as `src-tauri/src/session.rs:1367` reads it. Its pid: `let pid: i32 = objc2::msg_send![&app, processIdentifier];`. The typed `processIdentifier` needs the `libc` feature of `objc2-app-kit`, which `src-tauri/Cargo.toml:37` doesn't turn on, and `Cargo.toml` doesn't change (A19). A pid of −1 (an app with no pid) gives `None`.
 2. `AXUIElementCreateApplication(pid)`, then `AXUIElementSetMessagingTimeout(app, 0.1)` before any read.
 3. `AXUIElementCopyAttributeValue(app, "AXFocusedWindow")`, then `AXUIElementSetMessagingTimeout(window, 0.1)`: the timeout is per element ([Q15](questions.md)). Then `AXPosition` and `AXSize` of that window, each through `AXValueGetValue` (a `CGPoint` and a `CGSize`).
 4. The centre is the position plus half the size.
@@ -101,7 +101,7 @@ Any step that returns no value, an error or a value of another type gives `None`
 
 `pub fn place_on(app: &AppHandle, place: String, which: Which)`:
 
-1. Get the `pill` window, or return. `let t = PLACING.lock().unwrap().ask(place.clone());`
+1. Get the `pill` window, or return. `let t = PLACING.lock().unwrap().ask(place.clone());`, as one statement, so the guard is dropped before step 3. Tauri runs a `run_on_main_thread` closure at once when the caller is on the main thread (`tauri-runtime-wry`, `send_user_message`), so the launch placement runs step 3's closure inside `place_on`: a guard kept in a `let` deadlocks the launch.
 2. `Which::Main`: no read. Go to step 3 with no centre.
    `Which::Focused` and `Which::Own`: spawn a thread. In it: `let centre = focused_centre();`, then step 3. `Own` runs the read too, so that both have one path; `pick` uses the centre only when the pill's own screen is gone.
 3. `app.run_on_main_thread(...)`. In the closure, in this order:
@@ -119,7 +119,7 @@ Correct the doc comment of `place`: it places the window on the focused screen, 
 ## `pill.rs`: the screen change
 
 - **The dragged flag.** In the poll's main-thread closure (`src-tauri/src/pill.rs:181`), after the hover test, call `PLACING.lock().unwrap().away(...)` with `ns.frame().origin`. The poll runs while a click rect is set, which covers every meeting pill. The `POLL` lock is not held there: `pass()` returned before the closure was made.
-- **The observer (AC35).** In `setup`, on `NSNotificationCenter::defaultCenter()`, add one observer for `NSApplicationDidChangeScreenParametersNotification` with a block, and `std::mem::forget` it, as `src-tauri/src/fnkey.rs:254` to `266` does for the wake notifications. Pass no queue (`None`), as `fnkey.rs:264` does: AppKit posts this notification on the main thread. `setup` needs the `AppHandle` for the block: take it from the window (`w.app_handle()`).
+- **The observer (AC35).** In `setup`, on `NSNotificationCenter::defaultCenter()`, add one observer for `NSApplicationDidChangeScreenParametersNotification` with a block, and `std::mem::forget` it, as `src-tauri/src/fnkey.rs:254` to `266` does for the wake notifications. Pass no queue (`None`), as `fnkey.rs:264` does: AppKit posts this notification on the main thread. A5's probe checks that. If it shows a notification on another thread, pass `NSOperationQueue::mainQueue()` instead, and nothing else changes. `setup` needs the `AppHandle` for the block: take it from the window (`w.app_handle()`).
 - **The block,** on the main thread. Return when `MainThreadMarker::new()` gives none. Read, one after the other: the window's frame; `want` and `dragged` from `PLACING`; the first click rect from `POLL`; the screens as frame and visible frame. Call `after_screens`.
   - `Stay` does nothing.
   - `Place(p, which)` calls `place_on(&app, p, which)`.
@@ -146,7 +146,7 @@ A known limit, accepted in [Q8](questions.md) and carried in `spec.md` *Out of s
 
 1. The gate of `.claude/factory/config.md`, every row, each with its time limit.
 2. `git diff main --stat` lists only `src-tauri/src/pill.rs`, `src-tauri/src/lib.rs`, `README.md`, the wiki pages of `context.md` and this pack (AC40, AC41).
-3. `git diff main -- src-tauri/src | grep -n "^+.*\(spawn\|Mutex\|\.lock()\)"` shows only: the one `spawn` of `place_on`, the `PLACING` static, its `.lock()` calls, and the database locks of the three `lib.rs` changes. Read each `.lock()` line against the lock rule (AC52).
-4. `grep -n "makeKey\|orderFront\|activate\|setFrame\b\|setContentSize" src-tauri/src/pill.rs` shows no new line: `setup`'s `orderFrontRegardless` is the only match (AC43).
+3. `git diff main -- src-tauri/src | grep -n "^+.*\(spawn\|Mutex\|\.lock()\)"` shows only: the one `spawn` of `place_on`, the `PLACING` static, its `.lock()` calls, the one `POLL.lock()` of the screen-change block (it reads the first click rect), and the database locks of the three `lib.rs` changes. Read each `.lock()` line against the lock rule (AC52).
+4. `grep -n "makeKey\|orderFront\|activate\|setFrame\b\|setContentSize" src-tauri/src/pill.rs` shows no new line: today's matches are all in `setup` (lines 57, 71 and 72), and only `orderFrontRegardless` is a call that orders the window (AC43).
 5. In `pnpm tauri dev`, by hand, with the results in `build.md`: a dictation at each Position (the gaps look as before); a new Position during a meeting moves the pill at once; a style-only change leaves a dragged meeting pill where it is; a drag of the meeting pill still works; with a second screen at hand, a dictation there shows the pill there. Stop the dev app afterwards and list no process as left running. Record each check that needs a second screen or a real call as not run when it can't be run.
-6. The criteria marked `[after apply]` (AC24, AC25, AC37, AC38, AC39, AC44, AC51) are the owner's: list them in `build.md` as not run.
+6. The criteria marked `[after apply]` (AC24, AC25, AC37, AC38, AC39, AC44, AC51, AC53) are the owner's: list them in `build.md` as not run.
