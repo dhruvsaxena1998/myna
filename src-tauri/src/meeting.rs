@@ -89,6 +89,21 @@ pub trait Mic: Send + Sync {
     fn open(&self, on: Sink) -> Result<Stop, String>;
 }
 
+/// Debug probe: with `MYNA_PROBE=<file>` set, appends a line to that file (the Swift tap writes there too). Never audio
+/// or words said.
+pub(crate) fn probe(line: impl FnOnce() -> String) {
+    use std::io::Write;
+    let Some(path) = probe_file() else { return };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "         rust  {}", line());
+    }
+}
+
+/// The probe's file: `MYNA_PROBE`, unless it's unset, empty or "0".
+fn probe_file() -> Option<std::ffi::OsString> {
+    std::env::var_os("MYNA_PROBE").filter(|p| !p.is_empty() && p != "0")
+}
+
 /// The default input device through cpal, on its own thread (a cpal stream can't move between threads).
 pub struct Cpal;
 
@@ -105,8 +120,34 @@ impl Mic for Cpal {
                 if cfg.sample_format() != cpal::SampleFormat::F32 {
                     return Err(format!("The microphone gives {} samples, which Myna can't read yet.", cfg.sample_format()));
                 }
+                probe(|| format!("mic open: {:?} rate={} channels={} format={}", dev.description().map(|d| d.name().to_string()).ok(), cfg.sample_rate(), cfg.channels(), cfg.sample_format()));
                 let mut chunks = Chunks::new(cfg.sample_rate(), cfg.channels());
-                let emit = move |data: &[f32], last: bool| chunks.push(data, last, &mut |lo, hi| on(lo, hi));
+                let (n, rate) = (cfg.channels().max(1) as usize, cfg.sample_rate() as usize);
+                let (mut peaks, mut frames) = (vec![0f32; n], 0usize);
+                let (mut boost, mut raised) = (crate::boost::Boost::new(cfg.sample_rate(), cfg.channels(), &crate::boost::WEBKIT_ON_MIC), Vec::new());
+                let probing = probe_file().is_some();
+                let emit = move |data: &[f32], last: bool| {
+                    if probing {
+                        // Each channel's loudest sample, every 2 s: a quiet mic shows which channels carry the voice.
+                        for f in data.chunks(n) {
+                            for (p, v) in peaks.iter_mut().zip(f) {
+                                *p = p.max(v.abs());
+                            }
+                        }
+                        frames += data.len() / n;
+                        if frames >= rate * 2 {
+                            let db: Vec<String> = peaks.iter().map(|p| format!("{:.0}", crate::boost::db(*p))).collect();
+                            probe(|| format!("mic channel peaks dBFS: [{}] raised {:.0} dB", db.join(", "), boost.gain_db()));
+                            peaks.iter_mut().for_each(|p| *p = 0.0);
+                            frames = 0;
+                        }
+                    }
+                    // A mic handed over far too quietly (a WebKit browser holding it for a call) is raised first.
+                    raised.clear();
+                    raised.extend_from_slice(data);
+                    boost.apply(&mut raised);
+                    chunks.push(&raised, last, &mut |lo, hi| on(lo, hi))
+                };
                 let shared = Arc::new(Mutex::new(emit));
                 let cb = shared.clone();
                 let stream = dev
@@ -226,6 +267,7 @@ extern "C" fn tap_audio(ctx: *mut c_void, data: *const f32, count: isize, channe
     let TapCtx { on, chunks } = &mut *ctx;
     // A new tap after an app joined can come at another rate.
     if (chunks.rate, chunks.channels) != (rate as u32, channels as u16) {
+        probe(|| format!("tap audio format change: {}Hz/{}ch -> {rate}Hz/{channels}ch (count {count})", chunks.rate, chunks.channels));
         chunks.push(&[], true, &mut |s, h| on(Heard::Audio(Instant::now(), s, h)));
         *chunks = Chunks::new(rate as u32, channels as u16);
     }
@@ -803,6 +845,13 @@ pub struct Meetings {
     /// Paused from the pill: the mic writes silence, so the meeting clock keeps its time, and the call's audio and
     /// captions are left out until it resumes.
     paused: Arc<std::sync::atomic::AtomicBool>,
+    /// Muted in the call app, read from its mic button: the mic writes silence, so the meeting clock keeps its time,
+    /// and the call's audio goes on.
+    call_muted: Arc<std::sync::atomic::AtomicBool>,
+    /// The call ended and the pill asks whether to keep recording: like a pause, until the answer or the call's return.
+    held: Arc<std::sync::atomic::AtomicBool>,
+    /// The user kept recording after the call: only the mic, so no other call gets into this meeting.
+    alone: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// `at` on the meeting clock that starts at `origin`.
@@ -812,7 +861,7 @@ fn on_clock(origin: Instant, at: Instant) -> u64 {
 
 impl Meetings {
     pub fn new(db: Arc<Mutex<Connection>>, dir: PathBuf, mic: Box<dyn Mic>, them: Box<dyn Them>) -> Self {
-        Meetings { db, dir, mic, them, active: Default::default(), job: Default::default(), chunk: CHUNK, backoff: Duration::from_secs(2), mirrored: Default::default(), level: Default::default(), paused: Default::default() }
+        Meetings { db, dir, mic, them, active: Default::default(), job: Default::default(), chunk: CHUNK, backoff: Duration::from_secs(2), mirrored: Default::default(), level: Default::default(), paused: Default::default(), call_muted: Default::default(), held: Default::default(), alone: Default::default() }
     }
 
     /// For another module's tests: a failing Endpoint chunk is tried again at once.
@@ -856,7 +905,7 @@ impl Meetings {
 
     /// The call's captions showed `name` speaking at `at` (unix ms); `now` is the clock now. Kept only while recording, trimmed and capped.
     pub fn caption(&self, name: &str, at: i64, text: Option<&str>, now: i64) {
-        let Some((id, started)) = self.running().filter(|_| !self.paused()) else { return };
+        let Some((id, started)) = self.running().filter(|_| !self.call_off()) else { return };
         let cap = |s: &str, n| s.trim().chars().take(n).collect::<String>();
         let (name, text) = (cap(name, 80), text.map(|t| cap(t, 300)).filter(|t| !t.is_empty()));
         if name.is_empty() {
@@ -901,6 +950,48 @@ impl Meetings {
         recording
     }
 
+    /// Whether the recording waits on the call-ended question.
+    pub fn held(&self) -> bool {
+        self.held.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// From here to the stop, only the mic is recorded: the call is over and another one isn't part of this meeting.
+    pub fn alone(&self) {
+        if self.active.lock().unwrap().is_some() {
+            self.alone.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// Whether the call's side is left out now.
+    fn call_off(&self) -> bool {
+        self.paused() || self.held() || self.alone.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Holds both tracks while the pill asks, or lets them go on; false when nothing is recording.
+    pub fn hold(&self, on: bool) -> bool {
+        let active = self.active.lock().unwrap();
+        if active.is_some() {
+            self.held.store(on, std::sync::atomic::Ordering::Relaxed);
+        }
+        active.is_some()
+    }
+
+    /// Whether the call app shows the user muted.
+    pub fn call_muted(&self) -> bool {
+        self.call_muted.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// The call app's mic button says muted or live during meeting `id`; false when that meeting isn't the one
+    /// recording, so a reading taken before a stop never reaches the next meeting.
+    pub fn call_mute(&self, id: i64, on: bool) -> bool {
+        let active = self.active.lock().unwrap();
+        let recording = active.as_ref().is_some_and(|a| a.id == id);
+        if recording {
+            self.call_muted.store(on, std::sync::atomic::Ordering::Relaxed);
+        }
+        recording
+    }
+
     pub fn start(&self, now: i64) -> Result<i64, String> {
         let begun = Instant::now();
         let mut slot = self.active.lock().unwrap();
@@ -908,6 +999,9 @@ impl Meetings {
             return Ok(a.id);
         }
         self.paused.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.call_muted.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.held.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.alone.store(false, std::sync::atomic::Ordering::Relaxed);
         let db = self.db.lock().unwrap();
         db.execute("INSERT INTO meeting(started, state) VALUES (?1, 'recording')", [now]).map_err(|e| format!("Couldn't save the meeting: {e}"))?;
         let id = db.last_insert_rowid();
@@ -934,25 +1028,25 @@ impl Meetings {
             let them = Arc::new(Mutex::new(Track { wav: Some(Rec::create(&folder, "them")?), ..Default::default() }));
             // The meeting clock starts with the mic's first sample.
             let origin = Arc::new(OnceLock::<Instant>::new());
-            let (w, o, level, paused) = (wav.clone(), origin.clone(), self.level.clone(), self.paused.clone());
+            let (w, o, level, quiet) = (wav.clone(), origin.clone(), self.level.clone(), [self.paused.clone(), self.call_muted.clone(), self.held.clone()]);
             let on = move |samples: &[f32], hi: Option<&[f32]>| {
-                let silent = paused.load(std::sync::atomic::Ordering::Relaxed);
+                let silent = quiet.iter().any(|q| q.load(std::sync::atomic::Ordering::Relaxed));
                 level.store(if silent { 0 } else { crate::dictation::loudness(samples).to_bits() }, std::sync::atomic::Ordering::Relaxed);
                 o.get_or_init(|| Instant::now().checked_sub(Duration::from_secs_f64(samples.len() as f64 / RATE as f64)).unwrap_or_else(Instant::now));
                 if let Some(wav) = w.lock().unwrap().as_mut() {
-                    // Paused: silence of the same length, so what's said after it keeps its place on the clock.
+                    // Paused, muted in the call, or the call ended and the pill asks: silence of the same length, so what's said after it keeps its place on the clock.
                     if silent { wav.put(&vec![0.0; samples.len()], None) } else { wav.put(samples, hi) }
                 }
             };
             let stop = self.mic.open(Box::new(on))?;
-            let (t, db, clock, paused) = (them.clone(), self.db.clone(), origin.clone(), self.paused.clone());
+            let (t, db, clock, off) = (them.clone(), self.db.clone(), origin.clone(), [self.paused.clone(), self.held.clone(), self.alone.clone()]);
             let ear = move |h: Heard| {
                 let mut t = t.lock().unwrap();
                 match h {
                     // Before the mic's first sample there's no meeting clock yet; that's a moment at most. Paused: left
                     // out, and the gap is silence once it resumes.
                     Heard::Audio(at, samples, hi) => {
-                        if let Some(o) = origin.get().filter(|_| !paused.load(std::sync::atomic::Ordering::Relaxed)) {
+                        if let Some(o) = origin.get().filter(|_| !off.iter().any(|q| q.load(std::sync::atomic::Ordering::Relaxed))) {
                             t.tap(on_clock(*o, at), samples, hi)
                         }
                     }
@@ -1001,7 +1095,7 @@ impl Meetings {
     /// A tab frame (see `Track::put_tab`); dropped when nothing is recording or the meeting clock hasn't started.
     pub fn tab_audio(&self, at: Instant, ts: i64, samples: &[f32]) {
         let slot = self.active.lock().unwrap();
-        let Some(a) = slot.as_ref().filter(|_| !self.paused()) else { return };
+        let Some(a) = slot.as_ref().filter(|_| !self.call_off()) else { return };
         if let Some(o) = a.origin.get() {
             a.them.lock().unwrap().put_tab(on_clock(*o, at), ts, samples);
         }
@@ -1501,6 +1595,8 @@ impl Meetings {
         (a.stop)();
         self.level.store(0, std::sync::atomic::Ordering::Relaxed);
         self.paused.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.call_muted.store(false, std::sync::atomic::Ordering::Relaxed);
+        self.held.store(false, std::sync::atomic::Ordering::Relaxed);
         if let Some(stop) = a.stop_them {
             stop();
         }
@@ -2718,6 +2814,63 @@ pub(crate) mod tests {
         assert_eq!(samples(tmp.path().join(format!("meetings/{id}/mic.wav"))), [[half; 4], [0; 4], [half; 4]].concat());
         let names: Vec<String> = m.db.lock().unwrap().prepare("SELECT name FROM caption_event").unwrap().query_map([], |r| r.get(0)).unwrap().flatten().collect();
         assert_eq!(names, ["Bo"]);
+    }
+
+    #[test]
+    fn muted_in_the_call_the_mic_keeps_its_time_as_silence_and_the_call_goes_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mic, kept) = (Held::default(), Kept::default());
+        let m = meetings_with(tmp.path(), mic.clone(), kept.clone());
+        assert!(!m.call_mute(1, true), "nothing is recording");
+        assert!(!m.call_muted());
+        let id = m.start(1_000).unwrap();
+        assert!(!m.call_mute(id + 1, true), "a reading from another meeting changes nothing");
+        assert!(!m.call_muted());
+        let say = |v: f32| (mic.0.lock().unwrap().as_mut().unwrap())(&[v; 4], None);
+        say(0.5);
+        assert!(m.call_mute(id, true) && m.call_muted());
+        say(0.5);
+        assert_eq!(m.level(), 0.0, "a muted mic shows no level");
+        let o = origin(&m);
+        (kept.0.lock().unwrap().as_mut().unwrap())(Heard::Audio(o + Duration::from_secs_f64(12.0 / RATE as f64), &[0.25; 4], None));
+        assert!(m.pause(true) && m.call_mute(id, false));
+        assert!(m.paused(), "unmuting in the call doesn't resume a pause");
+        say(0.5);
+        assert!(m.pause(false));
+        say(0.5);
+        m.call_mute(id, true);
+        m.stop().unwrap();
+        assert!(!m.call_muted(), "a stop ends the mute");
+        let half = (0.5 * i16::MAX as f32) as i16;
+        assert_eq!(samples(tmp.path().join(format!("meetings/{id}/mic.wav"))), [[half; 4], [0; 4], [0; 4], [half; 4]].concat());
+        let them = samples(tmp.path().join(format!("meetings/{id}/them.wav")));
+        assert_eq!(them.iter().filter(|v| **v != 0).count(), 4, "the call is still recorded while the mic is muted: {them:?}");
+    }
+
+    #[test]
+    fn while_the_pill_asks_after_a_call_neither_track_is_recorded_and_both_keep_their_time() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mic, kept) = (Held::default(), Kept::default());
+        let m = meetings_with(tmp.path(), mic.clone(), kept.clone());
+        assert!(!m.hold(true) && !m.held(), "nothing is recording");
+        let id = m.start(1_000).unwrap();
+        let say = |v: f32| (mic.0.lock().unwrap().as_mut().unwrap())(&[v; 4], None);
+        say(0.5);
+        let o = origin(&m);
+        assert!(m.hold(true));
+        say(0.5);
+        (kept.0.lock().unwrap().as_mut().unwrap())(Heard::Audio(o + Duration::from_secs_f64(8.0 / RATE as f64), &[0.25; 4], None));
+        assert_eq!(m.level(), 0.0);
+        m.hold(false);
+        say(0.5);
+        m.alone();
+        (kept.0.lock().unwrap().as_mut().unwrap())(Heard::Audio(o + Duration::from_secs_f64(12.0 / RATE as f64), &[0.25; 4], None));
+        m.hold(true);
+        m.stop().unwrap();
+        assert!(!m.held(), "a stop ends it");
+        let half = (0.5 * i16::MAX as f32) as i16;
+        assert_eq!(samples(tmp.path().join(format!("meetings/{id}/mic.wav"))), [[half; 4], [0; 4], [half; 4]].concat());
+        assert!(samples(tmp.path().join(format!("meetings/{id}/them.wav"))).iter().all(|v| *v == 0), "nor is the other side, then or once only the mic goes on");
     }
 
     #[test]

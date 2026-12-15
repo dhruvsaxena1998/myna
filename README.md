@@ -26,6 +26,7 @@ Not built yet. The stories are in [`docs/wiki/product/stories/`](docs/wiki/produ
 
 - Meeting recording and notes, including mute-aware capture. Meeting notes transcribe only the speech, and only speech goes to a speech-to-text Endpoint (Transcribe again with the local model transcribes all audio that isn't silent, to get back speech the check missed)
 - Local or cloud per meeting: when a meeting ends and an Endpoint is saved, the pill asks whether to transcribe it on this Mac or with the Endpoint. With no click in 10 s, the default set in Settings › Meeting notes is used. Turn on Ask before writing up to get Skip on that pill, also when meetings use the Local model with no Endpoint: a skipped meeting keeps its recording to write up later.
+- Muted in the call, not recorded: while Google Meet or the Gather app shows you muted, your side of the recording is silence and the other side keeps recording. The pill says "Muted in <app>". When the call ends, recording stops at once and the pill asks whether to keep going. Calls on AirPods record the other side cleanly, and a mic that Safari or another WebKit browser turns down during a call is raised back to a normal level.
 - Speakers and transcripts
 - Browser extension for Google Meet and Teams
 - Screenshots and window video

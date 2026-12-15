@@ -21,9 +21,11 @@ export type Shown =
   | { state: "notes-saved" }
   | { state: "notes-failed"; reason: string; pick?: boolean }
   /** A call app holds the mic: the offer to record it. */
-  | { state: "detected"; title: string; label: string }
+  | { state: "detected"; title: string; label: string; saved?: boolean; fresh?: boolean }
   /** The recorded call's app left: the stop comes at `at` (unix ms) unless the user keeps recording. */
   | { state: "ending"; at: number }
+  /** The app whose call ended is in a call again: nothing is recorded until the user says which meeting it is; the stop comes at `at`. */
+  | { state: "back"; at: number }
   /** A meeting just stopped: Local or the saved Endpoint `name`, else the default at `at` (unix ms). */
   | { state: "stt-ask"; at: number; name: string | null; default: "local" | "endpoint"; off: boolean | null; skip: boolean };
 
@@ -39,7 +41,7 @@ type Input = {
   dictation: Shown | null; // the dictation state while it shows, else null
   ask: { rated: "up" | "down" | null } | null;
   meeting: { started: number; words: string; muted: boolean } | null;
-  call: { state: "offer"; title: string; label: string } | { state: "ending"; at: number } | null;
+  call: { state: "offer" | "fresh"; title: string; label: string; saved?: boolean } | { state: "ending" | "back"; at: number } | null;
   choice: { at: number; name: string | null; default: "local" | "endpoint"; off: boolean | null; skip: boolean } | null;
   notes: { state: "transcribing" | "done" | "failed"; progress: number; error: string | null; unread_pick?: boolean } | null;
   showPill: boolean;
@@ -54,9 +56,10 @@ export function shown(input: Record<string, unknown>): Shown | null {
   const { dictation, ask, meeting, call, choice, notes, showPill, mini, paused, stopAsk } = input as Input;
   if (ask) return { state: "ask", rated: ask.rated, ...(dictation?.state === "fallback" ? { reason: dictation.reason } : {}) };
   if (dictation) return dictation;
-  if (meeting && call?.state === "ending") return { state: "ending", at: call.at };
+  if (meeting && call && (call.state === "ending" || call.state === "back")) return { state: call.state, at: call.at };
+  if (meeting && call?.state === "fresh") return { state: "detected", title: call.title, label: call.label, saved: call.saved, fresh: true };
   if (meeting) return showPill ? { state: "recording", words: meeting.words, mini, paused, muted: meeting.muted, stopAsk } : null;
-  if (call?.state === "offer") return { state: "detected", title: call.title, label: call.label }; // a new call wins over the question
+  if (call?.state === "offer") return { state: "detected", title: call.title, label: call.label, saved: call.saved }; // a new call wins over the question
   if (choice) return { state: "stt-ask", at: choice.at, name: choice.name, default: choice.default, off: choice.off, skip: choice.skip };
   if (!notes) return null;
   if (notes.state === "transcribing") return { state: "notes", progress: notes.progress };
@@ -100,7 +103,7 @@ function capsule(s: Shown): Row {
       const acts = s.rated === "up" ? "up" : s.rated === "down" ? "fix" : "rate";
       return s.reason !== undefined ? row({ lead: "warn", label: "Added without cleanup", sub: s.reason, acts }) : row({ lead: "check", label: "Added", acts });
     }
-    case "detected": return row({ lead: "live", label: s.title, sub: s.label, acts: "call" });
+    case "detected": return row({ lead: "live", label: s.title, sub: s.saved ? `${s.label} · last recording saved` : s.label, acts: s.fresh ? "fresh" : "call" });
     case "recording": {
       if (s.mini) return row({ lead: s.paused ? "glyph-still" : "glyph", quiet: true });
       const acts = (s.paused ? "paused" : "rec") + (s.stopAsk ? "-stop" : "");
@@ -109,6 +112,7 @@ function capsule(s: Shown): Row {
       return row({ lead: "rec", label: "Recording", sub: s.words ?? "", time: "clock", acts, quiet: true, ...(s.muted ? { waveSub: "Muted" } : {}) });
     }
     case "ending": return row({ lead: "rec", label: "Call ended", sub: "Stopping in", time: "left", acts: "ending" });
+    case "back": return row({ lead: "rec", label: "Back in a call", sub: "Not recording. Ending in", time: "left", acts: "back" });
     case "stt-ask": return row({ lead: "live", label: "Transcribe", time: "left", acts: `stt-${s.name === null ? "now" : s.default === "local" ? "local" : "endpoint"}${s.skip ? "-skip" : ""}` });
     case "notes": return row({ lead: "spin", label: "Writing up notes", time: "pct" });
     case "notes-saved": return row({ lead: "check", label: "Notes saved", acts: "open" });
@@ -133,6 +137,6 @@ export function words(state: Shown | null, keys = ""): string {
   if (!state) return "";
   if (state.state === "recording" && state.mini) return state.paused ? "Recording paused" : "Recording";
   const r = capsule(state);
-  const sub = state.state === "listening" ? (r.keys === "hold" ? `Release ${keys} to paste` : r.keys === "tap" ? `Press ${keys} again to paste` : "") : state.state === "ending" ? "" : r.sub;
+  const sub = state.state === "listening" ? (r.keys === "hold" ? `Release ${keys} to paste` : r.keys === "tap" ? `Press ${keys} again to paste` : "") : state.state === "ending" || state.state === "back" ? "" : r.sub;
   return [r.label, sub].filter(Boolean).join(" ");
 }

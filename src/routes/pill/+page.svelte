@@ -30,7 +30,9 @@
   let notes = $state<{ id: number; state: "transcribing" | "done" | "failed"; progress: number; error: string | null; unread_pick?: boolean } | null>(null);
   let notesHide: ReturnType<typeof setTimeout> | undefined;
   // A detected call (calls.rs): the offer to record it, or the countdown to a stop after it ended.
-  let call = $state<{ state: "offer"; title: string; label: string } | { state: "ending"; at: number } | null>(null);
+  // A detected call (calls.rs): the offer to record it, the countdown to a stop after it ended, the question when its app
+  // is in a call again, or a new call while the user kept recording ("fresh").
+  let call = $state<{ state: "offer" | "fresh"; title: string; label: string; saved?: boolean } | { state: "ending" | "back"; at: number } | null>(null);
   let now = $state(Date.now());
   let showPill = $state(true); // Settings › Meeting notes › Show the recording pill
   // A meeting just stopped: Local or the saved Endpoint (#478). The backend counts down and ends it; shown whatever showPill says.
@@ -79,7 +81,7 @@
   }
   const dismiss = () => (clearTimeout(notesHide), (notes = null));
   // The call's buttons: what the backend does, then the pill drops it at once.
-  const callDo = (cmd: "call_start" | "call_dismiss" | "call_keep" | "call_stop") => ((call = null), invoke(cmd).catch(() => {}));
+  const callDo = (cmd: "call_start" | "call_dismiss" | "call_keep" | "call_stop" | "call_resume" | "call_new") => ((call = null), invoke(cmd).catch(() => {}));
   // A pick: the backend writes the meeting up with it; refused only once the countdown already started the default.
   function choose(endpoint: boolean) {
     if (!choice) return;
@@ -128,6 +130,8 @@
     else if (name === "start") callDo("call_start");
     else if (name === "keep") callDo("call_keep");
     else if (name === "stop-now") callDo("call_stop");
+    else if (name === "resume") callDo("call_resume");
+    else if (name === "new") callDo("call_new");
     else if (name === "close") (cur?.state === "detected" ? callDo("call_dismiss") : dismiss());
     else if (name === "now" || name === "local") choose(false);
     else if (name === "provider") choose(true);
@@ -141,7 +145,7 @@
     invoke<{ show_pill?: boolean } | null>("meeting_get").then((n) => (showPill = n?.show_pill !== false), () => {}); // missing: shown
     const tick = setInterval(() => {
       if (dict.state === "listening") secs = Math.floor((Date.now() - started) / 1000);
-      if (call?.state === "ending" || choice) now = Date.now();
+      if (call?.state === "ending" || call?.state === "back" || choice) now = Date.now();
       if (meetStarted !== null) meetSecs = Math.max(0, Math.floor((Date.now() - meetStarted) / 1000));
     }, 100);
     const un = [

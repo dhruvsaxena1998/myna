@@ -53,6 +53,49 @@ test("the call ending counts down over the recording, with Keep recording and St
   expect(await called(page, "call_stop")).toBe(1);
 });
 
+test("back in a call after one ended: nothing goes on until Resume or New recording", async ({ page }) => {
+  await open(page);
+  const now = await page.evaluate(() => Date.now());
+  await emit(page, "meeting", { started: now - 60_000, mic: "muted", words: "Call ended · not recording" });
+  await emit(page, "call", { state: "back", at: now + 30_000 });
+  const pill = page.locator(".spot.on");
+  await expect(pill).toContainText("Back in a call");
+  await expect(pill.locator("[data-slot=detail]")).toContainText("Not recording. Ending in");
+  await expect(pill.locator("[data-slot=time]")).toContainText("30 s");
+  await page.clock.runFor(5_000);
+  await expect(pill.locator("[data-slot=time]")).toContainText("25 s");
+  await page.screenshot({ path: "test-results/call-back.png" });
+  await page.getByRole("button", { name: "Resume" }).click();
+  expect(await called(page, "call_resume")).toBe(1);
+  await emit(page, "call", { state: "back", at: now + 30_000 });
+  await page.getByRole("button", { name: "New recording" }).click();
+  expect(await called(page, "call_new")).toBe(1);
+});
+
+test("a new call after Keep recording offers New recording over the recording, and Dismiss leaves it going", async ({ page }) => {
+  await open(page);
+  const now = await page.evaluate(() => Date.now());
+  await emit(page, "meeting", { started: now - 60_000, mic: "live", words: "Call ended · mic live" });
+  await emit(page, "call", { state: "fresh", title: "Meeting detected", label: "Gather" });
+  const pill = page.locator(".spot.on");
+  await expect(pill).toContainText("Gather");
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  expect(await called(page, "call_dismiss")).toBe(1);
+  await expect(pill).toContainText("Recording");
+  await emit(page, "call", { state: "fresh", title: "Meeting detected", label: "Gather" });
+  await page.getByRole("button", { name: "New recording" }).click();
+  expect(await called(page, "call_new")).toBe(1);
+});
+
+test("the offer of a call that ended the last recording says it's saved", async ({ page }) => {
+  await open(page);
+  await emit(page, "call", { state: "offer", title: "Meeting detected", label: "Gather", saved: true });
+  await expect(page.locator(".spot.on")).toContainText("Gather · last recording saved");
+  await page.screenshot({ path: "test-results/call-saved.png" });
+  await page.getByRole("button", { name: "Start notes" }).click();
+  expect(await called(page, "call_start")).toBe(1);
+});
+
 // After a stop (#478): the pill asks Local or the saved Endpoint; the backend counts down and starts the default.
 const ask = (page: Page, at: number, more: object = {}) => emit(page, "meeting-stt-ask", { id: 12, at, default: "local", name: "Whisper", off: true, ...more });
 const args = (page: Page, cmd: string) => page.evaluate((c) => (window as any).__calls.filter((x: any) => x[0] === c).map((x: any) => x[1]), cmd);

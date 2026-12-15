@@ -70,6 +70,10 @@ pub struct MeetingSession {
     unsaved: Mutex<std::collections::HashMap<i64, (stt::Pick, i64)>>,
     /// The page's note for each write-up running with an unsaved pick, for a main window that opens after it was said.
     notes: Mutex<std::collections::HashMap<i64, String>>,
+    /// The app whose mic button was last read during this recording; None until one is read.
+    call_app: Mutex<Option<String>>,
+    /// The call ended and the recording goes on: the words for the mic say so until a button is read again.
+    after_call: AtomicBool,
 }
 
 /// What a write-up transcribes with.
@@ -93,7 +97,7 @@ struct Pending {
 
 impl MeetingSession {
     pub fn new(world: Box<dyn World>, db: Arc<Mutex<Connection>>, meetings: Meetings, tick: Duration, countdown: Duration) -> Arc<Self> {
-        Arc::new(MeetingSession { world, db, meetings, tick, countdown, pending: Mutex::new(None), unsaved: Mutex::default(), notes: Mutex::default() })
+        Arc::new(MeetingSession { world, db, meetings, tick, countdown, pending: Mutex::new(None), unsaved: Mutex::default(), notes: Mutex::default(), call_app: Mutex::default(), after_call: AtomicBool::new(false) })
     }
 
     /// The shortcut, the menu item or the Meetings list: start, or stop if recording.
@@ -122,6 +126,8 @@ impl MeetingSession {
             self.world.place(look.place);
         }
         let now = now_ms();
+        *self.call_app.lock().unwrap() = None; // read again for this meeting
+        self.after_call.store(false, Ordering::Relaxed);
         self.world.pill(Some(now), mic_word(self.meetings.muted()), Some(&self.mic_words()));
         let id = match self.meetings.start(now) {
             Ok(id) => id,
@@ -160,6 +166,11 @@ impl MeetingSession {
 
     pub fn recording(&self) -> bool {
         self.meetings.running().is_some()
+    }
+
+    /// The meeting recording now, if any.
+    pub fn meeting_id(&self) -> Option<i64> {
+        self.meetings.running().map(|(id, _)| id)
     }
 
     /// Until meeting `id` ends: the menu clock, and the warning, said once per meeting over the pill.
@@ -443,13 +454,90 @@ impl MeetingSession {
         self.mute(MuteState::Unknown, self.meetings.site(), now_ms());
     }
 
-    fn mic_words(&self) -> String {
-        if self.meetings.paused() { "Paused".into() } else { mic_words(self.meetings.muted(), self.meetings.site()) }
+    /// The call app's mic button says muted or live during meeting `id`, read from `app`: the mic records silence
+    /// while muted. Nothing when `id` isn't the meeting recording.
+    pub fn call_mute(&self, id: i64, muted: bool, app: &str) {
+        let same = self.meetings.call_muted() == muted && self.call_app.lock().unwrap().as_deref() == Some(app);
+        if !same && self.meetings.call_mute(id, muted) {
+            *self.call_app.lock().unwrap() = Some(app.into());
+            self.after_call.store(false, Ordering::Relaxed);
+            self.show_running();
+        }
     }
 
-    /// The mic for the pill and the live card: "paused" from the pill, else "live" or "muted" while the add-on mirrors it.
+    /// The call ended and the pill asks: nothing is recorded until the answer.
+    pub fn hold(&self) {
+        if self.meetings.hold(true) {
+            self.show_running();
+        }
+    }
+
+    /// The recording goes on with its call, with the mic as the call last had it.
+    pub fn back_in_call(&self) {
+        let (held, after) = (self.meetings.held(), self.after_call.swap(false, Ordering::Relaxed));
+        if (held || after) && self.meetings.hold(false) {
+            self.show_running();
+        }
+    }
+
+    /// The recording goes on with a new call whose mute can't be read: the last call's mute is over.
+    pub fn in_another_call(&self) {
+        self.forget_mute();
+        self.back_in_call();
+    }
+
+    /// The last call's mute is over, and nothing says the next one's.
+    pub fn forget_mute(&self) {
+        let Some(id) = self.meeting_id() else { return };
+        if self.call_app.lock().unwrap().take().is_some() {
+            self.meetings.call_mute(id, false);
+            self.show_running();
+        }
+    }
+
+    /// The call ended and the recording goes on: the mic is live, whatever the call's button said last. Only
+    /// the mic is recorded from here: no other call is part of this meeting.
+    pub fn after_call(&self) {
+        let Some(id) = self.meeting_id() else { return };
+        self.meetings.alone();
+        self.meetings.hold(false);
+        self.meetings.call_mute(id, false);
+        *self.call_app.lock().unwrap() = None;
+        self.after_call.store(true, Ordering::Relaxed);
+        self.show_running();
+    }
+
+    fn mic_words(&self) -> String {
+        if self.meetings.paused() {
+            return "Paused".into();
+        }
+        if self.meetings.held() {
+            return "Call ended · not recording".into();
+        }
+        if self.after_call.load(Ordering::Relaxed) {
+            return "Call ended · mic live".into();
+        }
+        match self.call_app.lock().unwrap().as_deref() {
+            Some(app) if self.meetings.call_muted() => format!("Muted in {app}"),
+            Some(app) => format!("Mic live in {app}"),
+            None => mic_words(self.meetings.muted(), self.meetings.site()),
+        }
+    }
+
+    /// The mic for the pill and the live card: "paused" from the pill, else "live" or "muted" as the call app's button
+    /// or the add-on says.
     fn mic_word(&self) -> Option<&'static str> {
-        if self.meetings.paused() { Some("paused") } else { mic_word(self.meetings.muted()) }
+        if self.meetings.paused() {
+            Some("paused")
+        } else if self.meetings.held() {
+            Some("muted")
+        } else if self.after_call.load(Ordering::Relaxed) {
+            Some("live")
+        } else if self.call_app.lock().unwrap().is_some() {
+            mic_word(Some(self.meetings.call_muted()))
+        } else {
+            mic_word(self.meetings.muted())
+        }
     }
 
     /// Pause or Resume in the menu bar menu: whichever it isn't.
@@ -493,6 +581,7 @@ impl MeetingSession {
     /// Makes the menu, the live card and the pill agree with the meeting that's recording; nothing when none is.
     fn show_running(&self) {
         let Some((_, started)) = self.meetings.running() else { return };
+        crate::meeting::probe(|| format!("mic at {}: {}", now_ms(), self.mic_words()));
         self.show_menu(started);
         self.world.running(self.running());
         self.world.pill(Some(started), self.mic_word(), Some(&self.mic_words()));
@@ -1232,6 +1321,57 @@ mod tests {
         assert_eq!(marks(&s), ["muted", "unmuted"]);
         s.stop();
         until(&saw_, |v| recents(v) >= 1);
+    }
+
+    #[test]
+    fn muted_in_the_call_app_shows_on_the_menu_the_pill_and_the_card() {
+        let (s, saw_, _tmp) = recording();
+        let id = s.meeting_id().unwrap();
+        s.call_mute(id, true, "Brave Browser");
+        assert_eq!(shown(&saw(&saw_)), ("Muted in Brave Browser".into(), Some("muted".into()), "muted".into()));
+        assert!(s.meetings.call_muted());
+        saw_.lock().unwrap().clear();
+        s.call_mute(id, true, "Brave Browser");
+        assert!(saw(&saw_).is_empty(), "the same reading again changes nothing");
+        s.call_mute(id, false, "Brave Browser");
+        assert_eq!(shown(&saw(&saw_)), ("Mic live in Brave Browser".into(), Some("live".into()), "live".into()));
+        assert!(!s.meetings.call_muted());
+        s.stop();
+        until(&saw_, |v| recents(v) >= 1);
+    }
+
+    #[test]
+    fn a_call_that_ended_muted_holds_the_recording_and_going_on_turns_the_mic_live() {
+        let (s, saw_, _tmp) = recording();
+        let id = s.meeting_id().unwrap();
+        s.call_mute(id, true, "Brave Browser");
+        s.hold();
+        assert_eq!(shown(&saw(&saw_)), ("Call ended · not recording".into(), Some("muted".into()), "muted".into()));
+        assert!(s.meetings.held());
+        s.after_call();
+        assert_eq!(shown(&saw(&saw_)), ("Call ended · mic live".into(), Some("live".into()), "live".into()));
+        assert!(!s.meetings.held() && !s.meetings.call_muted());
+        s.back_in_call(); // a second call
+        assert_eq!(shown(&saw(&saw_)).0, "Mic live");
+        s.call_mute(id, true, "Brave Browser");
+        assert_eq!(shown(&saw(&saw_)).0, "Muted in Brave Browser");
+        s.hold();
+        s.back_in_call();
+        assert!(s.meetings.call_muted() && !s.meetings.held(), "back within the countdown, still muted");
+        s.hold();
+        s.in_another_call();
+        assert!(!s.meetings.call_muted() && !s.meetings.held());
+        assert_eq!(shown(&saw(&saw_)).0, "Mic live");
+        s.stop();
+        until(&saw_, |v| recents(v) >= 1);
+    }
+
+    #[test]
+    fn muted_in_the_call_app_while_not_recording_does_nothing() {
+        let (s, saw_, _, _tmp) = rig(true, Mic::Allowed, false, Call(vec![]), Duration::from_secs(3600));
+        s.call_mute(1, true, "Brave Browser");
+        assert!(saw(&saw_).is_empty());
+        assert!(!s.meetings.call_muted());
     }
 
     #[test]

@@ -71,7 +71,7 @@
         <input id="offer-calls" type="checkbox" role="switch" class="switch" checked={notes.offer_calls} onchange={(e) => save({ ...notes, offer_calls: e.currentTarget.checked })} />
       </li>
       <li class="row">
-        <span><label class="name" for="stop-on-end">Stop when the call ends</label><span class="desc">When the call's app lets go of your mic, Myna stops after 30 seconds unless you keep recording. If an app lets go of the mic while you’re muted, 10 minutes muted counts as the end. An app that keeps the mic open between calls, such as Arc, Zoom or a Gather space, hides the end.</span></span>
+        <span><label class="name" for="stop-on-end">Stop when the call ends</label><span class="desc">When the call's app lets go of your mic, Myna stops recording at once and asks: Keep recording turns your mic back on, and with no answer in 30 seconds the meeting ends. If you're in a call again by then, it asks whether that's the same meeting. Off, recording goes on with only your mic, and a new call offers a new recording. If an app lets go of the mic while you’re muted, 10 minutes muted counts as the end. An app that keeps the mic open between calls, such as Arc or Zoom, hides the end.</span></span>
         <input id="stop-on-end" type="checkbox" role="switch" class="switch" checked={notes.stop_on_end} onchange={(e) => save({ ...notes, stop_on_end: e.currentTarget.checked })} />
       </li>
       <li class="row">
