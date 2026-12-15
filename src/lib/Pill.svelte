@@ -1,169 +1,210 @@
-<!-- The dictation pill, in one of four styles. Draws only; the pill window and the Settings preview feed it. -->
-<script lang="ts" module>
-  export type Style = "capsule" | "orb" | "wave" | "card";
-  export type Place = "bottom" | "top" | "bottom-right" | "top-right";
-  export type Look = { style: Style; place: Place };
-  export type Shown =
-    | { state: "listening"; hold: boolean; key: string; limit?: number }
-    | { state: "writing" | "cleaning" | "added" }
-    /** A meeting is recording (capsule only); `secs` is how long. `mini`: hidden down to an upright bubble with the Myna glyph. */
-    | { state: "recording"; words?: string; mini?: boolean; paused?: boolean }
-    /** A finished meeting: being written up (`progress` 0 to 1), saved, or failed with `reason` (capsule only). */
-    | { state: "notes"; progress: number }
-    | { state: "notes-saved" }
-    | { state: "notes-failed"; reason: string }
-    /** A call app holds the mic: "Meeting detected" (or "Huddle detected") and what it is, e.g. "Call in Chrome" (capsule only). */
-    | { state: "detected"; title: string; label: string; saved?: boolean }
-    /** The app whose call ended is in a call again: nothing is recorded until the user says which meeting it is; the stop comes in `left` seconds (capsule only). */
-    | { state: "back"; left: number }
-    /** The recorded call's app left: nothing is recorded, and the stop comes in `left` seconds unless the user keeps recording (capsule only). */
-    | { state: "ending"; left: number }
-    /** A meeting just stopped: Local or the saved Endpoint (the page's `actions`), else the default in `left` seconds (capsule only). */
-    | { state: "stt-ask"; left: number }
-    /** Added as the rules left it: `reason` says why the cleanup didn't count. */
-    | { state: "fallback"; reason: string }
-    | { state: "error"; title: string; hint: string };
-  export const STYLES: [Style, string][] = [["capsule", "Capsule"], ["orb", "Orb"], ["wave", "Waveform"], ["card", "Card"]];
-  export const PLACES: [Place, string][] = [["bottom", "Bottom centre"], ["top", "Top centre"], ["bottom-right", "Bottom right"], ["top-right", "Top right"]];
-  /** Bars in the waveform; the pill window keeps this many recent levels. */
-  export const WAVE = 48;
-</script>
-
+<!-- The pill, in one of two styles: one row of five slots (indicator, label, detail, time, buttons). Draws only; the pill window and
+     the Settings preview feed it. The look is the prototype's (branch prototype/pill-motion); a state change is instant (#586 adds the motion). -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import HostPill from "./HostPill.svelte";
   import Keys from "./Keys.svelte";
-  // `wave` is the recent mic levels, 0 to 1, oldest first; its last one drives the bars and the ring.
-  // `left`: seconds until tap mode stops by itself, during the last 30; otherwise null.
-  // `actions`: buttons at the end of the capsule (the meeting notes' Open, Try again and dismiss).
-  let { style, pill, wave, secs, left = null, actions }: { style: Style; pill: Shown; wave: number[]; secs: number; left?: number | null; actions?: Snippet } = $props();
-  const level = $derived(wave.at(-1) ?? 0);
+  import PillSlot from "./PillSlot.svelte";
+  import { slots, type Shown, type Style } from "./pillState";
+
+  // `levels`: the last mic levels, 0 to 1, oldest first; the newest drives the bars and the glyph's wave. `secs`: the clock.
+  // `now`: unix ms, for the countdowns. `wt`: seconds, for the trace rolling while Myna works. `still`: the preview, no moving trace.
+  // `gone`: the pill is going, so it draws no button. `onact(name)`: a button was pressed.
+  let { style, state, levels, secs, now = 0, wt = 0, still = false, gone = false, onact = () => {} }: {
+    style: Style; state: Shown; levels: number[]; secs: number; now?: number; wt?: number; still?: boolean; gone?: boolean; onact?: (name: string) => void;
+  } = $props();
+
+  const s = $derived(gone ? { ...slots(state, style), acts: "" } : slots(state, style));
+  const level = $derived(levels.at(-1) ?? 0);
   const WEIGHTS = [0.5, 0.8, 1, 0.75, 0.45]; // the middle bars move most
-  // The menu bar glyph's wave (tray.svg, scripts/tray-icons.mjs): flat in silence, up to 3.7 high at full voice.
-  const crest = $derived(pill.state === "recording" && pill.paused ? 0 : 3.7 * Math.min(1, level));
-  // What needs words even on the orb: an error, or a fallback.
-  const note = $derived(pill.state === "error" ? { title: pill.title, hint: pill.hint } : pill.state === "fallback" ? { title: "Added without cleanup", hint: pill.reason } : null);
-  // Orb says nothing while things go well, so screen readers still get words.
-  const quiet = $derived(style === "orb" && !note);
-  const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  const clock = $derived(fmt(secs));
-  // What ends it: letting go, or pressing again; near the limit, how long until it adds your words anyway.
-  const hint = $derived(pill.state !== "listening" ? "" : left !== null ? `Adding in ${left} s` : pill.hold ? "Release to paste" : "Press again to paste");
+  const fmt = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+  const countdown = $derived(state.state === "listening" ? (state.left ?? 0) : state.state === "ending" || state.state === "back" || state.state === "stt-ask" ? Math.max(0, Math.ceil((state.at - now) / 1000)) : 0);
+  const stt = $derived(state.state === "stt-ask" ? state : null);
+  // The trace: flat when paused or muted, rolling while Myna works, else the levels.
+  const flat = $derived(s.trace === "paused" || s.trace === "muted");
+  const bar = (v: number, i: number) => (flat ? 3 : s.trace === "think" ? 4 + 7 * (0.5 + 0.5 * Math.sin(wt * 6 - i * 0.42)) : 3 + 21 * v);
 </script>
 
-{#snippet icon(kind: "check" | "warn" | "mic" | "x")}
+{#snippet icon(kind: string)}
   <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
     {#if kind === "check"}<path d="M5 12.5l4.5 4.5L19 7.5" />
-    {:else if kind === "x"}<path d="M6 6l12 12M18 6 6 18" />
     {:else if kind === "warn"}<path d="M12 4 2.5 20h19zM12 10v4.5M12 17.2v.1" />
-    {:else}<rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />{/if}
+    {:else if kind === "up"}<path d="M4 11h3v9H4zM7 11l3.5-7a2 2 0 0 1 2 2v3.5h5.2a2 2 0 0 1 2 2.3l-1.1 6a2 2 0 0 1-2 1.7H7" />
+    {:else if kind === "down"}<g transform="rotate(180 12 12)"><path d="M4 11h3v9H4zM7 11l3.5-7a2 2 0 0 1 2 2v3.5h5.2a2 2 0 0 1 2 2.3l-1.1 6a2 2 0 0 1-2 1.7H7" /></g>
+    {:else if kind === "pause"}<path d="M9 6v12M15 6v12" />
+    {:else if kind === "play"}<path class="fill" d="M8 5.5v13l10.5-6.5z" />
+    {:else if kind === "stop"}<rect class="fill" x="7" y="7" width="10" height="10" rx="1.5" />
+    {:else if kind === "min"}<path d="M6 12h12" />
+    {:else if kind === "x"}<path d="M7 7l10 10M17 7 7 17" />{/if}
   </svg>
 {/snippet}
-<!-- What ends it, with the shortcut's keycaps: the same words on every style that has words. -->
-{#snippet ends(hold: boolean)}{hold ? "Release" : "Press"} {#if pill.state === "listening"}<Keys accel={pill.key} />{/if} {hold ? "to paste" : "again to paste"}{/snippet}
-{#snippet bars()}
-  <span class="lvl" aria-hidden="true">{#each WEIGHTS as w}<i style:transform="scaleY({0.2 + 0.8 * level * w})"></i>{/each}</span>
+<!-- An icon button, named by `name`, with `title` where today's button has a tooltip. `on`: pressed, and so disabled. -->
+{#snippet ib(name: string, kind: string, act: string, title?: string, on?: boolean)}
+  <button class="b icon" class:on aria-label={name} {title} aria-pressed={on} disabled={on} onclick={() => onact(act)}>{@render icon(kind)}</button>
+{/snippet}
+{#snippet tb(text: string, act: string, kind = "", name?: string)}
+  <button class="b {kind}" aria-label={name} onclick={() => onact(act)}>{text}</button>
+{/snippet}
+<!-- The Transcribe question's buttons: the default's comes first and is the primary one (#517 Q14). Its ", default" is hidden text inside the button. -->
+{#snippet local(def: boolean)}
+  <button class="b" class:primary={def} onclick={() => onact("local")}>Local{#if def}<span class="dflt">, default</span>{/if}</button>
+{/snippet}
+{#snippet provider(def: boolean)}
+  {#if stt}
+    <button class="b" class:primary={def} title={stt.name} onclick={() => onact("provider")}><span class="prov">{stt.name}{#if def}<span class="dflt">, default</span>{/if}</span>{#if stt.off}<span class="off"><HostPill off what="audio" /></span>{/if}</button>
+  {/if}
 {/snippet}
 
-<div class="hud {style}" class:quiet class:mini={pill.state === "recording" && pill.mini} class:paused={(pill.state === "recording" && pill.paused) || pill.state === "ending" || pill.state === "back"}>
-  {#if style === "card"}
-    <span class="ring" class:live={pill.state === "listening"} style:--s={0.85 + 0.3 * level} style:--o={0.35 + 0.65 * level}>
-      {#if pill.state === "listening"}{@render icon("mic")}{:else if pill.state === "writing" || pill.state === "cleaning"}<span class="spin"></span>{:else if pill.state === "added"}{@render icon("check")}{:else}{@render icon("warn")}{/if}
-    </span>
-    <span class="lines">
-      {#if pill.state === "listening"}<span class="t">Listening</span>
-        <span class="sub">{#if left !== null}{hint}{:else}{@render ends(pill.hold)}{/if}</span>
-      {:else if pill.state === "writing"}<span class="t">Writing…</span><span class="sub">On this Mac</span>
-      {:else if pill.state === "cleaning"}<span class="t">Cleaning up…</span><span class="sub">With your Fast model</span>
-      {:else if pill.state === "added"}<span class="t">Added</span><span class="sub">Where you were typing</span>
-      {:else if note}<span class="t">{note.title}</span><span class="sub">{note.hint}</span>{/if}
-    </span>
-  {:else if pill.state === "recording"}
-    {#if pill.mini}<svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><path class="wv" d="M3 5q1.5-{crest} 3 0t3 0 3 0 3 0" /><path d="M3 9.5h12M3 14h5.5M11.5 12.25v3.5" /></svg><span class="sr-only">{pill.paused ? "Recording paused" : "Recording"}</span>
-    {:else if pill.paused}<span class="recdot" aria-hidden="true"></span><span>Paused</span><time>{clock}</time>{@render actions?.()}
-    {:else}<span class="recdot" aria-hidden="true"></span><span>Recording</span><time>{clock}</time><span class="sub">{pill.words}</span>{@render actions?.()}{/if}
-  {:else if pill.state === "notes"}
-    <span>Writing up your notes…</span><span class="bar" aria-hidden="true"><i style:width="{Math.round(pill.progress * 100)}%"></i></span><time>{Math.round(pill.progress * 100)}%</time>
-  {:else if pill.state === "notes-saved"}
-    {@render icon("check")}<span>Notes saved</span>{@render actions?.()}
-  {:else if pill.state === "notes-failed"}
-    {@render icon("warn")}<span>Couldn’t write up your notes</span><span class="sub">{pill.reason}</span>{@render actions?.()}
-  {:else if pill.state === "detected"}
-    <span class="live" aria-hidden="true"></span><span class="t">{pill.title}</span><span class="sub">{pill.label}{#if pill.saved}{" · last recording saved"}{/if}</span>{@render actions?.()}
-  {:else if pill.state === "stt-ask"}
-    <span class="t">Transcribe:</span>{@render actions?.()}<span class="sub">· <time>{pill.left} s</time></span>
-  {:else if pill.state === "back"}
-    <span class="recdot" aria-hidden="true"></span><span class="t">Back in a call</span><span class="sub">Not recording. Ending in <time>{pill.left}</time> s</span>{@render actions?.()}
-  {:else if pill.state === "ending"}
-    <span class="recdot" aria-hidden="true"></span><span class="t">Call ended</span><span class="sub">Not recording. Stopping in <time>{pill.left}</time> s</span>{@render actions?.()}
-  {:else if note}
-    {@render icon("warn")}<span>{note.title}</span><span class="sub">{note.hint}</span>
-  {:else if pill.state === "listening"}
-    {#if style === "wave"}
-      <span class="mic">{@render icon("mic")}</span>
-      <span class="trace" aria-hidden="true">{#each wave as l}<i style:height="{3 + 21 * l}px"></i>{/each}</span>
-      <span class="sr-only">Listening</span>{#if left !== null}<time class="end">{fmt(left)} left</time>{:else}<time>{clock}</time>{/if}
-    {:else}
-      {@render bars()}
-      {#if quiet}<span class="sr-only">Listening</span>{#if left !== null}<span class="end" aria-label={hint}>{left}</span>{/if}
-      {:else}<span>Listening</span><span class="sub" class:end={left !== null}>{#if left !== null}{hint}{:else}{@render ends(pill.hold)}{/if}</span>{/if}
+{#snippet leadSlot(k: string)}
+  <span class="lead" data-kind={k}>
+    {#if k === "trace"}
+      <!-- Waveform's badge: it stays across the voice states; only its colour and mark change. -->
+      <span class="badge m-{s.trace}">
+        {#if s.trace === "listen"}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>
+        {:else if s.trace === "rec"}<i class="recmark"></i>
+        {:else if s.trace === "paused"}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7v10M15 7v10" /></svg>
+        {:else if s.trace === "muted"}<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4 4l16 16" /></svg>
+        {:else}<i class="ring"></i>{/if}
+      </span>
+    {:else if k === "bars"}<span class="lvl" aria-hidden="true">{#each WEIGHTS as w}<i style:transform="scaleY({0.18 + 0.82 * level * w})"></i>{/each}</span>
+    {:else if k === "spin"}<span class="spin" aria-hidden="true"></span>
+    {:else if k === "check"}<span class="ok">{@render icon("check")}</span>
+    {:else if k === "warn"}<span class="warn">{@render icon("warn")}</span>
+    {:else if k === "rec" || k === "still"}<span class="dot rec" class:still={k === "still"}></span>
+    {:else if k === "live"}<span class="dot live"></span>
+    {:else if k === "glyph" || k === "glyph-still"}
+      <!-- The menu bar glyph (tray.svg): its wave in Myna orange moves with the mic. -->
+      <svg class="glyph" class:still={k === "glyph-still"} viewBox="0 0 18 18" aria-hidden="true"><path class="wv" d="M3 5q1.5-{k === "glyph" ? 3.7 * level : 0} 3 0t3 0 3 0 3 0" /><path d="M3 9.5h12M3 14h5.5M11.5 12.25v3.5" /></svg>
     {/if}
-  {:else if pill.state === "writing" || pill.state === "cleaning"}
-    {#if style !== "capsule"}<span class="spin" aria-hidden="true"></span>{/if}<span class:sr-only={quiet}>{pill.state === "writing" ? "Writing…" : "Cleaning up…"}</span>
-  {:else}
-    {@render icon("check")}<span class:sr-only={quiet}>Added where you were typing</span>
+  </span>
+{/snippet}
+{#snippet labelSlot(k: string)}<span class="label">{k}</span>{/snippet}
+{#snippet detailSlot()}
+  {#if s.keys && state.state === "listening"}
+    <span class="sub hint">{s.keys === "hold" ? "Release" : "Press"} <Keys accel={state.key} named={false} /> {s.keys === "hold" ? "to paste" : "again to paste"}</span>
+  {:else}<span class="sub">{s.sub}</span>{/if}
+{/snippet}
+{#snippet timeSlot(k: string)}
+  <span class="time" class:strong={state.state === "listening" && k === "left"} data-kind={k}>
+    {#if k === "clock"}{fmt(secs)}{:else if k === "left"}{countdown} s
+    {:else if k === "pct" && state.state === "notes"}<span class="progress" aria-hidden="true"><i style:transform="scaleX({state.progress})"></i></span>{Math.round(state.progress * 100)}%{/if}
+  </span>
+{/snippet}
+{#snippet actsSlot(k: string)}
+  <span class="acts">
+    {#if k === "rate"}{@render ib("Good dictation", "up", "up", "Good dictation")}{@render ib("Bad dictation", "down", "down", "Bad dictation")}
+    {:else if k === "up"}{@render ib("Good dictation", "up", "up", "Good dictation", true)}
+    {:else if k === "fix"}{@render ib("Bad dictation", "down", "down", "Bad dictation", true)}{@render tb("Fix it", "fix", "primary")}
+    {:else if k.startsWith("rec") || k.startsWith("paused")}
+      {@render ib("Hide recording pill", "min", "hide", "Hide (click it to bring it back)")}
+      {#if k.startsWith("paused")}{@render ib("Resume recording", "play", "pause", "Resume")}{:else}{@render ib("Pause recording", "pause", "pause", "Pause")}{/if}
+      {#if k.endsWith("-stop")}{@render tb("Stop?", "stop", "danger", "Stop recording now")}{:else}{@render ib("Stop recording", "stop", "stop", "Stop")}{/if}
+    {:else if k === "call"}{@render tb("Start notes", "start", "primary")}{@render ib("Dismiss", "x", "close")}
+    {:else if k === "ending"}{@render tb("Keep recording", "keep", "primary")}{@render tb("Stop now", "stop-now")}
+    {:else if k === "back"}{@render tb("Resume", "resume", "primary")}{@render tb("New recording", "new")}
+    {:else if k === "fresh"}{@render tb("New recording", "new", "primary")}{@render ib("Dismiss", "x", "close")}
+    {:else if k.startsWith("stt-")}
+      {#if k.startsWith("stt-now")}{@render tb("Now", "now", "primary", "Transcribe now, default")}
+      {:else if k.startsWith("stt-local")}{@render local(true)}{@render provider(false)}
+      {:else}{@render provider(true)}{@render local(false)}{/if}
+      {#if k.endsWith("-skip")}{@render tb("Skip", "skip")}{/if}
+    {:else if k === "open"}{@render tb("Open", "open", "primary")}{@render ib("Dismiss", "x", "close")}
+    {:else if k === "retry"}{@render tb("Try again", "retry", "primary")}{@render ib("Dismiss", "x", "close")}{/if}
+  </span>
+{/snippet}
+
+<!-- No role and no aria-live: the page's status element says the state's words once (#517 Q9). -->
+<div class="hud {style}" class:still>
+  <PillSlot name="indicator" k={s.lead}>{#snippet children(k)}{@render leadSlot(k)}{/snippet}</PillSlot>
+  <PillSlot name="label" k={s.label} pad={8}>{#snippet children(k)}{@render labelSlot(k)}{/snippet}</PillSlot>
+  <PillSlot name="detail" k={s.keys ? `keys:${s.keys}` : s.sub} pad={6} shrink>{#snippet children()}{@render detailSlot()}{/snippet}</PillSlot>
+  <!-- The flexible space. In Waveform's states about the voice it holds the trace: newest on the right, up to the time. -->
+  {#if style === "wave" && s.trace}
+    <span class="grow"><span class="trace">{#each levels as v, i}<i class:dim={flat || s.trace === "think"} style:height="{bar(v, i)}px"></i>{/each}</span></span>
   {/if}
+  <PillSlot name="time" k={s.time} pad={8}>{#snippet children(k)}{@render timeSlot(k)}{/snippet}</PillSlot>
+  <PillSlot name="buttons" k={s.acts} pad={10}>{#snippet children(k)}{@render actsSlot(k)}{/snippet}</PillSlot>
+  {#if !s.acts}<span class="end"></span>{/if}
 </div>
 
 <style>
-  /* Dark in both themes, like system HUDs. */
-  .hud { display: inline-flex; align-items: center; gap: 10px; box-sizing: border-box; background: var(--hud-bg); color: var(--hud-fg); white-space: nowrap;
-    -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0 0 0.5px var(--hud-edge), var(--shadow-hud); }
-  .sub { color: var(--hud-2); }
-  .ic { width: var(--ic); height: var(--ic); flex: none; stroke: currentColor; fill: none; stroke-width: var(--ic-stroke); stroke-linecap: round; stroke-linejoin: round; }
-  .spin { width: 14px; height: 14px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--hud-fill); border-top-color: var(--hud-fg); animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .lvl { display: flex; align-items: center; gap: 2px; height: 16px; }
-  .lvl i { width: 3px; height: 16px; border-radius: 2px; background: currentColor; transition: transform 80ms linear; }
+  /* One fill, whatever Liquid Glass says (#581 Q12): today's tint at the default Glass opacity, flat, with no blur and no outer shadow
+     (WebKit's blur and drop shadow in this transparent window drew a haze). Dark in both themes, like system HUDs. */
+  .hud { display: flex; align-items: center; box-sizing: border-box; max-width: 480px; padding: 0 6px 0 12px; color: var(--hud-fg); white-space: nowrap;
+    background: rgba(28, 28, 30, 0.765); box-shadow: inset 0 0 0 0.5px var(--hud-edge); font: 13px/18px var(--font); }
+  .capsule { height: 40px; border-radius: 20px; }
+  .wave { height: 44px; border-radius: 14px; padding: 0 7px 0 14px; }
+  .end { flex: none; width: 6px; }
+  .wave .end { width: 7px; }
 
-  /* Hidden recording pill: a small upright bubble with the menu bar's Myna glyph, its wave in Myna orange moving with the mic. */
-  .hud.mini { width: 34px; height: 54px; padding: 0; justify-content: center; border-radius: var(--r-full); }
-  .glyph { width: 22px; height: 22px; fill: none; stroke: var(--hud-fg); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-  .glyph .wv { stroke: #E8572A; } /* ORANGE in scripts/tray-icons.mjs */
-  .paused .glyph .wv { stroke: var(--hud-2); }
-  /* Paused, or the call ended: the dot and bars go grey and still. */
-  .paused .recdot { background: var(--hud-2); animation: none; }
-  .paused .lvl { color: var(--hud-2); }
-  .recdot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec); flex: none; animation: pulse 1.6s ease-in-out infinite; }
-  .live { width: 8px; height: 8px; border-radius: 50%; background: #30d158; flex: none; } /* the mockup's live-dot */
-  .t { font-weight: var(--fw-medium); }
-  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-  @media (prefers-reduced-motion: reduce) { .recdot { animation: none; } }
-  time { font-variant-numeric: tabular-nums; }
-  /* Writing up the notes: a thin bar that fills. */
-  .bar { width: 64px; height: 3px; flex: none; border-radius: 2px; overflow: hidden; background: var(--hud-fill); }
-  .bar i { display: block; height: 100%; background: var(--hud-fg); transition: width var(--dur) var(--ease-out); }
-  /* Capsule: 40px, bars and words. */
-  .capsule { height: var(--h-hud); padding: 0 var(--sp-4); border-radius: var(--r-full); }
-  /* Orb: a 32px blob with no words while things go well; errors grow it into a capsule. */
-  .orb { height: 32px; min-width: 56px; padding: 0 var(--sp-3); justify-content: center; border-radius: var(--r-full); }
-  .orb .lvl { height: 14px; } .orb .lvl i { width: 2.5px; height: 14px; }
-  /* Waveform: the recent mic level scrolling by, and how long you've talked. */
-  .wave { height: 44px; min-width: 300px; padding: 0 var(--sp-4); gap: var(--sp-3); border-radius: var(--r-lg); }
-  .trace { display: flex; flex: 1; align-items: center; gap: 2px; height: 24px; min-width: 0; overflow: hidden; }
-  .trace i { flex: none; width: 2px; border-radius: 1px; background: currentColor; }
-  .wave time { font-variant-numeric: tabular-nums; color: var(--hud-2); }
-  /* The last 30 s of tap mode. */
-  .hud .end { color: var(--hud-fg); font-variant-numeric: tabular-nums; font-weight: var(--fw-semibold); }
-  .mic { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--rec); }
-  .mic .ic { width: 12px; height: 12px; stroke: #fff; }
-  /* Card: two lines, a mic ring that swells with your voice. */
-  .card { min-width: 280px; min-height: 56px; padding: 10px var(--sp-4) 10px 10px; gap: var(--sp-3); border-radius: var(--r-xl); }
-  .ring { position: relative; width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--hud-fill); }
-  .ring.live::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--rec);
-    transform: scale(var(--s)); opacity: var(--o); transition: transform 80ms linear, opacity 80ms linear; }
-  .lines { display: grid; }
-  .t { font-weight: var(--fw-semibold); }
-  .lines .sub { font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
-  .hud :global(kbd) { font: inherit; padding: 0 4px; border-radius: var(--r-xs); background: var(--hud-fill); }
+  /* One type scale: the label medium, everything else regular at the same size. */
+  .label { font-weight: 500; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .sub { min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; color: var(--hud-2); }
+  .sub.hint { max-width: none; text-overflow: clip; } /* the Shortcut's keycaps: no maximum, but it gives way at 480 points like any detail */
+  .time { display: inline-flex; align-items: center; gap: 8px; color: var(--hud-2); font-variant-numeric: tabular-nums; }
+  .time.strong { color: var(--hud-fg); }
+  /* Settings styles its own keycaps (`.prefs kbd`, `.prefs .keys`); the preview must draw them as the pill does. */
+  .hud :global(.keys) { display: inline; gap: 0; }
+  .hud :global(kbd) { display: inline; min-width: 0; height: auto; box-sizing: content-box; font: inherit; padding: 0 4px; margin: 0 1px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); color: var(--hud-fg); }
   .hud :global(kbd .side) { color: inherit; } /* the mark takes the keycap's colour on the HUD, and sits on the baseline (DESIGN.md Keycap) */
+
+  /* One indicator box, the same size in every state. */
+  .lead { display: grid; place-items: center; min-width: 18px; height: 18px; }
+  .lvl { display: flex; align-items: center; gap: 2px; height: 14px; }
+  .lvl i { width: 2.5px; height: 14px; border-radius: 2px; background: currentColor; transition: transform 80ms linear; }
+  .still .lvl i { transition: none; }
+  .ic { width: 16px; height: 16px; display: block; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .ic .fill { fill: currentColor; stroke: none; }
+  .ok { color: #30d158; display: grid; }
+  .warn { color: #ffd60a; display: grid; }
+  .spin { width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.16); border-top-color: var(--hud-fg); animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.rec { background: #ff453a; animation: pulse 1.6s ease-in-out infinite; }
+  .dot.rec.still { background: rgba(245, 245, 247, 0.5); animation: none; }
+  .dot.live { background: #30d158; animation: ring 1.8s infinite; }
+  @keyframes pulse { 50% { opacity: 0.4; } }
+  @keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.55); } 70%, 100% { box-shadow: 0 0 0 6px rgba(48, 209, 88, 0); } }
+  .glyph { width: 18px; height: 18px; fill: none; stroke: var(--hud-fg); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .glyph .wv { stroke: #e8572a; } /* ORANGE in scripts/tray-icons.mjs */
+  .glyph.still .wv { stroke: rgba(245, 245, 247, 0.45); }
+
+  /* Waveform's badge, and its trace in the row's flexible space: at least 142 points, newest bars on the right, up to the time. */
+  .badge { flex: none; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; display: grid; place-items: center; background: #ff453a; transition: background 0.25s ease; }
+  .badge.m-paused, .badge.m-think, .badge.m-muted { background: rgba(255, 255, 255, 0.14); }
+  .badge svg { width: 13px; height: 13px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .recmark { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: pulse 1.6s ease-in-out infinite; }
+  .ring { width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: #fff; animation: spin 0.8s linear infinite; }
+  .grow { position: relative; flex: 1; align-self: stretch; overflow: hidden; min-width: 142px; margin-left: 8px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px); mask-image: linear-gradient(90deg, transparent, #000 12px); }
+  .trace { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; gap: 2px; }
+  .trace i { flex: none; width: 2.5px; border-radius: 2px; background: var(--hud-fg); transition: height 90ms linear, opacity 0.3s; }
+  .trace i.dim { opacity: 0.55; transition: height 140ms ease, opacity 0.3s; }
+  .still .trace i { transition: none; }
+
+  /* Writing up the notes: a thin bar that fills. */
+  .progress { width: 64px; height: 3px; flex: none; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.14); }
+  .progress i { display: block; height: 100%; background: var(--hud-fg); transform-origin: 0 50%; transition: transform var(--dur) var(--ease-out); }
+
+  /* One button: the same height, radius and weight everywhere; Waveform squares them to its corners (30 points, 8-point corners). */
+  .acts { display: inline-flex; gap: 4px; }
+  .b { flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: var(--hud-fg); font: inherit; font-weight: 500; white-space: nowrap; cursor: default; transition: background 0.12s; }
+  .wave .b { height: 30px; border-radius: 8px; }
+  .b:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+  .b:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+  .b.icon { width: 28px; padding: 0; display: grid; place-items: center; background: transparent; }
+  .wave .b.icon { width: 30px; }
+  .b.icon:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+  .b.icon.on { background: rgba(255, 255, 255, 0.22); }
+  .b.primary { background: #0a84ff; }
+  .b.primary:hover:not(:disabled) { background: #2a95ff; }
+  .b.danger, .b.danger:hover:not(:disabled) { background: #ff453a; }
+  /* The provider's name is cut at 110 points, never the icon: the full name is the button's title. */
+  .prov { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+  /* Hidden text that stays in the name's flow: an absolutely placed one adds a space before the comma. */
+  .dflt { font-size: 0; line-height: 0; }
+  /* The cloud icon of HostPill, as the rest of the app shows it: one text line high, so it is centred in the button beside the name. */
+  .off { display: inline-flex; align-items: center; height: 1lh; margin-left: 6px; vertical-align: top; }
+  .off :global(span.pill.only) { display: inline-flex; align-items: center; justify-content: center; height: 14px; width: 14px; }
+  /* On the pill the cloud is solid (Q31); HostPill's line cloud stays as it is elsewhere. */
+  .off :global(svg) { fill: currentColor; }
 </style>

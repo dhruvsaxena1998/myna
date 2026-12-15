@@ -299,7 +299,7 @@
             {:else}
               <VoiceShortcut bind:voice globe={data.globe} {ai} perms={data.perms} setup={() => go("ai")} />
               {#if voice.on}
-                {#if data.look?.ok}<PillLook initial={data.look.look} listening={{ state: "listening", hold: true, key: voice.key }} />
+                {#if data.look?.ok}<PillLook initial={data.look.look} listening={{ state: "listening", hold: true, key: voice.key, left: null }} />
                 {:else}<ErrorState title="Myna couldn't read the pill's look" message={data.look?.error ?? ""} />{/if}
               {/if}
             {/if}

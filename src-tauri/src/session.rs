@@ -786,7 +786,7 @@ impl Session {
                 let t = trace.insert(Trace { audio_ms, outcome: "failed", ..t });
                 let nothing = |t: &mut Trace| {
                     t.outcome = "nothing_heard";
-                    let hint = if t.mode == "tap" { "Talk, then stop it from the menu bar" } else { HOLD };
+                    let hint = if t.mode == "tap" { "Talk, then stop it in the menu" } else { HOLD };
                     Ok(Pill::Error { title: "Didn’t hear anything".into(), hint: hint.into() })
                 };
                 // The work the release job runs, and where its wait counts from: the end of the tail on the chunks
@@ -2155,7 +2155,7 @@ mod tests {
         assert_eq!(traces(&s), [traced("nothing_heard", None, &[("speech-to-text", "Um, uh."), ("rules", "")])]);
         let (s, mac, _tmp) = session();
         mac.0.lock().unwrap().words = vec![];
-        assert_eq!(dictate(&s, &mac, true), [Pill::Writing, error("Didn’t hear anything", "Talk, then stop it from the menu bar")]);
+        assert_eq!(dictate(&s, &mac, true), [Pill::Writing, error("Didn’t hear anything", "Talk, then stop it in the menu")]);
         assert!(mac.0.lock().unwrap().pasted.is_empty());
     }
 

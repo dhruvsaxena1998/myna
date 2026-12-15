@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import type { Task } from "$lib/models";
 import type { Perms } from "$lib/Permissions.svelte";
-import type { Look } from "$lib/Pill.svelte";
+import type { Look } from "$lib/pillState";
 import type { Fix } from "$lib/feedback";
 import type { Rules } from "$lib/Words.svelte";
 import type { Notes } from "$lib/MeetingNotes.svelte";

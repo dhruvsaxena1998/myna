@@ -5,7 +5,7 @@ import { fakeTauri } from "./tauri";
 test.beforeEach(async ({ page }) => {
   await fakeTauri(page, `{
     storage_status: () => "/tmp/Myna", models_list: () => [],
-    pill_look_get: () => ({ style: "orb", place: "top" }), pill_look_set: () => {},
+    pill_look_get: () => ({ style: "capsule", place: "top" }), pill_look_set: () => {},
   }`);
   await page.goto("/settings");
   await page.getByRole("option", { name: "Listen" }).click();
@@ -15,11 +15,11 @@ test("clicking a dropdown opens the app's menu, with the current choice ticked",
   await page.getByLabel("Style").click();
   const menu = page.getByRole("listbox", { name: "Style" });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("option", { selected: true })).toHaveText("Orb");
-  await menu.getByRole("option", { name: "Card" }).click();
+  await expect(menu.getByRole("option", { selected: true })).toHaveText("Capsule");
+  await menu.getByRole("option", { name: "Waveform" }).click();
   await expect(menu).toBeHidden();
-  await expect(page.getByLabel("Style")).toHaveValue("card");
-  await expect(page.getByRole("img", { name: /^Preview: Card pill/ })).toBeVisible();
+  await expect(page.getByLabel("Style")).toHaveValue("wave");
+  await expect(page.getByRole("img", { name: /^Preview: Waveform pill/ })).toBeVisible();
 });
 
 test("the menu works from the keyboard and Escape keeps the old choice", async ({ page }) => {
@@ -31,11 +31,11 @@ test("the menu works from the keyboard and Escape keeps the old choice", async (
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(style).toBeFocused();
-  await expect(style).toHaveValue("orb");
+  await expect(style).toHaveValue("capsule");
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(style).not.toHaveValue("orb");
+  await expect(style).not.toHaveValue("capsule");
 });
 
 test("pressing the dropdown again only closes its menu, and press, drag, let go picks a row", async ({ page }) => {
@@ -49,8 +49,8 @@ test("pressing the dropdown again only closes its menu, and press, drag, let go 
   const box = (await style.boundingBox())!;
   await page.mouse.move(box.x + 10, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(...(await menu.getByRole("option", { name: "Card" }).boundingBox().then((b) => [b!.x + 20, b!.y + b!.height / 2] as const)), { steps: 4 });
+  await page.mouse.move(...(await menu.getByRole("option", { name: "Waveform" }).boundingBox().then((b) => [b!.x + 20, b!.y + b!.height / 2] as const)), { steps: 4 });
   await page.mouse.up();
   await expect(menu).toBeHidden();
-  await expect(style).toHaveValue("card");
+  await expect(style).toHaveValue("wave");
 });

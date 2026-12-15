@@ -57,3 +57,14 @@ test("Trial 5 C411: a stored Tap mode gets the Hold wording, since every key is 
   for (let i = 0; i < 3 && !(await done.isVisible()); i++) await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText(/^Click into any text field, hold .+ and talk\.$/)).toBeVisible();
 });
+
+// #517 AC56: the pill's rebuild keeps the `dictation` event the key test listens for.
+test("a listening event marks the key test as heard", async ({ page }) => {
+  await toKey(page);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Your voice typing key" })).toBeVisible();
+  await expect(page.getByText("Waiting for your key…")).toBeVisible();
+  await page.evaluate(() => (window as any).__emit("dictation", { state: "listening", hold: true, key: "Alt+Space", limit: 300 }));
+  await expect(page.getByText("Myna heard your key.")).toBeVisible();
+});
