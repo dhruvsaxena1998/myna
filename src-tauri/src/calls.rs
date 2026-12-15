@@ -19,6 +19,7 @@ unsafe extern "C" {
     fn myna_mic_buttons(labels: *const c_char) -> *mut c_char;
     fn myna_mic_buttons_done(last: bool);
     fn myna_webkit_on_mic() -> bool;
+    fn myna_default_mic() -> *mut c_char;
     fn free(p: *mut c_void);
 }
 
@@ -34,23 +35,30 @@ pub fn read() -> Option<Vec<App>> {
 }
 
 const SLACK: &str = "com.tinyspeck.slackmacgap";
-/// The call apps: bundle, how the offer names it, how long it must hold the mic (ms). Slack and Teams wait 1 s, so the
-/// offer shows as the call starts (a clip held longer is offered too). Browsers wait 20 s because
-/// voice notes and dictation fields open the mic for a few seconds; sitting in a Gather space holds it too.
-const CALL_APPS: [(&str, &str, i64); 12] = [
-    (SLACK, "Slack", 1_000),
-    ("com.microsoft.teams2", "Microsoft Teams", 1_000),
-    ("com.microsoft.teams", "Microsoft Teams", 1_000),
-    ("com.gather.GatherV2", "Gather", 20_000),
-    ("com.gather.Gather", "Gather", 20_000),
-    ("com.google.Chrome", "Call in Chrome", 20_000),
-    ("company.thebrowser.Browser", "Call in Arc", 20_000),
-    ("com.brave.Browser", "Call in Brave", 20_000),
-    ("com.microsoft.edgemac", "Call in Edge", 20_000),
-    ("com.apple.Safari", "Call in Safari", 20_000),
-    ("org.mozilla.firefox", "Call in Firefox", 20_000),
-    ("com.officecommun.search", "Call in Search", 20_000),
+/// The call apps: bundle, how the offer names it, how long it must hold the mic (ms), and whether it lets go of the mic
+/// when the user mutes: Gather does. A browser holds it and is read by
+/// its mic button only. Slack and Teams wait 1 s, so the offer shows as the call starts
+/// (a clip held longer is offered too). Browsers wait 20 s because voice notes and dictation fields open the mic for a few
+/// seconds; sitting in a Gather space holds it too.
+const CALL_APPS: [(&str, &str, i64, bool); 12] = [
+    (SLACK, "Slack", 1_000, false),
+    ("com.microsoft.teams2", "Microsoft Teams", 1_000, false),
+    ("com.microsoft.teams", "Microsoft Teams", 1_000, false),
+    ("com.gather.GatherV2", "Gather", 20_000, true),
+    ("com.gather.Gather", "Gather", 20_000, true),
+    ("com.google.Chrome", "Call in Chrome", 20_000, false),
+    ("company.thebrowser.Browser", "Call in Arc", 20_000, false),
+    ("com.brave.Browser", "Call in Brave", 20_000, false),
+    ("com.microsoft.edgemac", "Call in Edge", 20_000, false),
+    ("com.apple.Safari", "Call in Safari", 20_000, false),
+    ("org.mozilla.firefox", "Call in Firefox", 20_000, false),
+    ("com.officecommun.search", "Call in Search", 20_000, false),
 ];
+
+/// Whether `bundle` is a call app that lets go of the mic when the user mutes.
+fn lets_go_when_muted(bundle: &str) -> bool {
+    CALL_APPS.iter().any(|a| a.0 == bundle && a.3)
+}
 
 fn call_app(bundle: &str) -> Option<(&'static str, i64)> {
     // Safari's audio can show up as its WebKit GPU process.
@@ -64,10 +72,16 @@ const DROP: i64 = 2_000;
 const GAP: i64 = 10_000;
 /// A dismissed app is asked about again only after it's been off the mic this long.
 const SNOOZE: i64 = 60_000;
-/// The call app has been gone this long: the countdown starts.
+/// An app that lets go of the mic when the user mutes must be gone this long before the countdown starts. Any other
+/// app's leaving starts it at once, so nothing said after the call is recorded.
 const ABSENT: i64 = 3_000;
 /// How long the countdown gives the user, or the app, to come back.
 const GRACE: i64 = 30_000;
+/// How long after the Mac's microphone changed a drop is taken for the switch: a browser let go 4 to 8 s after it, on a
+/// real switch to AirPods.
+const SWITCH: i64 = 10_000;
+/// How long after a start by hand a mic button can still say which app is the call.
+const GUESS: i64 = 5_000;
 /// Playing sound counts as in the call only this long after the app last held the mic: muted, some apps let go of
 /// it, but Gather and browsers keep their sound open between calls, which would hold the recording open forever.
 const MUTED: i64 = 10 * 60_000;
@@ -78,6 +92,8 @@ pub struct Offer {
     pub title: &'static str,
     pub label: String,
     pub name: String,
+    /// The last recording was just ended and saved for this call.
+    pub saved: bool,
 }
 
 /// What the watcher wants shown or done.
@@ -86,11 +102,19 @@ pub enum Do {
     Offer(Offer),
     /// The offer goes away: the call app left, or a recording started.
     Withdraw,
-    /// "Call ended. Stopping in 30 s": the stop comes at this time (unix ms).
+    /// "Call ended. Stopping in 30 s": nothing is recorded meanwhile, and the stop comes at this time (unix ms).
     Countdown(i64),
-    /// The countdown is off: the app came back, the user kept recording, or the recording stopped.
+    /// The same app is in a call again: "Resume" or "New recording", or the stop at this time. Nothing is recorded
+    /// meanwhile, since it may be another call.
+    Back(i64),
+    /// The recording goes on with its call, or it stopped: any question is off.
     Cancel,
     Stop,
+    /// The call ended and nothing is asked ("Stop when the call ends" is off, or the user kept recording): the mic is
+    /// live from here, whatever the call's button said last.
+    Live,
+    /// A new call while the recording goes on after its own: "New recording" ends this one for it. Ignored, this one goes on without the call.
+    Fresh(Offer),
 }
 
 /// Since when, and until when last, an app has held the mic.
@@ -99,12 +123,36 @@ struct Run {
     last: i64,
 }
 
-/// The call being recorded: its app, when it was last in the call and last on the mic, and the countdown's end if one is on.
+#[derive(Clone, Copy, PartialEq)]
+enum Phase {
+    In,
+    /// The call ended: the pill asks until this time.
+    Ended(i64),
+    /// The app is in a call again: the pill asks until this time.
+    Back(i64),
+    /// The call ended and the recording goes on without one.
+    Over,
+}
+
+/// The call being recorded. One recording is one app's call: no other app's call is ever added to it.
 struct End {
     bundle: String,
+    /// When it was last in the call, and last on the mic.
     present: i64,
     mic: i64,
-    deadline: Option<i64>,
+    /// Its mic button was read, so it holds the mic while muted: letting go is the end, whatever another tab plays.
+    button: bool,
+    phase: Phase,
+    /// Since when it's been on the mic again after the call ended.
+    again: Option<i64>,
+    /// Until then, another app's mic button says that one is the call: a start by hand only guessed.
+    guess: i64,
+}
+
+impl End {
+    fn new(bundle: String, now: i64, button: bool, guess: i64) -> End {
+        End { bundle, present: now, mic: now, button, phase: Phase::In, again: None, guess }
+    }
 }
 
 #[derive(Default)]
@@ -114,20 +162,38 @@ pub struct Watcher {
     snoozed: HashSet<String>,
     offered: Option<String>,
     end: Option<End>,
-    /// Keep recording: no end watch for the rest of this recording.
+    /// The recording goes on after its call: nothing is asked for the rest of it, and no call is added.
     kept: bool,
     recording: bool,
     last: Option<i64>,
+    /// When each app's mic button was last read: it's in a call, not a voice search.
+    buttons: HashMap<String, i64>,
+    /// The Mac's microphone, and when it last changed.
+    mic: Option<String>,
+    switched: Option<i64>,
+    /// A new call's offer while the recording goes on after its own, until this time.
+    fresh: Option<(String, i64)>,
+    /// A new call that came during a dictation: offered after it.
+    owed: Option<String>,
+    /// When a recording was ended for a new call, so its offer says it's saved.
+    saved: Option<i64>,
+    /// One recording is being stopped and the next started: nothing is said until that's done.
+    renewing: bool,
+    /// When a stop was said: what's still read of that recording counts for nothing.
+    stopping: Option<i64>,
 }
 
 impl Watcher {
-    /// One poll at `now` (unix ms). `apps` is none when the read failed: that counts as "still in the call", so an
-    /// error never stops a recording. `offer` and `stop` are the two settings; `offer` is also off while dictating.
+    /// One poll at `now` (unix ms). `apps` is none when the read failed: that changes nothing, so an error never ends a
+    /// call and never brings one back. `offer` and `stop` are the two settings; `offer` is also off while dictating.
     pub fn poll(&mut self, now: i64, apps: Option<&[App]>, recording: bool, offer: bool, stop: bool) -> Vec<Do> {
         let mut out = vec![];
+        if self.renewing {
+            return out;
+        }
         if self.last.is_some_and(|l| now - l > GAP) {
             self.runs.clear();
-            if let Some(e) = &mut self.end {
+            if let Some(e) = self.end.as_mut().filter(|e| e.phase == Phase::In) {
                 (e.present, e.mic) = (now, now);
             }
         }
@@ -149,13 +215,28 @@ impl Watcher {
             self.recording = recording;
             if recording {
                 self.watch(now);
-            } else if self.end.take().is_some_and(|e| e.deadline.is_some()) {
-                out.push(Do::Cancel);
+            } else {
+                let over = self.end.take().filter(|e| e.phase != Phase::In);
+                if let Some(e) = &over {
+                    self.snoozed.remove(&e.bundle); // its call was over: the next one is offered
+                }
+                let asking = over.is_some_and(|e| e.phase != Phase::Over);
+                (self.stopping, self.owed) = (None, None);
+                if self.fresh.take().is_some() || asking {
+                    out.push(Do::Cancel);
+                }
             }
         }
         self.offer(now, offer && !recording, &mut out);
+        if let Some(t) = self.stopping {
+            if now - t < DROP {
+                return out;
+            }
+            self.stopping = None; // another recording began in between
+            self.watch(now);
+        }
         if recording {
-            self.end(now, apps, stop, &mut out);
+            self.end(now, apps, offer, stop, &mut out);
         }
         out
     }
@@ -169,10 +250,18 @@ impl Watcher {
             held.sort();
             held.into_iter().next()
         });
+        let offered = self.offered.is_some();
         self.end = held.map(|bundle| {
             self.snoozed.insert(bundle.clone());
-            End { bundle, present: now, mic: now, deadline: None }
+            let guess = if offered { now } else { now + GUESS };
+            End::new(bundle, now, false, guess)
         });
+    }
+
+    /// What the pill says about `bundle`'s call.
+    fn words(&self, bundle: &str, saved: bool) -> Offer {
+        let title = if bundle == SLACK { "Huddle detected" } else { "Meeting detected" };
+        Offer { title, label: call_app(bundle).map(|a| a.0).unwrap_or_default().into(), name: self.names.get(bundle).cloned().unwrap_or_default(), saved }
     }
 
     fn offer(&mut self, now: i64, on: bool, out: &mut Vec<Do>) {
@@ -187,67 +276,208 @@ impl Watcher {
             return;
         }
         if let Some(b) = self.ready(now) {
-            let (label, _) = call_app(&b).unwrap();
-            let name = self.names.get(&b).cloned().unwrap_or_default();
-            let title = if b == SLACK { "Huddle detected" } else { "Meeting detected" };
-            out.push(Do::Offer(Offer { title, label: label.into(), name }));
+            let saved = self.saved.take().is_some_and(|at| now - at < GRACE);
+            out.push(Do::Offer(self.words(&b, saved)));
             self.offered = Some(b);
         }
     }
 
     /// The call app holding the mic now, long enough to count as a call (first by bundle), unless snoozed.
     fn ready(&self, now: i64) -> Option<String> {
-        let mut ready: Vec<_> = self
-            .runs
-            .iter()
-            .filter(|(b, r)| r.last == now && !self.snoozed.contains(*b) && call_app(b).is_some_and(|(_, hold)| now - r.since >= hold))
-            .map(|(b, _)| b.clone())
-            .collect();
-        ready.sort();
-        ready.into_iter().next()
+        self.calls(now).into_iter().find(|b| !self.snoozed.contains(b))
     }
 
-    fn end(&mut self, now: i64, apps: Option<&[App]>, stop: bool, out: &mut Vec<Do>) {
+    /// The apps in a call now: on the mic with a mic button read, or for as long as an offer needs.
+    fn calls(&self, now: i64) -> Vec<String> {
+        let call = |b: &String, r: &Run| r.last == now && (self.buttons.get(b).is_some_and(|t| *t >= r.since) || call_app(b).is_some_and(|(_, hold)| now - r.since >= hold));
+        let mut calls: Vec<_> = self.runs.iter().filter(|(b, r)| call(b, r)).map(|(b, _)| b.clone()).collect();
+        calls.sort();
+        calls
+    }
+
+    /// The call that began after `e`'s ended, if one did: another app's that wasn't on the mic before, or the same app's.
+    fn next_call(&self, now: i64, e: &End) -> Option<String> {
+        // With nothing asked, an app that let go of the mic never counts as gone: a call since then is a later one.
+        let left = if e.phase == Phase::In { e.mic } else { e.present };
+        self.calls(now).into_iter().find(|b| if *b == e.bundle { self.again(now, e) } else { self.runs[b].since > left })
+    }
+
+    /// Whether `e`'s app is in a call again, not just on the mic for a moment.
+    fn again(&self, now: i64, e: &End) -> bool {
+        e.again.is_some_and(|t| self.buttons.get(&e.bundle).is_some_and(|b| *b >= t) || call_app(&e.bundle).is_some_and(|(_, hold)| now - t >= hold))
+    }
+
+    fn end(&mut self, now: i64, apps: Option<&[App]>, offer: bool, stop: bool, out: &mut Vec<Do>) {
         // Started before the call app took the mic: the first one to hold it as long as an offer needs is the call.
-        if self.end.is_none() && !self.kept && let Some(b) = self.ready(now) {
+        // Gather's mic says its mute, so it's followed at once.
+        if self.end.is_none() && let Some(b) = self.ready(now).or_else(|| self.runs.iter().find(|(b, r)| r.last == now && lets_go_when_muted(b)).map(|(b, _)| b.clone())) {
             self.snoozed.insert(b.clone());
-            self.end = Some(End { bundle: b, present: now, mic: now, deadline: None });
+            self.end = Some(End::new(b, now, false, now));
         }
-        let Some(e) = &mut self.end else { return };
-        if !stop || self.kept {
-            if e.deadline.take().is_some() {
-                out.push(Do::Cancel);
+        if self.fresh.as_ref().is_some_and(|(_, until)| now >= *until) {
+            self.fresh = None;
+            out.push(Do::Cancel);
+        }
+        if offer && let Some(b) = self.owed.take_if(|b| self.runs.get(b).is_none_or(|r| r.last == now)) && self.runs.contains_key(&b) {
+            self.propose(now, b, offer, out);
+        }
+        let Some(mut e) = self.end.take() else { return };
+        let ask = stop && !self.kept;
+        let lets_go = lets_go_when_muted(&e.bundle);
+        if let Some(apps) = apps {
+            // Two copies of a browser are two entries: the call is over when neither is in it.
+            let (input, output) = apps.iter().filter(|a| a.bundle == e.bundle).fold((false, false), |(i, o), a| (i || a.input, o || a.output));
+            if input {
+                e.mic = now;
             }
+            // In the call while it holds the mic, or plays sound having held it lately (muted).
+            let present = input || (!e.button && output && now - e.mic < MUTED);
+            e.again = if e.phase == Phase::In || !input { None } else { e.again.or(Some(now)) };
+            match e.phase {
+                Phase::In if present && (input || ask || !lets_go) => e.present = now,
+                // Gone from the mic may only be muted for an app that lets go of it, so it waits, and never goes live by
+                // itself.
+                Phase::In if lets_go && !ask => {
+                    if let Some(b) = self.next_call(now, &e).filter(|b| !self.snoozed.contains(b)) {
+                        self.propose(now, b, offer, out);
+                    }
+                }
+                Phase::In if lets_go && now - e.present < ABSENT => {}
+                Phase::In if ask => {
+                    e.phase = Phase::Ended(now + GRACE);
+                    out.push(Do::Countdown(now + GRACE));
+                }
+                // A short drop isn't the end, so it never unmutes someone still in the call.
+                Phase::In if now - e.present >= DROP => {
+                    // From here it's as if the user kept recording: only the mic, and no later call in this meeting.
+                    (self.fresh, self.owed, self.kept) = (None, None, true);
+                    e.phase = Phase::Over;
+                    out.push(Do::Live);
+                }
+                Phase::In => {}
+                // "Stop when the call ends" was turned off while the pill asked.
+                Phase::Ended(_) | Phase::Back(_) if !ask => {
+                    let back = present || lets_go;
+                    (e.phase, e.present) = (if back { Phase::In } else { Phase::Over }, if back { now } else { e.present });
+                    out.push(if back { Do::Cancel } else { Do::Live });
+                }
+                // Only two returns go on by themselves: an app that lets go of the mic for every mute, and a short drop
+                // while the Mac's microphone changed. Any other may be a new call.
+                Phase::Ended(_) if present && (lets_go || (now - e.present <= DROP && self.switched.is_some_and(|t| now - t <= SWITCH))) => {
+                    (e.phase, e.present) = (Phase::In, now);
+                    out.push(Do::Cancel);
+                }
+                Phase::Ended(_) if input && self.again(now, &e) => {
+                    e.phase = Phase::Back(now + GRACE);
+                    out.push(Do::Back(now + GRACE));
+                }
+                Phase::Back(until) if !input => {
+                    e.phase = Phase::Ended(until);
+                    out.push(Do::Countdown(until));
+                }
+                Phase::Over => {
+                    if let Some(b) = self.next_call(now, &e) {
+                        // Only its mute is followed: muted there, the mic is silent here too.
+                        let button = self.buttons.get(&b).is_some_and(|t| *t > e.present);
+                        self.propose(now, b.clone(), offer, out);
+                        e = End::new(b, now, button, now);
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Phase::Ended(until) | Phase::Back(until) = e.phase {
+            // Another app's call is another meeting: this one is saved at once, and that one is offered.
+            let other = self.next_call(now, &e).filter(|b| *b != e.bundle);
+            if other.is_some() || now >= until {
+                // This call is over, so whatever comes next, in this app or that one, is offered.
+                self.snoozed.remove(&e.bundle);
+                if let Some(b) = other {
+                    self.snoozed.remove(&b);
+                }
+                (self.saved, self.stopping) = (Some(now), Some(now));
+                return out.push(Do::Stop);
+            }
+        }
+        self.end = Some(e);
+    }
+
+    /// A later call, `b`'s, while the recording goes on after its own: it's offered as its own meeting, never added.
+    fn propose(&mut self, now: i64, b: String, offer: bool, out: &mut Vec<Do>) {
+        self.snoozed.insert(b.clone());
+        if offer {
+            out.push(Do::Fresh(self.words(&b, false)));
+            self.fresh = Some((b, now + GRACE));
+        } else {
+            self.owed = Some(b);
+        }
+    }
+
+    /// `app`'s mic button was read while it held the mic, at `now`: it's in a call for certain. When a start by hand
+    /// only guessed which app is the call, or found none, this one is.
+    pub fn button(&mut self, now: i64, app: &str) {
+        let Some(bundle) = self.names.iter().find(|(b, n)| *n == app && self.runs.contains_key(*b)).map(|(b, _)| b.clone()) else { return };
+        self.buttons.insert(bundle.clone(), now);
+        if !self.recording || self.renewing || self.stopping.is_some() {
             return;
         }
-        let me = apps.map(|apps| apps.iter().find(|a| a.bundle == e.bundle));
-        if me.is_some_and(|a| a.is_some_and(|a| a.input)) {
-            e.mic = now;
-        }
-        // In the call while it holds the mic, or plays sound having held it lately (muted).
-        let present = me.is_none_or(|a| a.is_some_and(|a| a.input || (a.output && now - e.mic < MUTED)));
-        if present {
-            e.present = now;
-            if e.deadline.take().is_some() {
-                out.push(Do::Cancel);
+        match &mut self.end {
+            Some(e) if e.bundle == bundle => e.button |= e.phase == Phase::In,
+            // A recording never moves to another app's call.
+            Some(e) if e.phase != Phase::In || e.button || now >= e.guess => {}
+            _ => {
+                self.snoozed.insert(bundle.clone());
+                self.end = Some(End::new(bundle, now, true, now));
             }
-        } else if e.deadline.is_none() && now - e.present >= ABSENT {
-            e.deadline = Some(now + GRACE);
-            out.push(Do::Countdown(now + GRACE));
-        }
-        if e.deadline.is_some_and(|d| now >= d) {
-            self.end = None;
-            out.push(Do::Stop);
         }
     }
 
-    /// Whether the offer or a countdown is on screen.
+    /// The Mac's microphone at `now`, so a drop from switching it isn't taken for the call's end.
+    pub fn mic(&mut self, now: i64, mic: Option<String>) {
+        if mic.is_some() && mic != self.mic {
+            if self.mic.is_some() {
+                self.switched = Some(now);
+            }
+            self.mic = mic;
+        }
+    }
+
+    /// The app whose call is being recorded, by name: only its mute counts. None before a call and after one.
+    pub fn app(&self) -> Option<(String, String)> {
+        let e = self.end.as_ref().filter(|e| e.phase != Phase::Over)?;
+        Some((e.bundle.clone(), self.names.get(&e.bundle).cloned().unwrap_or_default()))
+    }
+
+    /// "Resume": the app's new call is the same meeting. Whether its mute is read; if not, the last call's is over.
+    pub fn resume(&mut self, now: i64) -> bool {
+        let Some(e) = &mut self.end else { return true };
+        e.button = self.buttons.get(&e.bundle).is_some_and(|b| e.again.is_some_and(|t| *b >= t));
+        (e.phase, e.present, e.mic, e.again) = (Phase::In, now, now, None);
+        e.button
+    }
+
+    /// "New recording": this one ends, and the call the pill asked about gets its own. Its app and name, for `renewed`
+    /// and the meeting. Polls say nothing until `renewed`.
+    pub fn renew(&mut self) -> Option<(String, String)> {
+        let bundle = self.fresh.take().map(|f| f.0).or_else(|| self.end.as_ref().map(|e| e.bundle.clone()))?;
+        (self.end, self.renewing) = (None, true);
+        let name = self.names.get(&bundle).cloned().unwrap_or_default();
+        Some((bundle, name))
+    }
+
+    /// The next recording runs, for `bundle`'s call.
+    pub fn renewed(&mut self, bundle: String) {
+        (self.recording, self.renewing, self.offered) = (false, false, Some(bundle));
+    }
+
+    /// Whether an offer or a question is on screen.
     pub fn showing(&self) -> bool {
-        self.offered.is_some() || self.end.as_ref().is_some_and(|e| e.deadline.is_some())
+        self.offered.is_some() || self.fresh.is_some() || self.end.as_ref().is_some_and(|e| matches!(e.phase, Phase::Ended(_) | Phase::Back(_)))
     }
 
     /// The offer was dismissed: that app isn't asked about again until it's been off the mic for a minute.
     pub fn dismiss(&mut self) {
+        self.fresh = None;
         if let Some(b) = self.offered.take() {
             self.snoozed.insert(b);
         }
@@ -258,11 +488,11 @@ impl Watcher {
         self.offered.as_ref().and_then(|b| self.names.get(b).cloned())
     }
 
-    /// Keep recording: the countdown is off, and no end watch for the rest of this recording.
+    /// Keep recording: the recording goes on without a call, and no countdown comes for the rest of it.
     pub fn keep(&mut self) {
         self.kept = true;
         if let Some(e) = &mut self.end {
-            e.deadline = None;
+            (e.phase, e.again) = (Phase::Over, None);
         }
     }
 }
@@ -303,6 +533,17 @@ pub fn mic_buttons_quit() {
     unsafe { myna_mic_buttons_done(true) }
 }
 
+/// The Mac's microphone now, by its id; none when it can't be read.
+pub fn default_mic() -> Option<String> {
+    let p = unsafe { myna_default_mic() };
+    if p.is_null() {
+        return None;
+    }
+    let id = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
+    unsafe { free(p.cast()) };
+    Some(id)
+}
+
 /// Whether a WebKit browser (Safari, Search) is using the mic, which turns it down for every other app.
 pub fn webkit_on_mic() -> bool {
     unsafe { myna_webkit_on_mic() }
@@ -320,9 +561,9 @@ pub fn muted(buttons: &[Button]) -> Option<(bool, String)> {
 }
 
 /// Muted in the call, for one recording at a time. A readable mic button says it best. Without one, the call apps
-/// (`CALL_APPS`) that held the mic during the recording letting go of it all is muted (Gather does this, unlike
-/// Meet), and taking it back is live; holding it alone proves nothing, since Meet holds it while muted. Other apps on
-/// the mic, such as Voice Memos, never count.
+/// that let go of the mic when muted (`CALL_APPS`, Gather) letting go of it all is muted,
+/// and taking it back is live; holding it alone proves nothing, since Meet holds it while muted. Browsers go by their mic button alone: one lets go
+/// of the mic after a voice search or a closed call tab too. Other apps on the mic, such as Voice Memos, never count.
 #[derive(Default)]
 pub struct MicWatch {
     meeting: i64,
@@ -337,25 +578,39 @@ impl MicWatch {
         *self = MicWatch::default();
     }
 
+    /// Reads `bundle`'s call from here, named `name`. An app that lets go of the mic when muted says it from the first
+    /// read: on the mic is live, off it is muted.
+    pub fn follow(&mut self, bundle: &str, name: &str) {
+        self.idle();
+        if lets_go_when_muted(bundle) {
+            self.seen.insert(name.into());
+            self.released = Some(name.into());
+        }
+    }
+
     /// One read during meeting `meeting`: the apps on the mic (None when Core Audio couldn't be read) and the mic
     /// buttons read. Whether the user is muted and the app that says so, or None to keep the last state.
     pub fn read(&mut self, meeting: i64, apps: Option<&[App]>, buttons: Option<&[Button]>) -> Option<(bool, String)> {
         if meeting != self.meeting {
-            *self = MicWatch { meeting, ..Default::default() };
+            *self = MicWatch { meeting, ..if self.meeting == 0 { std::mem::take(self) } else { Default::default() } };
         }
-        let holding: Vec<&App> = apps.into_iter().flatten().filter(|a| a.input && call_app(&a.bundle).is_some()).collect();
+        let holding: Vec<&App> = apps.into_iter().flatten().filter(|a| a.input && lets_go_when_muted(&a.bundle)).collect();
         self.seen.extend(holding.iter().map(|a| a.name.clone()));
         let button = buttons.and_then(muted);
+        if button.is_some() {
+            self.released = None;
+            return button;
+        }
         if apps.is_some() && holding.is_empty() && !self.seen.is_empty() {
             // `seen` isn't empty here, so `min` always has an app.
-            let app = self.released.clone().or_else(|| button.as_ref().map(|b| b.1.clone())).unwrap_or_else(|| self.seen.iter().min().unwrap().clone());
+            let app = self.released.clone().unwrap_or_else(|| self.seen.iter().min().unwrap().clone());
             self.released = Some(app.clone());
             return Some((true, app));
         }
         if !holding.is_empty() && let Some(app) = self.released.take() {
-            return Some(button.unwrap_or((false, app)));
+            return Some((false, app));
         }
-        button
+        None
     }
 }
 
@@ -371,6 +626,7 @@ mod tests {
     fn on_mic(name: &str) -> App {
         let bundle = match name {
             "Gather" => "com.gather.GatherV2",
+            "Gather (classic)" => "com.gather.Gather",
             "Brave Browser" => "com.brave.Browser",
             other => other, // not a call app
         };
@@ -405,14 +661,14 @@ mod tests {
         assert_eq!(w.read(1, Some(&brave), Some(&[button("Brave Browser", "Turn on microphone")])), Some((true, "Brave Browser".into())));
         assert_eq!(w.read(1, Some(&brave), None), None, "the button out of sight: the last state stands");
         assert_eq!(w.read(1, Some(&brave), Some(&[button("Brave Browser", "Turn off microphone")])), Some((false, "Brave Browser".into())));
-        assert_eq!(w.read(1, Some(&[]), None), Some((true, "Brave Browser".into())), "and letting go of the mic still mutes");
+        assert_eq!(w.read(1, Some(&[]), None), None, "a browser letting go of the mic (the Meet tab closed) keeps the last state read");
     }
 
     #[test]
     fn one_call_app_letting_go_while_another_holds_the_mic_isnt_muted() {
         let mut w = MicWatch::default();
-        w.read(1, Some(&[on_mic("Gather"), on_mic("Brave Browser")]), None);
-        assert_eq!(w.read(1, Some(&[on_mic("Brave Browser")]), None), None);
+        w.read(1, Some(&[on_mic("Gather"), on_mic("Gather (classic)")]), None);
+        assert_eq!(w.read(1, Some(&[on_mic("Gather (classic)")]), None), None);
     }
 
     #[test]
@@ -542,21 +798,6 @@ mod tests {
     }
 
     #[test]
-    fn the_call_app_leaving_for_3_s_starts_the_countdown_and_30_s_later_it_stops() {
-        let mut w = in_a_call();
-        let d = run(&mut w, 500, 40_000, Some(&[]), true);
-        assert_eq!(d, [(3_000, Do::Countdown(33_000)), (33_000, Do::Stop)]);
-    }
-
-    #[test]
-    fn the_app_coming_back_within_30_s_cancels_and_the_meeting_carries_on() {
-        let mut w = in_a_call();
-        let mut d = run(&mut w, 500, 10_000, Some(&[]), true);
-        d.extend(run(&mut w, 10_500, 60_000, Some(&mic(TEAMS)), true));
-        assert_eq!(d, [(3_000, Do::Countdown(33_000)), (10_500, Do::Cancel)]);
-    }
-
-    #[test]
     fn playing_sound_without_the_mic_is_still_in_the_call() {
         let mut w = in_a_call();
         assert!(run(&mut w, 500, 60_000, Some(&[app(TEAMS, false, true)]), true).is_empty()); // muted in Meet
@@ -568,8 +809,8 @@ mod tests {
         assert!(run(&mut w, 500, 120_000, None, true).is_empty());
         let mut w = in_a_call();
         let mut d = run(&mut w, 500, 5_000, Some(&[]), true);
-        d.extend(run(&mut w, 5_500, 60_000, None, true));
-        assert_eq!(d, [(3_000, Do::Countdown(33_000)), (5_500, Do::Cancel)]);
+        d.extend(run(&mut w, 5_500, 20_000, None, true));
+        assert_eq!(d, [(500, Do::Countdown(30_500))], "nor does it bring an ended call back");
     }
 
     #[test]
@@ -581,7 +822,7 @@ mod tests {
         run(&mut w, 120_500, 120_500, Some(&mic(TEAMS)), false); // stopped
         run(&mut w, 121_000, 200_000, Some(&mic(TEAMS)), false);
         run(&mut w, 200_500, 200_500, Some(&mic(TEAMS)), true); // the next recording watches again
-        assert_eq!(run(&mut w, 201_000, 210_000, Some(&[]), true)[0], (203_500, Do::Countdown(233_500)));
+        assert_eq!(run(&mut w, 201_000, 210_000, Some(&[]), true)[0], (201_000, Do::Countdown(231_000)));
     }
 
     #[test]
@@ -595,7 +836,7 @@ mod tests {
         // Gather and browsers keep their sound open after the call.
         let mut w = in_a_call();
         let d = run(&mut w, 500, 700_000, Some(&[app(CHROME, false, false), app(TEAMS, false, true)]), true);
-        assert_eq!(d, [(602_500, Do::Countdown(632_500)), (632_500, Do::Stop)]);
+        assert_eq!(d, [(600_000, Do::Countdown(630_000)), (630_000, Do::Stop)]);
     }
 
     #[test]
@@ -603,7 +844,7 @@ mod tests {
         let mut w = Watcher::default();
         run(&mut w, 0, 10_000, Some(&[]), true);
         assert!(run(&mut w, 10_500, 20_000, Some(&mic(TEAMS)), true).is_empty());
-        assert_eq!(run(&mut w, 20_500, 60_000, Some(&[]), true), [(23_000, Do::Countdown(53_000)), (53_000, Do::Stop)]);
+        assert_eq!(run(&mut w, 20_500, 60_000, Some(&[]), true), [(20_500, Do::Countdown(50_500)), (50_500, Do::Stop)]);
         // A browser voice note isn't a call: the recording keeps going.
         let mut w = Watcher::default();
         run(&mut w, 0, 5_000, Some(&[]), true);
@@ -620,17 +861,22 @@ mod tests {
         assert_eq!(w.offered_name().as_deref(), Some("teams2"));
         w.poll(2_500, Some(&both), true, true, true);
         let d = run(&mut w, 3_000, 7_000, Some(&both[..1]), true); // Teams left, Slack stays
-        assert_eq!(d, [(5_500, Do::Countdown(35_500))]);
+        assert_eq!(d, [(3_000, Do::Countdown(33_000))]);
         assert_eq!(w.poll(7_500, Some(&both[..1]), false, true, true)[0], Do::Cancel); // then Slack, still on the mic, is offered
     }
 
-    #[test]
-    fn turning_stop_when_the_call_ends_off_cancels_a_countdown() {
-        let mut w = in_a_call();
-        run(&mut w, 500, 5_000, Some(&[]), true);
-        assert_eq!(w.poll(5_500, Some(&[]), true, true, false), [Do::Cancel]);
-        assert!((6_000..=60_000).step_by(500).flat_map(|t| w.poll(t, Some(&[]), true, true, false)).next().is_none());
+    /// Starts recording a Meet call in Chrome at 0, with its mic button read.
+    fn in_a_meet() -> Watcher {
+        let mut w = Watcher::default();
+        run(&mut w, -500, -500, Some(&mic(CHROME)), false);
+        run(&mut w, 0, 0, Some(&mic(CHROME)), true);
+        w.button(0, "Chrome");
+        w
     }
+
+    const BRAVE: &str = "com.brave.Browser";
+
+    const GATHER: &str = "com.gather.GatherV2";
 
     #[test]
     fn safari_is_known_by_its_webkit_audio_process() {

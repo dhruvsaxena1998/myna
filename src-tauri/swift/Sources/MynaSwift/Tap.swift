@@ -72,6 +72,14 @@ public func audioApps() -> UnsafeMutablePointer<CChar>? {
     return strdup(json(Array(apps.values)))
 }
 
+/// The default input device's UID, from strdup that Rust frees; null when it can't be read.
+@_cdecl("myna_default_mic")
+public func defaultMic() -> UnsafeMutablePointer<CChar>? {
+    guard let dev = read(system, kAudioHardwarePropertyDefaultInputDevice, AudioObjectID(kAudioObjectUnknown)), dev != kAudioObjectUnknown,
+          let uid = read(dev, kAudioDevicePropertyDeviceUID, "" as CFString) else { return nil }
+    return strdup(uid as String)
+}
+
 /// Whether a WebKit process (Safari's, or any app built on WebKit) is using the mic. WebKit's voice processing turns
 /// the built-in mic down by about 40 dB for every other app while it does.
 @_cdecl("myna_webkit_on_mic")

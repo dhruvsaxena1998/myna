@@ -1047,7 +1047,17 @@ fn meeting_toggle(app: AppHandle) {
 }
 
 /// Call detection (#214): the watcher, polled every 500 ms while meeting notes are on; the pill shows what it says.
-struct Calls(Mutex<calls::Watcher>);
+/// And what the call apps say about the mute. The second lock is held through a whole read, and is taken before the first.
+struct Calls(Mutex<calls::Watcher>, Mutex<calls::MicWatch>);
+
+/// The call ended and the recording goes on with only the mic, live. It waits for a mute being read, so a reading from
+/// before the end never lands after it.
+fn after_call(app: &AppHandle) {
+    let calls = app.state::<Calls>();
+    let mut mutes = calls.1.lock().unwrap();
+    mutes.idle();
+    app.state::<Arc<MeetingSession>>().after_call();
+}
 
 fn watch_calls(app: AppHandle) {
     std::thread::spawn(move || loop {
@@ -1064,16 +1074,37 @@ fn watch_calls(app: AppHandle) {
         };
         let apps = calls::read();
         let offer = notes.offer_calls && !app.state::<Arc<Session>>().busy(); // never over a dictation
-        let todo = calls.0.lock().unwrap().poll(now_ms(), apps.as_deref(), s.recording(), offer, notes.stop_on_end);
+        let todo = {
+            let mut w = calls.0.lock().unwrap();
+            w.mic(now_ms(), calls::default_mic());
+            w.poll(now_ms(), apps.as_deref(), s.recording(), offer, notes.stop_on_end)
+        };
         for d in todo {
+            meeting::probe(|| format!("call at {}: {d:?}", now_ms()));
             use calls::Do;
             let shown = match d {
                 Do::Offer(o) => {
                     s.give_way(); // a stopped meeting's question on the pill ends, with the default
-                    serde_json::json!({ "state": "offer", "title": o.title, "label": o.label })
+                    serde_json::json!({ "state": "offer", "title": o.title, "label": o.label, "saved": o.saved })
                 }
-                Do::Countdown(at) => serde_json::json!({ "state": "ending", "at": at }),
-                Do::Withdraw | Do::Cancel => serde_json::json!({ "state": "none" }),
+                Do::Back(at) => {
+                    s.hold();
+                    serde_json::json!({ "state": "back", "at": at })
+                }
+                Do::Fresh(o) => serde_json::json!({ "state": "fresh", "title": o.title, "label": o.label }),
+                Do::Countdown(at) => {
+                    s.hold(); // nothing said after the call is recorded unless the user keeps recording
+                    serde_json::json!({ "state": "ending", "at": at })
+                }
+                Do::Cancel => {
+                    s.back_in_call();
+                    serde_json::json!({ "state": "none" })
+                }
+                Do::Live => {
+                    after_call(&app);
+                    serde_json::json!({ "state": "none" })
+                }
+                Do::Withdraw => serde_json::json!({ "state": "none" }),
                 Do::Stop => {
                     s.stop();
                     serde_json::json!({ "state": "none" })
@@ -1088,7 +1119,7 @@ fn watch_calls(app: AppHandle) {
 /// records, the call app's own mic button is read, and which apps hold the mic (`calls::MicWatch`).
 fn watch_mic_button(app: AppHandle) {
     std::thread::spawn(move || {
-        let (mut watch, mut was) = (calls::MicWatch::default(), None);
+        let (mut was, mut on) = (None, None);
         loop {
             std::thread::sleep(std::time::Duration::from_millis(250));
             let s = app.state::<Arc<MeetingSession>>();
@@ -1099,12 +1130,38 @@ fn watch_mic_button(app: AppHandle) {
             was = now;
             // The mic is raised only while a WebKit browser holds it (`boost.rs`).
             boost::WEBKIT_ON_MIC.store(now.is_some() && calls::webkit_on_mic(), std::sync::atomic::Ordering::Relaxed);
+            let calls = app.state::<Calls>();
+            let mut watch = calls.1.lock().unwrap();
             let Some(id) = now else {
+                on = None;
                 watch.idle();
                 continue;
             };
-            if let Some((muted, name)) = watch.read(id, calls::read().as_deref(), calls::mic_buttons().as_deref()) {
+            let buttons = calls::mic_buttons();
+            // Only the call being recorded mutes the mic, not a Meet opened beside it.
+            let call = {
+                let mut w = calls.0.lock().unwrap();
+                for b in buttons.iter().flatten().filter(|b| calls::muted(std::slice::from_ref(b)).is_some()) {
+                    w.button(now_ms(), &b.app);
+                }
+                w.app()
+            };
+            let mut turned = false;
+            if call != on {
+                match &call {
+                    Some((bundle, name)) => watch.follow(bundle, name),
+                    None => watch.idle(),
+                }
+                on = call.clone();
+                turned = true;
+            }
+            let Some((bundle, name)) = call else { continue };
+            let apps: Option<Vec<_>> = calls::read().map(|a| a.into_iter().filter(|a| a.bundle == bundle).collect());
+            let buttons: Option<Vec<_>> = buttons.map(|b| b.into_iter().filter(|b| b.app == name).collect());
+            if let Some((muted, name)) = watch.read(id, apps.as_deref(), buttons.as_deref()) {
                 s.call_mute(id, muted, &name);
+            } else if turned {
+                s.forget_mute(); // a call whose mute can't be read: the last call's is over
             }
         }
     });
@@ -1125,8 +1182,31 @@ fn call_dismiss(calls: tauri::State<Calls>) {
 
 /// "Keep recording" on the countdown.
 #[tauri::command]
-fn call_keep(calls: tauri::State<Calls>) {
+fn call_keep(app: AppHandle, calls: tauri::State<Calls>) {
     calls.0.lock().unwrap().keep();
+    std::thread::spawn(move || after_call(&app));
+}
+
+/// "Resume": the app's new call is the same meeting.
+#[tauri::command]
+fn call_resume(app: AppHandle, calls: tauri::State<Calls>) {
+    let read = calls.0.lock().unwrap().resume(now_ms());
+    std::thread::spawn(move || {
+        let s = app.state::<Arc<MeetingSession>>();
+        if read { s.back_in_call() } else { s.in_another_call() }
+    });
+}
+
+/// "New recording": this meeting is saved, and the new call gets its own.
+#[tauri::command]
+fn call_new(app: AppHandle, calls: tauri::State<Calls>) {
+    let Some((bundle, name)) = calls.0.lock().unwrap().renew() else { return };
+    std::thread::spawn(move || {
+        let s = app.state::<Arc<MeetingSession>>();
+        s.stop();
+        s.start_from(&name);
+        app.state::<Calls>().0.lock().unwrap().renewed(bundle);
+    });
 }
 
 /// "Stop now" on the countdown.
@@ -1728,7 +1808,7 @@ fn open_update(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![pill::pill_frame, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, cli_get, cli_install, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_offered, meeting_stt_unsaved, meeting_stt_local, meeting_stt_endpoint, meeting_stt_remove, meeting_stt_choose, meeting_stt_skip, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
+        .invoke_handler(tauri::generate_handler![pill::pill_frame, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, cli_get, cli_install, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_offered, meeting_stt_unsaved, meeting_stt_local, meeting_stt_endpoint, meeting_stt_remove, meeting_stt_choose, meeting_stt_skip, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, call_resume, call_new, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
         .register_asynchronous_uri_scheme_protocol("meeting", meeting_audio_scheme)
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Updates::default())
@@ -1771,7 +1851,7 @@ pub fn run() {
                     app.manage(follow_up::FollowUp::new(db.clone(), keys.clone(), Box::new(Tauri(app.handle().clone()))));
                     app.manage(MeetingSession::new(Box::new(meeting_session::Mac(app.handle().clone())), db.clone(), meetings, second, std::time::Duration::from_secs(10)));
                     let handle = app.handle().clone();
-                    app.manage(Calls(Mutex::new(calls::Watcher::default())));
+                    app.manage(Calls(Mutex::default(), Mutex::default()));
                     app.manage(addon::Addon::new(db.clone(), addon::ORIGIN, &addon::PORTS, move |e| on_addon(&handle, e)));
                     let handle = app.handle().clone();
                     ai_log::on_append(move |s| {
