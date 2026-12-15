@@ -1,5 +1,43 @@
 # Spec review
 
+## Cycle 4 (full)
+
+### Goal, in my words
+
+Written from `spec.md`, `design.md` and `context.md` alone, before any other file was read.
+
+- **Goal:** The pill's window has one size that never changes, 496 × 186 points: the largest pill of the later slices, 480 × 170, with 8 points of room on each side. At each of the four Positions the user sees the pill where it is today on the main screen, at the same distances from the screen's edges (24 points at the bottom and right, 12 at the top), and every button of the pill still takes its clicks.
+- **Problem:** The window is 720 × 100 points today. That is too low for the card a later slice draws and leaves no room for the drag's lift, and a transparent window that changes size flickers, so the window needs its final size before those slices. Once the window has room around the pill, the page can't keep the distances to the screen alone, so Rust must place the window for them.
+- **Not asked:** The pill on the screen the user types on. Moving a pill that shows when a new Position is saved. Keeping the pill on a screen when the screens change. A call's offer placed at launch. The new drag with its lift, the springs, the live card, Liquid Glass on the pill. Any new visible state, settings key, command, event or database change.
+- **Unsure:** none.
+
+Differences from the confirmed goal (Q23): none. Q23's "480 × 170 window with an 8-point margin on each side" is the 496 × 186 window of `spec.md`. Q23 says the page "reports its click rects and glass rect"; the report is on `main` since slice 1a and `glass` stays empty until #587, as *What changes* and *Out of scope* say.
+
+### Gaps
+
+No gaps.
+
+A full check of the whole pack at tier low: the 13 checks, and each *Must never happen* item against the main path and its one-fault ways. No pack file other than this one changed, and no question is open.
+
+Checked and holding:
+
+- **The geometry (A14).** `frame` gives the window's top as the visible frame's top less 12 plus 8, so 4 points below it. Its bottom is 16 points above the visible frame's bottom and its right edge 16 points inside the right (24 less 8). Each gap (24, 24, 12) is larger than the margin (8), so the window is inside the visible frame at every Position. A14 is settled with no probe.
+- **The gaps the user sees.** The page's 8 points (AC4) plus the window's offset (AC15) give 24, 24 and 12, as today (`src/routes/pill/+page.svelte:239` to `243`, `src-tauri/src/pill.rs:83` and `84`). `design.md`'s numbers for one step alone (8; 40 and 16) are right.
+- **Must never happen.** 1: AC1 to AC3; nothing in `src-tauri/src/` sets the window's size today. 2: AC5 and AC15 to AC17, and AC23 for no main screen; a stored Position that is none of the four reads as `bottom` before `place` gets it (`src-tauri/src/pill.rs:28`). 3: AC8 to AC11 and AC13; the poll and `pill_frame` don't change. 4: AC43. 5: AC40.
+- **The counts of *Summary*:** 24 criteria, 16 by test and 8 by reading, and 22 of slice 2b.
+- **The line numbers** that `spec.md`, `design.md` and `context.md` cite, in `pill.rs`, `tauri.conf.json`, the pill page, `Pill.svelte`, `session.rs`, `meeting_session.rs`, `lib.rs` and the four spec files. The seven 720 × 100 viewports that `design.md` lists are all the specs set for the pill page.
+- **The test names** of AC10 to AC13 and AC46 exist (`tests/pill.spec.ts:287`, `313`, `334`, `378`, `tests/meeting.spec.ts:631`).
+- **The premise of AC6 and AC7,** measured on the pill page in a 496 × 186 viewport: with the fixture's default rows Call ended is wider than Recording in both styles (433 against 297 points in Capsule, 436 against 347 in Waveform).
+- **Risk:** no High or Medium row of `risk.md` matches (Q24). **ADR:** none needed. **Network calls:** the job writes no script. **Size:** a split entry exists (Q11, Q22), so no `Split into` or `Cut scope` entry is added.
+
+### Notes for the builder
+
+- AC6 and AC7: play the fixture's default rows, not `rows({ worst: true })`. With the worst-case payloads Capsule's Recording is 459 points wide, wider than Call ended (433), so the pill would get narrower.
+- AC17: test a value such as `middle`. `frame` keeps today's rule (a value that starts with `top` or ends in `right` is placed there), and `place` only ever gets one of the four (`src-tauri/src/pill.rs:28`).
+- `tests/pill-fixture.ts` and `tests/pill-frame.ts` each export a `box` and a `lastFrame`. `design.md` means the ones of `tests/pill-fixture.ts`, which take the page.
+- `docs/wiki/product/stories/01-app-shell.md:109` names 720×100 in the plan of an old ticket. It is history: leave it.
+- Check 5 of `design.md` needs the dev app on a screen. If it can't be run or seen, say so in `build.md` and don't report the check as done.
+
 ## Cycle 3 (focused)
 
 Focused on the edits of cycle 2 and the owner's answer to Q24: `spec.md` (*Summary*, the line above the criteria, AC42, A14), `design.md` (the `place` section and *Tests*), `context.md` (the decisions) and `questions.md` (Q24 to Q28), with each criterion and design step they name. *Summary* changed, so step 1 ran again. 3 gaps, all fixed (Q29 to Q31). No question is open. The focused check found gaps, so no full check ran in this cycle.

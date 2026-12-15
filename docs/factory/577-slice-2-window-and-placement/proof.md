@@ -1,0 +1,3 @@
+# Proof
+
+Nothing to probe.
