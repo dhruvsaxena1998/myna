@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q28: One more round for F6 and F7?
+
+**Answer:** Yes: a third build round fixes F6 and F7 (`review-2.md`). (user)
+
+Round 2 was `max_rounds`, and both findings are small CSS faults from round 1: the Stop? button's red lost on hover, and the words of the Transcribe buttons beside the Off Mac chip sitting high.
+
 ### Q27: Three frozen tests the builder found wrong in round 1
 
 **Answer:** All three are wrong; the test writer fixes them as below, and the tests are frozen again. (user)
