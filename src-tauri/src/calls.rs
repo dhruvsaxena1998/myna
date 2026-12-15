@@ -18,6 +18,8 @@ unsafe extern "C" {
     fn myna_audio_apps() -> *mut c_char;
     fn myna_mic_buttons(labels: *const c_char) -> *mut c_char;
     fn myna_mic_buttons_done(last: bool);
+    fn myna_gather_bar(prefix: *const c_char) -> *mut c_char;
+    fn myna_gather_on_mic(prefix: *const c_char) -> i32;
     fn myna_webkit_on_mic() -> bool;
     fn myna_default_mic() -> *mut c_char;
     fn free(p: *mut c_void);
@@ -36,8 +38,8 @@ pub fn read() -> Option<Vec<App>> {
 
 const SLACK: &str = "com.tinyspeck.slackmacgap";
 /// The call apps: bundle, how the offer names it, how long it must hold the mic (ms), and whether it lets go of the mic
-/// when the user mutes: Gather does. A browser holds it and is read by
-/// its mic button only. Slack and Teams wait 1 s, so the offer shows as the call starts
+/// when the user mutes: Gather does outside a conversation, which is what's left to go by when its toolbar can't be read. A
+/// browser holds it and is read by its mic button only. Slack and Teams wait 1 s, so the offer shows as the call starts
 /// (a clip held longer is offered too). Browsers wait 20 s because voice notes and dictation fields open the mic for a few
 /// seconds; sitting in a Gather space holds it too.
 const CALL_APPS: [(&str, &str, i64, bool); 12] = [
@@ -80,6 +82,10 @@ const GRACE: i64 = 30_000;
 /// How long after the Mac's microphone changed a drop is taken for the switch: a browser let go 4 to 8 s after it, on a
 /// real switch to AirPods.
 const SWITCH: i64 = 10_000;
+/// How long Gather must be off the mic for its toolbar to teach what muted and outside a conversation look like.
+const LEARN: i64 = 10_000;
+/// How long a read of Gather's toolbar counts.
+const READ: i64 = 3_000;
 /// How long after a start by hand a mic button can still say which app is the call.
 const GUESS: i64 = 5_000;
 /// Playing sound counts as in the call only this long after the app last held the mic: muted, some apps let go of
@@ -142,6 +148,8 @@ struct End {
     mic: i64,
     /// Its mic button was read, so it holds the mic while muted: letting go is the end, whatever another tab plays.
     button: bool,
+    /// Gather's toolbar said when this call was on: its mic alone never brings the call back.
+    told: bool,
     phase: Phase,
     /// Since when it's been on the mic again after the call ended.
     again: Option<i64>,
@@ -151,7 +159,7 @@ struct End {
 
 impl End {
     fn new(bundle: String, now: i64, button: bool, guess: i64) -> End {
-        End { bundle, present: now, mic: now, button, phase: Phase::In, again: None, guess }
+        End { bundle, present: now, mic: now, button, told: false, phase: Phase::In, again: None, guess }
     }
 }
 
@@ -179,6 +187,8 @@ pub struct Watcher {
     saved: Option<i64>,
     /// One recording is being stopped and the next started: nothing is said until that's done.
     renewing: bool,
+    /// Whether the user is in a conversation in Gather, and when that was read.
+    inside: Option<(bool, i64)>,
     /// When a stop was said: what's still read of that recording counts for nothing.
     stopping: Option<i64>,
 }
@@ -198,6 +208,12 @@ impl Watcher {
             }
         }
         self.last = Some(now);
+        // Gather holds the mic outside a conversation, and its sound too. When its toolbar says which, that's the call.
+        let gather = self.gather(now);
+        let told: Option<Vec<App>> = apps.filter(|_| gather.is_some()).map(|apps| {
+            apps.iter().cloned().map(|a| if lets_go_when_muted(&a.bundle) { App { input: gather == Some(true), output: false, ..a } } else { a }).collect()
+        });
+        let apps = told.as_deref().or(apps);
         if let Some(apps) = apps {
             for a in apps.iter().filter(|a| a.input && call_app(&a.bundle).is_some()) {
                 let r = self.runs.entry(a.bundle.clone()).or_insert(Run { since: now, last: now });
@@ -323,7 +339,8 @@ impl Watcher {
         }
         let Some(mut e) = self.end.take() else { return };
         let ask = stop && !self.kept;
-        let lets_go = lets_go_when_muted(&e.bundle);
+        e.told |= lets_go_when_muted(&e.bundle) && self.gather(now).is_some();
+        let lets_go = lets_go_when_muted(&e.bundle) && self.gather(now).is_none() && !(e.told && e.phase != Phase::In);
         if let Some(apps) = apps {
             // Two copies of a browser are two entries: the call is over when neither is in it.
             let (input, output) = apps.iter().filter(|a| a.bundle == e.bundle).fold((false, false), |(i, o), a| (i || a.input, o || a.output));
@@ -430,6 +447,16 @@ impl Watcher {
                 self.end = Some(End::new(bundle, now, true, now));
             }
         }
+    }
+
+    /// Whether the user is in a conversation in Gather, read at `now`.
+    pub fn inside(&mut self, now: i64, inside: bool) {
+        self.inside = Some((inside, now));
+    }
+
+    /// Whether the user is in a conversation in Gather; none when its toolbar isn't read.
+    fn gather(&self, now: i64) -> Option<bool> {
+        self.inside.filter(|(_, t)| now - t <= READ).map(|(inside, _)| inside)
     }
 
     /// The Mac's microphone at `now`, so a drop from switching it isn't taken for the call's end.
@@ -560,8 +587,77 @@ pub fn muted(buttons: &[Button]) -> Option<(bool, String)> {
     pick(true).or_else(|| pick(false))
 }
 
+/// The Gather app's toolbar as Accessibility shows it: the mic button's look (its classes) and how many buttons there are.
+#[derive(serde::Deserialize, Clone, Debug, PartialEq)]
+pub struct Bar {
+    pub app: String,
+    pid: i32,
+    look: Vec<String>,
+    buttons: usize,
+}
+
+/// Gather's toolbar now; none when the app isn't open or its bar can't be found.
+pub fn gather_bar() -> Option<Bar> {
+    let p = unsafe { myna_gather_bar(c"com.gather.".as_ptr()) };
+    if p.is_null() {
+        return None;
+    }
+    let json = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
+    unsafe { free(p.cast()) };
+    serde_json::from_str(&json).ok()
+}
+
+/// The mic button's class while muted and while live, and the most items outside a conversation (7 alone, 8 near people,
+/// 10 inside one), in Gather 2 as of December 2026. Its classes are generated and may change with any release: then
+/// they're learned.
+const GATHER_LOOK: (&str, &str, usize) = ("jroftrm", "jroftrn", 9);
+
+/// Whether the Gather app is on the mic; none when it isn't using Core Audio at all, or that can't be read.
+pub fn gather_on_mic() -> Option<bool> {
+    let p = unsafe { myna_gather_on_mic(c"com.gather.".as_ptr()) };
+    (p >= 0).then_some(p == 1)
+}
+
+/// What Gather's toolbar means. Off the mic for a while, Gather is muted and outside a conversation, so that teaches the
+/// look when it isn't the known one, and a longer toolbar. A shorter toolbar only means nobody is near. A shorter time may
+/// be a mic switch or Gather starting.
+#[derive(Default)]
+pub struct BarWatch {
+    off: Option<Bar>,
+    still: Option<(Bar, i64)>,
+}
+
+impl BarWatch {
+    /// One read at `now`, with whether Gather is on the mic: whether the user is muted, and whether they're in a
+    /// conversation, which adds buttons. None when the look isn't known yet.
+    pub fn read(&mut self, now: i64, bar: &Bar, on_mic: bool) -> Option<(bool, bool)> {
+        // Another start of Gather may be another version.
+        self.off.take_if(|b| b.pid != bar.pid);
+        let (muted, live, outside) = GATHER_LOOK;
+        let has = |class: &str| bar.look.iter().any(|c| c == class);
+        let known = (has(muted) != has(live)).then(|| has(muted));
+        if on_mic || known == Some(false) {
+            self.still = None;
+        } else if let Some((_, since)) = self.still.as_ref().filter(|(b, _)| b == bar) {
+            if now - since >= LEARN {
+                self.off = Some(bar.clone());
+            }
+        } else {
+            self.still = Some((bar.clone(), now));
+        }
+        let quiet = known.or_else(|| self.off.as_ref().map(|off| bar.look == off.look))?;
+        Some((quiet, bar.buttons > self.off.as_ref().map_or(outside, |off| off.buttons.max(outside))))
+    }
+}
+
+/// The mic button a toolbar stands for, in the words of one that has a label.
+pub fn as_button(app: &str, muted: bool) -> Button {
+    let (off, on) = MIC_LABELS[0];
+    Button { app: app.into(), label: if muted { off } else { on }.into() }
+}
+
 /// Muted in the call, for one recording at a time. A readable mic button says it best. Without one, the call apps
-/// that let go of the mic when muted (`CALL_APPS`, Gather) letting go of it all is muted,
+/// that let go of the mic when muted (`CALL_APPS`, Gather while its toolbar can't be read) letting go of it all is muted,
 /// and taking it back is live; holding it alone proves nothing, since Meet holds it while muted. Browsers go by their mic button alone: one lets go
 /// of the mic after a voice search or a closed call tab too. Other apps on the mic, such as Voice Memos, never count.
 #[derive(Default)]

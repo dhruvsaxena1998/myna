@@ -1059,11 +1059,15 @@ fn after_call(app: &AppHandle) {
     app.state::<Arc<MeetingSession>>().after_call();
 }
 
+/// Whether meeting notes are on, as `watch_calls` last read it.
+static NOTES_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn watch_calls(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_millis(500));
         let notes = meeting::get(&app.state::<Data>().db.lock().unwrap());
         let (calls, s) = (app.state::<Calls>(), app.state::<Arc<MeetingSession>>());
+        NOTES_ON.store(notes.as_ref().is_ok_and(|n| n.on), std::sync::atomic::Ordering::Relaxed);
         let Ok(notes) = notes.and_then(|n| if n.on { Ok(n) } else { Err(String::new()) }) else {
             let mut w = calls.0.lock().unwrap();
             if w.showing() {
@@ -1120,6 +1124,7 @@ fn watch_calls(app: AppHandle) {
 fn watch_mic_button(app: AppHandle) {
     std::thread::spawn(move || {
         let (mut was, mut on) = (None, None);
+        let (mut bars, mut beat, mut seen) = (calls::BarWatch::default(), 0u32, None);
         loop {
             std::thread::sleep(std::time::Duration::from_millis(250));
             let s = app.state::<Arc<MeetingSession>>();
@@ -1131,13 +1136,30 @@ fn watch_mic_button(app: AppHandle) {
             // The mic is raised only while a WebKit browser holds it (`boost.rs`).
             boost::WEBKIT_ON_MIC.store(now.is_some() && calls::webkit_on_mic(), std::sync::atomic::Ordering::Relaxed);
             let calls = app.state::<Calls>();
+            // Gather's toolbar: on each turn of a recording, else once a second for the offer and to learn its look.
+            beat = beat.wrapping_add(1);
+            let gather = (now.is_some() || (beat.is_multiple_of(4) && NOTES_ON.load(std::sync::atomic::Ordering::Relaxed))).then(calls::gather_on_mic).flatten();
+            let bar = gather.and_then(|on_mic| {
+                let bar = calls::gather_bar()?;
+                let said = bars.read(now_ms(), &bar, on_mic);
+                if seen.as_ref() != Some(&(bar.clone(), said)) {
+                    meeting::probe(|| format!("gather at {}: {bar:?} on the mic: {on_mic}, muted and inside: {said:?}", now_ms()));
+                    seen = Some((bar.clone(), said));
+                }
+                let (muted, inside) = said?;
+                calls.0.lock().unwrap().inside(now_ms(), inside);
+                inside.then(|| calls::as_button(&bar.app, muted))
+            });
             let mut watch = calls.1.lock().unwrap();
             let Some(id) = now else {
                 on = None;
                 watch.idle();
                 continue;
             };
-            let buttons = calls::mic_buttons();
+            let mut buttons = calls::mic_buttons();
+            if let Some(b) = bar {
+                buttons.get_or_insert_default().push(b);
+            }
             // Only the call being recorded mutes the mic, not a Meet opened beside it.
             let call = {
                 let mut w = calls.0.lock().unwrap();
