@@ -2,6 +2,19 @@
 
 ## Open
 
+### Q23: Is the goal for slice 2a right?
+
+**Blocking:** yes — the goal sets what the slice builds.
+
+**Impact:** the slice builds the wrong part of the window work — the owner — normal use — a rework of the slice.
+
+Draft: the pill's window becomes one fixed 480 × 170 window with an 8-point margin on each side. The pill sits inside it by Position and keeps today's gaps to the main screen's visible frame (24 points at the bottom and right, 12 at the top). The page reports its click rects and glass rect in one `pill_frame { hits, glass }` message, and Rust applies them. Placement on the focused screen and placing again are slice 2b, not this one.
+
+- (a) Yes, as written.
+- (b) Change the draft, and say what.
+
+Recommendation: (a).
+
 ## Answered
 
 ### Q4: How does Rust know a pill was dragged, and which screen is its screen?
@@ -83,7 +96,7 @@ The `listening` event is sent when the dictation starts, and the placement appli
 
 Recommendation: (a). It leaves the dictation's start as it is.
 
-### Q11: Split into: the window, then the placement?
+### Q11: Split into: the window, then the placement? [superseded by Q22]
 
 **Answer:** (a) Two jobs: the window, then the placement. (user)
 
@@ -159,3 +172,9 @@ Apple sets the messaging timeout per element, so a timeout on the app's element 
 ### Q21: Does a pill that shows follow the focus to another screen?
 
 **Answer:** No. The screen is picked when the window is placed. Q1 names the placements: a start, a Position change and a screen change. *What changes* and *Out of scope* say so. (enrich)
+
+### Q22: Where do the slices live once the job is split?
+
+**Answer:** In this one ticket and its pack, as `slices.md`. No new issue per slice. Slice 2a builds first on this job. (user)
+
+The owner's rule from this point on: one ticket carries all of an effort's phases and their status in its documentation, so GitHub is not filled with tickets.
