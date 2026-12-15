@@ -1,11 +1,27 @@
 # Proof
 
-Run 2 (slice 2b) probed 5 assumptions: 1 holds (A4), 1 is wrong (A7), 3 are unproven (A5, A11, A12). The owner decides on these:
+Run 3 (slice 2b, A7 only) probed 1 assumption against its new bound of 150 ms: it holds. Over 47 reads, the slowest took 21.6 ms. A4 was not probed again, and A5, A11 and A12 are known risks the owner accepted ([Q42](questions.md)), so no entry needs the owner.
 
-- A7: one read of an app that answers took 114.5 ms, over the 50 ms bound. The other 46 reads took under 27 ms.
-- A5, A11, A12: they need a second screen, a change of resolution or an unplugged monitor. This Mac has one screen, and the brief forbids changing system settings.
+Run 2 (slice 2b) probed 5 assumptions: 1 holds (A4), 1 is wrong (A7, against its first bound of 50 ms), 3 are unproven (A5, A11, A12). A5, A11 and A12 need a second screen, a change of resolution or an unplugged monitor. This Mac has one screen, and the brief forbids changing system settings.
 
-The probes ran in small Swift programs that make the same AppKit and Accessibility calls as `design.md`. They did not run in a Myna dev build. The Accessibility permission of the cases 1 to 4 came from the app that launched the shell.
+The probes ran in small Swift programs that make the same AppKit and Accessibility calls as `design.md`. They did not run in a Myna dev build. The Accessibility permission came from the app that launched the shell.
+
+## Run 3 (A7)
+
+Slice 2b, 2026-12-15. The same Mac and one screen as Run 2. Only A7 was probed, with its new bound ([Q41](questions.md)).
+
+### A7: For an app that answers, the whole read (the three Accessibility reads) takes under 150 ms
+
+**Result:** holds
+
+- Probe: `.scratch/probes/A7/probe.swift`. A spawned thread (`Thread.detachNewThread`) runs the read of `design.md`, *The focused-window read*, while the main thread runs `NSApplication.run()`: `frontmostApplication`, `AXUIElementCreateApplication`, `AXUIElementSetMessagingTimeout(app, 0.1)`, `AXFocusedWindow`, `AXUIElementSetMessagingTimeout(window, 0.1)`, then `AXPosition` and `AXSize` through `AXValueGetValue`. It times the whole read, and `frontmostApplication` apart. The app in front was Rex, an app that answers, read only. 47 reads, as in Run 2: 16 fresh processes, 3 reads each and 2 in the last, with 2 s between processes. Then 3 more first reads, each from a freshly compiled binary, to look for a cold read.
+- Command: `swiftc -module-cache-path mc probe.swift -o probe`; `for i in $(seq 1 16); do n=3; [ $i -eq 16 ] && n=2; ./probe $n "run$i"; sleep 2; done`; `for k in 1 2 3; do rm -f probe; swiftc -module-cache-path mc probe.swift -o probe && ./probe 1 "fresh$k"; done`
+- Output:
+  - All 47 reads succeeded (`ok pos=(-0.0, 33.0) size=(731.0, 923.0)`) off the main thread (`main=no`). The slowest: `[run10 #1] main=no t=21.6ms workspace=2.4ms app=Rex ok …`.
+  - The slow cases are the first read in each process: 17.4 to 21.6 ms over the 16 processes. Every later read took 0.1 to 0.3 ms.
+  - The first read from each freshly compiled binary: `t=14.6ms`, `t=15.2ms`, `t=15.9ms`.
+  - The slowest read of this run was a check read before the 47, the first run of the first build: `[test #1] main=no t=48.5ms workspace=30.3ms app=Rex ok …`. Of its 48.5 ms, 30.3 ms went to `frontmostApplication`, not to Accessibility.
+- No read came near 150 ms. Run 2's 114.5 ms read didn't happen again in 51 reads. Its cause is still not known, and the probe can't force it. Every read of Runs 2 and 3 took under 150 ms, the 114.5 ms one included, so the pill is seen at the last placement's spot for at most about nine frames, as AC39 allows. AC39 checks the result by eye after apply.
 
 ## Run 2
 
