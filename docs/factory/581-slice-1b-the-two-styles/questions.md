@@ -1,10 +1,31 @@
 ## Open
 
+### Q1: The goal, in my words (slice 1b)
+
+**Blocking:** yes — the spec is written from it.
+
+**Impact:** the spec builds the wrong slice — the owner — normal use — a new spec.
+
+In both styles, Capsule and Waveform, every state of the pill is one row of five slots (indicator, label, detail, time, buttons), drawn as the approved prototype draws it, with line icons. The thumbs buttons are in the row, so they are always inside the pill and the window. Long text ends in "…" and no pill is wider than 480 points. Each style has one row height. A stored `orb` or `card` shows as Capsule, and Settings offers only Capsule and Waveform. `shown()` in `src/lib/pillState.ts` picks the state to draw. VoiceOver hears each state's words once, from a hidden status element, never the clock. The Settings preview is the same component as the pill. The pill always draws the fill it has today with Liquid Glass off, and the page sends no glass rects. Slice 1a's click rects keep working on the new row. State changes are instant: the springs, the cross-fade and Reduce Motion are #586. Not in this slice: the window and placement (#577), the drag (#578), the live card (#579), Liquid Glass on the pill (#587).
+
+### Q11: The Liquid Glass switch's description, and the opacity slider
+
+**Blocking:** no — wording, and the builder can take the recommendation.
+
+**Impact:** Settings says Liquid Glass changes the pill when it no longer does — the user — normal use — one string.
+
+Today the switch under Settings › Experimental says "Uses macOS's own glass for the pill and the Settings window", and Glass opacity changes the pill's fill with Liquid Glass on (`src/lib/Experimental.svelte:26`, `src/lib/look.ts:8`). After Q10 neither touches the pill.
+
+- (a) The description becomes "Uses macOS's own glass for the Settings window." Glass opacity stays as it is and changes only Settings.
+- (b) Leave the words, and fix them in #587.
+
+Recommendation: (a). The words should say what the switch does.
+
+## Answered
+
 ### Q10: Drop Liquid Glass from the pill in this slice?
 
-**Blocking:** yes — it reverses a shared decision of #576 and changes what 1a built.
-
-**Impact:** with Liquid Glass on, the pill shows the flat tint until glass comes back — the user — normal use — glass comes back as its own issue.
+**Answer:** (a) Drop it for now: one less thing to build towards, and today's pill looks much the same in both materials. Liquid Glass comes back once the whole rework is done (#587). #576's shared decision is changed to match. (user)
 
 #576's *Shared decisions* say the pill keeps today's material, the flat tint or the native Liquid Glass (Q4 here), and slice 1a (#517) built the glass rects into `pill_frame` for it. The owner understood the pill would go without glass for now.
 
@@ -15,9 +36,7 @@ Recommendation: (a). The glass is what made the springs and the rects hard (Q13 
 
 ### Q9: Slice 1b into two, by outcome
 
-**Blocking:** yes — it changes the scope of this job.
-
-**Impact:** a slice too big for one build session stops partway, as slice 1 did — the owner — normal use — a split later throws away spec and test work.
+**Answer:** (a) Two slices: this job is 1b, the new pill; the motion is 1c, #586. Recommendation taken. (user)
 
 The cut is by what ships, not by a count of criteria: one new issue only.
 
@@ -27,8 +46,6 @@ The cut is by what ships, not by a count of criteria: one new issue only.
 - (b) One job, as the issue says: (a)'s two together, about 48 criteria.
 
 Recommendation: (a). The motion is the part most likely to need fix rounds; on its own it can't hold up the window and the drag.
-
-## Answered
 
 ### Q8: The glass list once the thumbs buttons are in the row [superseded by Q10]
 
@@ -68,7 +85,7 @@ The failing tests written for all of slice 1, not frozen, are on branch `factory
 
 **Answer:** The `pill_style` and `pill_place` keys keep their names and the values `capsule` and `wave`. No database change. (from #576)
 
-### Q4: The pill's material
+### Q4: The pill's material [superseded by Q10]
 
 **Answer:** The pill keeps today's material: the flat tint that the opacity slider sets, or the native Liquid Glass. No CSS blur or shadow (#506). (from #576)
 
