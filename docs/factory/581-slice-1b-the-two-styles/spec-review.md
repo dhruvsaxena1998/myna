@@ -1,5 +1,30 @@
 # Spec review
 
+## Cycle 3 (focused, then full)
+
+Focused: the pack has no change after cycle 2's commit (`27c8b435`), so the changed part is cycle 2's own fixes, Q22 and Q23: the table *Myna's own error and warning texts*, AC79, AC80, A18, AC74, *Risk*, and `design.md`'s rows and tests for the new words. Each was read against the code that sends the Error row's texts. No gap, so the full check ran in the same cycle.
+
+### Goal, in my words
+
+- **Goal:** The pill has two styles, Capsule and Waveform, drawn as the approved prototype draws them. Every state is one row, every button is inside the pill and takes clicks, long text ends in "…", no pill is wider than 480 points, and each error or warning that Myna itself writes shows in full. VoiceOver hears a state's words once, the Settings preview is the same pill, a state change is instant, and the pill has no Liquid Glass.
+- **Problem:** Today long text runs past the pill's window, the thumbs buttons can sit outside the window where no click reaches them, a Card meeting pill shows no words, the Settings preview differs from the real pill, sizes change between states, VoiceOver hears the clock, and four styles plus the glass view are costly to keep working. The person who dictates or records a meeting meets these.
+- **Not asked:** the springs, the cross-fade and Reduce Motion (#586); the window's size and screen (#577); the drag (#578); the live card (#579); Liquid Glass on the pill (#587); a migration of the stored style; shorter words for a text that carries a name or an error from outside Myna; a tooltip on a cut label or detail.
+- **Unsure:** nothing.
+
+Compared with `questions.md` Q1: no difference in the goal. Myna's own texts showing in full is not in Q1: the owner added it in Q21.
+
+### Gaps
+
+No gaps.
+
+The 13 checks hold. The summary's counts match the tables (62 criteria: 49 by test, 7 by reading, 3 by screenshot, 3 after apply). Each *Must never happen* item's likely ways name a criterion. The code under `src/` and `src-tauri/` is as on `main` at `26c7442f`, and every line the pack cites was read there. `## Open` is empty.
+
+### Notes for the builder
+
+- The row "No speech model" of the table of Myna's own texts covers every hint `active_for` writes, also the ones with no model's name, such as "No speech-to-text model runs on this Mac" (`src-tauri/src/session.rs:572`). AC80 reads that row and the row "Couldn’t add your words" by their titles: their hints keep today's words.
+- AC79's test plays, for the two rows with "if cut" words, the words `proof.md` settles for A18.
+- `tests/meeting.spec.ts:654` loops over the four styles with `orb` and `card` as the look. It becomes two styles, as the loops of `tests/pill.spec.ts` do.
+
 ## Cycle 2 (focused)
 
 Read: what changed in the pack since cycle 1 (`c3c6c027`), which is Q21's answer, and what it touches: *Must never happen* 4, AC11 to AC13, the Error row, AC74, and the code that sends the Error row's texts.
