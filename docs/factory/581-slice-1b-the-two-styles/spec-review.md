@@ -1,5 +1,29 @@
 # Spec review
 
+## Cycle 5 (focused, then full)
+
+Focused: the pack has no change after cycle 4's commit (`aecd79d9`), so the changed part is cycle 4's own fix, Q26: the two rows of the table *Myna's own error and warning texts*, AC74, the known risk under *Risk*, A16 to A18, and `design.md`'s rows, step 1 and changed tests for the Talk hint and `ALLOW`. Each was read against `proof.md` and against the code that sends the texts (`src-tauri/src/session.rs:789`, `:2158`, `:2669`, `src-tauri/src/meeting_session.rs:118`, `src-tauri/src/pill.rs:18`). No gap, so the full check ran in the same cycle.
+
+### Goal, in my words
+
+- **Goal:** The pill is one component in two styles, Capsule and Waveform, that looks like the approved prototype. Every state is one row of five slots, every button is in the row and takes a click, long text ends in "…", no pill is wider than 480 points, and each error or warning that Myna itself writes shows in full. A state change is instant, VoiceOver hears a state's words once, the Settings preview is the same pill, and the pill has one flat fill with no Liquid Glass.
+- **Problem:** Today, for the person who dictates or records a meeting: long text runs past the pill's window, the thumbs buttons sit beside the pill where a click can miss them, a meeting pill in the Card style shows no words, the Settings preview doesn't match the real pill, sizes change between states, and VoiceOver hears the clock. For the developer, four styles and a glass view have to be kept working.
+- **Not asked:** the springs, the cross-fade and Reduce Motion (#586); the new window and its placing (#577); the new drag (#578); the live card (#579); Liquid Glass on the pill (#587); a database change; shorter words for a text that carries a name or an error from outside Myna; a tooltip on a cut label or detail.
+- **Unsure:** nothing.
+
+Compared with `questions.md` Q1: no difference in the goal. Myna's own texts showing in full is not in Q1: the owner added it in Q21.
+
+### Gaps
+
+No gaps.
+
+The 13 checks hold. The summary's counts match the tables (62 criteria: 49 by test, 7 by reading, 3 by screenshot, 3 after apply). Each *Must never happen* item's likely ways name a criterion, and no item is of class security or data loss, so none needs a fault matrix. The code under `src/`, `src-tauri/`, `tests/` and `design/` is as on `main` at `26c7442f`, and the lines the pack cites were read there. The table of Myna's own texts holds every text that reaches the Error row: `src-tauri/src/session.rs` builds an error at lines 487, 489, 645, 790, 869 and 870, and `src-tauri/src/meeting_session.rs` sends a warning at lines 155 and 170. `## Open` is empty. A16's line has neither `settled` nor `probe needed`, as Q25 decided: the owner accepted it unproven, and AC50 checks it after apply.
+
+### Notes for the builder
+
+- The status text of Writing up notes is "Writing up notes", with no percentage: the percentage is in the time slot, which `words()` leaves out. So VoiceOver doesn't hear the bar fill.
+- The Settings page builds its own Listening state for the preview (`src/routes/settings/+page.svelte:302`). When `listening` gets `left`, that state needs `left: null`, or `pnpm check` fails.
+
 ## Cycle 4 (full)
 
 ### Goal, in my words
