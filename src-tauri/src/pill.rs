@@ -305,11 +305,56 @@ mod tests {
         let conn = crate::storage::open(tmp.path()).unwrap();
         let is = |s: &str, p: &str| Look { style: s.into(), place: p.into() };
         assert_eq!(look(&conn), Ok(is("capsule", "bottom")));
-        set_look(&conn, "card", "top-right").unwrap();
-        assert_eq!(look(&conn), Ok(is("card", "top-right")));
+        set_look(&conn, "wave", "top-right").unwrap();
+        assert_eq!(look(&conn), Ok(is("wave", "top-right")));
         assert!(set_look(&conn, "huge", "top").is_err());
-        assert!(set_look(&conn, "orb", "middle").is_err());
-        assert_eq!(look(&conn), Ok(is("card", "top-right")));
+        assert!(set_look(&conn, "capsule", "middle").is_err());
+        assert_eq!(look(&conn), Ok(is("wave", "top-right")));
+    }
+
+    fn stored(conn: &Connection, key: &str) -> Option<String> {
+        conn.query_row("SELECT value FROM setting WHERE key = ?1", [key], |r| r.get(0)).ok()
+    }
+
+    // #581 AC1
+    #[test]
+    fn a_stored_orb_or_card_reads_as_capsule() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        for old in ["orb", "card", "blob"] {
+            conn.execute("INSERT INTO setting(key, value) VALUES ('pill_style', ?1), ('pill_place', 'top') ON CONFLICT(key) DO UPDATE SET value = excluded.value", [old]).unwrap();
+            assert_eq!(look(&conn), Ok(Look { style: "capsule".into(), place: "top".into() }), "stored {old}");
+        }
+        assert_eq!(STYLES.as_slice(), ["capsule", "wave"].as_slice());
+    }
+
+    // #581 AC2
+    #[test]
+    fn set_look_refuses_orb_and_card() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        set_look(&conn, "wave", "top-right").unwrap();
+        for refused in ["orb", "card"] {
+            assert!(set_look(&conn, refused, "bottom").is_err(), "{refused} must be refused");
+            assert_eq!(stored(&conn, "pill_style").as_deref(), Some("wave"));
+            assert_eq!(stored(&conn, "pill_place").as_deref(), Some("top-right"));
+        }
+        set_look(&conn, "capsule", "top").unwrap();
+        assert_eq!(stored(&conn, "pill_style").as_deref(), Some("capsule"));
+        set_look(&conn, "wave", "top").unwrap();
+        assert_eq!(stored(&conn, "pill_style").as_deref(), Some("wave"));
+    }
+
+    // #581 AC3
+    #[test]
+    fn a_new_position_after_orb_stores_capsule() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        conn.execute_batch("INSERT INTO setting VALUES ('pill_style', 'orb'), ('pill_place', 'bottom')").unwrap();
+        let read = look(&conn).unwrap();
+        set_look(&conn, &read.style, "top-right").unwrap();
+        assert_eq!(stored(&conn, "pill_style").as_deref(), Some("capsule"));
+        assert_eq!(stored(&conn, "pill_place").as_deref(), Some("top-right"));
     }
 
     #[test]

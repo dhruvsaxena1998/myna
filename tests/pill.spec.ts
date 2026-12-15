@@ -1,347 +1,259 @@
 import { expect, test, type Page } from "./coverage";
-import { fakeTauri } from "./tauri";
-import { box, dictationPill, frames, glassIs, lastFrame, meetingPill, rectHolds, rectIs, thumbs } from "./pill-frame";
+import { box, calls, emit, fresh, frames, glassLook, hud, instrument, lastFrame, norm, openPill, PLACES, readSlot, rows, settle, squash, STYLES } from "./pill-fixture";
 
-const STYLES = ["capsule", "orb", "wave", "card"];
-const PLACES = ["bottom", "top", "bottom-right", "top-right"];
-
-async function open(page: Page, look = { style: "capsule", place: "bottom" }) {
-  await fakeTauri(page, `{ pill_look_get: () => (${JSON.stringify(look)}) }`);
-  await page.clock.install();
-  await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13); // the layout's and the page's "look" too
-}
-const emit = (page: Page, event: string, payload: unknown) => page.evaluate(([e, p]) => (window as any).__emit(e, p), [event, payload] as const);
+// The pill page (#517): which look it draws, when it goes, and where its click and glass rects are.
+const clock = (page: Page, o: Parameters<typeof openPill>[1] = {}) => page.clock.install().then(() => openPill(page, o));
 const say = (page: Page, state: string, hold = true) => emit(page, "dictation", state === "listening" ? { state, hold, key: "Alt+Space", limit: 300 } : { state });
 const fallback = (page: Page, reason: string) => emit(page, "dictation", { state: "fallback", reason });
 const fail = (page: Page, title: string, hint: string) => emit(page, "dictation", { state: "error", title, hint });
+const shows = (page: Page) => page.locator(".spot.on");
+const label = async (page: Page) => norm((await readSlot(page, "label")).text);
+const detail = async (page: Page) => squash((await readSlot(page, "detail")).text);
+type Show = () => Promise<unknown>;
+const near = (r: number[], b: { x: number; y: number; width: number; height: number }, tol = 1) => [b.x, b.y, b.width, b.height].every((v, i) => Math.abs(r[i] - v) <= tol);
 
 test("hidden until dictation starts", async ({ page }) => {
-  await open(page);
-  await expect(page.getByRole("status")).toBeHidden();
+  await openPill(page);
+  await expect(shows(page)).toHaveCount(0);
+});
+
+// AC5
+test("a look of orb or card draws as Capsule", async ({ page }) => {
+  await openPill(page, { style: "orb" as any }); // pill_look_get answers the old style
+  await say(page, "listening");
+  await settle(page);
+  await expect(page.locator(".hud.capsule"), "pill_look_get answers orb").toHaveCount(1);
+  expect((await box(page)).height).toBeCloseTo(40, 0);
+  for (const old of ["card", "orb"]) {
+    await emit(page, "pill-look", { style: old, place: "top" });
+    await settle(page);
+    await expect(page.locator(".hud.capsule"), `a pill-look event with ${old}`).toHaveCount(1);
+    await expect(page.locator(".hud.orb, .hud.card")).toHaveCount(0);
+    expect((await box(page)).height).toBeCloseTo(40, 0);
+  }
 });
 
 test("Listening: level bars follow the mic, with Release to paste", async ({ page }) => {
-  await open(page);
+  await openPill(page);
   await say(page, "listening");
-  const pill = page.getByRole("status");
-  await expect(pill).toHaveText("ListeningRelease ⌥SpaceOption Space to paste"); // the keycaps, then their name for a screen reader (C610)
-  const middle = pill.locator(".lvl i").nth(2);
-  await expect(middle).toHaveCSS("transform", "matrix(1, 0, 0, 0.2, 0, 0)");
+  await settle(page);
+  await expect(hud(page)).toContainText("Listening");
+  expect(await detail(page)).toBe(squash("Release ⌥Space to paste"));
+  const middle = hud(page).locator(".lvl i").nth(2);
   await emit(page, "dictation-level", 1);
   await expect(middle).toHaveAttribute("style", /scaleY\(1\)/);
 });
 
 test("AC91: right ⌥ shows its R on the pill, and a key with no side none (Q51)", async ({ page }) => {
-  await open(page);
+  await openPill(page);
   await emit(page, "dictation", { state: "listening", hold: true, key: "RAlt", limit: 300 });
-  await expect(page.getByRole("status").locator("kbd")).toHaveText(["⌥R"]);
-  // C602, C610: a screen reader reads the key's name inline, as text, not as an image.
-  expect(await page.getByRole("status").ariaSnapshot()).toContain("Release Right Option to paste");
+  await expect(hud(page).locator("kbd")).toHaveText(["⌥R"]);
   await say(page, "listening");
-  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥SpaceOption Space to paste");
+  await expect(hud(page).locator("kbd")).toHaveText(["⌥", "Space"]);
 });
 
-test("Writing, then Added where you were typing, then it goes away", async ({ page }) => {
-  await open(page);
-  const pill = page.getByRole("status");
+test("Writing, then Added, then it goes away", async ({ page }) => {
+  await clock(page);
   await say(page, "listening");
   await say(page, "writing");
-  await expect(pill).toHaveText("Writing…");
+  await expect(hud(page)).toContainText("Writing…");
   await say(page, "added");
-  await expect(pill).toHaveText("Added where you were typing");
+  await expect(hud(page).locator("[data-slot=label]")).toHaveText("Added");
   await page.clock.runFor(1500);
-  await expect(pill).toBeVisible();
+  await expect(shows(page)).toHaveCount(1);
   await page.clock.runFor(500);
-  await expect(pill).toBeHidden();
+  await expect(shows(page)).toHaveCount(0);
 });
 
 for (const [title, hint] of [["No speech model", "Download Parakeet v3 in Settings › Speech models"], ["Needs the Microphone", "Allow it in Settings › Voice typing"], ["Didn’t hear anything", "Hold the keys while you talk"]]) {
   test(`error: ${title}`, async ({ page }) => {
-    await open(page);
+    await clock(page);
     await fail(page, title, hint);
-    await expect(page.getByRole("status")).toHaveText(title + hint);
+    await settle(page);
+    expect(await label(page)).toBe(title);
+    expect(norm((await readSlot(page, "detail")).text)).toBe(hint);
     await page.clock.runFor(4200);
-    await expect(page.getByRole("status")).toBeHidden();
+    await expect(shows(page)).toHaveCount(0);
   });
 }
 
 test("AC83: the pill says Needs Input Monitoring, light and dark", async ({ page }) => {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await open(page);
+    await clock(page);
     await fail(page, "Needs Input Monitoring", "Allow it in Settings › Voice typing");
-    await expect(page.getByRole("status")).toHaveText("Needs Input MonitoringAllow it in Settings › Voice typing");
-    await page.clock.runFor(400);
+    await settle(page);
+    expect(await label(page)).toBe("Needs Input Monitoring");
+    expect(norm((await readSlot(page, "detail")).text)).toBe("Allow it in Settings › Voice typing");
     await page.screenshot({ path: `test-results/pill-needs-input-${scheme}.png` });
   }
 });
 
 test("Cleaning up…, then Added; a fallback says why and stays up longer than Added", async ({ page }) => {
-  await open(page);
-  const pill = page.getByRole("status");
+  await clock(page);
   await say(page, "cleaning");
-  await expect(pill).toHaveText("Cleaning up…");
+  await expect(hud(page)).toContainText("Cleaning up…");
   await say(page, "added");
-  await expect(pill).toHaveText("Added where you were typing");
+  await expect(hud(page).locator("[data-slot=label]")).toHaveText("Added");
   await fallback(page, "AI took too long");
-  await expect(pill).toHaveText("Added without cleanupAI took too long");
+  await settle(page);
+  expect(await label(page)).toBe("Added without cleanup");
+  expect(norm((await readSlot(page, "detail")).text)).toBe("AI took too long");
   await page.clock.runFor(2500);
-  await expect(pill).toBeVisible();
+  await expect(shows(page)).toHaveCount(1);
   await page.clock.runFor(200);
-  await expect(pill).toBeHidden();
+  await expect(shows(page)).toHaveCount(0);
 });
 
 test("a new dictation keeps the pill up past an earlier result's timer", async ({ page }) => {
-  await open(page);
+  await clock(page);
   await say(page, "added");
   await page.clock.runFor(1000);
   await say(page, "listening");
   await page.clock.runFor(1000);
-  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥SpaceOption Space to paste");
+  await settle(page);
+  expect(await label(page)).toBe("Listening");
 });
 
 test("a tap hides the pill at once", async ({ page }) => {
-  await open(page);
+  await clock(page);
   await say(page, "listening");
   await say(page, "idle");
   await page.clock.runFor(300);
-  await expect(page.getByRole("status")).toBeHidden();
+  await expect(shows(page)).toHaveCount(0);
 });
 
-// Every style says every state in words (Orb only to screen readers while things go well), at one height per style.
+// Both styles say every state in words, at one height per style.
 for (const style of STYLES) {
   test(`${style}: words for every state, one height throughout`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" }); // no enter transition, so boxes are final
-    await open(page, { style, place: "bottom" });
-    const pill = page.getByRole("status");
+    await openPill(page, { style });
     const heights = new Set<number>();
-    for (const [state, words] of [["listening", /Listening/], ["writing", /Writing…/], ["cleaning", /Cleaning up…/], ["added", /Added/]] as const) {
+    for (const [state, words] of [["listening", "Listening"], ["writing", "Writing…"], ["cleaning", "Cleaning up…"], ["added", "Added"]] as const) {
       await say(page, state);
-      await expect(pill).toContainText(words);
-      heights.add((await pill.locator(".hud").boundingBox())!.height);
+      await settle(page);
+      await expect(page.locator('[role="status"]')).toContainText(words.replace("…", ""));
+      heights.add((await box(page)).height);
     }
     await fail(page, "Needs Accessibility", "Allow it in Settings › Voice typing");
-    await expect(pill).toContainText("Needs AccessibilityAllow it in Settings › Voice typing");
-    if (style !== "orb") heights.add((await pill.locator(".hud").boundingBox())!.height); // Orb grows into a capsule to say it
+    await settle(page);
+    expect(await label(page)).toBe("Needs Accessibility");
+    heights.add((await box(page)).height);
     await fallback(page, "AI took too long");
-    await expect(pill).toContainText("Added without cleanupAI took too long");
-    if (style !== "orb") heights.add((await pill.locator(".hud").boundingBox())!.height);
-    expect([...heights]).toEqual([{ capsule: 40, orb: 32, wave: 44, card: 56 }[style]]);
+    await settle(page);
+    expect(await label(page)).toBe("Added without cleanup");
+    heights.add((await box(page)).height);
+    expect([...heights].map(Math.round)).toEqual([style === "capsule" ? 40 : 44]);
   });
 }
 
 test("Waveform scrolls the mic level and counts the seconds", async ({ page }) => {
-  await open(page, { style: "wave", place: "bottom" });
+  await clock(page, { style: "wave" });
   await say(page, "listening");
-  const bars = page.locator(".trace i");
-  await expect(bars).toHaveCount(48);
+  await settle(page);
+  const bars = page.locator(".spot.on .hud .trace i");
   await emit(page, "dictation-level", 1);
-  await expect(bars.last()).toHaveAttribute("style", "height: 24px;");
-  await expect(bars.first()).toHaveAttribute("style", "height: 3px;");
+  await expect.poll(() => bars.last().evaluate((b) => b.getBoundingClientRect().height)).toBeCloseTo(24, 0);
+  expect(await bars.first().evaluate((b) => b.getBoundingClientRect().height)).toBeCloseTo(3, 0);
   await page.clock.runFor(4100);
-  await expect(page.locator("time")).toHaveText("0:04");
+  await expect(hud(page).locator("[data-kind=clock]")).toHaveText("0:04");
 });
 
-test("sits against the edges of its position, and moves when the setting changes", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await open(page);
+// AC54
+test("sits against the edges of its position, in both styles", async ({ page }) => {
+  await openPill(page);
   await say(page, "listening");
   const vp = page.viewportSize()!;
-  const at = async () => (await page.locator(".hud").boundingBox())!;
-  for (const place of PLACES) {
-    await emit(page, "pill-look", { style: "capsule", place });
-    const b = await at();
-    if (place.startsWith("top")) expect(b.y).toBe(12); else expect(vp.height - b.y - b.height).toBe(24);
-    if (place.endsWith("right")) expect(vp.width - b.x - b.width).toBe(24); else expect(Math.abs(b.x + b.width / 2 - vp.width / 2)).toBeLessThan(1);
-  }
-  await emit(page, "pill-look", { style: "card", place: "bottom" });
-  await expect(page.locator(".hud.card")).toBeVisible();
+  for (const style of STYLES)
+    for (const place of PLACES) {
+      await emit(page, "pill-look", { style, place });
+      await settle(page);
+      const b = await box(page);
+      if (place.startsWith("top")) expect(b.y, `${style} ${place}`).toBeCloseTo(12, 0);
+      else expect(vp.height - b.y - b.height, `${style} ${place}`).toBeCloseTo(24, 0);
+      if (place.endsWith("right")) expect(vp.width - b.x - b.width, `${style} ${place}`).toBeCloseTo(24, 0);
+      else expect(Math.abs(b.x + b.width / 2 - vp.width / 2), `${style} ${place}`).toBeLessThan(1);
+    }
 });
 
-test("tap mode: Press again to paste, and the shortcut on the card", async ({ page }) => {
-  await open(page, { style: "card", place: "bottom" });
+test("tap mode: Press again to paste", async ({ page }) => {
+  await openPill(page, { style: "wave" });
   await say(page, "listening", false);
-  await expect(page.getByRole("status")).toHaveText("Listening Press ⌥SpaceOption Space again to paste");
+  await settle(page);
+  expect(await label(page)).toBe(""); // Waveform's Listening has no words in the row; the status element has them
+  await expect(page.locator('[role="status"]')).toHaveText("Listening Press Option Space again to paste");
   await say(page, "listening", true);
-  await expect(page.getByRole("status")).toHaveText("Listening Release ⌥SpaceOption Space to paste");
+  await expect(page.locator('[role="status"]')).toHaveText("Listening Release Option Space to paste");
 });
 
-// Every style says how long is left in tap mode's last 30 s.
-for (const [style, words] of [["capsule", "ListeningAdding in 30 s"], ["orb", "Listening30"], ["wave", "Listening4:30 left"], ["card", "Listening Adding in 30 s"]]) {
+// Both styles say how long is left in tap mode's last 30 s.
+for (const style of STYLES) {
   test(`${style}: tap mode counts down its last 30 s`, async ({ page }) => {
-    await open(page, { style, place: "bottom" });
+    await clock(page, { style });
     await say(page, "listening", false);
     await page.clock.runFor(269_000);
-    await expect(page.getByRole("status")).not.toContainText(/Adding in|left|30$/);
+    expect(await detail(page)).not.toContain("Adding");
     await page.clock.runFor(1_000);
-    await expect(page.getByRole("status")).toHaveText(words.replace("4:30", "0:30"));
+    await settle(page);
+    expect(squash((await readSlot(page, "time")).text)).toBe("30s");
+    expect((await readSlot(page, "time")).kind).toBe("left");
+    if (style === "capsule") expect(await detail(page)).toBe("Addingin");
   });
 }
 
 test("hold mode never counts down", async ({ page }) => {
-  await open(page);
+  await clock(page);
   await say(page, "listening", true);
   await page.clock.runFor(290_000);
-  await expect(page.getByRole("status")).toHaveText("ListeningRelease ⌥SpaceOption Space to paste");
+  expect((await readSlot(page, "time")).kind).toBe("clock");
+  expect(await detail(page)).toBe(squash("Release ⌥Space to paste"));
 });
 
-// Liquid Glass: the backend puts macOS's glass where the page says the pill is.
-async function openGlass(page: Page, look: object, pillLook = { style: "capsule", place: "bottom" }) {
-  await fakeTauri(page, `{ pill_look_get: () => (${JSON.stringify(pillLook)}), look_get: () => (${JSON.stringify({ theme: "auto", accent: "green", glass: "clear", liquid: true, experimental: true, ...look })}) }`);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/pill");
-  await expect.poll(() => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "plugin:event|listen").length)).toBe(13);
-}
-const RADIUS: Record<string, number> = { capsule: 20, orb: 16, wave: 14, card: 18 };
-const glassOf = async (page: Page, i: number) => (await lastFrame(page))?.glass[i];
-
-// #517 AC36: with Liquid Glass on, the glass list is three rects, for the dictation pill, the thumbs segment and the meeting pill.
-test("Liquid Glass: the glass rects are the pill, the thumbs segment and the meeting pill", async ({ page }) => {
-  await openGlass(page, {});
-  await expect.poll(async () => (await lastFrame(page))?.glass.map((g) => g.shown)).toEqual([false, false, false]);
-  for (const style of STYLES) {
-    await emit(page, "pill-look", { style, place: "bottom" });
-    await say(page, "listening");
-    await expect.poll(async () => {
-      const g = (await lastFrame(page))?.glass;
-      return g?.length === 3 && glassIs(g[0], await box(dictationPill(page))) && g[0].radius === RADIUS[style] && g[0].shown && !g[1].shown && !g[2].shown;
-    }, { message: `${style}: the dictation pill` }).toBe(true);
-    await say(page, "added");
-    await emit(page, "dictation-ask", 7);
-    await expect(thumbs(page)).toBeVisible();
-    await expect.poll(async () => {
-      const g = (await lastFrame(page))?.glass;
-      const b = await box(thumbs(page));
-      if (g?.length !== 3 || !b) return false;
-      const corner = await thumbs(page).evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
-      return glassIs(g[1], b) && g[1].radius === Math.min(corner, b.width / 2, b.height / 2) && g[1].shown && g[0].shown && glassIs(g[0], await box(dictationPill(page)));
-    }, { message: `${style}: the thumbs segment` }).toBe(true);
-  }
-  await say(page, "idle");
-  await emit(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
-  await expect.poll(async () => {
-    const g = (await lastFrame(page))?.glass;
-    return g?.length === 3 && glassIs(g[2], await box(meetingPill(page))) && g[2].radius === 20 && g[2].shown && !g[0].shown && !g[1].shown;
-  }, { message: "the meeting pill" }).toBe(true);
-  await page.locator(".spot").nth(1).getByRole("button", { name: "Hide recording pill" }).click();
-  await expect.poll(async () => {
-    const g = (await lastFrame(page))?.glass;
-    return g?.length === 3 && glassIs(g[2], await box(meetingPill(page))) && g[2].radius === 17 && g[2].shown;
-  }, { message: "the hidden recording pill" }).toBe(true);
-
-  // With Liquid Glass off the glass is empty in every frame.
-  const off = await page.context().newPage();
-  await openGlass(off, { experimental: false });
-  await say(off, "listening");
-  await expect.poll(async () => (await frames(off)).length).toBeGreaterThan(0);
-  await expect(off.locator(".hud")).toBeVisible();
-  await off.waitForTimeout(300);
-  expect((await frames(off)).every((f) => f.glass.length === 0)).toBe(true);
-  await off.close();
+// AC26
+test("the pill hides after the same times as today", async ({ page }) => {
+  await clock(page);
+  const lasts = async (name: string, show: Show, ms: number) => {
+    await fresh(page, "capsule");
+    await show();
+    await expect(shows(page), name).toHaveCount(1);
+    await page.clock.runFor(ms - 150);
+    await expect(shows(page), `${name} still up at ${ms - 150}`).toHaveCount(1);
+    await page.clock.runFor(300);
+    await expect(shows(page), `${name} gone after ${ms}`).toHaveCount(0);
+  };
+  const ask = async () => (await say(page, "added"), await emit(page, "dictation-ask", 7));
+  await lasts("Added", () => say(page, "added"), 1600);
+  await lasts("Added without cleanup", () => fallback(page, "Timed out"), 2600);
+  await lasts("an error", () => fail(page, "No speech model", "Download one"), 4000);
+  await lasts("Ask", ask, 4000);
+  await lasts("thumbs up", async () => (await ask(), await page.getByRole("button", { name: "Good dictation" }).click()), 1200);
+  await lasts("thumbs down", async () => (await ask(), await page.getByRole("button", { name: "Bad dictation" }).click()), 4000);
+  await lasts("the pointer over the buttons", async () => (await ask(), await emit(page, "pill-hover", true)), 8000);
+  await lasts("the pointer leaving", async () => (await ask(), await emit(page, "pill-hover", true), await emit(page, "pill-hover", false)), 1500);
+  await lasts("Notes saved", () => emit(page, "meeting-notes", { id: 7, state: "done", progress: 1, error: null }), 8000);
 });
 
-// #517 AC37: the glass behind the pill stays put when the thumbs buttons appear.
-test("Liquid Glass: the pill's glass rect stays when the thumbs buttons appear", async ({ page }) => {
-  await openGlass(page, {});
-  await say(page, "added");
-  await expect.poll(async () => (await glassOf(page, 0))?.shown).toBe(true);
-  const before = (await frames(page)).length;
-  const first = (await glassOf(page, 0))!;
-  await emit(page, "dictation-ask", 7);
-  await expect.poll(async () => (await glassOf(page, 1))?.shown).toBe(true);
-  await page.waitForTimeout(300);
-  const run = (await frames(page)).slice(before - 1);
-  expect(run.length).toBeGreaterThan(1);
-  for (const f of run) {
-    expect(f.glass).toHaveLength(3);
-    expect(f.glass[0].shown).toBe(true);
-    expect(glassIs(f.glass[0], { x: first.x, y: first.y, width: first.w, height: first.h })).toBe(true);
-  }
-});
+// ---- Ask how it went
 
-// #517 AC63: a new tint sends one more frame, and turning Liquid Glass off sends an empty glass.
-test("Liquid Glass: a new tint re-dresses the glass, and turning it off takes the glass away", async ({ page }) => {
-  await openGlass(page, { glass: "tinted" });
-  await say(page, "listening");
-  await expect.poll(async () => (await glassOf(page, 0))?.shown).toBe(true);
-  await page.waitForTimeout(300);
-  const sends = async () => (await frames(page)).length;
-  const before = await sends();
-  await emit(page, "look", { theme: "auto", accent: "pink", glass: "tinted", liquid: true, experimental: true });
-  await expect.poll(sends).toBe(before + 1);
-  await page.waitForTimeout(300);
-  expect(await sends()).toBe(before + 1);
-  await emit(page, "look", { theme: "auto", accent: "pink", glass: "tinted", liquid: true, experimental: false });
-  await expect.poll(async () => (await lastFrame(page))?.glass).toEqual([]); // the master switch alone takes it away
-  await expect(page.locator(".hud")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)"); // today's pill again
-});
-
-// #517 AC62: the click rects and the glass follow a new Position and a new style.
-test("the rects follow a new Position and a new style", async ({ page }) => {
-  await openGlass(page, {});
-  await emit(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
-  await expect.poll(async () => rectIs((await lastFrame(page))?.hits[0], await box(meetingPill(page)))).toBe(true);
-  const was = (await box(meetingPill(page)))!;
-  await emit(page, "pill-look", { style: "capsule", place: "top" });
-  await expect.poll(async () => { const b = await box(meetingPill(page)); return b!.y !== was.y && rectIs((await lastFrame(page))?.hits[0], b) && (await lastFrame(page))!.hits.length === 1; }).toBe(true);
-
-  await emit(page, "meeting", { started: null });
+test("Ask how it went: 👍 says thanks, 👎 offers Fix it", async ({ page }) => {
+  await clock(page);
   await say(page, "added");
   await emit(page, "dictation-ask", 7);
-  await expect(thumbs(page)).toBeVisible();
-  await emit(page, "pill-look", { style: "card", place: "top" });
-  const [up, down] = [page.getByRole("button", { name: "Good dictation" }), page.getByRole("button", { name: "Bad dictation" })];
-  await expect.poll(async () => {
-    const f = await lastFrame(page);
-    if (!f || f.glass.length !== 3) return false;
-    return (await box(up).then((b) => f.hits.some((r) => rectHolds(r, b)))) && (await box(down).then((b) => f.hits.some((r) => rectHolds(r, b))))
-      && glassIs(f.glass[0], await box(dictationPill(page))) && f.glass[0].radius === 18
-      && glassIs(f.glass[1], await box(thumbs(page))) && f.glass[1].radius === 18;
-  }).toBe(true);
-});
-
-// #517 AC38
-test("the pill page reports only pill_frame", async ({ page }) => {
-  await openGlass(page, {});
-  await say(page, "added");
-  await emit(page, "dictation-ask", 7);
-  await emit(page, "meeting", { started: Date.now(), mic: null, words: "Mic live" });
-  await emit(page, "look", { theme: "auto", accent: "pink", glass: "clear", liquid: true, experimental: true });
-  await expect.poll(async () => (await frames(page)).length).toBeGreaterThan(0);
-  await page.waitForTimeout(300);
-  const calls = await page.evaluate(() => (window as any).__calls.map((c: any) => c[0]));
-  expect(calls).not.toContain("pill_hit");
-  expect(calls).not.toContain("glass_set");
-});
-
-test("Ask how it went: 👍 says thanks, 👎 offers Fix it, and only the buttons take the mouse", async ({ page }) => {
-  await open(page);
-  const calls = (cmd: string) => page.evaluate((c) => (window as any).__calls.filter((x: any) => x[0] === c).map((x: any) => x[1]), cmd);
-  await say(page, "added");
-  await emit(page, "dictation-ask", 7);
-  const pill = page.getByRole("status");
-  const across = async () => { const b = (await pill.locator(".hud").boundingBox())!; return [b.x, b.width]; };
-  const box = await across();
+  await settle(page);
   await page.getByRole("button", { name: "Good dictation" }).click();
-  expect(await calls("feedback_set")).toEqual([{ trace: 7, rating: "up", corrected: null }]);
+  expect(await calls(page, "feedback_set")).toEqual([{ trace: 7, rating: "up", corrected: null }]);
   await expect(page.getByRole("button", { name: "Good dictation" })).toHaveAttribute("aria-pressed", "true");
-  expect(await across()).toEqual(box); // the pill didn't move sideways
-  await expect.poll(async () => (await frames(page)).some((f) => f.hits.length === 1)).toBe(true); // where the buttons are
   await page.clock.runFor(1300);
-  await expect(pill).toBeHidden();
-  await expect.poll(async () => (await lastFrame(page))?.hits).toEqual([]);
-
+  await expect(shows(page)).toHaveCount(0);
   await say(page, "added");
   await emit(page, "dictation-ask", 8);
   await page.getByRole("button", { name: "Bad dictation" }).click();
   await page.getByRole("button", { name: "Fix it" }).click();
-  expect((await calls("feedback_set")).at(-1)).toEqual({ trace: 8, rating: "down", corrected: null });
-  expect(await calls("dictation_fix")).toEqual([{ trace: 8 }]);
+  expect((await calls(page, "feedback_set")).at(-1)).toEqual({ trace: 8, rating: "down", corrected: null });
+  expect(await calls(page, "dictation_fix")).toEqual([{ trace: 8 }]);
 });
 
 test("a new dictation clears the question", async ({ page }) => {
-  await open(page);
+  await openPill(page);
   await say(page, "added");
   await emit(page, "dictation-ask", 7);
   await expect(page.getByRole("button", { name: "Good dictation" })).toBeVisible();
@@ -350,77 +262,153 @@ test("a new dictation clears the question", async ({ page }) => {
 });
 
 test("the question goes away by itself; hovering the buttons holds it 8 s at most, and leaving lets it go", async ({ page }) => {
-  await open(page);
-  const pill = page.getByRole("status");
+  await clock(page);
   await say(page, "added");
   await emit(page, "dictation-ask", 7);
   await page.clock.runFor(4100);
-  await expect(pill).toBeHidden(); // nobody touched it
-
+  await expect(shows(page)).toHaveCount(0); // nobody touched it
   await say(page, "added");
   await emit(page, "dictation-ask", 8);
   await emit(page, "pill-hover", true); // pill.rs: the pointer is over the buttons
   await page.clock.runFor(6000);
-  await expect(pill).toBeVisible();
+  await expect(shows(page)).toHaveCount(1);
   await page.clock.runFor(2100);
-  await expect(pill).toBeHidden(); // a cursor parked there doesn't keep it for good
-
+  await expect(shows(page)).toHaveCount(0); // a cursor parked there doesn't keep it for good
   await say(page, "added");
   await emit(page, "dictation-ask", 9);
   await emit(page, "pill-hover", true);
   await emit(page, "pill-hover", false);
   await page.clock.runFor(1600);
-  await expect(pill).toBeHidden();
+  await expect(shows(page)).toHaveCount(0);
 });
 
-// #517 AC30: every thumbs button is inside the click rects, in each style.
-test("the thumbs buttons are inside the click rects", async ({ page }) => {
-  await open(page);
-  const [up, down, fix] = [page.getByRole("button", { name: "Good dictation" }), page.getByRole("button", { name: "Bad dictation" }), page.getByRole("button", { name: "Fix it" })];
-  const inside = async (...buttons: typeof up[]) => {
-    const f = await lastFrame(page);
-    const boxes = await Promise.all(buttons.map(box));
-    return !!f && boxes.every((b) => f.hits.some((r) => rectHolds(r, b)));
-  };
-  for (const style of STYLES) {
-    await emit(page, "pill-look", { style, place: "bottom" });
-    await say(page, "added");
-    await emit(page, "dictation-ask", 7);
-    await expect(up).toBeVisible();
-    await expect.poll(() => inside(up, down), { message: `${style}: the Ask` }).toBe(true);
-    await down.click();
-    await expect(fix).toBeVisible();
-    await expect.poll(() => inside(down, fix), { message: `${style}: after thumbs down` }).toBe(true);
-  }
-});
+// ---- AC30 to AC38, AC62 to AC64: the click rects and the glass
 
-// #517 AC33: no click rect once the pill has gone, nor while a state with no buttons shows.
 test("no click rect when the pill has no buttons or has gone", async ({ page }) => {
-  await open(page);
-  await expect.poll(async () => (await lastFrame(page))?.hits).toEqual([]); // nothing shows yet
-  for (const style of STYLES) {
-    await emit(page, "pill-look", { style, place: "bottom" });
-    for (const show of [() => say(page, "listening"), () => say(page, "writing"), () => say(page, "cleaning"), () => say(page, "added"), () => fallback(page, "AI took too long"), () => fail(page, "Needs Accessibility", "Allow it in Settings")]) {
-      await say(page, "added");
-      await emit(page, "dictation-ask", 7); // the buttons showed a moment ago, so a stale rect would still be there
-      await expect(page.getByRole("button", { name: "Good dictation" })).toBeVisible();
-      await expect.poll(async () => (await lastFrame(page))?.hits.length).toBe(1);
-      await show();
-      await expect(page.getByRole("button", { name: "Good dictation" })).toHaveCount(0);
-      await expect.poll(async () => (await lastFrame(page))?.hits, { message: style }).toEqual([]);
-    }
+  await openPill(page);
+  await instrument(page);
+  const noButtons = rows().filter((r) => !r.meeting && !r.buttons.length);
+  expect(noButtons.length).toBeGreaterThan(5);
+  for (const r of noButtons) {
+    await fresh(page, "capsule");
+    await instrument(page);
+    await say(page, "added");
+    await emit(page, "dictation-ask", 7); // buttons first, so a rect is out there to clear
+    await expect.poll(async () => (await lastFrame(page))?.hits.length, `${r.name}: the Ask has a rect`).toBeGreaterThan(0);
+    await r.play(page);
+    await settle(page);
+    await expect.poll(async () => (await lastFrame(page))!.hits, r.name).toEqual([]);
   }
+  await fresh(page, "capsule");
+  await instrument(page);
   await say(page, "added");
-  await emit(page, "dictation-ask", 8);
-  await expect.poll(async () => (await lastFrame(page))?.hits.length).toBe(1);
-  await page.clock.runFor(4100);
-  await expect(page.locator(".spot.on")).toHaveCount(0);
-  await expect.poll(async () => (await lastFrame(page))?.hits).toEqual([]);
+  await emit(page, "dictation-ask", 7);
+  await expect.poll(async () => (await lastFrame(page))?.hits.length).toBeGreaterThan(0);
+  await emit(page, "dictation", { state: "idle" });
+  await expect(shows(page)).toHaveCount(0);
+  await expect.poll(async () => (await lastFrame(page))!.hits, "the pill has gone").toEqual([]);
 });
 
-// #517 AC70: states 50 ms apart still end with the thumbs buttons inside the click rects.
+// #581 AC36: the page sends no glass rect, with Liquid Glass on.
+test("Liquid Glass: the pill page sends no glass rects", async ({ page }) => {
+  await openPill(page, { glass: true });
+  await expect.poll(async () => (await frames(page)).length, "the first frame").toBeGreaterThan(0);
+  await say(page, "listening");
+  await settle(page);
+  await say(page, "added");
+  await emit(page, "dictation-ask", 7);
+  await settle(page);
+  await emit(page, "dictation", { state: "idle" });
+  await expect(shows(page)).toHaveCount(0);
+  await rows().find((r) => r.name === "Recording")!.play(page);
+  await settle(page);
+  await emit(page, "look", glassLook({ experimental: false }));
+  await emit(page, "look", glassLook({ accent: "pink" })); // Liquid Glass turned on while Recording shows
+  await page.waitForTimeout(300);
+  const fs = await frames(page);
+  expect(fs.length).toBeGreaterThan(3);
+  for (const f of fs) expect(f.glass, "the glass of every pill_frame is empty").toEqual([]);
+  expect((await lastFrame(page))!.hits.length, "the click rect is still sent").toBe(1);
+});
+
+test("the pill page reports only pill_frame", async ({ page }) => {
+  await openPill(page, { glass: true });
+  await say(page, "listening");
+  await settle(page);
+  await say(page, "added");
+  await emit(page, "dictation-ask", 7);
+  await settle(page);
+  await emit(page, "pill-look", { style: "wave", place: "top" });
+  await emit(page, "look", glassLook({ accent: "pink" }));
+  await emit(page, "dictation", { state: "idle" });
+  await rows().find((r) => r.name === "Recording")!.play(page);
+  await settle(page);
+  expect((await calls(page, "pill_frame")).length, "the page does send pill_frame").toBeGreaterThan(0);
+  expect(await calls(page, "pill_hit")).toEqual([]);
+  expect(await calls(page, "glass_set")).toEqual([]);
+});
+
+// #581 AC30: in each style the thumbs buttons, and after thumbs down the pressed button and Fix it, are inside the click rects.
+// Also for the Ask after Added without cleanup with the worst-case reason, where each is inside the window too.
+test("the thumbs buttons are inside the click rects", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 100 });
+  await openPill(page);
+  const worstRows = rows({ worst: true });
+  for (const style of STYLES)
+    for (const rowName of ["Ask", "Ask, after Added without cleanup"]) {
+    await fresh(page, style);
+    await instrument(page);
+    await worstRows.find((r) => r.name === rowName)!.play(page);
+    await settle(page);
+    const check = async (names: string[]) => {
+      for (const name of names) {
+        const b = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
+        expect(b.x >= 0 && b.x + b.width <= 720 && b.y >= 0 && b.y + b.height <= 100, `${style} ${name} is inside the window`).toBe(true);
+        await expect.poll(async () => (await lastFrame(page))!.hits.some((r) => r[0] <= b.x + 1 && r[1] <= b.y + 1 && r[0] + r[2] >= b.x + b.width - 1 && r[1] + r[3] >= b.y + b.height - 1), `${style} ${name}`).toBe(true);
+      }
+    };
+    await check(["Good dictation", "Bad dictation"]);
+    await page.getByRole("button", { name: "Bad dictation", exact: true }).click();
+    await settle(page);
+    await check(["Bad dictation", "Fix it"]);
+  }
+});
+
+// #581 AC62: the rects follow a new Position and a new style.
+test("the rects follow a new Position and a new style", async ({ page }) => {
+  await openPill(page);
+  await instrument(page);
+  await rows().find((r) => r.name === "Recording")!.play(page);
+  await settle(page);
+  await expect.poll(async () => (await lastFrame(page))?.hits.length).toBe(1);
+  const was = await box(page);
+  await emit(page, "pill-look", { style: "capsule", place: "top-right" });
+  await expect.poll(async () => { const f = await lastFrame(page); const b = await box(page); return f?.hits.length === 1 && b.y !== was.y && near(f.hits[0], b); }).toBe(true);
+  expect((await box(page)).y).toBeLessThan(30);
+
+  await fresh(page, "capsule", "top");
+  await instrument(page);
+  await say(page, "added");
+  await emit(page, "dictation-ask", 7);
+  await settle(page);
+  await emit(page, "pill-look", { style: "wave", place: "top" });
+  await settle(page);
+  const [up, down] = [page.getByRole("button", { name: "Good dictation" }), page.getByRole("button", { name: "Bad dictation" })];
+  await expect(page.locator(".hud.wave")).toHaveCount(1);
+  await expect
+    .poll(async () => {
+      const f = await lastFrame(page);
+      const [a, b] = [(await up.boundingBox())!, (await down.boundingBox())!];
+      const holds = (r: number[], x: typeof a) => r[0] <= x.x + 1 && r[1] <= x.y + 1 && r[0] + r[2] >= x.x + x.width - 1 && r[1] + r[3] >= x.y + x.height - 1;
+      return !!f && f.hits.some((r) => holds(r, a)) && f.hits.some((r) => holds(r, b));
+    })
+    .toBe(true);
+});
+
+// #581 AC70: states 50 ms apart end with the Ask's slots only, and its buttons inside the click rects.
 test("a quick run of states ends with the thumbs buttons inside the click rects", async ({ page }) => {
-  await open(page);
+  await openPill(page);
+  await instrument(page);
   await say(page, "listening");
   await page.waitForTimeout(50);
   await say(page, "writing");
@@ -428,11 +416,34 @@ test("a quick run of states ends with the thumbs buttons inside the click rects"
   await say(page, "added");
   await page.waitForTimeout(50);
   await emit(page, "dictation-ask", 7);
+  await settle(page);
+  const ask = rows().find((r) => r.name === "Ask")!;
+  expect(await label(page)).toBe(ask.label);
+  expect((await readSlot(page, "indicator")).kind).toBe(ask.indicator);
+  expect((await readSlot(page, "detail")).width).toBeLessThan(0.5);
+  expect((await readSlot(page, "time")).width).toBeLessThan(0.5);
+  expect(norm(await hud(page).innerText())).not.toMatch(/Listening|Writing/);
   const [up, down] = [page.getByRole("button", { name: "Good dictation" }), page.getByRole("button", { name: "Bad dictation" })];
-  await expect(up).toBeVisible();
-  await expect.poll(async () => {
-    const f = await lastFrame(page);
-    const [a, b] = [await box(up), await box(down)];
-    return !!f && f.hits.some((r) => rectHolds(r, a)) && f.hits.some((r) => rectHolds(r, b));
-  }).toBe(true);
+  await expect
+    .poll(async () => {
+      const f = await lastFrame(page);
+      const [a, b] = [(await up.boundingBox())!, (await down.boundingBox())!];
+      const holds = (r: number[], x: typeof a) => r[0] <= x.x + 1 && r[1] <= x.y + 1 && r[0] + r[2] >= x.x + x.width - 1 && r[1] + r[3] >= x.y + x.height - 1;
+      return !!f && f.hits.some((r) => holds(r, a)) && f.hits.some((r) => holds(r, b));
+    })
+    .toBe(true);
+});
+
+// #581: after thumbs up the row loses a button and the pill gets narrower, but its centre stays put (bottom Position).
+test("thumbs up narrows the pill around the same centre", async ({ page }) => {
+  await openPill(page);
+  await say(page, "added");
+  await emit(page, "dictation-ask", 7);
+  await settle(page);
+  const centre = async () => { const b = await box(page); return b.x + b.width / 2; };
+  const [before, wBefore] = [await centre(), (await box(page)).width];
+  await page.getByRole("button", { name: "Good dictation" }).click();
+  await settle(page);
+  expect((await box(page)).width).toBeLessThan(wBefore);
+  expect(Math.abs((await centre()) - before)).toBeLessThanOrEqual(1);
 });

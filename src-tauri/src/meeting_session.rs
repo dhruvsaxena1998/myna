@@ -1332,7 +1332,7 @@ mod tests {
         let (s, saw_, _tmp) = asking(Mic::Denied);
         s.start_from("Slack");
         assert!(!s.recording());
-        assert!(saw(&saw_).contains(&Saw::Warning("Couldn’t start meeting notes".into())), "{:?}", saw(&saw_));
+        assert!(saw(&saw_).contains(&Saw::Warning("Couldn’t start notes".into())), "{:?}", saw(&saw_));
     }
 
     #[test]
