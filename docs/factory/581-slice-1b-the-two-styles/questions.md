@@ -1,10 +1,49 @@
 ## Open
 
-### Q7: Slice 1b again?
+### Q10: Drop Liquid Glass from the pill in this slice?
+
+**Blocking:** yes — it reverses a shared decision of #576 and changes what 1a built.
+
+**Impact:** with Liquid Glass on, the pill shows the flat tint until glass comes back — the user — normal use — glass comes back as its own issue.
+
+#576's *Shared decisions* say the pill keeps today's material, the flat tint or the native Liquid Glass (Q4 here), and slice 1a (#517) built the glass rects into `pill_frame` for it. The owner understood the pill would go without glass for now.
+
+- (a) Drop it. The pill always draws the flat tint the opacity slider sets, whatever the Liquid Glass switch says; the page sends an empty `glass` in `pill_frame`; Settings' own glass stays. #576's shared decision changes, and a new issue, "Liquid Glass on the rebuilt pill", is filed for later.
+- (b) Keep it, as #576 says: the glass follows the new row.
+
+Recommendation: (a). The glass is what made the springs and the rects hard (Q13 and Q35 of #517); without it slice 1b has no native view to keep in step.
+
+### Q9: Slice 1b into two, by outcome
 
 **Blocking:** yes — it changes the scope of this job.
 
-**Impact:** one job of about 50 criteria runs long and stops partway, as slice 1 did at 69 (#517, Q27) — the owner — normal use — a split later throws away spec and test work.
+**Impact:** a slice too big for one build session stops partway, as slice 1 did — the owner — normal use — a split later throws away spec and test work.
+
+The cut is by what ships, not by a count of criteria: one new issue only.
+
+- (a) Two slices:
+  1. **1b: The new pill** (this job, #581, high). Both styles on the five-slot row, every state of the table, the thumbs buttons in the row, "…", the 480-point limit, icons, `shown()`, the VoiceOver status element, the Settings preview as the same component, and `orb`/`card` read as `capsule`. State changes are instant, as today. About 40 criteria.
+  2. **1c: The motion** (new issue, medium). Slot widths on springs, the 170 ms cross-fade, Reduce Motion followed live, a quick run of states settling, and the pill keeping its state while it goes. About 8 criteria. Blocked by 1b. #577 to #579 don't wait for it.
+- (b) One job, as the issue says: (a)'s two together, about 48 criteria.
+
+Recommendation: (a). The motion is the part most likely to need fix rounds; on its own it can't hold up the window and the drag.
+
+## Answered
+
+### Q8: The glass list once the thumbs buttons are in the row [superseded by Q10]
+
+**Answer:** The owner understood the pill would drop Liquid Glass for now, so that it can be reworked later in a structured way, with no patches, and the pill is easier to build. Asked again as Q10, since #576 recorded the opposite. (user)
+
+Slice 1a sends three glass rects with Liquid Glass on: the dictation pill, the thumbs segment and the meeting pill (#517, AC36). In this slice the thumbs buttons move into the row, so the thumbs segment goes.
+
+- (a) Two rects, the dictation pill then the meeting pill. `look::glass` keeps the views that stay (#517, AC43), so the change from three to two shows no fade.
+- (b) Keep three rects, with the thumbs rect always `shown: false`.
+
+Recommendation: (a). It sends only what is drawn, and the count stays fixed at two from then on.
+
+### Q7: Slice 1b again? [superseded by Q9]
+
+**Answer:** Split, but not into this many issues: come back with better slices. The limit of about 10 criteria per issue only bloats the issue count on GitHub; the work needs a better rule. (user)
 
 The size check found three signals: the issue names about 50 criteria (AC1 to AC29, AC47 to AC61, AC65 to AC69 of the slice 1 spec), five times the factory's limit of about 10. It mixes a high-risk part, the stored style (`STYLES` and the `pill_style` values), with medium and low parts. And it has more than one outcome that could ship on its own.
 
@@ -18,21 +57,6 @@ The size check found three signals: the issue names about 50 criteria (AC1 to AC
 Slices 2 to 4 (#577 to #579) stay blocked by the last of these.
 
 Recommendation: (a). Each slice stays in reach of one build session, and only the first carries the high-risk stored-data change.
-
-### Q8: The glass list once the thumbs buttons are in the row
-
-**Blocking:** no — the builder can take the recommendation, and the list is internal to the page and `pill_frame`.
-
-**Impact:** with Liquid Glass on, a glass view is kept for a thumbs segment that no longer exists — nobody — normal use — one list and its test.
-
-Slice 1a sends three glass rects with Liquid Glass on: the dictation pill, the thumbs segment and the meeting pill (#517, AC36). In this slice the thumbs buttons move into the row, so the thumbs segment goes.
-
-- (a) Two rects, the dictation pill then the meeting pill. `look::glass` keeps the views that stay (#517, AC43), so the change from three to two shows no fade.
-- (b) Keep three rects, with the thumbs rect always `shown: false`.
-
-Recommendation: (a). It sends only what is drawn, and the count stays fixed at two from then on.
-
-## Answered
 
 ### Q6: Answers Q3 to Q25 of the slice 1 spec hold
 
