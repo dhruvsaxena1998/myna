@@ -139,7 +139,9 @@
   .sub.hint { max-width: none; text-overflow: clip; } /* the Shortcut's keycaps: no maximum, but it gives way at 480 points like any detail */
   .time { display: inline-flex; align-items: center; gap: 8px; color: var(--hud-2); font-variant-numeric: tabular-nums; }
   .time.strong { color: var(--hud-fg); }
-  .hud :global(kbd) { font: inherit; padding: 0 4px; margin: 0 1px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); color: var(--hud-fg); }
+  /* Settings styles its own keycaps (`.prefs kbd`, `.prefs .keys`); the preview must draw them as the pill does. */
+  .hud :global(.keys) { display: inline; gap: 0; }
+  .hud :global(kbd) { display: inline; min-width: 0; height: auto; box-sizing: content-box; font: inherit; padding: 0 4px; margin: 0 1px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); color: var(--hud-fg); }
   .hud :global(kbd .side) { color: inherit; } /* the mark takes the keycap's colour on the HUD, and sits on the baseline (DESIGN.md Keycap) */
 
   /* One indicator box, the same size in every state. */

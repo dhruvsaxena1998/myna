@@ -174,14 +174,10 @@
   .hud { position: absolute; display: flex; align-items: center; gap: var(--sp-2); color: var(--hud-fg); background: var(--hud-bg); box-shadow: var(--shadow-hud), inset 0 0 0 .5px var(--hud-edge);
     transition: top var(--dur) var(--ease-out), left var(--dur) var(--ease-out); font-size: var(--fs-footnote); white-space: nowrap; }
   .hud.capsule { height: 32px; padding: 0 14px 0 10px; border-radius: 16px; }
-  .hud.orb { width: 28px; height: 28px; border-radius: 50%; justify-content: center; }
   .hud.wave { height: 34px; padding: 0 12px; border-radius: 17px; }
-  .hud.card { height: 44px; padding: 0 14px; border-radius: 14px; }
   .hud .bars { display: flex; gap: 2px; align-items: center; height: 14px; }
   .hud .bars i { width: 2px; border-radius: 1px; background: currentColor; }
-  .hud .t2 { display: grid; line-height: 14px; } .hud .t2 small { opacity: .7; font-size: var(--fs-caption); }
   .hud .tm { font-variant-numeric: tabular-nums; opacity: .8; }
-  .ring { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; opacity: .9; }
 
   /* Model rows on the drill-in: name, one line, then ratings and download state on one line. */
   .mrow { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); position: relative; min-height: 60px; }
@@ -299,7 +295,7 @@ const MODELS = { openai: ["qwen2.5:7b-instruct", "llama3.2:3b"], openrouter: ["a
 const DECIDERS = ["openai/gpt-5-nano"];
 const LANGS = ["English", "German", "French", "Spanish", "Italian", "Portuguese", "Hindi", "Japanese"];
 const UNLOAD = [[0, "Right after each use"], [60, "After 1 minute"], [300, "After 5 minutes"], [900, "After 15 minutes"], [3600, "After 1 hour"], [-1, "Never"]];
-const STYLES = [["capsule", "Capsule"], ["orb", "Orb"], ["wave", "Waveform"], ["card", "Card"]];
+const STYLES = [["capsule", "Capsule"], ["wave", "Waveform"]];
 const PLACES = [["bottom", "Bottom centre"], ["top", "Top centre"], ["bottom-right", "Bottom right"], ["top-right", "Top right"]];
 const UPD = [["auto", "Check and download", "Downloads in the background, then asks you to restart."], ["check", "Check only", "Tells you when there’s an update. You choose when to download."], ["off", "Off", "Only checks when you click Check for updates."]];
 const FREQ = [["launch", "At launch and daily", "Checks each time Myna opens, and once a day while it’s open."], ["day", "Daily", "Checks once a day, even if you quit and reopen Myna."], ["week", "Weekly", "Checks once a week, even if you quit and reopen Myna."]];
@@ -396,8 +392,7 @@ function perm(kind) {
 function hud() {
   const v = S.voice, bars = (n) => `<span class="bars">${Array.from({ length: n }, (_, i) => `<i style="height:${[6, 10, 14, 9, 12, 5, 11, 8, 13, 7][i % 10]}px"></i>`).join("")}</span>`;
   const pos = { bottom: "left:50%;transform:translateX(-50%);bottom:12px", top: "left:50%;transform:translateX(-50%);top:12px", "bottom-right": "right:12px;bottom:12px", "top-right": "right:12px;top:12px" }[v.place];
-  const hint = `${v.mode === "hold" ? "Let go" : "Press"} ${v.key ? v.key.join(" ") : ""} to add`;
-  const body = { capsule: `${bars(6)}Listening`, orb: bars(4), wave: `${bars(10)}<span class="tm">0:04</span>`, card: `<span class="ring"></span><span class="t2">Listening<small>${esc(hint)}</small></span>` }[v.style];
+  const body = { capsule: `${bars(6)}Listening`, wave: `${bars(10)}<span class="tm">0:04</span>` }[v.style];
   return `<li class="stage-row" role="img" aria-label="Preview: ${STYLES.find((s) => s[0] === v.style)[1]} pill, ${PLACES.find((p) => p[0] === v.place)[1]}"><span class="hud ${v.style}" style="${pos}">${body}</span></li>`;
 }
 
@@ -546,7 +541,7 @@ const VIEWS = {
   experimental() {
     const e = S.exp;
     return sec("Appearance",
-      row("Liquid Glass", "Uses macOS’s own glass for the pill and the Settings window.", sw("x-liq", e.liquid, "exp.liquid")) +
+      row("Liquid Glass", "Uses macOS’s own glass for the Settings window.", sw("x-liq", e.liquid, "exp.liquid")) +
       row("Glass opacity", "Tinted is easier to read on a busy desktop.", `<span class="slider">${ic("clear")}<input type="range" class="range" id="frost" min="0" max="100" value="${e.frost}" style="--v:${e.frost}%" data-act="exp.frost" ${e.liquid ? "" : "disabled"} aria-label="Glass opacity">${ic("tinted")}</span>`)) +
       sec("Voice typing", row("Stats for nerds", "Adds a page to the main window with the numbers behind each dictation.", sw("x-stats", e.stats, "exp.stats")));
   },

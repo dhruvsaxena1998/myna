@@ -143,7 +143,7 @@
       if (dict.state === "listening") secs = Math.floor((Date.now() - started) / 1000);
       if (call?.state === "ending" || choice) now = Date.now();
       if (meetStarted !== null) meetSecs = Math.max(0, Math.floor((Date.now() - meetStarted) / 1000));
-    }, 250);
+    }, 100);
     const un = [
       listen<Dictation | { state: "idle" }>("dictation", ({ payload }) => {
         clearTimeout(hide);
