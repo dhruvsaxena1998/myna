@@ -101,6 +101,72 @@ fn frame(visible: NSRect, place: &str, size: NSSize) -> NSRect {
     NSRect::new(NSPoint::new(x, y), size)
 }
 
+// Slice 2b stubs (tests first): no behaviour yet, the builder replaces each body.
+/// The screen a placement asks for.
+#[allow(dead_code)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Which {
+    Main,
+    Focused,
+    Own,
+}
+
+/// What a screen change does to the window.
+#[allow(dead_code)]
+#[derive(Debug, Clone, PartialEq)]
+enum Move {
+    Stay,
+    By(f64, f64),
+    Place(String, Which),
+}
+
+/// The placement state, under one lock in the build.
+#[allow(dead_code)]
+#[derive(Default)]
+struct Placing {
+    ticket: u64,
+    want: Option<String>,
+    placed: Option<(f64, f64)>,
+    dragged: bool,
+}
+
+#[allow(dead_code)]
+impl Placing {
+    fn ask(&mut self, _place: String) -> u64 {
+        todo!()
+    }
+    fn newest(&self, _t: u64) -> bool {
+        todo!()
+    }
+    fn applied(&mut self, _origin: (f64, f64)) {
+        todo!()
+    }
+    fn away(&mut self, _origin: (f64, f64)) -> bool {
+        todo!()
+    }
+}
+
+#[allow(dead_code)]
+fn flip(_at: NSPoint, _first_height: f64) -> NSPoint {
+    todo!()
+}
+#[allow(dead_code)]
+fn screen_of(_centre: Option<NSPoint>, _frames: &[NSRect], _main: usize) -> usize {
+    todo!()
+}
+#[allow(dead_code)]
+fn pick(_which: Which, _window: NSPoint, _focused: Option<NSPoint>, _frames: &[NSRect], _main: usize) -> usize {
+    todo!()
+}
+#[allow(dead_code)]
+fn clamp(_pill: NSRect, _visible: NSRect) -> (f64, f64) {
+    todo!()
+}
+#[allow(dead_code)]
+fn after_screens(_window: NSRect, _want: Option<&str>, _dragged: bool, _hit: Option<[f64; 4]>, _screens: &[(NSRect, NSRect)]) -> Move {
+    todo!()
+}
+
 /// The pill shows it; setup's key test listens too.
 fn tell(app: &AppHandle, v: serde_json::Value) {
     for w in ["pill", "onboarding"] {
@@ -436,5 +502,156 @@ mod tests {
         let (got, bottom) = (frame(v, "middle", size), frame(v, "bottom", size));
         assert_eq!((got.origin.x, got.origin.y), (bottom.origin.x, bottom.origin.y));
         assert_eq!((got.size.width, got.size.height), WINDOW);
+    }
+
+    // #577 slice 2b. Two screens: 1440 x 900 at the origin (visible 875 high), 1920 x 1080 beside it (visible 1055).
+    fn r(x: f64, y: f64, w: f64, h: f64) -> NSRect {
+        NSRect::new(NSPoint::new(x, y), NSSize::new(w, h))
+    }
+    fn two() -> [NSRect; 2] {
+        [r(0.0, 0.0, 1440.0, 900.0), r(1440.0, 0.0, 1920.0, 1080.0)]
+    }
+    fn two_with_visible() -> [(NSRect, NSRect); 2] {
+        [(r(0.0, 0.0, 1440.0, 900.0), r(0.0, 0.0, 1440.0, 875.0)), (r(1440.0, 0.0, 1920.0, 1080.0), r(1440.0, 0.0, 1920.0, 1055.0))]
+    }
+    fn pt(x: f64, y: f64) -> NSPoint {
+        NSPoint::new(x, y)
+    }
+
+    // AC18
+    #[test]
+    fn an_accessibility_point_is_flipped_with_the_first_screens_height() {
+        let p = flip(pt(100.0, 200.0), 900.0);
+        assert_eq!((p.x, p.y), (100.0, 700.0));
+        let top_left = flip(pt(0.0, 0.0), 900.0);
+        assert_eq!((top_left.x, top_left.y), (0.0, 900.0));
+    }
+
+    // AC19
+    #[test]
+    fn the_screen_is_the_one_that_holds_the_focused_windows_centre() {
+        let f = two();
+        assert_eq!(screen_of(Some(pt(2000.0, 500.0)), &f, 0), 1, "inside the second screen");
+        assert_eq!(screen_of(Some(pt(100.0, 100.0)), &f, 1), 0, "inside the first screen, whatever the main one is");
+        assert_eq!(screen_of(Some(pt(1440.0, 10.0)), &f, 0), 1, "the right edge of a frame is not inside it");
+    }
+
+    // AC20
+    #[test]
+    fn a_failed_read_picks_the_main_screen() {
+        let f = two();
+        assert_eq!(screen_of(None, &f, 1), 1);
+        assert_eq!(screen_of(None, &f, 0), 0);
+    }
+
+    // AC21
+    #[test]
+    fn a_centre_on_no_screen_picks_the_main_screen() {
+        let f = two();
+        assert_eq!(screen_of(Some(pt(5000.0, 5000.0)), &f, 1), 1);
+        assert_eq!(screen_of(Some(pt(-10.0, -10.0)), &f, 0), 0);
+    }
+
+    // AC47
+    #[test]
+    fn placing_again_keeps_the_pill_on_its_own_screen() {
+        let f = two();
+        let own = pick(Which::Own, pt(2000.0, 500.0), Some(pt(100.0, 100.0)), &f, 0);
+        assert_eq!(own, 1, "the window's centre is on the second screen, the focused window's on the first");
+        let own = pick(Which::Own, pt(100.0, 100.0), Some(pt(2000.0, 500.0)), &f, 1);
+        assert_eq!(own, 0, "and the other way round");
+    }
+
+    // AC48
+    #[test]
+    fn a_pill_whose_screen_is_gone_goes_to_the_focused_screen() {
+        let f = two();
+        assert_eq!(pick(Which::Own, pt(9000.0, 9000.0), Some(pt(2000.0, 500.0)), &f, 0), 1, "the focused window's screen");
+        assert_eq!(pick(Which::Own, pt(9000.0, 9000.0), Some(pt(100.0, 100.0)), &f, 1), 0, "the focused window's screen");
+        assert_eq!(pick(Which::Own, pt(9000.0, 9000.0), None, &f, 1), 1, "no focused centre: the main screen");
+        assert_eq!(pick(Which::Own, pt(9000.0, 9000.0), Some(pt(7000.0, 7000.0)), &f, 1), 1, "a focused centre on no screen: the main screen");
+    }
+
+    // AC27
+    #[test]
+    fn a_later_placement_wins_over_a_slower_earlier_one() {
+        let mut p = Placing::default();
+        let first = p.ask("bottom".into());
+        let second = p.ask("top".into());
+        assert_ne!(first, second);
+        assert!(!p.newest(first), "the earlier ticket is no longer the newest, whichever read finishes last");
+        assert!(p.newest(second));
+        assert_eq!(p.want.as_deref(), Some("top"), "the Position of the newest placement");
+    }
+
+    // AC28
+    #[test]
+    fn a_screen_change_places_a_pill_at_its_position_again() {
+        let window = r(500.0, 24.0, 496.0, 186.0);
+        let got = after_screens(window, Some("top"), false, None, &two_with_visible());
+        assert_eq!(got, Move::Place("top".into(), Which::Own));
+        let got = after_screens(window, Some("bottom-right"), false, Some([8.0, 8.0, 400.0, 100.0]), &two_with_visible());
+        assert_eq!(got, Move::Place("bottom-right".into(), Which::Own), "a click rect doesn't matter when the pill is at its Position");
+    }
+
+    // AC29
+    #[test]
+    fn a_screen_change_before_any_placement_moves_nothing() {
+        let window = r(500.0, 24.0, 496.0, 186.0);
+        for dragged in [false, true] {
+            for hit in [None, Some([8.0, 8.0, 400.0, 100.0])] {
+                assert_eq!(after_screens(window, None, dragged, hit, &two_with_visible()), Move::Stay, "dragged {dragged}, hit {hit:?}");
+            }
+        }
+    }
+
+    // AC30
+    #[test]
+    fn a_dragged_pill_partly_off_its_screen_moves_fully_inside() {
+        let hit = Some([8.0, 8.0, 400.0, 100.0]);
+        // Click rect x 1208..1608, y 178..278: 168 points past the first screen's right edge, centre inside that screen.
+        let got = after_screens(r(1200.0, 100.0, 496.0, 186.0), Some("bottom"), true, hit, &two_with_visible());
+        assert_eq!(got, Move::By(-168.0, 0.0));
+        // Click rect x 208..608, y 778..878: 3 points above the visible top (875), centre inside the frame.
+        let got = after_screens(r(200.0, 700.0, 496.0, 186.0), Some("bottom"), true, hit, &two_with_visible());
+        assert_eq!(got, Move::By(0.0, -3.0));
+    }
+
+    // AC31
+    #[test]
+    fn a_dragged_pill_inside_its_screen_stays() {
+        let got = after_screens(r(200.0, 100.0, 496.0, 186.0), Some("bottom"), true, Some([8.0, 8.0, 400.0, 100.0]), &two_with_visible());
+        assert_eq!(got, Move::Stay);
+    }
+
+    // AC32
+    #[test]
+    fn a_dragged_pill_on_no_screen_goes_to_its_position() {
+        let got = after_screens(r(5000.0, 5000.0, 496.0, 186.0), Some("top-right"), true, Some([8.0, 8.0, 400.0, 100.0]), &two_with_visible());
+        assert_eq!(got, Move::Place("top-right".into(), Which::Focused));
+    }
+
+    // AC33
+    #[test]
+    fn a_dragged_window_with_no_pill_goes_to_its_position() {
+        let got = after_screens(r(200.0, 100.0, 496.0, 186.0), Some("top"), true, None, &two_with_visible());
+        assert_eq!(got, Move::Place("top".into(), Which::Focused));
+    }
+
+    // AC34
+    #[test]
+    fn a_window_away_from_its_last_placement_is_dragged() {
+        let mut p = Placing::default();
+        assert!(!p.away((10.0, 10.0)), "no placement yet: not dragged");
+        p.applied((100.0, 200.0));
+        assert!(!p.away((100.0, 200.0)));
+        assert!(!p.away((100.4, 200.4)), "within 0.5 points");
+        assert!(!p.dragged);
+        assert!(p.away((101.0, 200.0)), "more than 0.5 on x");
+        assert!(p.dragged);
+        p.applied((101.0, 200.0));
+        assert!(!p.dragged, "a placement makes it count as at its Position again");
+        assert!(!p.away((101.0, 200.0)));
+        assert!(p.away((101.0, 201.0)), "more than 0.5 on y");
     }
 }
