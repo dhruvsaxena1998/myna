@@ -6,7 +6,7 @@ Goal: the pill's window is one fixed size, and the pill is placed by its Positio
 
 | Slice | What it makes work | Risk | Blocked by | Status |
 |---|---|---|---|---|
-| 2a | The fixed pill window: one 480 × 170 window with an 8-point margin, the pill placed by Position on the main screen with today's gaps, and the click area from `pill_frame { hits, glass }` | low (Q24) | none | building (next) |
+| 2a | The fixed pill window: one 480 × 170 window with an 8-point margin, the pill placed by Position on the main screen with today's gaps, and the click area from `pill_frame { hits, glass }` | low (Q24) | none | merged (PR #595) |
 | 2b | Placement on the focused screen: the focused-screen read, placing again on a Position or screen change, the clamp of a dragged meeting pill, the call offer placed at launch and when it shows | high | 2a | planned |
 
 ## Shared decisions

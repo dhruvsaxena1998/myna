@@ -1,86 +1,152 @@
 # Design
 
-Slice 2a: the window gets one size in `tauri.conf.json`, the page anchors the pill 8 points inside it, and `pill::place` computes the window's frame with one pure function, so that the pill keeps today's gaps on the main screen. Words are defined in [context.md](context.md#glossary).
+Slice 2b: `pill.rs` picks the screen of a placement, places the window again on a new Position and on a screen change, and clamps a dragged pill. `lib.rs` places the window at launch and when a call's offer shows. Every decision is a pure function, with thin AppKit and Accessibility code around it. Words are defined in [context.md](context.md#glossary).
 
-Add no thread, no lock, no command and no event. The tier is low because of that (`spec.md`, *Risk*), and a build that adds one raises it. `pill_frame`, the poll, `POLL`, `setup`, `look::glass`, `src/lib/pillFrame.ts` and `src/lib/Pill.svelte` stay as they are.
+Keep the new concurrency to what this file names: one short thread per placement that reads the focused window, and one new lock, `PLACING`. The tier is high because of them (`spec.md`, *Risk*). The poll keeps its loop and its hover test, and its main-thread closure gets one call, `away` (*The screen change*).
 
-## Not in this slice
+## What slice 2a built, and stays
 
-These belong to slice 2b ([slices.md](slices.md)). Build none of them, and leave no stub, flag or unused function for them:
+Done in 2a, PR #595. Use these as they are, and change none of them:
 
-- The focused-window read through Accessibility, `flip`, `screen_of`, and a placement on any screen but the main screen.
-- Placing again: `pill_look_set` calling `place`, the ticket, the `Placing` state and its lock.
-- The screen change: the observer for `NSApplicationDidChangeScreenParametersNotification`, the dragged flag in the poll, `after_screens` and `clamp`.
-- A call's offer placed at launch and when it shows.
+- The window's size in `src-tauri/tauri.conf.json`, and the `.spot` rules of `src/routes/pill/+page.svelte`.
+- `MARGIN`, `GAP_BOTTOM`, `GAP_RIGHT`, `GAP_TOP` and the pure function `frame(visible, place, size)` (`src-tauri/src/pill.rs:89` to `102`). This slice calls `frame` with the visible frame of the screen it picks.
+- `pill_frame`, `POLL`, `set`, `pass`, `inside`, `over`, `hover`, `look::glass`, `src/lib/` and every Playwright spec.
 
 ## Outputs
 
 | File | What |
 |---|---|
-| `src-tauri/tauri.conf.json` | The `pill` window: `width` 496, `height` 186. Every other field stays. |
-| `src/routes/pill/+page.svelte` | The `.spot` rules: 8 points from the window's edge in place of 24 and 12. Nothing else. |
-| `src-tauri/src/pill.rs` | The constants, the pure function `frame`, `place` calling it, and the tests. |
-| `tests/pill-window.node-test.mjs` | New. Reads `src-tauri/tauri.conf.json` (AC1). `pnpm test:unit` runs it. |
-| `tests/pill-window.spec.ts` | New. AC4 to AC9, in a 496 × 186 viewport, with the helpers of `tests/pill-fixture.ts` and `tests/pill-frame.ts`. |
-| `tests/pill.spec.ts`, `tests/pill-states.spec.ts`, `tests/calls.spec.ts` | Each `setViewportSize({ width: 720, height: 100 })` becomes 496 × 186 (`tests/pill.spec.ts:354`, `tests/pill-states.spec.ts:128`, `134`, `141`, `186` and `475`, `tests/calls.spec.ts:190`), and each bound that names 720, 100, 24 or 12 as the window's follows (`tests/pill.spec.ts:366`; AC14). The test `sits against the edges of its position, in both styles` (`tests/pill.spec.ts:162`) expects 8 points. `tests/meeting.spec.ts` sets no 720 × 100 viewport: change it only where a bound names the old window. |
-| Docs | The wiki page of `context.md`: the window has one size, and why (AC42). `README.md` doesn't change: the user sees the pill where it is today. |
+| `src-tauri/src/pill.rs` | The pure functions `flip`, `screen_of`, `pick`, `clamp` and `after_screens`; the `Placing` state and its lock; the focused-window read; `place_on` and the new body of `place`; the screen-change observer in `setup`; the `away` call in the poll; the tests. |
+| `src-tauri/src/lib.rs` | `pill_look_set` asks for a placement when the Position changed (AC26). The launch placement after `pill::setup` (AC49). The `Do::Offer` arm of `watch_calls` calls `pill::place` (AC50). |
+| Docs | The wiki pages of `context.md`, and `README.md`'s pill line (line 11): the pill shows on the screen you type on, a new Position moves it at once, and it stays on a screen when the screens change (AC42). |
 
-`src-tauri/src/lib.rs`, `src-tauri/src/session.rs`, `src-tauri/src/meeting_session.rs`, `src-tauri/src/storage.rs`, `src-tauri/src/look.rs`, `src/lib/` and `src-tauri/capabilities/` don't change.
+`src-tauri/src/session.rs`, `src-tauri/src/meeting_session.rs`, `src-tauri/src/storage.rs`, `src-tauri/src/look.rs`, `src-tauri/src/calls.rs`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/capabilities/`, `src/` and `tests/` don't change.
 
 ## Order of steps
 
-1. The window and the page. Set the size in `tauri.conf.json`, change the `.spot` rules, and move the specs to the new viewport. Done when: AC1 and AC4 to AC14 and AC46 pass.
-2. The placement in `pill.rs`: the constants, `frame`, and `place` calling it. Done when: `cargo test pill::` passes AC2 and AC15 to AC17, and AC3, AC23, AC36 and AC43 hold on a reading.
-3. The docs. Done when: AC42 holds on a reading.
-4. The checks under *Checks before the builder reports*.
+1. The pure functions `flip`, `screen_of` and `pick`. Done when: `cargo test pill::` passes AC18 to AC21, AC47 and AC48.
+2. The `Placing` state, the focused-window read, `place_on` and `place`. Done when: AC27 and AC34 pass, and AC22, AC23, AC36, AC43, AC45 and AC52 hold on a reading.
+3. `lib.rs`: `pill_look_set`, the launch placement and the offer. Done when: AC26, AC49 and AC50 hold on a reading.
+4. The screen change: `clamp`, `after_screens`, the `away` call in the poll, and the observer in `setup`. Done when: `cargo test pill::` passes AC28 to AC33, and AC35 holds on a reading.
+5. The docs. Done when: AC42 holds on a reading.
+6. The checks under *Checks before the builder reports*.
 
-Steps 1 and 2 go in one commit: with only one of them the pill's gaps on the screen are wrong (8 points with step 1 alone; 40 at the bottom and right and 16 at the top with step 2 alone).
+## `pill.rs`: the pure functions
 
-## The page
+All of these take and return plain rects, points and indexes, with no window and no lock, so the tests need no AppKit object. Name them as below, or keep the test names of `spec.md` if a name changes. A rect holds a point when `x ≤ px < x + w` and `y ≤ py < y + h`.
 
-Today `.spot` is `position: fixed` with `bottom: var(--sp-5)`, `top: var(--sp-3)` and `right: var(--sp-5)` (`src/routes/pill/+page.svelte:239` to `243`). The gaps move to Rust, so the page keeps only the margin:
+- `flip(at: NSPoint, first_height: f64) -> NSPoint`: `(at.x, first_height − at.y)`. The first screen is `NSScreen::screens()[0]`, the one with the menu bar (AC18).
+- `screen_of(centre: Option<NSPoint>, frames: &[NSRect], main: usize) -> usize`: the index of the first frame that holds `centre`, else `main` (AC19, AC20, AC21). `centre` is already in AppKit's coordinates.
+- `Which` is `Main`, `Focused` or `Own`: the screen a placement asks for.
+- `pick(which: Which, window: NSPoint, focused: Option<NSPoint>, frames: &[NSRect], main: usize) -> usize`, where `window` is the centre of the pill's window:
+  - `Main`: `main`.
+  - `Focused`: `screen_of(focused, frames, main)`.
+  - `Own`: the index of the first frame that holds `window` (AC47), else `screen_of(focused, frames, main)` (AC48).
+- `clamp(pill: NSRect, visible: NSRect) -> (f64, f64)`: the smallest move, per axis, that puts `pill` inside `visible`; `(0, 0)` when it is inside. When `pill` is wider or taller than `visible`, its left or bottom edge goes to `visible`'s.
+- `Move` is `Stay`, `By(f64, f64)` or `Place(String, Which)`.
+- `after_screens(window: NSRect, want: Option<&str>, dragged: bool, hit: Option<[f64; 4]>, screens: &[(NSRect, NSRect)]) -> Move`, where a screen is its frame and its visible frame:
+  - `want` is none (no placement was asked for since launch): `Stay` (AC29).
+  - not `dragged`: `Place(want, Own)` (AC28, [Q6](questions.md)).
+  - `dragged`, and `hit` is none: `Place(want, Focused)` (AC33, [Q4](questions.md)).
+  - `dragged`, with a `hit`: turn the click rect into screen coordinates with `window`, the reverse of `inside` (`src-tauri/src/pill.rs:199`): x is `window.x + hit[0]`, y is `window.y + window.h − hit[1] − hit[3]`, with the size `hit[2]` × `hit[3]`. Its centre is in no screen's frame: `Place(want, Focused)` (AC32). Else `clamp` it on that screen's visible frame: `By(dx, dy)` (AC30), or `Stay` when the move is `(0, 0)` (AC31).
+- `hit` is the first click rect. A meeting pill has one, its whole shell (`src/routes/pill/+page.svelte:209`), and only a meeting pill is dragged.
 
-- `.bottom, .bottom-right { bottom: 8px; }`, `.top, .top-right { top: 8px; }`, `.bottom-right, .top-right { right: 8px; }`.
-- `.bottom, .top` keep `left: 0; right: 0; justify-content: center`.
-- The slide (`translate: 0 8px`, and `0 -8px` at the top) stays. It runs inside the margin.
+The two rules for "its screen" differ on purpose. A dragged pill's screen holds the centre of its click rect ([Q4](questions.md)). A pill at its Position has its own screen, which holds the centre of the window ([Q6](questions.md)).
 
-The pill's `max-width: 480px` (`src/lib/Pill.svelte:132`) is the inner area's width, so no state reaches the margin. `rect()` sums offsets up to the window, so the click rects need no change.
+## `pill.rs`: the state
 
-## `pill.rs`: constants and the pure function
+One new static beside `POLL`, under one lock: `static PLACING: Mutex<Placing>`.
 
-`frame` takes and returns plain rects, with no window, so the tests need no AppKit object. Name it as below, or keep the test names of `spec.md` if a name changes.
+```rust
+struct Placing {
+    ticket: u64,                 // the newest placement asked for
+    want: Option<String>,        // its Position
+    placed: Option<(f64, f64)>,  // the last placement applied: the window's origin
+    dragged: bool,               // the poll saw the window away from `placed`
+}
+```
 
-- `MARGIN` is 8. `GAP_BOTTOM` and `GAP_RIGHT` are 24. `GAP_TOP` is 12. The page's 8 px and `MARGIN` are the same number: say so in a comment at both.
-- `frame(visible: NSRect, place: &str, size: NSSize) -> NSRect`: the window's frame, with `size` unchanged. AppKit's y grows upward.
-  - x, centred: `visible.x + (visible.w − size.w) / 2`. x, right: `visible.x + visible.w − GAP_RIGHT + MARGIN − size.w`.
-  - y, bottom: `visible.y + GAP_BOTTOM − MARGIN`. y, top: `visible.y + visible.h − GAP_TOP + MARGIN − size.h`.
-  - A `place` that ends in `right` is a right Position, one that starts with `top` is a top Position, and anything else is `bottom`, as today (`src-tauri/src/pill.rs:83`).
+The functions are methods of `Placing` that take `&mut self` or `&self`, so each test builds its own `Placing` and never touches the static. `pill.rs` already has a free function `ask` (`src-tauri/src/pill.rs:123`, the thumbs question): don't add a second one.
 
-The inner area of AC15 is the returned frame shrunk by `MARGIN` on each side. For `bottom` its bottom edge is `visible.y + GAP_BOTTOM`, 24 points above the visible frame's bottom.
+- `Placing::ask(&mut self, place: String) -> u64` raises `ticket`, stores `place` in `want` and returns the ticket. `Placing::newest(&self, t: u64) -> bool` is true only for the newest ticket. AC27's test asks twice and checks that only the second ticket is the newest.
+- `Placing::applied(&mut self, origin)` stores `placed` and clears `dragged`.
+- `Placing::away(&mut self, origin) -> bool` is true when `origin` is more than 0.5 points from `placed` on either axis; it sets `dragged` when true. With no `placed` it is false. AC34's test calls `applied`, `away` with a far origin, then `applied` again.
+- **The lock rule (AC52).** Take `PLACING` for one call of one method, in a statement of its own, so the guard is dropped at the end of that statement. Never hold it across `run_on_main_thread`, an Accessibility call, a `POLL` lock or the database lock. Take `POLL` and `PLACING` one after the other, never one inside the other.
 
-## `pill.rs`: `place`
+### One source: the Position
 
-`place(app, place)` keeps its signature and its shape (`src-tauri/src/pill.rs:77` to `87`), so `session.rs` and `meeting_session.rs` don't change. Only the two lines that compute x and y change:
+The Position is kept in three places: the database (`pill_place`), the page (`look.place`, from `pill-look`) and Rust's memory (`Placing.want`).
 
-1. As today: get the `pill` window, and in one `run_on_main_thread` closure read `NSScreen::mainScreen(mtm)`. With no main screen, return (AC23).
-2. `let to = frame(screen.visibleFrame(), &place, ns.frame().size);`
-3. `ns.setFrameOrigin(to.origin);`
+- **The single point** where a new Position takes effect is `set_look`'s write of `pill_place` (`src-tauri/src/pill.rs:31`). A start, the launch and a call's offer read the Position from the database, and `pill_look_set` passes on the value it just saved.
+- **The order** in `pill_look_set`: save, emit `pill-look`, ask for the placement. `place_on` stores `want` in `Placing::ask`, in the same call, before the read starts. So `want` is always the Position of the newest placement asked for, and a screen change places with `want`, never with a Position kept from an applied placement ([Q13](questions.md)).
+- **The save is refused:** the `?` returns before the emit and the placement. All three places hold the old Position.
+- **A placement is superseded by a newer ticket:** the newer `ask` already stored its own Position in `want`, and that placement is the one applied.
+- **A placement returns early with no screen:** `applied` isn't called, and `want` already holds the new Position. A later screen change places at it, where the page draws.
+- **A style-only save** (AC26) emits and doesn't place: the Position is the same in all three places.
 
-The window stays inside the visible frame at every Position, as today: its edge is 16 points inside at the bottom and at the right, and 4 points below the visible frame's top at a top Position (`spec.md`, A14).
+## `pill.rs`: the focused-window read
 
-Only the origin is set: the size is the config's (AC2, AC3). Nothing here makes the window key, orders it to the front or activates Myna (AC43). Correct the doc comment of `place`: it places the window on the main screen, and the page sets the pill 8 points inside the window.
+`focused_centre() -> Option<NSPoint>`, in Accessibility's coordinates (from the top left of the first screen, y downward). It runs off the main thread only (AC22).
+
+1. The frontmost app's pid: `NSWorkspace::sharedWorkspace().frontmostApplication()`, as `src-tauri/src/session.rs:1367` reads it.
+2. `AXUIElementCreateApplication(pid)`, then `AXUIElementSetMessagingTimeout(app, 0.1)` before any read.
+3. `AXUIElementCopyAttributeValue(app, "AXFocusedWindow")`, then `AXUIElementSetMessagingTimeout(window, 0.1)`: the timeout is per element ([Q15](questions.md)). Then `AXPosition` and `AXSize` of that window, each through `AXValueGetValue` (a `CGPoint` and a `CGSize`).
+4. The centre is the position plus half the size.
+
+Any step that returns no value, an error or a value of another type gives `None`. Release every Core Foundation value the function copies, on every path. Declare the functions in an `extern "C"` block in `pill.rs`, the way `src-tauri/src/permissions.rs:119` to `122` declares `AXIsProcessTrusted`; the framework is already linked. Don't call `AXIsProcessTrusted` first: without the permission the read fails, and that is the same `None`.
+
+## `pill.rs`: `place` and `place_on`
+
+`place(app, place)` keeps its signature (`src-tauri/src/pill.rs:77`), so `session.rs`, `meeting_session.rs` and their test doubles don't change (AC36). Its body becomes `place_on(app, place, Which::Focused)`.
+
+`pub fn place_on(app: &AppHandle, place: String, which: Which)`:
+
+1. Get the `pill` window, or return. `let t = PLACING.lock().unwrap().ask(place.clone());`
+2. `Which::Main`: no read. Go to step 3 with no centre.
+   `Which::Focused` and `Which::Own`: spawn a thread. In it: `let centre = focused_centre();`, then step 3. `Own` runs the read too, so that both have one path; `pick` uses the centre only when the pill's own screen is gone.
+3. `app.run_on_main_thread(...)`. In the closure, in this order:
+   1. Return when `!PLACING.lock().unwrap().newest(t)` (AC45). Nothing is read or moved before this check.
+   2. Get the `NSWindow` and the `MainThreadMarker`. Read `NSScreen::screens(mtm)`. With an empty list, return (AC23).
+   3. `main` is the index of the screen whose frame equals `NSScreen::mainScreen(mtm)`'s frame, or 0 when there is no main screen or no match.
+   4. Flip `centre` with the first screen's height. `window` is the centre of `ns.frame()`. `let i = pick(which, window, centre, &frames, main);`
+   5. `let to = frame(screens[i].visibleFrame(), &place, ns.frame().size);` then `ns.setFrameOrigin(to.origin);`
+   6. `PLACING.lock().unwrap().applied(...)` with the origin read back from `ns.frame().origin`, not the computed one. A centred x can end in .5, AppKit may round it, and that sits on the 0.5-point limit of `away`.
+
+Only the origin is set (AC43). Nothing here makes the window key, orders it to the front or activates Myna. The thread lives for one read, at most 0.3 s (three reads of 0.1 s), and owns nothing but the `AppHandle` clone, the Position and `which`. No code waits for it: the caller returns right after the spawn. This matters for `pill_look_set` and the screen-change block, which run on the main thread while the read may ask Myna's own Settings window.
+
+Correct the doc comment of `place`: it places the window on the focused screen, and on the main screen when the read fails.
+
+## `pill.rs`: the screen change
+
+- **The dragged flag.** In the poll's main-thread closure (`src-tauri/src/pill.rs:181`), after the hover test, call `PLACING.lock().unwrap().away(...)` with `ns.frame().origin`. The poll runs while a click rect is set, which covers every meeting pill. The `POLL` lock is not held there: `pass()` returned before the closure was made.
+- **The observer (AC35).** In `setup`, on `NSNotificationCenter::defaultCenter()`, add one observer for `NSApplicationDidChangeScreenParametersNotification` with a block, and `std::mem::forget` it, as `src-tauri/src/fnkey.rs:254` to `266` does for the wake notifications. Pass no queue (`None`), as `fnkey.rs:264` does: AppKit posts this notification on the main thread. `setup` needs the `AppHandle` for the block: take it from the window (`w.app_handle()`).
+- **The block,** on the main thread. Return when `MainThreadMarker::new()` gives none. Read, one after the other: the window's frame; `want` and `dragged` from `PLACING`; the first click rect from `POLL`; the screens as frame and visible frame. Call `after_screens`.
+  - `Stay` does nothing.
+  - `Place(p, which)` calls `place_on(&app, p, which)`.
+  - `By(dx, dy)` calls `setFrameOrigin` with the moved origin, in one step with no animation. It takes no ticket and doesn't call `applied`, so the pill still counts as dragged.
+- A screen change comes as several notifications in a row. Each `Place` takes a new ticket, and the last one is applied. An earlier `Place` that is still reading when a `By` runs applies afterwards and clears `dragged`: the pill ends at its Position, on a screen.
+
+A known limit, accepted in [Q8](questions.md) and carried in `spec.md` *Out of scope*: macOS may move the window itself between the screen change and the notification. If a poll pass runs in that gap, a pill at its Position counts as dragged and is clamped where macOS put it. It is still on a screen, and the next dictation or recording places it. If A5's probe shows that macOS moves the window and posts the notification in one pass of the main run loop, the limit can't happen: the poll's closure also runs on the main thread.
+
+## `lib.rs`
+
+- **`pill_look_set`** (line 523, AC26). Read the saved Position with `pill::look` and call `set_look(...)?` under one database lock, in a block that ends before the emit. After the `pill-look` emit, call `pill::place_on(&app, place, pill::Which::Own)` only when the new Position differs from the saved one ([Q7](questions.md)). When the read of the saved look failed and the save succeeded, the Position counts as changed. Clone `place` for the emit. The `?` already returns before the emit and the placement when the save is refused.
+- **The launch** (line 1900, AC49). Right after `pill::setup(&w)`, inside the same `if let`: read `pill::look` from the database, and on `Ok` call `pill::place_on(app.handle(), look.place, pill::Which::Main)`. On an error place nothing, as a start does (`src-tauri/src/session.rs:628`). Drop the database lock before `place_on`.
+- **A call's offer** (line 1090, AC50). In the `Do::Offer(o)` arm, after `s.give_way()`: read `pill::look` from the database, and on `Ok` call `pill::place(&app, look.place)`. The `call` event is sent after the `match`, at line 1117, so the placement is asked for before the offer shows. Add nothing to any other arm.
 
 ## Tests
 
-- **Rust,** in `pill.rs`'s `tests` module: the four test names of `spec.md` (AC2, AC15, AC16 and AC17). Build rects with `NSRect::new`, as the existing tests do (`src-tauri/src/pill.rs:244`). They call `frame` only, and take no lock.
-- **Playwright:** the viewport stands for the window. Measure the pill with `box(page)` of `tests/pill-fixture.ts`, play rows with `rows({ worst: true })`, and read frames with `lastFrame(page)`.
-- **Node:** `tests/pill-window.node-test.mjs` reads the JSON with `node:fs`, finds the window by `label`, and asserts the three fields.
-- AC10 to AC13 and AC46 are proved by tests that exist (`tests/pill.spec.ts:287`, `313`, `334` and `378`, `tests/meeting.spec.ts:631`). They set no viewport and get none (`spec.md`, *Acceptance criteria*, [Q27](questions.md)); change them only where a bound names the old window.
+- **Rust,** in `pill.rs`'s `tests` module: the 14 test names of `spec.md` (AC18 to AC21, AC27 to AC34, AC47 and AC48). Build rects with `NSRect::new`, as the tests of slice 2a do (`src-tauri/src/pill.rs:387`). Two screens for AC19, AC47 and AC48: a first screen at the origin and a second one beside it, for example 1440 × 900 at (0, 0) and 1920 × 1080 at (1440, 0).
+- The tests of AC27 and AC34 build a local `Placing` and call its methods. No test takes `PLACING`, `POLL` or a database lock (AC52; `AGENTS.md`, *Tests*).
+- The tests of AC28 to AC33 call `after_screens` and compare the `Move` it returns: derive `Debug` and `PartialEq` on `Move` and `Which`.
+- AC22, AC23, AC26, AC35, AC36, AC40 to AC43, AC45, AC49, AC50 and AC52 are readings: they need AppKit, Accessibility or a running app. Write no test for them.
+- No Playwright or Node test changes: the page doesn't change.
 
 ## Checks before the builder reports
 
 1. The gate of `.claude/factory/config.md`, every row, each with its time limit.
-2. `grep -rn "720" tests/pill*.ts tests/calls.spec.ts tests/meeting.spec.ts src/routes/pill src-tauri/src/pill.rs` shows no 720 that means the window (AC14). The existing tests of `pill.rs` (lines 243 to 256) build 720 × 100 frames: move them to 496 × 186, with points that still fall inside and outside the rects.
-3. `grep -rn "setFrame\b\|setContentSize\|set_size" src-tauri/src` shows no call on the pill's window (AC3). `look.rs`'s `setFrame` is on a glass view.
-4. `git diff main --stat` lists no file of *Not in this slice*: no `src-tauri/src/lib.rs`, `session.rs`, `meeting_session.rs` or `storage.rs` (AC40, AC41). `git diff main -- src-tauri/src/pill.rs | grep -n "spawn\|thread::\|Mutex\|\.lock()"` shows no added line.
-5. In `pnpm tauri dev`, by hand, with the results in `build.md`: each Position with a dictation (the pill is where it was before this change, with the same gaps); a meeting pill's Stop button takes a click at each Position; a drag of the meeting pill still works. Stop the dev app afterwards and list no process as left running.
+2. `git diff main --stat` lists only `src-tauri/src/pill.rs`, `src-tauri/src/lib.rs`, `README.md`, the wiki pages of `context.md` and this pack (AC40, AC41).
+3. `git diff main -- src-tauri/src | grep -n "^+.*\(spawn\|Mutex\|\.lock()\)"` shows only: the one `spawn` of `place_on`, the `PLACING` static, its `.lock()` calls, and the database locks of the three `lib.rs` changes. Read each `.lock()` line against the lock rule (AC52).
+4. `grep -n "makeKey\|orderFront\|activate\|setFrame\b\|setContentSize" src-tauri/src/pill.rs` shows no new line: `setup`'s `orderFrontRegardless` is the only match (AC43).
+5. In `pnpm tauri dev`, by hand, with the results in `build.md`: a dictation at each Position (the gaps look as before); a new Position during a meeting moves the pill at once; a style-only change leaves a dragged meeting pill where it is; a drag of the meeting pill still works; with a second screen at hand, a dictation there shows the pill there. Stop the dev app afterwards and list no process as left running. Record each check that needs a second screen or a real call as not run when it can't be run.
+6. The criteria marked `[after apply]` (AC24, AC25, AC37, AC38, AC39, AC44, AC51) are the owner's: list them in `build.md` as not run.
