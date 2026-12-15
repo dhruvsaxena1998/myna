@@ -1,14 +1,12 @@
 ## Open
 
+## Answered
+
 ### Q1: The goal, in my words (slice 1b)
 
-**Blocking:** yes — the spec is written from it.
-
-**Impact:** the spec builds the wrong slice — the owner — normal use — a new spec.
+**Answer:** Confirmed as written. (user)
 
 In both styles, Capsule and Waveform, every state of the pill is one row of five slots (indicator, label, detail, time, buttons), drawn as the approved prototype draws it, with line icons. The thumbs buttons are in the row, so they are always inside the pill and the window. Long text ends in "…" and no pill is wider than 480 points. Each style has one row height. A stored `orb` or `card` shows as Capsule, and Settings offers only Capsule and Waveform. `shown()` in `src/lib/pillState.ts` picks the state to draw. VoiceOver hears each state's words once, from a hidden status element, never the clock. The Settings preview is the same component as the pill. The pill always draws the fill it has today with Liquid Glass off, and the page sends no glass rects. Slice 1a's click rects keep working on the new row. State changes are instant: the springs, the cross-fade and Reduce Motion are #586. Not in this slice: the window and placement (#577), the drag (#578), the live card (#579), Liquid Glass on the pill (#587).
-
-## Answered
 
 ### Q11: The Liquid Glass switch's description, and the opacity slider
 
