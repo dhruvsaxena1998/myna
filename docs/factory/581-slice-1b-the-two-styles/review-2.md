@@ -53,6 +53,6 @@ The foreman ruled these two; neither came from a reviewer agent.
 
 ## Manual checks
 
-- AC19 (Capsule beside the prototype): waiting for the owner; F7 seen.
-- AC20 (Waveform beside the prototype): waiting for the owner.
-- AC53 (Settings preview, both styles, light and dark): waiting for the owner.
+- AC19 (Capsule beside the prototype): the dictation sheet signed off by the owner. The meeting sheet waits for round 3's icon (Q29), which the owner asked for after checking it.
+- AC20 (Waveform beside the prototype): the dictation sheet signed off by the owner; the meeting sheet waits for round 3. The flat Listening trace is the fixture's: it sends no mic level, and `tests/pill.spec.ts:150` shows the trace follows `dictation-level`.
+- AC53 (Settings preview, both styles, light and dark): signed off by the owner.
