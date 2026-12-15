@@ -13,6 +13,14 @@ Two Rust tests outside the table follow the shorter texts of AC80 (a `[reading]`
 
 The helper `tests/pill-fixture.ts` holds the fixture and the worst-case fixture as rows; `tests/pill-frame.ts` lost its glass helpers.
 
+## Changed after the build (Q27)
+
+The owner ruled three frozen tests wrong; they are fixed and pass on the build:
+
+- AC57 and AC8/AC75 (`tests/pill-glass-contrast.spec.ts`): the Listening keycap colour line runs for Capsule only, as Waveform has no keycaps.
+- AC49 (`tests/calls.spec.ts`, the Endpoint default test): the second question is sent with `{ default: "endpoint", off: false }`, so "Whisper, default" is right.
+- AC26 (`tests/pill.spec.ts`, the fallback stays up): `runFor(2300)` after `settle()` (about 212 ms), so the pill is still up at 2.5 s and gone past 2.6 s.
+
 ## Tests
 
 | AC | Check | Test | Red because |

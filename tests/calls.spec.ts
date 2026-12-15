@@ -90,7 +90,7 @@ test("the default on the Endpoint highlights the provider, and one on this Mac s
   await expect(page.getByRole("button", { name: "Whisper, default Sends audio off this Mac", exact: true })).toHaveClass(/primary/);
   await expect(page.getByRole("button", { name: "Local", exact: true })).not.toHaveClass(/primary/);
   await page.screenshot({ path: "test-results/pill-stt-choice-endpoint-dark.png" });
-  await ask(page, now + 10_000, { off: false });
+  await ask(page, now + 10_000, { default: "endpoint", off: false });
   await expect(page.getByRole("button", { name: "Whisper, default", exact: true })).toBeVisible(); // Q8: no chip for an Endpoint on this Mac
   await expect(page.locator(".spot.on").getByRole("img")).toHaveCount(0);
 });

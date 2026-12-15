@@ -85,7 +85,7 @@ for (const [frost, liquid] of [[50, false], [0, true], [50, true], [100, true]] 
           expect((await worst(page)).filter((r) => r.what === "Off Mac").map((r) => r.need), "the chip's words are held to 4.5:1").toEqual([4.5]);
         }
       // AC57: the dictation key's letters are light with Liquid Glass on or off.
-      if (name === "Listening") await expect(page.locator(".spot.on .hud kbd").first()).toHaveCSS("color", "rgb(245, 245, 247)");
+      if (name === "Listening" && style === "capsule") await expect(page.locator(".spot.on .hud kbd").first()).toHaveCSS("color", "rgb(245, 245, 247)");
     });
 
 // #581 AC75: Liquid Glass and Glass opacity don't change the pill: one fill, no backdrop filter, one colour for the keycaps, one slide.

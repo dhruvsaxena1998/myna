@@ -99,7 +99,7 @@ test("Cleaning up…, then Added; a fallback says why and stays up longer than A
   await settle(page);
   expect(await label(page)).toBe("Added without cleanup");
   expect(norm((await readSlot(page, "detail")).text)).toBe("AI took too long");
-  await page.clock.runFor(2500);
+  await page.clock.runFor(2300); // settle() above takes about 212 ms: 2.5 s since the event, under AC26's 2.6 s
   await expect(shows(page)).toHaveCount(1);
   await page.clock.runFor(200);
   await expect(shows(page)).toHaveCount(0);
