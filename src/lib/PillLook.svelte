@@ -1,10 +1,11 @@
 <!-- Voice typing › Pill: which style, and where on the screen, with a preview of the choice. -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
-  import Pill, { PLACES, STYLES, WAVE, type Look, type Shown } from "./Pill.svelte";
+  import Pill from "./Pill.svelte";
+  import { PLACES, STYLES, WAVE, style as styleOf, type Look, type Shown } from "./pillState";
 
   let { initial, listening }: { initial: Look; listening: Shown } = $props();
-  let look = $derived({ ...initial }); // assignable: a failed save reverts it
+  let look = $derived<Look>({ ...initial, style: styleOf(initial.style) }); // assignable: a failed save reverts it; an older build stored orb or card, which reads as Capsule
   let error = $state("");
   // A still frame of someone talking, for the preview.
   const wave = Array.from({ length: WAVE }, (_, i) => Math.max(0.05, 0.5 + 0.4 * Math.sin(i * 0.9) * Math.sin(i * 0.23)));
@@ -39,7 +40,7 @@
     </li>
     <!-- A neutral desk with the pill where it will show; fixed height so switching styles never moves the page. -->
     <li class="stage {look.place}" aria-label="Preview: {STYLES.find(([v]) => v === look.style)?.[1]} pill, {PLACES.find(([v]) => v === look.place)?.[1]}" role="img">
-      <span class="at" aria-hidden="true"><Pill style={look.style} pill={listening} {wave} secs={4} /></span>
+      <span class="at" aria-hidden="true"><Pill style={look.style} state={listening} levels={wave} secs={4} still /></span>
     </li>
   </ul>
   <p class="err" role="status">{error}</p>

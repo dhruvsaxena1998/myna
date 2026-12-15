@@ -108,7 +108,7 @@ function capsule(s: Shown): Row {
       // Muted shows as "Muted" in Waveform and as the mic words in Capsule; Paused wins over muted (#517 Q22).
       return row({ lead: "rec", label: "Recording", sub: s.words ?? "", time: "clock", acts, quiet: true, ...(s.muted ? { waveSub: "Muted" } : {}) });
     }
-    case "ending": return row({ lead: "live", label: "Call ended", sub: "Stopping in", time: "left", acts: "ending" });
+    case "ending": return row({ lead: "rec", label: "Call ended", sub: "Stopping in", time: "left", acts: "ending" });
     case "stt-ask": return row({ lead: "live", label: "Transcribe", time: "left", acts: `stt-${s.name === null ? "now" : s.default === "local" ? "local" : "endpoint"}${s.skip ? "-skip" : ""}` });
     case "notes": return row({ lead: "spin", label: "Writing up notes", time: "pct" });
     case "notes-saved": return row({ lead: "check", label: "Notes saved", acts: "open" });

@@ -23,7 +23,7 @@
     <h2 id="exp-look-h">Appearance</h2>
     <ul class="list">
       <li class="row">
-        <span><label class="name" for="liquid">Liquid Glass</label><span class="desc" id="liquid-d" title="Uses macOS’s own glass for the pill and the Settings window.">Uses macOS’s own glass for the pill and the Settings window.</span></span>
+        <span><label class="name" for="liquid">Liquid Glass</label><span class="desc" id="liquid-d" title="Uses macOS’s own glass for the Settings window.">Uses macOS’s own glass for the Settings window.</span></span>
         <input type="checkbox" role="switch" class="switch" id="liquid" aria-describedby="liquid-d" checked={look.liquid === true} onchange={(e) => save({ liquid: e.currentTarget.checked }, "Liquid Glass", "look")} />
       </li>
       <!-- Always there, dimmed as a whole while Liquid Glass is off, so the switch never shifts the page. -->
