@@ -17,21 +17,23 @@ The measuring and the Rust side of the click area are slice 1a's and stay as the
 | `src/lib/PillLook.svelte` | The two styles, and the preview as the same component with a still sample trace. |
 | `src/routes/settings/+page.ts`, `src/routes/settings/+page.svelte` | Import the types from `pillState.ts`. |
 | `src/lib/Experimental.svelte` | The Liquid Glass switch's description and its `title`: "Uses macOS’s own glass for the Settings window." ([Q11](questions.md)). |
-| `src-tauri/src/pill.rs` | `STYLES` is `["capsule", "wave"]`, and the tests of `look` and `set_look`. Nothing else (AC74). |
+| `src-tauri/src/pill.rs` | `STYLES` is `["capsule", "wave"]`, and the tests of `look` and `set_look`. `ALLOW`'s words only when A18 finds them cut. Nothing else (AC74). |
+| `src-tauri/src/meeting_session.rs` | The words of the pill's two warnings (lines 154, 155 and 170), as `spec.md`'s table *Myna's own error and warning texts* has them, and the test that names the title (line 1335). The notification at line 130 keeps its words. |
+| `src-tauri/src/session.rs` | Only when A18 finds it cut: the hint "Talk, then stop it from the menu bar" (line 789) and the test that names it (line 2158). |
 | Docs | The wiki pages of `context.md`; `README.md` (the pill's two styles, and that Liquid Glass is for the Settings window); `DESIGN.md`'s *HUD pill* entry and its Liquid Glass paragraph; ADR 0008's consequence on the glass list (the page sends an empty `glass` until #587); in the mockups `docs/index.html` and `docs/settings.html`, the switch's description; in `docs/settings.html` also `STYLES` with the two styles, and the `.hud.orb` and `.hud.card` rules and the `orb` and `card` bodies removed (AC61). The mockups' drawn pill is not redrawn as the prototype. |
 
-`src/routes/prototype-pill/` is not added (AC60). `src-tauri/src/lib.rs`, `src-tauri/src/look.rs`, `src/lib/pillFrame.ts` and `tests/tauri.ts`'s default answers don't change.
+`src/routes/prototype-pill/` is not added (AC60). `src-tauri/src/lib.rs`, `src-tauri/src/look.rs`, `src/lib/pillFrame.ts` and `tests/tauri.ts`'s default answers don't change. `active_for`'s "Download … in Settings › …" texts (`src-tauri/src/session.rs:576`) don't change either ([Q23](questions.md)).
 
 ## Order of steps
 
-1. Rust: `STYLES` and the style tests. Done when: `cargo test pill::` passes AC1 to AC3 and the three poll tests of AC74.
+1. Rust: `STYLES` and the style tests, and the shorter warning texts. Done when: `cargo test pill::` passes AC1 to AC3 and the three poll tests of AC74, and `cargo test meeting_session::` passes with the new title.
 2. `pillState.ts`: the types, `style()`, `shown()`, `slots()`, `words()`. Done when: `pnpm test:unit` passes `tests/pill-state.node-test.mjs` (AC27, AC28).
-3. `PillSlot.svelte` and `Pill.svelte`, ported from the prototype, drawn by the pill page for every row of the table. Done when: `tests/pill-states.spec.ts` passes AC7 to AC16, AC18, AC67 to AC69 and AC78.
+3. `PillSlot.svelte` and `Pill.svelte`, ported from the prototype, drawn by the pill page for every row of the table. Done when: `tests/pill-states.spec.ts` passes AC7 to AC16, AC18, AC67 to AC69, AC78 and AC79.
 4. The pill page: one pill, the status element, the place in the window, the timers, the drag. Done when: AC5, AC17, AC26, AC47 to AC49, AC54, AC55 and AC58 pass.
 5. `measure()` on the new row, with an empty `glass`. Done when: AC30 to AC36, AC38, AC62, AC70, AC71 and AC77 pass.
 6. The fill in the component, with no rule that reads `--frost` or `html[data-liquid]`. Done when: AC57 and AC75 pass.
 7. `PillLook.svelte` and `Experimental.svelte`. Done when: AC4, AC51, AC52 and AC76 pass.
-8. Remove what is left of Orb, Card, the `.ask` segment, the second spot and the page's `look` listener. Update the docs. Done when: AC6, AC29, AC59 to AC61 and AC74 hold on a reading.
+8. Remove what is left of Orb, Card, the `.ask` segment, the second spot and the page's `look` listener. Update the docs. Done when: AC6, AC29, AC59 to AC61, AC74 and AC80 hold on a reading.
 9. The checks under *Checks before the builder reports*.
 
 ## `pillState.ts`
@@ -86,6 +88,7 @@ The page calls neither `pill_hit` nor `glass_set` (AC38).
 - `STYLES` is `["capsule", "wave"]`. `storage::read_choice` then reads a stored `orb`, `card` or unknown value as the first choice, `capsule` (AC1), and `set_look` refuses `orb` and `card` with its existing check (AC2). No migration, and no write on read: a stored `orb` stays until the user saves a choice (AC3, AC59).
 - The test `look_defaults_to_capsule_at_the_bottom_and_saves_only_listed_choices` saves `card`; it saves `wave` instead.
 - With an empty `glass`, `pill_frame` calls `look::glass` with no rects, which leaves no glass view in the pill's window (A14). No Rust changes for that.
+- The Error row's texts ([Q21](questions.md), [Q22](questions.md)): change only the string literals that `spec.md`'s table *Myna's own error and warning texts* gives new words, in `MeetingSession::start_from` and `clock` (`src-tauri/src/meeting_session.rs:154`, `:155`, `:170`). `proof.md` says whether A18 found "Talk, then stop it from the menu bar" or `ALLOW` cut; change those two only then, to the table's "if cut" words. `ALLOW` is also the body of the "Needs the Microphone" notification (`src-tauri/src/meeting_session.rs:118`), which then changes with it. No other code changes for the texts: the pill cuts nothing that fits.
 
 ## What waits for #586
 
@@ -152,6 +155,7 @@ The test writer changes these expectations with the new tests. Each follows from
 - `tests/pill-settings.spec.ts`: the Style options. Its fixtures that answer `pill_look_get` with `orb` and save `card` change to `capsule` and `wave`, with "Preview: Capsule pill" and "Preview: Waveform pill": Rust can't answer `orb` after AC1.
 - `tests/select-menu.spec.ts`: the same change. It fakes `pill_look_get` as `orb`, expects the ticked option "Orb" and picks "Card"; it uses `capsule` and "Waveform" in their place.
 - `tests/look.spec.ts`: the switch's description (AC76).
+- `src-tauri/src/meeting_session.rs:1335` expects the warning "Couldn’t start meeting notes"; it expects "Couldn’t start notes". When A18 finds them cut: `src-tauri/src/session.rs:2158` expects the new Talk hint, and the tests that write `ALLOW`'s words out (`src-tauri/src/session.rs:2669`) expect the new ones. The Playwright tests that fake an error with today's words (`tests/pill.spec.ts:59`, `:73`, `:124`) send their own payload and may keep it.
 - The polls that wait for 13 listeners on the pill page (`tests/calls.spec.ts:9`, `tests/meeting.spec.ts`) wait for 12.
 - A test of the slide calls `emulateMedia({ reducedMotion: "no-preference" })` first (A6).
 

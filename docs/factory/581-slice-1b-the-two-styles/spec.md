@@ -9,7 +9,7 @@ created: 2026-12-14
 
 Slice 1b of #576 ([Q1](questions.md), [Q9](questions.md)). The [pill](context.md#glossary) is rebuilt as one component in two [styles](context.md#glossary), Capsule and Waveform, with the look of the approved [prototype](context.md#glossary): one [row](context.md#glossary) of five [slots](context.md#glossary), the thumbs buttons in the row, text that ends in "…", no pill wider than 480 points, line icons. State changes are instant. The pill has no Liquid Glass ([Q10](questions.md)).
 Out of scope: the springs, the cross-fade and Reduce Motion (#586), the window (#577), the drag (#578), the live card (#579), Liquid Glass on the pill (#587).
-Risk tier: high. 60 criteria: 48 by test, 6 by reading, 3 by screenshot, 3 after apply.
+Risk tier: high. 62 criteria: 49 by test, 7 by reading, 3 by screenshot, 3 after apply.
 
 ## Problem
 
@@ -31,6 +31,7 @@ How: [design.md](design.md). The look is the prototype's ([Q2](questions.md)); `
 - **One row of five slots.** Every state is the same row: indicator, label, detail, time, buttons, in that order. A state change is instant: the pill takes its new content and size in one step. The springs and the cross-fade are #586.
 - **One size per style.** The row is 40 points high in Capsule and 44 in Waveform, in every state. Text is 13 px. Buttons are 28 points high in Capsule and 30 in Waveform. A button that ends the row sits 6 points from the pill's edge in Capsule and 7 in Waveform.
 - **A pill is never wider than 480 points.** A label longer than 160 points, a detail longer than 200 points and a provider name longer than 110 points end in "…". When a row with every slot at its maximum would still pass 480 points, the detail gives way: it gets the width that is left and ends in "…" sooner, and no other slot is cut ([#517 Q11][517Q]). Capsule's Listening hint has no 200-point maximum, so a [Shortcut](../../../GLOSSARY.md#shortcuts) of three modifiers and a key shows in full ([#517 Q12][517Q]). It gives way at 480 points like any detail, so the longest Shortcut the recorder saves is cut and not drawn past the pill's edge ([Q18](questions.md)).
+- **Myna's own error and warning texts show in full** ([Q21](questions.md), [Q22](questions.md)). Each title and hint that Myna itself writes for the Error row fits its slot, 160 points for a title and 200 for a hint, in both styles. The texts that are longer today are shortened: the table *Myna's own error and warning texts* below lists every one. A hint that carries a model's name or an error from outside Myna is cut like any detail ([Q23](questions.md)).
 - **Every button is in the row,** the thumbs buttons included, so it is inside the pill and inside the window. The [click rects](context.md#glossary) of slice 1a follow the new row.
 - **Icons, not emoji** ([Q3](questions.md)). Every button without words and every status mark is one of the prototype's line icons: thumbs up, thumbs down, hide, pause, play, stop, close, check, warning.
 - **Waveform.** In the states about the voice (Listening, its [last 30 s](context.md#glossary), Recording, Paused, Writing, Cleaning up) the indicator is a round [badge](context.md#glossary), and a [trace](context.md#glossary) of the last mic levels fills the space up to the time. Listening, its last 30 s, Recording and Paused have no label and no detail, as in the prototype: Listening shows no hint, its last 30 s show only "n s", and a recording shows no mic words. Writing and Cleaning up keep their label. A muted recording shows "Muted" as its detail, a grey badge with a slashed mic and a flat trace, also while Stop? shows. A recording is muted when the `meeting` event's `mic` is `muted`. A paused recording is drawn as Paused, whether or not the call is muted ([#517 Q22][517Q]). Every other state is drawn as in Capsule, at Waveform's sizes.
@@ -86,6 +87,25 @@ How to read the table:
 - **The Transcribe question's order** ([#517 Q14][517Q]). The button of the question's default comes first and is the primary button: Local first when the default is Local, the provider first when it is the provider. Now is the primary button of its row.
 - **In Waveform** the rows about the voice differ as *Waveform* above says. The status element says the table's label and detail in both styles (AC47).
 
+### Myna's own error and warning texts
+
+Every text that reaches the Error row with words written in Myna's code. "—" is a text this job doesn't change. The words of the two "if cut" lines are used only when A18's probe finds today's text cut.
+
+| When | Title | Hint | Today, when it changes |
+|---|---|---|---|
+| A dictation hears nothing | Didn’t hear anything | Hold the keys while you talk | — |
+| A dictation from the menu bar hears nothing | Didn’t hear anything | Talk, then stop it from the menu bar. If cut: "Talk, then stop it in the menu" | — |
+| Input Monitoring is missing | Needs Input Monitoring | Allow it in Settings › Voice typing. If cut: "Allow it in Settings" | — |
+| The Microphone is denied | Needs the Microphone | the same hint | — |
+| Accessibility is missing | Needs Accessibility | the same hint | — |
+| No speech model is downloaded | No speech model | carries the model's name: not held to 200 points ([Q23](questions.md)) | — |
+| The words can't be added | Couldn’t add your words | the error from outside: not held to 200 points | — |
+| Meeting notes can't start, the Microphone allowed | Couldn’t start notes | Try the shortcut or the menu | "Couldn’t start meeting notes", "Try the Recording shortcut, or Start in the menu." |
+| Meeting notes can't start, the Microphone not allowed | Couldn’t start notes | Allow Microphone in Settings | "Couldn’t start meeting notes", "Allow the Microphone in Settings › Meeting notes." |
+| Myna can't hear the call's other side | Can’t hear the call | Allow System Audio in Settings | "Myna can’t hear the other people on the call", "Your mic is still recording. Allow System Audio in Settings › Meeting notes." |
+
+The notification "Couldn’t start meeting notes" (`src-tauri/src/meeting_session.rs:130`) is not a pill text and keeps its words.
+
 ## Must never happen
 
 None of these is of class security or data loss: the pill draws state and stores nothing but the two look keys ([#517 Q6][517Q]). So no item needs a fault matrix.
@@ -118,6 +138,7 @@ None of these is of class security or data loss: the pill draws state and stores
    - a label, a detail or a provider name past its maximum: [AC13](#every-state-slot-by-slot)
    - a row whose slots at their maximums pass 480 points (Notes failed, Stop?, Call detected, the Ask after a fallback and its two rows after a thumbs press): [AC12](#every-state-slot-by-slot), [AC67](#every-state-slot-by-slot)
    - the longest Shortcut the recorder saves, in the Listening hint: [AC11](#every-state-slot-by-slot), [AC12](#every-state-slot-by-slot)
+   - an error or a warning text of Myna's own is longer than its slot's maximum, so the part that says what to do is cut ([Q21](questions.md)): [AC79](#every-state-slot-by-slot), [AC80](#every-state-slot-by-slot)
 5. **VoiceOver announces the clock or a countdown each second** ([#517 Q9][517Q]). Failure states:
    - the clock ticks while Listening or Recording shows: [AC48](#voiceover)
    - a countdown runs in the last 30 s of Listening, in Call ended or in Transcribe: [AC48](#voiceover)
@@ -130,7 +151,7 @@ None of these is of class security or data loss: the pill draws state and stores
 
 Words: [context.md](context.md#glossary). [The fixture](context.md#glossary) and [the worst-case fixture](context.md#glossary) are defined there. A pill that has [gone](context.md#glossary) is one that shows nothing; the [Hidden](context.md#glossary) rows are the recording pill drawn as the glyph. An element's box is its `getBoundingClientRect()` with no slide running. A click rect is in whole points, so it is compared with a box within 1 point. The page's selectors are in [design.md](design.md#selectors-the-tests-use).
 
-The ids are those of the slice 1 spec (#517's pack at commit `e9785105`) and of slice 1a, so the draft tests and #586 name the same criteria. AC21 to AC25, AC65 and AC66 are #586's. AC37, AC39 to AC44, AC63, AC64 and AC73 are not here: see *No glass on the pill* and AC74. Slice 1a's AC72 (`src/lib/Pill.svelte`, `src/lib/PillLook.svelte` and `src/lib/look.ts` unchanged) is gone: this job rewrites the first two, and AC74 says what stays of `look.ts`. AC74 to AC78 are new.
+The ids are those of the slice 1 spec (#517's pack at commit `e9785105`) and of slice 1a, so the draft tests and #586 name the same criteria. AC21 to AC25, AC65 and AC66 are #586's. AC37, AC39 to AC44, AC63, AC64 and AC73 are not here: see *No glass on the pill* and AC74. Slice 1a's AC72 (`src/lib/Pill.svelte`, `src/lib/PillLook.svelte` and `src/lib/look.ts` unchanged) is gone: this job rewrites the first two, and AC74 says what stays of `look.ts`. AC74 to AC80 are new.
 
 ### The two styles
 
@@ -162,6 +183,8 @@ The ids are those of the slice 1 spec (#517's pack at commit `e9785105`) and of 
 | AC67 | [test] | In each row of the worst-case fixture in each style whose detail is longer than the width it gets, the pill is 480 points wide within 1 point or the detail is 200 points wide, the detail ends in "…", and the label, the time and the buttons slot are each as wide, within 1 point, as in the same row with a detail of one word: the 480-point limit cuts no slot but the detail. A label or a provider name past its own maximum is still cut there (AC13). Proved by: `tests/pill-states.spec.ts`, `only the detail gives way at 480 points`. |
 | AC68 | [test] | A pressed thumbs button is disabled: after thumbs up, and after thumbs down, a second click on the pressed button sends no `feedback_set`. Proved by: `tests/pill-states.spec.ts`, `a pressed thumbs button takes no second press`. |
 | AC69 | [test] | The buttons that call no backend command do what they do today. Hide shows the Hidden row. The first press on stop shows Stop? and calls nothing, and with no second press the row shows stop again after 3 s, also while paused. Close on Notes saved and on Notes failed makes the pill go. Proved by: `tests/pill-states.spec.ts`, `hide, the first stop and close call no command`. |
+| AC79 | [test] | In each style, for each row of the table *Myna's own error and warning texts*, a `dictation` event with `state: "error"` and the row's title and hint shows the title in the label slot and the hint in the detail slot, and neither is cut: the text's content is no wider than its box. The rows whose hint is not held to 200 points are played for their title only. Proved by: `tests/pill-states.spec.ts`, `Myna's own error and warning texts show in full`. |
+| AC80 | [reading] | Every title and hint that reaches `pill::error` with words written in Myna's code (`src-tauri/src/session.rs`, `src-tauri/src/meeting_session.rs`, `pill::ALLOW`) is a text of the table *Myna's own error and warning texts*, letter for letter, and the list AC79's test plays is that table. |
 | AC19 | [screenshot] | Capsule in each row of the fixture, beside the prototype's same state: the same sizes, corners, type, colours and icons, except the points under [*Where the prototype is not the source*](design.md#where-the-prototype-is-not-the-source). The prototype's half is a screenshot of `/prototype-pill` on a checkout of `origin/prototype/pill-motion`, which is not this branch (AC60). A row the prototype has no state for (Paused with Stop?, a muted recording with Stop?, the three rows of the Ask after Added without cleanup, and any other the builder finds) is shown alone, and passes when its sizes, corners, type, colours and icons are those of the rows it is built from. |
 | AC20 | [screenshot] | Waveform in each row of the fixture, beside the prototype's same state: the same sizes, corners, type, colours and icons, except the points under [*Where the prototype is not the source*](design.md#where-the-prototype-is-not-the-source). The prototype's half is a screenshot of `/prototype-pill` on a checkout of `origin/prototype/pill-motion`, which is not this branch (AC60). A row the prototype has no state for (Paused with Stop?, a muted recording with Stop?, the three rows of the Ask after Added without cleanup, and any other the builder finds) is shown alone, and passes when its sizes, corners, type, colours and icons are those of the rows it is built from. |
 
@@ -187,7 +210,7 @@ The ids are those of the slice 1 spec (#517's pack at commit `e9785105`) and of 
 | AC62 | [test] | While Recording shows, after a `pill-look` event with a new Position the `hits` of the last `pill_frame` are the pill's box at its new place, within 1 point. While the Ask shows, after a `pill-look` event that changes the style from Capsule to Waveform the `hits` contain the box of each thumbs button at its new place. Proved by: `tests/pill.spec.ts`, `the rects follow a new Position and a new style`. |
 | AC70 | [test] | After Listening, Writing, Added and the Ask are sent 50 ms apart, the pill shows only the Ask row's slots, and the `hits` of the last `pill_frame` contain the box of each thumbs button. Proved by: `tests/pill.spec.ts`, `a quick run of states ends with the thumbs buttons inside the click rects`. |
 | AC71 | [test] | While Recording shows, a Listening that starts makes the `hits` of the last `pill_frame` empty. Once the dictation has gone, they are one rect equal to the pill's box, within 1 point. Proved by: `tests/meeting.spec.ts`, `a dictation over a recording takes the click rect away and gives it back`. |
-| AC74 | [reading] | The Rust side of the click area is slice 1a's, unchanged. In `src-tauri/src/pill.rs` the change touches only `STYLES` and the tests of `look` and `set_look`: `pill_frame`, `poll`, `set`, `pass`, `over`, `hover` and the tests `the_pointer_is_over_any_of_several_rects`, `pill_hover_is_sent_only_when_the_window_starts_or_stops_taking_the_mouse` and `the_poll_starts_once_and_ends_when_no_rect_is_set` are as on `main`. `src-tauri/src/look.rs` and `src/lib/pillFrame.ts` are unchanged. `glass_set` in `src-tauri/src/lib.rs`, and `glassOn` and `syncGlass` in `src/lib/look.ts`, are unchanged. |
+| AC74 | [reading] | The Rust side of the click area is slice 1a's, unchanged. In `src-tauri/src/pill.rs` the change touches only `STYLES`, the tests of `look` and `set_look`, and the words of `ALLOW` when A18 finds them cut: `pill_frame`, `poll`, `set`, `pass`, `over`, `hover` and the tests `the_pointer_is_over_any_of_several_rects`, `pill_hover_is_sent_only_when_the_window_starts_or_stops_taking_the_mouse` and `the_poll_starts_once_and_ends_when_no_rect_is_set` are as on `main`. `src-tauri/src/look.rs` and `src/lib/pillFrame.ts` are unchanged. `glass_set` in `src-tauri/src/lib.rs`, and `glassOn` and `syncGlass` in `src/lib/look.ts`, are unchanged. |
 | AC77 | [test] | In each style, as soon as the pill starts to go from a row with buttons, the pill holds no `button` element, and the `hits` of the last `pill_frame` are empty: after the Ask's 4 s, after Notes saved's 8 s, after close on Call detected and on Notes failed, and when a `call` event takes Call detected away. Proved by: `tests/pill-states.spec.ts`, `a pill that goes shows no button`. |
 | AC46 | [after apply] | In the installed app, in each style: a click on thumbs up after a dictation rates it, and during a recording a click on hide, pause and stop each works. |
 
@@ -246,6 +269,7 @@ Slice 1a's AC36 changes to the criterion below. Its AC37, AC63 and AC64 are gone
 - One state source in Rust for the pill, snapping to edges, keeping a dragged spot, two windows, live meeting notes (#517, *Out of Scope*).
 - The prototype's route and its controls. They stay on `prototype/pill-motion`.
 - A tooltip on a cut label or detail: the window takes the mouse only over buttons (#517). The buttons keep their tooltips (AC78).
+- Shorter words for a text that carries a name or an error from outside Myna: the "No speech model" hint ("Download <model> in Settings › Understand"), the "Couldn’t add your words" hint, a fallback's reason, the reason of Notes failed, and the mic words. Each is cut at its slot's maximum like any detail ([Q23](questions.md)). The words of notifications and of Settings don't change.
 - The pill drawn in the mockups `docs/index.html` and `docs/settings.html`: it is not redrawn as the prototype. Only their words and the Style options change (AC61).
 
 ## Risk
@@ -256,11 +280,11 @@ Tier: **high**.
 - Medium, *IPC*: `pill_look_set` refuses two values it took before, and the `glass` of `pill_frame` is always empty.
 - Medium, *Shared frontend state*: `src/lib/pillState.ts` is used by the pill and the Settings routes.
 
-No row of *Concurrency* matches: the poll, its `Mutex` and `pill_frame` are unchanged (AC74).
+No row of *Concurrency* matches: the poll, its `Mutex` and `pill_frame` are unchanged (AC74). In `src-tauri/src/meeting_session.rs` and `src-tauri/src/session.rs` the change touches only the words of string literals and the tests that name them (AC80): no lock, thread or order of steps.
 
 ## Assumptions
 
-A1 and A5 to A8 keep their ids from the slice 1 spec; each was checked again on `main` at `26c7442f`. A4 (the springs in WebKit) is #586's. A2, A3 and A9 to A13 were slice 1a's and rely on code this job doesn't change. A16 and A17 are new.
+A1 and A5 to A8 keep their ids from the slice 1 spec; each was checked again on `main` at `26c7442f`. A4 (the springs in WebKit) is #586's. A2, A3 and A9 to A13 were slice 1a's and rely on code this job doesn't change. A16 to A18 are new.
 
 - A1: Waveform's 44-point row, with the 24-point gap below it or the 12-point gap above it, and a 480-point pill with the 24-point gap at the right, fit inside the 720 × 100 window at each Position. settled: `src-tauri/tauri.conf.json:117` (720 × 100), `src/routes/pill/+page.svelte:312` (the gaps, lines 312 to 316: `--sp-5` is 24 and `--sp-3` is 12, `design/tokens.css:24`), `src/lib/Pill.svelte:147` (today's Waveform is already 44 points high there).
 - A5: Node runs `src/lib/pillState.ts` in `pnpm test:unit` with no build step, as long as the file has only erasable types and imports no value from another file: no Svelte import, and no relative import, which Node resolves only with a `.ts` ending that `pnpm check` may refuse. So `words()` gets the spoken keys from the page ([Q14](questions.md)). settled: `tests/meetings.node-test.mjs:4` (it imports `../src/lib/meetings.ts`, which imports nothing, the same way).
@@ -271,5 +295,6 @@ A1 and A5 to A8 keep their ids from the slice 1 spec; each was checked again on 
 - A15: "The fill the pill has today with Liquid Glass off" ([Q1](questions.md)) is the alpha 0.765: today's formula at the default Glass opacity, 50. Today the stored Glass opacity also sets the fill while Liquid Glass is off, and Q11 says the slider no longer touches the pill, so the fill is that one value for everyone ([Q12](questions.md), option (a)). settled: `src/routes/pill/+page.svelte:322` (`.63 + --frost × .27`), `src/lib/look.ts:10` (`frost: 50`), `src/lib/Experimental.svelte:34` (the slider is disabled while Liquid Glass is off), `tests/pill-glass-contrast.spec.ts:76` (0.765 at 50).
 - A16: VoiceOver announces a change of the visually hidden `role="status"` span (`.sr-only`, `design/tokens.css:275`) in the pill's panel, which never takes focus, as it announces today's visible `.spot[role="status"]` (`src/routes/pill/+page.svelte:207`). probe needed: with VoiceOver on in a dev build, a hidden status span in the pill's panel is announced when its text changes. AC50 checks it only after apply.
 - A17: In Capsule, the Listening row with the Shortcut `Ctrl+Alt+Shift+Space` is narrower than 480 points, so its hint shows in full (AC13; #517 Q12 says "far under" with no number). probe needed: the width of that row at 13 px with the prototype's pads and keycaps.
+- A18: At 13 px in the pill's font, each title of the table *Myna's own error and warning texts* is at most 160 points wide and each hint held to 200 points is at most 200 wide. The two that can't be told without measuring are "Talk, then stop it from the menu bar" (36 characters, [Q21](questions.md) puts it at about 200 points) and "Allow it in Settings › Voice typing" (35 characters). probe needed: the width of every title and hint of the table in the prototype's label and detail type. A text the probe finds cut takes its "if cut" words from the table, and the probe measures those too. The pack names no shorter words for any other text: if another one is cut, the probe says so and the spec gets its words before the tests are written.
 
 [517Q]: ../517-rebuild-the-pill-two-styles/questions.md

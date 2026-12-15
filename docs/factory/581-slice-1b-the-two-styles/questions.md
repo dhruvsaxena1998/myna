@@ -2,6 +2,23 @@
 
 ## Answered
 
+### Q23: An error text that carries a model's name or an error from outside Myna
+
+**Answer:** (a) It is cut like any detail, and keeps today's words. Q21's criterion holds the texts whose words are all Myna's. Recommendation taken by the foreman (non-blocking, basic). (enrich)
+
+Q21 says each error or warning text Myna sends shows in full. Two hints of the Error row are not fixed words. "No speech model" carries the model's name: "Download Parakeet TDT v3 in Settings › Understand" (`src-tauri/src/session.rs:576`, `:577`), and the catalogue's longest name is "Parakeet Unified (English) (ONNX)" (`src-tauri/src/models.rs:1019`). "Couldn’t add your words" carries the error macOS gave (`src-tauri/src/session.rs:870`). Neither can be held to 200 points for every name or error. The same text of `active_for` is also the reason of Notes failed, so new words there reach past the pill.
+
+- (a) Cut at 200 points like any detail. "Download" and the model's name come first, so the part that says what to do still shows.
+- (b) The pill gets words of its own for the no-model hint, "Download <model>", and the catalogue's names are held to what fits.
+
+Recommendation: (a). The start of the hint says what to do, and a later change is one string.
+
+### Q22: The other texts of Myna's own that are cut, and their words
+
+**Answer:** The title "Couldn’t start meeting notes" becomes "Couldn’t start notes", and its hints become "Try the shortcut or the menu" and "Allow Microphone in Settings". If the probe finds them cut, "Talk, then stop it from the menu bar" becomes "Talk, then stop it in the menu" and "Allow it in Settings › Voice typing" becomes "Allow it in Settings". Recommendation taken by the foreman (non-blocking, basic). (enrich)
+
+Q21 named one warning. The code has one more that is cut every time: "Couldn’t start meeting notes" (28 characters, over 160 points) with "Try the Recording shortcut, or Start in the menu." or "Allow the Microphone in Settings › Meeting notes." (49 characters each, over 200 points), sent when a call's Start notes can't start a recording (`src-tauri/src/meeting_session.rs:154`, `:155`). The new words follow the ones the owner took in Q21: "Allow Microphone in Settings" is shorter than "Allow System Audio in Settings". Two hints are near 200 points and need measuring: the Talk hint, which Q21 shortens only if it is cut, and `pill::ALLOW` (35 characters). A18 is the probe, and `spec.md`'s table *Myna's own error and warning texts* lists every text. AC79 plays the table, and AC80 holds the code to it.
+
 ### Q21: Myna's own meeting warning is longer than the pill's text maximums
 
 **Answer:** (b) Shorten them, with the suggested words: the title "Can’t hear the call" and the hint "Allow System Audio in Settings". The "Talk, then stop it from the menu bar" hint is shortened only if it is cut. One criterion more: each error or warning text Myna sends shows in full in both styles. (user)

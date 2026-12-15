@@ -1,5 +1,25 @@
 # Spec review
 
+## Cycle 2 (focused)
+
+Read: what changed in the pack since cycle 1 (`c3c6c027`), which is Q21's answer, and what it touches: *Must never happen* 4, AC11 to AC13, the Error row, AC74, and the code that sends the Error row's texts.
+
+### Gaps
+
+- Step 4, Q21's answer not carried: `spec.md` had no criterion that Myna's own error and warning texts show in full, the meeting warning kept its long words, and `context.md` called Q21 open. Fixed in Q22 (AC79, AC80, the table *Myna's own error and warning texts*).
+- Check 2, *Must never happen* 4 in normal use: a second warning of Myna's own is cut every time, "Couldn’t start meeting notes" with either of its hints (`src-tauri/src/meeting_session.rs:154`), and Q21 named no words for it. Fixed in Q22.
+- Step 3, assumption not listed: whether "Talk, then stop it from the menu bar" and "Allow it in Settings › Voice typing" fit in 200 points can't be told from the code. Fixed in Q22 (A18, `probe needed`).
+- Check 1, Q21's criterion allowed two readings: whether "each text Myna sends" holds a hint that carries a model's name or an outside error. Fixed in Q23.
+- Check 3, AC74 and *Risk*: AC74 let `pill.rs` change only in `STYLES`, and *Risk* named no change in the session files, against Q21's two strings in Rust. Fixed in Q22.
+- Check 9, `design.md`: no output, step or changed test for the new words (`src-tauri/src/meeting_session.rs:1335`, `src-tauri/src/session.rs:2158`). Fixed in Q22.
+
+### Notes for the builder
+
+- `pill::ALLOW` is also the body of the "Needs the Microphone" notification (`src-tauri/src/meeting_session.rs:118`): if A18 finds it cut and its words change, the notification changes with it.
+- The notification "Couldn’t start meeting notes" (`src-tauri/src/meeting_session.rs:130`) keeps its words: only the `pill_warning` calls change.
+- AC79's "not cut" is the same reading as AC13's: the content's width against its box, since the "…" is CSS.
+- The mic words "Mic live · mirrored from Google Meet" (`src-tauri/src/meeting_session.rs:585`) are near 200 points and may end in "…" in Capsule's Recording row. That is AC13 working, not a fault.
+
 ## Cycle 1 (full)
 
 ### Goal, in my words

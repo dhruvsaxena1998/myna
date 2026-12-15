@@ -8,7 +8,8 @@
 - [Q11](questions.md): the Liquid Glass switch's description names only the Settings window, and Glass opacity changes only Settings.
 - [Q12](questions.md): the pill's one fill is `rgba(28, 28, 30, 0.765)` for everyone.
 - [Q13](questions.md) to [Q20](questions.md): the fixes of spec review cycle 1: a going pill shows no button, `pillState.ts` imports nothing, the tooltips stay, the contrast rows and the chip's floor, the names of the Listening rows, the longest Shortcut, the mockups.
-- [Q21](questions.md): open. Myna's own meeting warning is longer than the label's and the detail's maximums.
+- [Q21](questions.md): Myna's own error and warning texts show in full in both styles; the meeting warning becomes "Can’t hear the call" and "Allow System Audio in Settings".
+- [Q22](questions.md): the other texts of Myna's own that are cut today, and their new words. [Q23](questions.md): a hint that carries a model's name or an error from outside is cut like any detail.
 - [Q2](questions.md), [Q3](questions.md), [Q5](questions.md): from #576's shared decisions: build the prototype, line icons and no emoji, and no database change.
 - [Q6](questions.md): the answers Q3 to Q25 of #517 hold, and the slice 1 spec at commit `e9785105` is the starting point.
 - [#517's questions](../517-rebuild-the-pill-two-styles/questions.md), the answers this job builds on: Q5 (a still sample trace in the preview), Q6 (no new failure state; a stored `orb` or `card` reads as `capsule`), Q7 (#506's contrast floors stay), Q8 (the Off Mac chip), Q9 (what the status element says), Q10 and Q23 (the Ask after a fallback), Q11 (the detail gives way at 480 points), Q12 (Capsule's Listening hint has no maximum), Q14 (the default's button comes first), Q15 and Q22 (the recording's states that combine), Q16 and Q24 (the names of the Transcribe buttons), Q17 (Waveform's rows about the voice), Q29 (the thumbs buttons beside a very wide pill, fixed here).
@@ -50,6 +51,8 @@
 - `src-tauri/src/pill.rs`: `STYLES` (line 15), `look` and `set_look` (lines 26 to 39), `pill_frame` (line 151) and the poll, unchanged, and the look tests at the end (line 303).
 - `src-tauri/src/storage.rs`, `read_choice` (line 141): a stored value that is not a listed choice reads as the default. This is why `orb` and `card` read as `capsule` once they leave `STYLES`.
 - `src-tauri/src/look.rs`, `glass` (line 145): with no rects it removes every glass view (line 156). Unchanged.
+- `src-tauri/src/meeting_session.rs`, `start_from` (lines 154 and 155) and `clock` (line 170): the pill's two meeting warnings, sent with `pill_warning`, which calls `pill::error` (line 638). Their words change (AC80).
+- `src-tauri/src/session.rs`: the dictation's errors for the pill (lines 487, 489, 639 to 645, 789, 869, 870), with `HOLD` (line 19) and `pill::ALLOW` (`src-tauri/src/pill.rs:18`). `active_for` (line 569) writes the "No speech model" hint with the model's name.
 - `src-tauri/src/meeting_session.rs`, `mic_word` (line 451): the `meeting` event's `mic` is `paused` while the recording is paused, else `live` or `muted`, else null.
 - `src-tauri/src/lib.rs`: `pill_look_get` and `pill_look_set` (lines 517 to 526), which call `pill::look` and `pill::set_look`. Unchanged.
 - `src-tauri/tauri.conf.json` (line 114): the pill window, 720 × 100. Unchanged.
