@@ -2,20 +2,64 @@
 
 ## Open
 
-### Q23: Is the goal for slice 2a right?
+## Answered
 
-**Blocking:** yes — the goal sets what the slice builds.
+### Q24: What risk tier is slice 2a?
 
-**Impact:** the slice builds the wrong part of the window work — the owner — normal use — a rework of the slice.
+**Answer:** (a) Low: a reviewer agent signs off the tests and the job merges itself. Recommendation taken. (user)
+
+`spec.md` *Risk* says low, and [slices.md](slices.md) says medium. By the table of `.claude/skills/factory-review/risk.md` no High or Medium row matches what slice 2a changes: two numbers of one window in `src-tauri/tauri.conf.json`, the `.spot` rules of `src/routes/pill/+page.svelte`, one pure function and two lines of `place` in `src-tauri/src/pill.rs`, tests and one wiki page. It adds no thread, lock, command or event, stores nothing, and changes no file under `src/lib/`. `slices.md` gave medium before the slice was specified, when the click-area report looked like new work; that report is on `main` since slice 1a.
+
+- (a) Low, as the table says. A fresh reviewer agent signs off the tests, and after a review with no blocking finding the job merges itself (`.claude/factory/config.md`, `auto_merge: [low]`). `slices.md`'s row for 2a becomes low.
+- (b) Medium, set by the owner above the table. The owner signs off `tests.md` and merges with `/factory approve 577`. `spec.md` (*Summary*, *Risk*), `design.md` and `context.md` say medium, set by the owner.
+
+Recommendation: (a). The table is the rule and the review sets the tier from the real diff in any case. What can go wrong is the pill's place on screen: AC15 to AC17 test the arithmetic, A14's probe runs on a real window before the build, and the builder checks each Position by hand (`design.md`, *Checks before the builder reports*). Pick (b) to see the pill yourself before the merge.
+
+### Q25: Does AppKit leave the window where `place` puts it at a top Position? [superseded by Q30]
+
+**Answer:** Not settled by the code. It is assumption A14 in `spec.md`, `probe needed`, and `design.md`'s `place` section names it. (enrich)
+
+At `top` and `top-right` the new window's top edge is 4 points above the visible frame's top, under the menu bar: the gap of 12 points less the margin of 8. Today the window lies flush against the visible frame (`src-tauri/src/pill.rs:84`) and never passes it. If AppKit pushed the panel back below the menu bar, the top gap would be 16 points, against *What changes* ("the gaps to the screen stay as today"), and no test would see it: AC15 tests the pure function only.
+
+### Q26: Does AC42 ask the builder to remove the wiki's "on the screen you type on"?
+
+**Answer:** No. AC42 now says the diff adds no line about the focused screen, a new Position or a screen change, and that the line at `docs/wiki/product/stories/04-dictation.md:31`, on `main` today, stays as it is. Slice 2b words it. (enrich)
+
+AC42 said the page doesn't say that the pill follows the focused window's screen, and the page already says "at one of four places on the screen you type on". A reading of AC42 failed on today's text, or made the builder change a line that is slice 2b's.
+
+### Q27: Do the existing tests of AC10 to AC13 and AC46 run in a 496 × 186 viewport?
+
+**Answer:** No. They set no viewport today (`tests/pill.spec.ts:287`, `313`, `334` and `378`, `tests/meeting.spec.ts:631`) and stay so. The 496 × 186 viewport is for the criteria of `tests/pill-window.spec.ts`, AC4 to AC9. `spec.md`'s line above the criteria and `design.md` *Tests* say so. (enrich)
+
+`spec.md` said every Playwright criterion runs in a 496 × 186 viewport, and `design.md` said these tests "must pass in the new viewport", while AC14 only asks for 496 × 186 where a spec sets a viewport. What the five tests prove (the rects follow a change, only `pill_frame` is called, `glass` is empty) doesn't depend on the window's size, and AC8 and AC9 prove the rects in the new window at each Position.
+
+### Q28: Which entry is the confirmed goal of this job?
+
+**Answer:** Q23. Its title is now `The goal, in my words`, as `formats/questions.md` asks of an entry that narrows the goal to one slice. Its answer and text are unchanged. Q1 stays the goal of the whole of #577. (enrich)
+
+With the title "Is the goal for slice 2a right?" the newest `The goal, in my words` entry was Q1, and `spec.md` differs from Q1 on purpose (no focused screen, no placing again).
+
+### Q29: Is Q24's answer carried into the pack?
+
+**Answer:** Now it is. `spec.md` *Summary* says the tier is low by Q24 and that no question is open, `spec.md` *Risk* says the owner confirmed the tier and that `slices.md` says low, and `context.md` names Q24 as answered. (enrich)
+
+After the owner's answer, `slices.md` said low, while `spec.md` still said "`slices.md` estimated medium" and "Open questions: Q24, blocking", and `context.md` still said Q24 was open and blocking.
+
+### Q30: Is the window's top edge above the visible frame at a top Position?
+
+**Answer:** No. It is 4 points below the visible frame's top, inside it. A14 now says that the window is inside the visible frame at every Position, `settled`, and needs no probe. `design.md`'s `place` section and its note on the one commit say the same. (enrich)
+
+A14 and Q25 said the top edge is 4 points above the visible frame's top, under the menu bar. `frame` gives the window's top as the visible frame's top less `GAP_TOP` plus `MARGIN`, in AppKit's coordinates where y grows upward: 12 less 8 is 4 points lower. AC15 says the same: the inner area's top is 12 points below the visible frame's top, and the window's top is 8 points above the inner area's. Every gap (24, 24, 12) is larger than the margin (8), so the window is inside the visible frame on each side, and AppKit has no frame to push back. `design.md` also gave the top gap with step 2 alone as 28 points; it is 16.
+
+### Q31: How many Rust tests does `design.md` ask for?
+
+**Answer:** Four, one for each of AC2, AC15, AC16 and AC17, with the names `spec.md` gives. `design.md` *Tests* said three. (enrich)
+
+### Q23: The goal, in my words
+
+**Answer:** (a) Yes, as written. (user)
 
 Draft: the pill's window becomes one fixed 480 × 170 window with an 8-point margin on each side. The pill sits inside it by Position and keeps today's gaps to the main screen's visible frame (24 points at the bottom and right, 12 at the top). The page reports its click rects and glass rect in one `pill_frame { hits, glass }` message, and Rust applies them. Placement on the focused screen and placing again are slice 2b, not this one.
-
-- (a) Yes, as written.
-- (b) Change the draft, and say what.
-
-Recommendation: (a).
-
-## Answered
 
 ### Q4: How does Rust know a pill was dragged, and which screen is its screen?
 

@@ -1,5 +1,69 @@
 # Spec review
 
+## Cycle 3 (focused)
+
+Focused on the edits of cycle 2 and the owner's answer to Q24: `spec.md` (*Summary*, the line above the criteria, AC42, A14), `design.md` (the `place` section and *Tests*), `context.md` (the decisions) and `questions.md` (Q24 to Q28), with each criterion and design step they name. *Summary* changed, so step 1 ran again. 3 gaps, all fixed (Q29 to Q31). No question is open. The focused check found gaps, so no full check ran in this cycle.
+
+### Goal, in my words
+
+Written from `spec.md`, `design.md` and `context.md`.
+
+- **Goal:** The pill's window gets one size that never changes, 496 × 186 points: room for the largest pill of the later slices and 8 points around it. The user sees the pill where it is today at each Position on the main screen, with the same distances to the screen's edges, and every button still takes its clicks.
+- **Problem:** The window is too low for a later slice's card and has no room for the drag's lift, and a transparent window that resizes flickers. So it needs its final size now. With room around the pill, the page alone can't keep the distances to the screen's edges, so Rust must place the window for them.
+- **Not asked:** The pill on the screen the user works on. Moving a pill that shows when a new Position is saved. Keeping the pill on a screen when the screens change. A call's offer placed. The new drag, the springs, the live card, Liquid Glass on the pill. Any new visible state, settings key or database change.
+- **Unsure:** none.
+
+Differences from the confirmed goal (Q23): none. Q23 says the page "reports its click rects and glass rect"; the report is on `main` since slice 1a and `glass` stays empty until #587, as `spec.md` *What changes* and *Out of scope* say.
+
+### Gaps
+
+- Check 3, Q24's answer against the pack: `slices.md` says low and Q24 is answered, while `spec.md` *Summary* and *Risk* still said `slices.md` gives medium and that Q24 is open and blocking, and `context.md` said Q24 is open. Fixed in Q29.
+- Check 3 and step 3, A14 against `frame`'s arithmetic and AC15: A14, Q25 and `design.md` said the window's top edge is 4 points above the visible frame's top, under the menu bar. It is 4 points below it: every gap is larger than the margin, so the window is inside the visible frame at every Position. The assumption was false and its probe had nothing to measure. `design.md`'s "28 points with step 2 alone" was the same slip (16). Fixed in Q30: A14 is `settled`, with no probe for the proof stage.
+- Check 9, `design.md` *Tests*: "the three test names" for AC2 and AC15 to AC17, which name four tests. Fixed in Q31.
+
+Checked and holding: the counts of *Summary* (24 criteria, 16 by test, 8 by reading, 22 of slice 2b); AC42 against `docs/wiki/product/stories/04-dictation.md:31` and the page's *How it works today* and *Decisions* sections; the tests of AC10 to AC13 and AC46 set no viewport (`tests/pill.spec.ts:287`, `313`, `334`, `378`, `tests/meeting.spec.ts:631`); the seven 720 × 100 viewports that `design.md` lists are all there are for the pill page; `pnpm test:unit` is a row of the gate; Q23 has the title of a goal entry; a split entry exists (Q11, Q22), so no `Split into` or `Cut scope` entry is added.
+
+### Notes for the builder
+
+- A14 needs no probe. Cycle 2's note "A14's probe needs a real window" no longer holds. The builder's check 5 at `top` and `top-right` still shows the 12-point gap by eye.
+- Q24's text names A14's probe as one of three safeguards. The owner's answer stands without it: AC15 to AC17 and check 5 remain, and the case the probe guarded against can't happen.
+- A comment at `MARGIN` can say that every gap must stay larger than the margin: that is what keeps the window inside the visible frame.
+
+## Cycle 2 (focused)
+
+Focused on the change since cycle 1: the pack was narrowed to slice 2a ([Q23](questions.md)). *Summary* and *What changes* changed, so step 1 ran again. The change rewrote `spec.md`, `design.md` and `context.md`, so every criterion, *Must never happen* item, design step and assumption of slice 2a was checked. 5 gaps: 4 fixed (Q25 to Q28), 1 asked (Q24, blocking).
+
+### Goal, in my words
+
+Written from `spec.md`, `design.md` and `context.md`.
+
+- **Goal:** The pill's window has one size that never changes, big enough for the largest pill of the later slices with room around it. To the user the pill is where it is today at each Position, with the same distances to the screen's edges, and every button still takes its clicks.
+- **Problem:** The window is too low for the card of a later slice and has no room for the drag's lift, and a transparent window that resizes flickers. So the window needs its final size now. Once the window has room around the pill, the page alone can't keep the distances to the screen's edges.
+- **Not asked:** The pill on the screen the user works on. Moving a pill that shows when a new Position is saved. Keeping the pill on a screen when the screens change. A call's offer placed. The new drag, the springs, the live card, Liquid Glass on the pill. Any new visible state, settings key or database change.
+- **Unsure:** none.
+
+Differences from the confirmed goal: none in content. The entry that narrows the goal to slice 2a, Q23, did not have the title `The goal, in my words`, so by `formats/questions.md` the confirmed goal was still Q1, which also names the focused screen and placing again. Fixed in Q28.
+
+### Gaps
+
+- Check 3 and check 6, the tier: `spec.md` *Risk* says low and `slices.md` says medium. By `risk.md` no High or Medium row matches the lines slice 2a changes, and the tier sets who signs off the tests and whether the job merges itself. Asked in Q24.
+- Step 3, an assumption nobody listed: at a top Position the window's top edge is 4 points above the visible frame's top, under the menu bar, where today's window never is. If AppKit pushes the panel back, the top gap is 16 points and no test sees it. Fixed in Q25 (A14, `probe needed`).
+- Check 3, AC42 against the wiki page as it is on `main`: the page already says "on the screen you type on" (`docs/wiki/product/stories/04-dictation.md:31`), so a reading of AC42 failed on today's text. Fixed in Q26.
+- Check 1 and check 9, the viewport of the tests of AC10 to AC13 and AC46: `spec.md` and `design.md` said they run in 496 × 186, the tests set no viewport, and AC14 only covers a spec that sets one. Two readings for the test writer. Fixed in Q27.
+- Step 1 and check 8, the confirmed goal: Q23 did not have the title of a goal entry. Fixed in Q28.
+
+Checked and holding: the counts of *Summary* (24 criteria, 16 by test, 8 by reading, 22 of slice 2b); `frame`'s arithmetic against AC15 to AC17 and the gaps of `src/routes/pill/+page.svelte:239` to `243`; the window is inside the visible frame at every Position but for those 4 points at the top; no window-state plugin restores an old size; nothing but `tauri.conf.json` sets the window's size; `tests/*.node-test.mjs` runs in the gate; a split entry exists (Q11, Q22), so no new one.
+
+### Notes for the builder
+
+- The comment above `.spot` (`src/routes/pill/+page.svelte:223`) says the window sits against the same screen edges. It is wrong after this change: correct it with the comment on the 8-point margin. *Outputs* says "nothing else" of the page's rules, not of its comments.
+- `tests/pill.spec.ts:162`, `sits against the edges of its position, in both styles`, expects 24 and 12 and becomes red with the new rules. It belongs with the tests written first, with 8 points, as do the viewport changes in the existing specs (AC14).
+- AC6 and AC7 rely on Call ended being wider than Recording in both styles. If it is not in one style, the test writer says so before the freeze.
+- The existing tests of `pill.rs` (lines 243 to 256) don't depend on the frame's size. Moving them to 496 × 186 keeps their comments true and serves no criterion: keep the change small.
+- `docs/wiki/product/stories/01-app-shell.md:109` names 720×100 in an old ticket's plan. It is history: leave it.
+- A14's probe needs a real window. If it can't run before the build, the builder's check 5 at `top` and `top-right` is the proof: the gap below the menu bar is 12 points, not 16.
+- The cycle 1 note "Only their viewport changes (AC14)" for AC10 to AC13 and AC46 no longer holds: those tests set no viewport and get none (Q27).
+
 ## Cycle 1 (full)
 
 Four lenses (break, code, states, format), then one fix pass. 23 gaps after merging: 15 fixed (Q12 to Q21), 8 asked in 7 new open questions (Q5 to Q11), 3 of them blocking.
