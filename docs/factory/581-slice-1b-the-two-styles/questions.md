@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q29: The Off Mac mark is the app's cloud icon, not a text chip
+
+**Answer:** The provider's button shows the same off-device icon as the rest of the app, the cloud of `src/lib/HostPill.svelte` named "Sends audio off this Mac", in place of the "Off Mac" text chip, centred vertically in the button. It still shows whenever the Endpoint is off-device, in either order. This replaces the text chip of #517 Q8 for this slice. (user)
+
+The owner checked AC19's screenshot: the chip reads as a tag, not as the icon used everywhere else, and it sits off centre. The change touches the criteria that name the chip's words (AC13's chip that "shows in full", AC57's 4.5:1 floor for the chip's words, which becomes the icon's 3:1), and takes in F7 of `review-2.md`, the words beside the chip sitting high.
+
 ### Q28: One more round for F6 and F7?
 
 **Answer:** Yes: a third build round fixes F6 and F7 (`review-2.md`). (user)
