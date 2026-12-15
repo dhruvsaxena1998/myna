@@ -2,20 +2,13 @@
 
 ## Open
 
+## Answered
+
 ### Q32: Is the goal for slice 2b right?
 
-**Blocking:** yes — the goal sets what the slice builds.
-
-**Impact:** the slice builds the wrong placement behaviour — the owner — normal use — a rework of the slice.
+**Answer:** (a) Yes, as written. (user)
 
 Draft: the pill shows on the screen of the focused window of the frontmost app, read with a 0.1 s timeout, and on the main screen when that read fails. A new Position, and a screen change, place the pill on its own screen while that screen exists, and on the focused screen when it is gone. A dragged meeting pill is clamped on screen (the drag itself is #578). A call's offer is placed at launch and when it shows. Slice 2a's window is already in place (merged, PR #595).
-
-- (a) Yes, as written.
-- (b) Change the draft, and say what.
-
-Recommendation: (a).
-
-## Answered
 
 ### Q24: What risk tier is slice 2a?
 
