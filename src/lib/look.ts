@@ -12,7 +12,7 @@ export const DEFAULT_LOOK: Look = { theme: "auto", accent: "blue", glass: "clear
 /** Liquid Glass shows only while both it and experimental features are on (look.rs `glass_on`). */
 export const glassOn = (l: Look) => l.experimental && l.liquid === true;
 
-/** design/tokens.css restyles everything from these attributes; data-liquid drops the pill's CSS glass. */
+/** design/tokens.css restyles everything from these attributes; data-liquid thins the Settings window's fills so the glass shows through. */
 export function applyLook(l: Look) {
   const { theme, accent, glass } = l;
   Object.assign(document.documentElement.dataset, { theme, accent, glass });
