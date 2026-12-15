@@ -3,7 +3,7 @@ frozen:
 signed:
 ---
 
-16 `[test]` criteria: 4 tests red, 12 `already true`, 8 criteria by reading with no test. No row needs the owner.
+16 `[test]` criteria: 7 tests red, 9 `already true`, 8 criteria by reading with no test. No row needs the owner.
 
 AC6 to AC9 pass on the page today: the pill's right edge, centre, click rect and thumbs buttons already follow the box in a 496 × 186 viewport, and the new tests keep them true after the page's offsets change to 8 points. AC10 to AC13 and AC46 are proved by tests that exist and pass.
 
