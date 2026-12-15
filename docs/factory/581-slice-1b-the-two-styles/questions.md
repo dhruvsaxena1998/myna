@@ -1,10 +1,10 @@
 ## Open
 
+## Answered
+
 ### Q25: A16 is unproven: accept it as a known risk?
 
-**Blocking:** yes — the proof leaves an assumption unchecked, so the owner accepts the risk or has it checked.
-
-**Impact:** VoiceOver users may hear nothing from the pill until a fix — the user — normal use for VoiceOver users — one change to the status element.
+**Answer:** (a) Accept it as a known risk, named in `spec.md` *Risk*; AC50 checks it after apply. Recommendation taken. (user)
 
 The probe (`proof.md`, A16) found the hidden `role="status"` span in WebKit's accessibility tree as a status, with its new text picked up on each change. Only listening with VoiceOver on in a Tauri build can show that VoiceOver speaks it from a panel that never takes focus. AC50 already checks exactly that in the installed app, after apply.
 
@@ -12,8 +12,6 @@ The probe (`proof.md`, A16) found the hidden `role="status"` span in WebKit's ac
 - (b) The owner listens now, in a dev build with VoiceOver on, before the tests are written.
 
 Recommendation: (a). The accessibility tree already holds what VoiceOver reads, and AC50 catches a miss before the job is done.
-
-## Answered
 
 ### Q24: Keep the spec review's fixes?
 
