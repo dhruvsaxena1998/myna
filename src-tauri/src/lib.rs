@@ -1922,11 +1922,13 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while running Myna")
-        // Clicking Myna in the Dock, or opening it again from Finder, while it runs.
-        .run(|app, e| {
-            if let tauri::RunEvent::Reopen { .. } = e {
-                open_main(app);
-            }
+        .run(|app, e| match e {
+            // Clicking Myna in the Dock, or opening it again from Finder, while it runs.
+            tauri::RunEvent::Reopen { .. } => open_main(app),
+            // Quit mid-recording: the watcher never sees the recording end, so the apps whose accessibility Myna
+            // turned up get it back here.
+            tauri::RunEvent::Exit => calls::mic_buttons_quit(),
+            _ => {}
         });
 }
 

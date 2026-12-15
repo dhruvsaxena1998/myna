@@ -15,6 +15,8 @@ nonisolated(unsafe) private var found: [pid_t: Found] = [:]
 nonisolated(unsafe) private var walked: [pid_t: (next: Date, wait: TimeInterval)] = [:]
 /// The apps given AXEnhancedUserInterface, which is turned off again when the recording ends.
 nonisolated(unsafe) private var enhanced: Set<pid_t> = []
+/// Myna is quitting: no read after the last cleanup turns AXEnhancedUserInterface back on.
+nonisolated(unsafe) private var quitting = false
 private let buttons = DispatchQueue(label: "myna.mic-button")
 /// A tree walk is up to a few thousand reads. While an app's button can't be found (Zoom, Slack: no known label),
 /// the wait between walks doubles from 2 s to 30 s.
@@ -60,7 +62,8 @@ public func micButtons(_ labelsJSON: UnsafePointer<CChar>) -> UnsafeMutablePoint
           let all = audioProcesses() else { return nil }
     var apps: [pid_t: String] = [:]
     for p in all where p.input { apps[p.app.processIdentifier] = p.app.localizedName ?? p.app.bundleIdentifier ?? "the call app" }
-    let out: [[String: String]] = buttons.sync {
+    let out: [[String: String]]? = buttons.sync {
+        if quitting { return nil }
         found = found.filter { apps[$0.key] != nil } // apps that left the mic are forgotten
         walked = walked.filter { apps[$0.key] != nil }
         var out: [[String: String]] = []
@@ -94,13 +97,16 @@ public func micButtons(_ labelsJSON: UnsafePointer<CChar>) -> UnsafeMutablePoint
         }
         return out
     }
+    guard let out else { return nil }
     return strdup(String(decoding: (try? JSONSerialization.data(withJSONObject: out)) ?? Data("[]".utf8), as: UTF8.self))
 }
 
-/// The recording ended: the apps given AXEnhancedUserInterface get it back off, and the buttons are forgotten.
+/// The recording ended, or Myna quits (`last`): the apps given AXEnhancedUserInterface get it back off, and the
+/// buttons are forgotten. After the last one, no read sets it again.
 @_cdecl("myna_mic_buttons_done")
-public func micButtonsDone() {
+public func micButtonsDone(_ last: Bool) {
     buttons.sync {
+        if last { quitting = true }
         for pid in enhanced {
             let app = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(app, 0.5)

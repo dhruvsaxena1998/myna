@@ -92,7 +92,6 @@ func probeMuteControls(pids: [pid_t]) {
             let app = AXUIElementCreateApplication(pid)
             // Electron and Chrome build their tree only when asked.
             AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-            AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
             var seen = 0, hits = 0
             func text(_ e: AXUIElement, _ attr: String) -> String {
                 var v: CFTypeRef?
