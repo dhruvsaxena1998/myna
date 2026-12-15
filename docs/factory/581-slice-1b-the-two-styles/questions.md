@@ -2,6 +2,19 @@
 
 ## Answered
 
+### Q26: The proof's results, and Q25's answer, carried into the pack
+
+**Answer:** A17 and A18 are settled by `proof.md`. The Talk hint becomes "Talk, then stop it in the menu"; `pill::ALLOW` keeps its words. A16 is a known risk in `spec.md` *Risk*. (enrich)
+
+After the proof the pack still said `probe needed` for A16 to A18 and carried two "if cut" lines, and *Risk* did not name A16, which Q25 accepts as a known risk.
+
+- `spec.md`, the table *Myna's own error and warning texts*: the menu bar's "Didn’t hear anything" hint is "Talk, then stop it in the menu" (today's words were 215.7 points wide and cut). The "Needs Input Monitoring" hint keeps "Allow it in Settings › Voice typing" (199.5 points, it fits). The "if cut" lines are gone.
+- `spec.md`, AC74: `ALLOW` in `src-tauri/src/pill.rs` is unchanged.
+- `spec.md`, *Risk*: the known risk of A16, with AC50 as its check after apply.
+- `spec.md`, *Assumptions*: A17 and A18 are settled at their entries of `proof.md`. A16 is marked unproven and accepted, so no later proof run probes it again.
+- `design.md`: `src-tauri/src/session.rs:789` and its test at `:2158` change for certain; `ALLOW`, the "Needs the Microphone" notification and the tests that name `ALLOW` don't change. Step 1 is done when `cargo test session::` passes too.
+- `context.md`: Q25 and `proof.md` under *Decisions and ADRs*.
+
 ### Q25: A16 is unproven: accept it as a known risk?
 
 **Answer:** (a) Accept it as a known risk, named in `spec.md` *Risk*; AC50 checks it after apply. Recommendation taken. (user)

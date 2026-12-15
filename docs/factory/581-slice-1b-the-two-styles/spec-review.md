@@ -1,5 +1,30 @@
 # Spec review
 
+## Cycle 4 (full)
+
+### Goal, in my words
+
+- **Goal:** The pill is one component drawn in two styles, Capsule and Waveform, and looks like the approved prototype. Every state is one row of five slots, every button is inside the pill and takes a click, long text ends in "…", and no pill is wider than 480 points. A state change is instant, and the pill has one flat fill with no Liquid Glass.
+- **Problem:** Today long text runs past the pill's window, the thumbs buttons sit beside the pill where a click can miss them, a meeting pill in the Card style shows no words, the Settings preview doesn't match the real pill, sizes change between states, VoiceOver hears the clock, and four styles and a glass view have to be kept working.
+- **Not asked:** The springs, the cross-fade and Reduce Motion (#586); the new window and its placing (#577); the new drag (#578); the live card (#579); Liquid Glass on the pill (#587); a database change; shorter words for a text that carries a name or an error from outside Myna.
+- **Unsure:** Nothing.
+
+Compared with `questions.md` Q1: no difference in the goal. Myna's own texts showing in full is not in Q1: the owner added it in Q21.
+
+### Gaps
+
+- Check 3, the pack against `proof.md`: A17 and A18 were still `probe needed`, the table of Myna's own texts kept two "if cut" lines, and AC74 and `design.md` changed the Talk hint and `ALLOW` only "when A18 finds them cut", though the proof settled both. Fixed in Q26.
+- Step 4, Q25's answer not carried: *Risk* did not name A16 as a known risk, and A16 was still `probe needed`. Fixed in Q26.
+
+The other checks hold. The code under `src/`, `src-tauri/`, `tests/` and `design/` is as on `main` at `26c7442f`, and the lines the pack cites for the Error row's texts, the look and the pill page were read there. The summary's counts match the tables (62 criteria: 49 by test, 7 by reading, 3 by screenshot, 3 after apply). Each *Must never happen* item's likely ways name a criterion. `## Open` is empty. No `Cut scope` question is written: both gaps carry results already decided, and Q9 settled the split.
+
+### Notes for the builder
+
+- `pill::ALLOW` fits its 200-point slot by half a point (199.5, `proof.md` A18). Port the prototype's detail type as it is: 13 px, regular weight, no letter spacing. Any change there cuts the hint and fails AC79.
+- Capsule's Listening hint is 218 points wide with `Ctrl+Alt+Shift+Space` and 241 in the menu row (`proof.md` A17). The detail's 200-point maximum must not apply to it, or AC13 fails.
+- If AC50 finds VoiceOver silent, `proof.md` A16 names the two ways out: move the status element to a part of the panel VoiceOver watches, or announce from the native side. That is a follow-up, not this build (Q25).
+- At 30 seconds left, the status text of a dictation from the menu bar changes once, from "Listening Press … again to paste" to "Listening", so VoiceOver may say "Listening" one more time. AC48 holds: it is one change, not one per second.
+
 ## Cycle 3 (focused, then full)
 
 Focused: the pack has no change after cycle 2's commit (`27c8b435`), so the changed part is cycle 2's own fixes, Q22 and Q23: the table *Myna's own error and warning texts*, AC79, AC80, A18, AC74, *Risk*, and `design.md`'s rows and tests for the new words. Each was read against the code that sends the Error row's texts. No gap, so the full check ran in the same cycle.
