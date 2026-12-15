@@ -1,5 +1,68 @@
 # Spec review
 
+## Cycle 4 (full)
+
+Slice 2b, a full check of the whole pack: cycle 3 fixed five gaps and ran no full check. The pack was read as if no cycle had run. Q1 to Q43 are final and were not asked again. `proof.md` is still *Run 2*; its rerun for the 150 ms bound of Q41 is the foreman's next step and is not a gap.
+
+### Goal, in my words
+
+Written from `spec.md`, `design.md` and `context.md` alone, before `questions.md` was read.
+
+- **Goal:** The pill shows on the screen the user works on when a dictation, a meeting or a detected call's offer brings it up. A new Position saved in Settings moves a pill that shows at once, on the screen it is on. When a monitor goes away or a resolution changes, the whole pill is still on a screen, also when the user dragged it.
+- **Problem:** Today the pill shows on AppKit's main screen, whichever screen the user types on. A new Position moves the pill inside its window while the window stays, so during a meeting the pill sits at a wrong place. Nothing places the window after a screen change, so the pill can be off every screen. A call's offer shows with no placement, at the default spot or on the screen of the last placement. It is wrong for anyone with two screens, and for anyone who changes the Position or the screens during a meeting.
+- **Not asked:** the new drag with its lift (#578); a pill that follows the focus to another screen while it shows; keeping a dragged spot across dictations; the springs, the live card and Liquid Glass; a change to the window's size, the gaps, the styles, the stored keys or the database; a placement for a call state other than the offer.
+- **Unsure:** none. The three files allow one reading of each point.
+
+Against Q32, the confirmed goal of slice 2b: no difference. Q32 also names the 0.1 s timeout of the read and the main screen on a failed read, which the restatement leaves to the design; `spec.md` carries both (AC20, AC22). Q32's "a call's offer is placed at launch and when it shows" is Q5 (b) in short: the window is placed once at launch, and the offer when it shows (AC49, AC50).
+
+### Gaps
+
+No gaps.
+
+What the full check covered:
+
+- **The 13 checks hold.** The counts of *Summary* match the tables: 35 criteria, 14 by test, 13 by reading, 8 after apply. Each `[test]` criterion names its test. Every *Must never happen* state names a criterion. No item is of class security or data loss, so no fault matrix is due. The job writes no script. `## Open` is empty. Both wiki pages exist, and `## New ADR` says `None.` with its reason. A `Split into` entry exists (Q11), so the size check proposes none.
+- **The code agrees with the pack,** read line by line: `pill.rs` (`place` at 77, `frame` at 97, the poll at 176 and its closure at 181, `inside` at 199), `lib.rs` (`pill_look_set` at 523, `watch_calls` at 1065 with `Do::Offer` at 1090 and the emit at 1117, `pill::setup` at 1900), `session.rs:628`, `meeting_session.rs:125`, `calls.rs:107`, `fnkey.rs:254` and `src/routes/pill/+page.svelte:52`, `62` and `209`.
+- **The likely ways to break each item, and the criterion for each.** Item 1: a screen goes away (AC28, AC30, AC32, AC33, AC48), the read fails or times out (AC20, AC22), the centre is on no screen (AC21), there is no screen (AC23), a pill shows before any start (AC49, AC50), a screen change before any placement (AC29). Item 2: an app that doesn't answer (AC22), a second placement while the first reads (AC27, AC45), the lock held across a wait (AC52), focus taken (AC43). Item 3: a style-only save (AC26), a dragged pill inside its screen (AC31), another call state (AC50), the drag replaced (AC41). Item 4: AC43, and AC53 with the hand check of A11. Item 5: AC40.
+- **The Position, kept in three places:** `design.md`, *One source: the Position*, names the single point and the order of the writes for a refused save, a superseded placement, a placement with no screen and a style-only save. The placement state is in memory only, so a crash leaves nothing.
+- **The assumptions the design relies on are listed or settled.** Checked in the crates on this Mac: `NSOperationQueue::mainQueue` is in the default features of `objc2-foundation` 0.3.2, `NSApplicationDidChangeScreenParametersNotification` is under the `NSApplication` feature (A18), the typed `processIdentifier` returns `libc::pid_t` (A19), and Tauri runs a `run_on_main_thread` closure at once on the main thread (`tauri-runtime-wry` 2.12.3, `send_user_message`). A5, A11 and A12 stay unproven and accepted (Q42). `proof.md` is still *Run 2*: its rerun for A7's 150 ms bound is the foreman's next step.
+
+### Notes for the builder
+
+- The observer's block must be sendable (`addObserverForName_object_queue_usingBlock`, safety note). It keeps only the `AppHandle` clone, which is `Send` and `Sync`.
+- `calls.rs:298` gives `Do::Offer` once per call, while `offered` is none. So the offer's placement runs once, and a dragged offer pill isn't placed again while the same offer shows. Don't place on any repeat of the `call` event.
+- A dictation started from the menu bar item runs `Session::toggle` on the main thread (`src-tauri/src/lib.rs:1962`). The placement's main-thread closure then runs after the menu handler returns. Don't wait for the read's thread there.
+- `design.md` gives the tests of slice 2a at `src-tauri/src/pill.rs:387`. Their helpers (`inner`, `visible`, `WINDOW`) start at line 383.
+
+## Cycle 3 (focused)
+
+Slice 2b, after the proof stage. `proof.md`, *Run 2*, found A7 wrong and A5, A11 and A12 unproven, and the owner answered both (Q41, Q42). This cycle read only the lines those answers change and what they touch: AC25, AC35, AC39, *Must never happen* 1, 2 and 4, the limits of Q8 and Q10 in *Out of scope*, *Risk*, A5, A7, A11, A12, and `design.md`'s observer. Step 1 didn't run: *Summary* changed only in its line on open questions. No full check ran: the cycle found gaps.
+
+### Gaps
+
+- Step 3, A7 is wrong: a read of an app that answers took 114.5 ms, once in 47 reads, so AC39 could fail with no fault. AC39's bound is now 150 ms with at most one move, and A7 is a known limit. Fixed in Q41.
+- Step 3, A5, A11 and A12 are unproven: each needs a second screen. *Risk* names them as known risks with the owner's hand check before the merge, and the PR lists it. Fixed in Q42.
+- Check 9, the observer's queue: `design.md` passed no queue and relied on A5's probe for the thread, while the block returns when it is not on the main thread (*Must never happen* 1, AC35). It now passes the main queue. Fixed in Q43.
+- Check 1, AC25: it compared with a record of A12 in `proof.md`, which has none and keeps none. It now compares with the record of the hand check, in the PR. Fixed in Q43.
+- Check 3, lines that named a probe before the build: *Must never happen* 4, the Q8 limit (`spec.md` and `design.md`), A5, A11 and A12 now say unproven. *Summary* and `context.md` said Q33 to Q35 were open; they are answered. Fixed in Q43.
+
+**What the changed lines touch.**
+
+- *Must never happen* 1: the block now runs on the main thread whichever thread posts the notification (AC35). The other ways keep their criteria. That macOS posts the notification at all rests on A5, and the hand check unplugs a monitor (AC37).
+- *Must never happen* 2: the 150 ms is time on the read's own thread, not on the main thread. AC22, AC27 and AC45 are unchanged.
+- *Must never happen* 4: AC43 and AC53 are unchanged. A11's scale part is in the hand check.
+- Counts: 35 criteria, 14 by test, 13 by reading, 8 after apply, as before. No criterion was added or removed.
+- Check 13: `## Open` is empty.
+- Check 5 and the rule for cycle 3: the job was split once (Q11, Q22), so no split or cut is proposed.
+
+### Notes for the builder
+
+- Nothing in the code holds a read to 150 ms, and nothing should: AC39's bound is what the owner sees, and the only limit is the 0.1 s timeout per read (AC22). Add no timer for it.
+- `NSOperationQueue::mainQueue()` is in `objc2-foundation` 0.3 with its default features (`NSOperation.rs:460`). With a queue, the block may run a turn of the run loop after the notification, not inside the post. The block reads the window and the screens when it runs, so that changes nothing.
+- Keep the `MainThreadMarker::new()` guard in the block. With the main queue it always passes.
+- The hand check of *Risk* and the `[after apply]` criteria AC24, AC25, AC37, AC44 and AC53 need the same two screens. `build.md` lists both as not run.
+- `proof.md` still says "the pass rule `spec.md` gives (the first three cases each under 50 ms)". That is the rule as it was when the probe ran.
+
 ## Cycle 2 (focused, then full)
 
 Slice 2b. The focused check read what cycle 1 changed in `spec.md`, `design.md`, `context.md` and `questions.md` (the diff against `42bf3a89`), and found no gap. The full check then read the whole pack as if no cycle had run.

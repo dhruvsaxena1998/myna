@@ -13,10 +13,12 @@
 - [Q7](questions.md): a save that changes only the style places nothing. AC26 follows it.
 - [Q8](questions.md): the limit when macOS moves the window before the notification is accepted. `spec.md` *Out of scope* carries it.
 - [Q9](questions.md): the shorter reach of today's drag is accepted until #578.
-- [Q10](questions.md): one move of the pill on a slow focused-window read is accepted. AC39 and A7 follow it.
+- [Q10](questions.md): one move of the pill on a slow focused-window read is accepted. [Q41](questions.md) replaces its bound: the move may be seen for up to 150 ms also for an app that answers. AC39 and A7 follow Q41.
 - [Q12](questions.md) to [Q21](questions.md): what the spec review of cycle 1 fixed. The criteria keep the ids of that cycle. [Q13](questions.md) is the one-source note for the Position, [Q15](questions.md) the timeout per element, [Q20](questions.md) the meanings of main screen and meeting pill, [Q21](questions.md) that the pill doesn't follow the focus.
-- [Q33](questions.md) to [Q35](questions.md): open and not blocking, so the pack follows the recommended option of each. Q33: a pill whose centre a smaller resolution leaves on no screen goes to the focused screen (AC44). Q34: the window is 496 × 186 points on a screen of any scale factor (AC53, A11). Q35: a meeting started from the pill's own button is a start, on the focused screen.
+- [Q33](questions.md) to [Q35](questions.md): answered, the recommended option of each. Q33: a pill whose centre a smaller resolution leaves on no screen goes to the focused screen (AC44). Q34: the window is 496 × 186 points on a screen of any scale factor (AC53, A11). Q35: a meeting started from the pill's own button is a start, on the focused screen.
 - [Q36](questions.md) to [Q40](questions.md): what the spec review of slice 2b's cycle 1 fixed.
+- [Q42](questions.md): A5, A11 and A12 are unproven in `proof.md` and accepted as known risks. The owner checks them by hand on two screens before the merge, and the PR lists the check. `spec.md` *Risk* carries it.
+- [Q43](questions.md): what follows from Q41 and Q42 in the pack. The observer gets the main queue, and AC25 compares with the hand check's record.
 - [Q23](questions.md) to [Q31](questions.md): slice 2a's goal, tier and spec review. [Q30](questions.md) still matters here: the placed window is inside the visible frame at every Position (A14).
 - [spec-review.md](spec-review.md), *Cycle 1*, *Notes for the builder*: the notes on `applied`, on several notifications in a row and on the observer's queue. `design.md` carries them.
 - [#517](https://github.com/dhruvsaxena1998/myna/issues/517), *Placement*: the source of the focused-window read and the two triggers for placing again. *Dragging a meeting pill* is #578's.

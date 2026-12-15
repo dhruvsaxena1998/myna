@@ -58,6 +58,28 @@ A call's offer, the launch and a screen change with a dragged pill are also plac
 
 Check 3 listed no `POLL` lock, while the block can't read the click rect through `pass()`, which ends the poll when there is no rect (lens code).
 
+### Q41: A7 is wrong: a read of an app that answers took 114.5 ms. What does the user see?
+
+**Answer:** (a) Accept one visible move on a slow read, and raise AC39's bound from 50 ms to 150 ms. (user)
+
+The proof stage (`proof.md`, *Run 2*) timed 47 reads of an app that answers. One took 114.5 ms, the first read of the first run, and the other 46 took under 27 ms. So A7's bound of 50 ms is wrong, and AC39 ("the pill is not seen on the first screen at any time") can fail on such a read. No *Must never happen* item breaks: the pill still lands on the right screen.
+
+[Q10](#q10-what-does-the-user-see-when-the-focused-window-read-is-slow-superseded-by-q41) stands in its choice: the start is not delayed, and one move is accepted. Its bound and its "not seen at the old spot" are replaced. `spec.md` carries it in AC39, A7 (a known limit), *Out of scope* and *Risk*.
+
+### Q42: A5, A11 and A12 are unproven: they need a second screen. Build without them?
+
+**Answer:** Accept them as known risks. Check them by hand on a two-screen setup with `pnpm tauri dev` before the merge, and list that check in the PR. (user)
+
+The proof Mac has one screen, and the probes may not change system settings (`proof.md`, *Run 2*). A5 is the screen-change notification, A11 the window on a screen that is not the main one and on another scale factor, A12 the screen that `NSScreen::mainScreen` names. `spec.md` *Risk* names the three with what the hand check does for each. `proof.md` keeps them as unproven.
+
+### Q43: What follows from Q41 and Q42 in the pack?
+
+**Answer:** Two fixes. `design.md` passes the main queue to the screen-change observer, where it passed no queue and relied on A5's probe for the thread. AC25 compares with the screen that the hand check of A12 records in the PR, where it named a record in `proof.md` that doesn't exist. (enrich)
+
+With no queue, a notification that AppKit posts on another thread makes the block return, and nothing is placed: the pill can be left off every screen (*Must never happen* 1). `design.md` already named the main queue as the way out, and `proof.md` says it stands. It costs one argument and no new crate feature (`src-tauri/Cargo.toml:36`). A12 stays unproven in `proof.md` ([Q42](#q42-a5-a11-and-a12-are-unproven-they-need-a-second-screen-build-without-them)), so AC25 as written could not be judged.
+
+The lines that named a probe's result before the build now say that the assumption is unproven: *Must never happen* 4, the Q8 limit in *Out of scope* and in `design.md`, and A5, A11 and A12.
+
 ### Q32: The goal, in my words
 
 **Answer:** (a) Yes, as written. (user)
@@ -189,7 +211,7 @@ A window drag stops the window's top edge at the menu bar. The window grows from
 
 Recommendation: (a).
 
-### Q10: What does the user see when the focused-window read is slow?
+### Q10: What does the user see when the focused-window read is slow? [superseded by Q41]
 
 **Answer:** (a) Recommendation taken. (user)
 
