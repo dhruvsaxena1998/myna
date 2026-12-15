@@ -8,11 +8,11 @@
 
 In both styles, Capsule and Waveform, every state of the pill is one row of five slots (indicator, label, detail, time, buttons), drawn as the approved prototype draws it, with line icons. The thumbs buttons are in the row, so they are always inside the pill and the window. Long text ends in "…" and no pill is wider than 480 points. Each style has one row height. A stored `orb` or `card` shows as Capsule, and Settings offers only Capsule and Waveform. `shown()` in `src/lib/pillState.ts` picks the state to draw. VoiceOver hears each state's words once, from a hidden status element, never the clock. The Settings preview is the same component as the pill. The pill always draws the fill it has today with Liquid Glass off, and the page sends no glass rects. Slice 1a's click rects keep working on the new row. State changes are instant: the springs, the cross-fade and Reduce Motion are #586. Not in this slice: the window and placement (#577), the drag (#578), the live card (#579), Liquid Glass on the pill (#587).
 
+## Answered
+
 ### Q11: The Liquid Glass switch's description, and the opacity slider
 
-**Blocking:** no — wording, and the builder can take the recommendation.
-
-**Impact:** Settings says Liquid Glass changes the pill when it no longer does — the user — normal use — one string.
+**Answer:** (a) The description becomes "Uses macOS's own glass for the Settings window." Glass opacity changes only Settings. Recommendation taken. (user)
 
 Today the switch under Settings › Experimental says "Uses macOS's own glass for the pill and the Settings window", and Glass opacity changes the pill's fill with Liquid Glass on (`src/lib/Experimental.svelte:26`, `src/lib/look.ts:8`). After Q10 neither touches the pill.
 
@@ -20,8 +20,6 @@ Today the switch under Settings › Experimental says "Uses macOS's own glass fo
 - (b) Leave the words, and fix them in #587.
 
 Recommendation: (a). The words should say what the switch does.
-
-## Answered
 
 ### Q10: Drop Liquid Glass from the pill in this slice?
 
