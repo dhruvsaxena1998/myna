@@ -17,7 +17,7 @@
   const level = $derived(levels.at(-1) ?? 0);
   const WEIGHTS = [0.5, 0.8, 1, 0.75, 0.45]; // the middle bars move most
   const fmt = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
-  const countdown = $derived(state.state === "listening" ? (state.left ?? 0) : state.state === "ending" || state.state === "stt-ask" ? Math.max(0, Math.ceil((state.at - now) / 1000)) : 0);
+  const countdown = $derived(state.state === "listening" ? (state.left ?? 0) : state.state === "ending" || state.state === "back" || state.state === "stt-ask" ? Math.max(0, Math.ceil((state.at - now) / 1000)) : 0);
   const stt = $derived(state.state === "stt-ask" ? state : null);
   // The trace: flat when paused or muted, rolling while Myna works, else the levels.
   const flat = $derived(s.trace === "paused" || s.trace === "muted");
@@ -100,6 +100,8 @@
       {#if k.endsWith("-stop")}{@render tb("Stop?", "stop", "danger", "Stop recording now")}{:else}{@render ib("Stop recording", "stop", "stop", "Stop")}{/if}
     {:else if k === "call"}{@render tb("Start notes", "start", "primary")}{@render ib("Dismiss", "x", "close")}
     {:else if k === "ending"}{@render tb("Keep recording", "keep", "primary")}{@render tb("Stop now", "stop-now")}
+    {:else if k === "back"}{@render tb("Resume", "resume", "primary")}{@render tb("New recording", "new")}
+    {:else if k === "fresh"}{@render tb("New recording", "new", "primary")}{@render ib("Dismiss", "x", "close")}
     {:else if k.startsWith("stt-")}
       {#if k.startsWith("stt-now")}{@render tb("Now", "now", "primary", "Transcribe now, default")}
       {:else if k.startsWith("stt-local")}{@render local(true)}{@render provider(false)}
