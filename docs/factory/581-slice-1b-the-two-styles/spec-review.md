@@ -1,0 +1,52 @@
+# Spec review
+
+## Cycle 1 (full)
+
+### Goal, in my words
+
+- **Goal:** The pill has two styles, Capsule and Waveform, that look like the approved prototype. Every state is one row, every button is inside the pill and takes clicks, long text ends in "…" and no pill is wider than 480 points, the marks are icons, VoiceOver hears a state's words once, and the Settings preview is the same pill. A state change is instant, and the pill has no Liquid Glass.
+- **Problem:** Today long text runs past the pill's window, the thumbs buttons can fall outside the window where no click reaches them, a Card meeting pill shows no words, the Settings preview differs from the real pill, sizes change between states, VoiceOver hears the clock, and four styles plus the glass view are costly to keep working. It is the person who dictates or records a meeting who meets these.
+- **Not asked:** the springs, the cross-fade and Reduce Motion (#586); the window's size and screen (#577); the drag (#578); the live card (#579); Liquid Glass on the pill (#587); a migration of the stored style.
+
+Compared with `questions.md` Q1: no difference in the goal. Q1's "the fill it has today with Liquid Glass off" is one fixed value in the pack; Q12 records that choice.
+
+### Gaps
+
+- *Must never happen* 1, on every hide of a row with buttons: the design drew the kept state's buttons while the pill fades, with no click rect and no criterion. Fixed in Q13 (AC77). [break]
+- Check 9, AC7, AC8 and AC47 for the row of the last 30 s: `slots()` and `words()` had no seconds left to tell it by. Fixed in Q14. [code]
+- Check 3 and step 3, A5: `pillState.ts` imported `spoken()` from `./shortcut.ts`, which A5's proof doesn't cover. Fixed in Q14. [break] [code]
+- Check 3, the buttons' tooltips: the pack allowed two readings, stay or go. Fixed in Q15 (AC78). [code]
+- Check 3, AC57: Transcribe with the provider first, where the chip sits on the blue button, was not played. Fixed in Q16. [code]
+- Check 3, *Existing tests that change*: the chip's contrast floor against `tests/calls.spec.ts:196` was not said. Fixed in Q16. [code]
+- Check 3, *Existing tests that change*: `tests/pill.spec.ts:329` (the pill's `x` and width after thumbs up) was not listed. Fixed in Q20. [code]
+- Check 2 and 3, words against `GLOSSARY.md` and `04-dictation.md`: "Listening, tap" and "Locked" named a mode that is gone and a lock that shows another row. Fixed in Q17. [states]
+- Check 2, *Must never happen* 4: the worst-case Shortcut was not the longest, and two readings of what shows when the hint doesn't fit. Fixed in Q18 (A17). [states]
+- Check 9, the mockups: an output with no criterion, and the four styles left in them. Fixed in Q19. [break] [code]
+- Check 1, AC19 and AC20: no pass or fail for the rows the prototype has no state for, and no source for the prototype's half. Fixed in Q20. [format]
+- Check 1, AC75: the keycap clause can't be checked in Waveform. Fixed in Q20. [format]
+- Checks 3, 8 and 13, Q12: `context.md` and A15 called it open, and its answer ended with `(foreman)`. Fixed in Q20. [format] [states]
+- Check 8, the note on ids: slice 1a's AC72 was not accounted for. Fixed in Q20. [format]
+- Step 3, assumption not listed: VoiceOver announces the hidden status span in the pill's panel. Fixed in Q20 (A16). [break]
+- Check 2, *Must never happen* 4 in normal use: Myna's own meeting warning is longer than the label's and the detail's maximums, so its hint is always cut. Asked in Q21. [states]
+
+Checks 4 (compatible), 5 (sized), 6 (risk), 7 (network calls) and 12 (ADR) hold.
+
+### Notes for the builder
+
+- Make the buttons inert as the pill starts to go: for up to 40 ms the poll still takes the mouse, and `callDo` has no guard (`src/routes/pill/+page.svelte:83`).
+- After a press on resume and before the backend's answer, the page still holds the words "Paused" (`src-tauri/src/meeting_session.rs:446`). Drop the held words on that press, or Capsule draws "Recording" with the detail "Paused".
+- `pill::set_look` writes the two keys one after the other, with no transaction (`src-tauri/src/pill.rs:35`). AC2 is about a refused style, which writes nothing; it is no promise about a write that fails on the second key.
+- `Keys.svelte` colours a sided modifier's small L or R with `--text-2`, a theme colour; today `Pill.svelte:164` overrides it with `.hud :global(kbd .side) { color: inherit }`. Keep that rule, or the mark can fail AC57.
+- Before the first state there is no kept state: give the pill a first state to draw (today's page starts `pill` as Listening), so the `ResizeObserver` has its two elements at mount.
+- `WAVE` stays 48: 48 bars of 2.5 points with 2-point gaps fill the prototype's 142-point space.
+- The prototype's class `trace` is the badge's wrapper in the indicator slot, and its bars are in `.grow.wavebars .barsin`. `design.md`'s selectors give `trace` to the bars' element: rename when you port, and keep the bars' element outside any `{#if}` on the state (AC10).
+- The Writing wave in Waveform is driven by the prototype's frame loop (`wt`). The component draws only, so the page owns the timer, and the Settings preview passes `still`.
+- Comments that go stale: `src/lib/look.ts:15` ("data-liquid drops the pill's CSS glass") can be fixed, since AC74 names only `glassOn` and `syncGlass` there. Leave `src-tauri/src/lib.rs:544` and say so in `build.md`.
+- A stored Shortcut is `Ctrl+…`, not `Control+…`, and a side is `RAlt` (`src/lib/shortcut.ts:6` to `11`).
+- AC57's test name is a pattern: today's tests in `tests/pill-glass-contrast.spec.ts:62` carry a prefix before it. `tests.md` lists the real names.
+- AC54 renames today's test at `tests/pill.spec.ts:146`. Keep its check that the pill moves when the setting changes.
+- AC13's "ends in …" is CSS (`text-overflow: ellipsis`), so the DOM text has no "…": the test reads the computed style, and that the content is wider than its box.
+- Notes failed with no `error` in the event: keep today's default "Something went wrong." in `shown()` (`src/routes/pill/+page.svelte:50`).
+- `words()` joins the label and the detail with one space: with an empty detail, leave no space at the end.
+- Clear the recording's trace history when a `meeting` event starts a new recording, as the page clears `wave` on `listening`.
+- `04-dictation.md` line 59 says the pill "doesn’t draw them yet (#517)" for `dictation-lines`: the issue that draws them is now #579.

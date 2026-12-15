@@ -1,10 +1,82 @@
 ## Open
 
+### Q21: Myna's own meeting warning is longer than the pill's text maximums
+
+**Blocking:** yes — the answer changes what the user reads on the warning, and option (b) adds two strings in Rust to the job.
+
+**Impact:** the warning that the call's other side is not recorded is cut before the part that says what to do — the user — normal use — two strings and one test.
+
+A label ends in "…" at 160 points and a detail at 200 points (AC13). The pack treats that as the answer to rare long text, and *Out of scope* gives a cut label or detail no tooltip. One text that Myna itself sends is longer every time: the meeting warning's title, "Myna can’t hear the other people on the call" (44 characters, `src-tauri/src/meeting_session.rs:170`), and its hint, "Your mic is still recording. Allow System Audio in Settings › Meeting notes." (76 characters). Both are cut, and the hint loses "Allow System Audio in Settings › Meeting notes". Today the pill shows both in full. The hint "Talk, then stop it from the menu bar" (`src-tauri/src/session.rs:789`) is at about 200 points and may lose its last letters.
+
+- (a) Accept the cut. The warning reads about "Myna can’t hear the oth…" and "Your mic is still recording. All…".
+- (b) Shorten Myna's own texts in this job so each fits: the warning's title in 160 points and its hint in 200, and the "Talk, then stop it" hint if it is cut. For example "Can’t hear the call" and "Allow System Audio in Settings". One criterion more: each text Myna sends as an error or a warning shows in full in both styles.
+- (c) The Error row's title has no 160-point maximum: it shows in full, and the hint gets what is left of the 480 points, so it is still cut.
+
+Recommendation: (b). The part that says what to do must show, and no later slice adds a tooltip. The owner picks the words.
+
 ## Answered
+
+### Q20: Smaller fixes of spec review cycle 1
+
+**Answer:** Fixed in the pack, each from the code or from an answer already given. (enrich)
+
+- AC19 and AC20 say where the prototype's half of each screenshot comes from (a checkout of `origin/prototype/pill-motion`), and that a row the prototype has no state for is shown alone.
+- AC75's keycap clause says "in Capsule": Waveform's Listening has no hint and no keycaps (AC8).
+- The note on ids says slice 1a's AC72 is gone and why.
+- `context.md` and A15 say Q12 is answered with option (a). Q12's answer ends with `(enrich)`.
+- A16, `probe needed`: VoiceOver announces the hidden status span in the pill's panel. AC50 checks it only after apply.
+- `design.md`, *Existing tests that change*, lists `tests/pill.spec.ts:329`: after thumbs up the pill gets narrower, and its centre stays.
+
+### Q19: The mockups `docs/index.html` and `docs/settings.html`
+
+**Answer:** They get the Liquid Glass switch's new description, and `docs/settings.html` offers the two styles, with no Orb or Card option, rule or body. Their drawn pill is not redrawn as the prototype. Recommendation taken by the foreman (non-blocking, basic). (enrich)
+
+`design.md` changed the description in the mockups with no criterion, and left the four styles there (`docs/settings.html:177`, `:179`, `:302`, `:400`). AC61 now names both changes, and *Out of scope* names the drawn pill.
+
+### Q18: The longest Shortcut in Capsule's Listening hint
+
+**Answer:** The hint has no 200-point maximum and gives way at 480 points like any detail. The worst-case fixture's Shortcut is the longest the recorder saves, `Ctrl+Alt+Shift+Super+NumpadSubtract`. (enrich)
+
+The fixture's Shortcut, three modifiers and Space, was not the longest one a user can store (`src/lib/shortcut.ts:35` to `42`), and the pack allowed two readings of what shows when the hint doesn't fit. *What changes* already said the detail gives way at 480 points (#517 Q11). AC13 now proves "in full" with `Ctrl+Alt+Shift+Space`, and AC11 and AC12 hold the longest one inside the pill. A17, `probe needed`: the row with `Ctrl+Alt+Shift+Space` is under 480 points.
+
+### Q17: Which dictation shows "Listening, tap" and "Locked"
+
+**Answer:** The two rows are the menu bar's Start dictation only. They are renamed "Listening, menu" and "Listening, last 30 s". (enrich)
+
+Tap mode is gone (`04-dictation.md`, *Decisions*), and a locked dictation there is a double tap that keeps the hold row and has no time limit (`src-tauri/src/session.rs:2623` to `2641`). Only the menu bar's Start dictation sends `hold: false` with a limit. The table's notes and `context.md`'s Glossary say so. The prototype's name for the state, Locked, is kept only as a note.
+
+### Q16: The contrast rows of the Transcribe question, and the Off Mac chip's floor
+
+**Answer:** AC57 plays Transcribe with Local first and with the provider first, the Endpoint off-device in both. The chip's words keep the 4.5:1 floor that job 478's test holds for the off-device badge. Recommendation taken by the foreman (non-blocking, basic). (enrich)
+
+With the provider first the chip sits on the blue primary button, where the prototype's chip is about 2.5:1, and the existing test plays only Local first (`tests/pill-glass-contrast.spec.ts:25`). `tests/calls.spec.ts:196` to `221` holds the badge's words to 4.5:1 over a white and a black desktop.
+
+- (a) The chip keeps 4.5:1. The existing test stays and reads the chip.
+- (b) The chip drops to 3:1, as "every other word" of #517 Q7.
+
+Recommendation: (a). It keeps a test that exists, and the chip says that audio leaves the Mac.
+
+### Q15: The buttons' tooltips
+
+**Answer:** They stay as today, the provider's full name on its button included. Recommendation taken by the foreman (non-blocking, basic). (enrich)
+
+Today's buttons carry a `title` (`src/routes/pill/+page.svelte:214` to `244`), and `tests/calls.spec.ts:158` asserts the provider's. The prototype's buttons have none, and the spec says what each button does stays. With the provider's name cut at 110 points, the full name matters more. AC78 holds them. *Out of scope* drops only a tooltip on a cut label or detail.
+
+### Q14: `pillState.ts` imports nothing, and the listening state carries its seconds left
+
+**Answer:** `words(state, keys)` gets the Shortcut's spoken form from the page, and the `listening` state gets `left`, the seconds left in its last 30 s or null. (enrich)
+
+Two faults of `design.md`. `words()` called `spoken()` from `src/lib/shortcut.ts`: Node resolves a relative import only with its `.ts` ending, which `pnpm check` may refuse (no `allowImportingTsExtensions` in `tsconfig.json`), and A5's proof covers a file with no import. And `slots()` and `words()` had no way to tell the last 30 s, which the page derives from the clock (`src/routes/pill/+page.svelte:126`) and `shown()` may not read (AC29), so AC7, AC8 and AC47 could not hold for that row.
+
+### Q13: The buttons of a pill that goes
+
+**Answer:** As today: a button is removed as soon as its pill starts to go. The kept state is drawn with an empty buttons slot. (enrich)
+
+`design.md` drew the kept last state, its buttons included, while the pill fades, and a going pill has no click rect: a button would show and take no click (*Must never happen* 1). Today the thumbs buttons and a meeting pill's buttons are removed at once (`src/routes/pill/+page.svelte:210`, `:227`), and the spec says the show and the hide stay. AC77 holds it. The pill keeping its whole state while it goes is #586's.
 
 ### Q12: The pill's one fill, for someone who had moved Glass opacity
 
-**Answer:** (a) One fill for everyone, `rgba(28, 28, 30, 0.765)`. Recommendation taken by the foreman: a basic non-blocking question, which the owner asked the foreman to settle itself (2026-12-15). (foreman)
+**Answer:** (a) One fill for everyone, `rgba(28, 28, 30, 0.765)`. Recommendation taken by the foreman: a basic non-blocking question, which the owner asked the foreman to settle itself (2026-12-15). (enrich)
 
 Q1 says the pill draws the fill it has today with Liquid Glass off, and Q11 says Glass opacity changes only Settings. Today the stored Glass opacity sets the pill's fill also while Liquid Glass is off: the slider is disabled then, and its last value still applies (`src/routes/pill/+page.svelte:322`, `src/lib/Experimental.svelte:34`). With the slider at its default, 50, the fill is `rgba(28, 28, 30, 0.765)`, which is also the prototype's fill.
 

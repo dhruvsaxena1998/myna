@@ -6,7 +6,9 @@
 - [Q9](questions.md): this job is the new pill with instant state changes; the motion is #586.
 - [Q10](questions.md): the pill drops Liquid Glass until #587. The page sends an empty `glass`, and Settings keeps its own glass.
 - [Q11](questions.md): the Liquid Glass switch's description names only the Settings window, and Glass opacity changes only Settings.
-- [Q12](questions.md): open and not blocking. The pill's one fill is `rgba(28, 28, 30, 0.765)`; the spec is built on its recommended option.
+- [Q12](questions.md): the pill's one fill is `rgba(28, 28, 30, 0.765)` for everyone.
+- [Q13](questions.md) to [Q20](questions.md): the fixes of spec review cycle 1: a going pill shows no button, `pillState.ts` imports nothing, the tooltips stay, the contrast rows and the chip's floor, the names of the Listening rows, the longest Shortcut, the mockups.
+- [Q21](questions.md): open. Myna's own meeting warning is longer than the label's and the detail's maximums.
 - [Q2](questions.md), [Q3](questions.md), [Q5](questions.md): from #576's shared decisions: build the prototype, line icons and no emoji, and no database change.
 - [Q6](questions.md): the answers Q3 to Q25 of #517 hold, and the slice 1 spec at commit `e9785105` is the starting point.
 - [#517's questions](../517-rebuild-the-pill-two-styles/questions.md), the answers this job builds on: Q5 (a still sample trace in the preview), Q6 (no new failure state; a stored `orb` or `card` reads as `capsule`), Q7 (#506's contrast floors stay), Q8 (the Off Mac chip), Q9 (what the status element says), Q10 and Q23 (the Ask after a fallback), Q11 (the detail gives way at 480 points), Q12 (Capsule's Listening hint has no maximum), Q14 (the default's button comes first), Q15 and Q22 (the recording's states that combine), Q16 and Q24 (the names of the Transcribe buttons), Q17 (Waveform's rows about the voice), Q29 (the thumbs buttons beside a very wide pill, fixed here).
@@ -84,7 +86,7 @@ The two styles and the prototype's look are cheap to change. Dropping Liquid Gla
 | Indicator | The first slot: level bars, a spinner, a check, a warning, a dot or the glyph; in Waveform's states about the voice, the badge. |
 | Badge | Waveform's round 24-point mark: red with a mic while dictating, red with a dot while recording, grey when paused, muted or writing. |
 | Trace | Here, Waveform's bars of the last mic levels, newest on the right, between the detail and the time. Not `GLOSSARY.md`'s Trace, the record of one dictation, which `feedback_set` and the Ask's `trace` id name. |
-| Locked | The row "Locked, last 30 s": a tap-mode dictation in its last 30 seconds, with the countdown. Not the whole of tap mode, which is the row "Listening, tap". |
+| Last 30 s | The row "Listening, last 30 s": a dictation started from the menu bar's Start dictation, in the last 30 seconds of its time limit, with the countdown. Before that it is the row "Listening, menu". The prototype calls this state Locked. It is not `04-dictation.md`'s locked dictation, a double tap that keeps the row "Listening, hold" and has no time limit. |
 | Dictation row, meeting row | A row of the state table. The dictation rows run from Listening to After thumbs down, after Added without cleanup; the meeting rows from Call detected to the end. |
 | Meeting pill | The pill while it draws a meeting row. Its whole shell takes clicks, and a drag moves the window. |
 | Hidden | The recording pill after its hide button: the rows Hidden and Hidden, paused, drawn as the glyph. It still shows and takes clicks. |
@@ -105,4 +107,4 @@ The two styles and the prototype's look are cheap to change. Dropping Liquid Gla
 | Ask | The state after a dictation with Rating prompt on: Added, or Added without cleanup with its reason, with the thumbs up and thumbs down buttons. |
 | Mic words | How a meeting's mic is, in words from the backend, such as "Mic live" or "Muted · mirrored from Google Meet". |
 | Fixture | The state table of `spec.md`, each row in each style, as the Playwright specs play it. |
-| Worst-case fixture | The fixture's rows with the longest payloads: mic words of 60 characters, a provider name of 40 characters with Skip and the Off Mac chip, a clock past 60:00, a title, hint and reason of 80 characters each, and the Shortcut `Control+Alt+Shift+Space` with a right-side Alt. |
+| Worst-case fixture | The fixture's rows with the longest payloads: mic words of 60 characters, a provider name of 40 characters with Skip and the Off Mac chip, a clock past 60:00, a title, hint and reason of 80 characters each, and the longest Shortcut the recorder saves: four modifiers and a key drawn by its raw code, `Ctrl+Alt+Shift+Super+NumpadSubtract` in its stored form (`src/lib/shortcut.ts:6` to `42`). |
