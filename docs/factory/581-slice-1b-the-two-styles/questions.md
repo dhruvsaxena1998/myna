@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q31: A solid cloud on the pill
+
+**Answer:** The pill's off-device icon is the solid cloud, not the line one. Only on the pill: `HostPill`'s line cloud stays as it is in Settings and the meeting screens. (user)
+
+A one-line CSS rule in `src/lib/Pill.svelte` (`.off :global(svg) { fill: currentColor; }`), made by the foreman after round 3. `pnpm check` passes and the full UI run passes (576). Shown in `exhibits/pill-capsule-transcribe-solid-cloud-dark.png`.
+
 ### Q30: One round for F6, F7 and Q29
 
 **Answer:** Merge them: round 3 fixes F6 and builds Q29's icon (which takes in F7) in one pass, and runs the tests once. For Q29 only, the builder may update the frozen tests that name the chip's words (AC13, AC57), listing each changed line in `build.md`; the tests are frozen again after the round. (user)

@@ -203,4 +203,6 @@
   /* The cloud icon of HostPill, as the rest of the app shows it: one text line high, so it is centred in the button beside the name. */
   .off { display: inline-flex; align-items: center; height: 1lh; margin-left: 6px; vertical-align: top; }
   .off :global(span.pill.only) { display: inline-flex; align-items: center; justify-content: center; height: 14px; width: 14px; }
+  /* On the pill the cloud is solid (Q31); HostPill's line cloud stays as it is elsewhere. */
+  .off :global(svg) { fill: currentColor; }
 </style>

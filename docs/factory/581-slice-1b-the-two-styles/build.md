@@ -130,3 +130,5 @@ Test counts: Rust 815, unit 129, UI 572 passed.
 ### Left running
 
 None.
+
+After round 3, the foreman made the pill's cloud icon solid (Q31): one CSS rule in `src/lib/Pill.svelte`. `pnpm check`: 0 errors. `pnpm test:ui`: 576 passed. No frozen test changed.
