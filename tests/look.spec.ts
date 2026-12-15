@@ -106,7 +106,7 @@ test("Liquid Glass: a switch in Experimental features, off by default, that save
   const sw = page.getByRole("switch", { name: "Liquid Glass" });
   await expect(page.getByRole("heading", { name: "Appearance", exact: true })).toBeVisible();
   await expect(sw).not.toBeChecked();
-  await expect(page.getByText("Uses macOS’s own glass for the pill and the Settings window.")).toBeVisible();
+  await expect(page.getByText("Uses macOS’s own glass for the Settings window.")).toBeVisible();
   await sw.press("Space");
   await expect(sw).toBeChecked();
   expect(await sets(page)).toEqual([{ theme: "dark", accent: "green", glass: "tinted", liquid: true, experimental: true }]);

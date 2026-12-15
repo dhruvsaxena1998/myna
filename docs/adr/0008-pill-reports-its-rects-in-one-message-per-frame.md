@@ -14,5 +14,5 @@ The pill page told Rust where its buttons were with `pill_hit` and where the gla
 
 ## Consequences
 
-- The glass list always has three rects, in the order of the dictation pill, the thumbs segment and the meeting pill, so a glass view never changes which element it is behind. An element that isn't drawn gets a rect of zeros with `shown` false.
+- The glass list holds three rects, in the order of the dictation pill, the thumbs segment and the meeting pill, so a glass view never changes which element it is behind. An element that isn't drawn gets a rect of zeros with `shown` false. Until #587 brings Liquid Glass back to the pill, the page sends an empty `glass` (#581), and the Rust that draws it stays.
 - `look_set` refreshes the look in memory before it emits `look`, and the page sends a new frame on that event, because the frame holds no tint.

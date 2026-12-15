@@ -2116,7 +2116,7 @@ function settingsPage() {
         srow('How it starts', (x.mode === 'hold' ? 'Hold the key while you talk. Let go to add your words.' : 'Press once to start and again to stop.') + ' Same for both shortcuts. Esc stops without adding your words.', segc('mode', [['hold','Hold to talk'],['toggle','Tap to start and stop']], 'How it starts')),
         srow('Sounds', 'Plays a sound when Myna starts and stops listening.', sw('sounds', 'Sounds'))
       ], x.hkErr ? `<p class="err" role="status">${icon('alert','ic-s')}${esc(x.hkErr)}</p>` : '') + sgroup('Pill', [
-        srow('Style', 'How the pill looks while you talk. Settings shows a preview of it.', sel('pillStyle', [['capsule','Capsule'],['orb','Orb'],['wave','Waveform'],['card','Card']], 'Pill style')),
+        srow('Style', 'How the pill looks while you talk. Settings shows a preview of it.', sel('pillStyle', [['capsule','Capsule'],['wave','Waveform']], 'Pill style')),
         srow('Position', 'Where it shows, on the screen you’re typing on.', sel('pillPlace', [['bottom','Bottom centre'],['top','Top centre'],['bottom-right','Bottom right'],['top-right','Top right']], 'Pill position'))
       ]) + sgroup('Adding your words', [
         srow('How words are added', x.paste === 'clipboard' ? 'Fastest. Myna puts back whatever you had copied afterwards.' : 'Types each letter. Slower, but works in apps that block pasting.', segc('paste', [['clipboard','Paste'],['type','Type']], 'How words are added'))
@@ -2181,7 +2181,7 @@ function settingsPage() {
         ]) + (!x.expOn ? '' : ''
         // Shown only on macOS 26 or later; on 14 and 15 the group isn't there.
         + sgroup('Look', [
-          srow('Liquid Glass', 'Uses macOS’s own glass for the pill and the Settings window. Still being tested.', sw('liquid', 'Liquid Glass')),
+          srow('Liquid Glass', 'Uses macOS’s own glass for the Settings window. Still being tested.', sw('liquid', 'Liquid Glass')),
           srow('Opacity', 'Clear to tinted. Tinted makes words easier to read on a busy desktop.', frost())
         ])
         + sgroup('Voice typing', [
