@@ -6,6 +6,11 @@
 - [Q2](questions.md): the meeting-pill drag is not in this slice. Only the move back on screen after a screen change is.
 - [Q3](questions.md): the click-area report is in. It is already on `main` (slice 1a), so this job keeps its rects right in the new window.
 - [Q4](questions.md), open and not blocking: how Rust tells a dragged pill and its screen. The spec follows its recommended option.
+- [Q5](questions.md), open and blocking: a pill that shows before any placement since launch (a detected call's offer).
+- [Q6](questions.md), open and blocking: which screen a new Position and a screen change place the pill on.
+- [Q7](questions.md) to [Q10](questions.md), open and not blocking, each followed at its recommended option: a style-only save places nothing; the limit when macOS moves the window before the notification; the shorter reach of today's drag until #578; the pill's one move when the read is slow.
+- [Q11](questions.md), open and blocking: a split into three jobs.
+- [Q12](questions.md) to [Q21](questions.md): what the spec review of cycle 1 fixed.
 - [#517](https://github.com/dhruvsaxena1998/myna/issues/517), *The window* and *Placement*: the source of the sizes, the anchoring, the gaps, the focused-window read and the two triggers for placing again. *Dragging a meeting pill* is #578's.
 - [#576](https://github.com/dhruvsaxena1998/myna/issues/576): the slices. #578 is the drag, #579 the live card, #586 the motion, #587 Liquid Glass on the pill.
 - [ADR 0008](../../adr/0008-pill-reports-its-rects-in-one-message-per-frame.md): the page reports its click rects in one `pill_frame` per frame, in layout coordinates, and the command is sync so calls arrive in order. This job relies on it and doesn't change it.
@@ -26,18 +31,18 @@
 
 - `src-tauri/tauri.conf.json` (line 113): the `pill` window, 720 × 100 today, not resizable, transparent, with no decorations.
 - `src-tauri/src/pill.rs`: `place` (line 77) puts the window flush against the main screen's visible frame; `setup` (line 47) runs once on the main thread; `POLL`, `set` and `pass` (lines 114 to 145) hold the click rects; `pill_frame` (line 151); the poll (line 161), whose main-thread closure reads the window's frame every 40 ms; `inside` (line 184), which turns a click rect and the window's frame into screen coordinates; the tests (line 236).
-- `src-tauri/src/lib.rs`: `pill_look_set` (line 523) saves the look and emits `pill-look`, and places nothing today. `pill::setup` is called at line 1900.
+- `src-tauri/src/lib.rs`: `pill_look_set` (line 523) saves the look and emits `pill-look`, and places nothing today. `pill::setup` is called at line 1900. `watch_calls` (line 1117) shows a detected call's pill with an emit and no `place`.
 - `src-tauri/src/session.rs` (line 629) and `src-tauri/src/meeting_session.rs` (line 126): the two callers of `place`, through their `World` traits (lines 1345 and 729). Line 1367 of `session.rs` reads the frontmost app.
 - `src-tauri/src/fnkey.rs` (lines 254 to 266): how an observer with a block is added to a notification centre and kept for the app's run.
 - `src-tauri/src/permissions.rs` (line 121): the `extern "C"` block for `AXIsProcessTrusted`. The Accessibility framework is linked; no code reads an `AXUIElement` yet.
 - `src-tauri/Cargo.toml` (lines 34 to 40): `objc2-app-kit` with `NSScreen`, `NSApplication`, `NSWorkspace` and `NSRunningApplication`; `core-foundation`, `block2`.
-- `src/routes/pill/+page.svelte`: the `.spot` rules (lines 235 to 243) set the pill 24 or 12 points inside the window; `measure()` and the reporter (lines 207 to 220); the drag with `startDragging()` (lines 55 to 67), which stays.
+- `src/routes/pill/+page.svelte`: the `.spot` rules (lines 235 to 243) set the pill 24 or 12 points inside the window; `measure()` and the reporter (lines 207 to 220); `meeting` (line 52), true for every pill that is not a dictation's; the drag with `startDragging()` (lines 55 to 67), which stays.
 - `src/lib/Pill.svelte` (line 132): `max-width: 480px`. Unchanged.
 - `src/lib/pillFrame.ts`: `rect()` sums offsets up to the window. Unchanged.
-- `src/lib/PillLook.svelte` (line 18): Settings calls `pill_look_set` with the look. Unchanged.
+- `src/lib/PillLook.svelte` (line 18): Settings calls `pill_look_set` with the style and the Position together, on a change of either. Unchanged.
 - `design/tokens.css` (lines 24 and 25): `--sp-3` is 12 px and `--sp-5` is 24 px, today's gaps.
 - `tests/pill-fixture.ts` and `tests/pill-frame.ts`: `openPill`, `fresh`, `rows`, `box`, `lastFrame`, `settle`, `STYLES`, `PLACES`.
-- `tests/pill.spec.ts` (lines 162, 287, 334, 353, 378), `tests/pill-states.spec.ts` (lines 128 to 475) and `tests/meeting.spec.ts` (line 631): today's tests of the pill's place and click rects, some with a 720 × 100 viewport.
+- `tests/pill.spec.ts` (lines 162, 287, 313, 334, 353, 378), `tests/pill-states.spec.ts` (lines 128 to 475) and `tests/meeting.spec.ts` (line 631): today's tests of the pill's place and click rects. The 720 × 100 viewports are at `tests/pill.spec.ts:354`, `tests/pill-states.spec.ts:128`, `134`, `141`, `186` and `475`, and `tests/calls.spec.ts:190`. `tests/meeting.spec.ts` sets none.
 - `package.json` (line 16): `pnpm test:unit` runs `tests/*.node-test.mjs`.
 
 ## New ADR
@@ -64,13 +69,13 @@ The window's size and the placement are cheap to change: one config value and pu
 | Placement | Moving the window so that the pill is at its Position on a screen. `pill::place` does it. The size never changes. |
 | Focused window | The window that the frontmost app reports as `AXFocusedWindow` through Accessibility. |
 | Focused screen | The screen whose frame holds the centre of the focused window. The main screen when there is no such centre or no such screen. |
-| Main screen | AppKit's `NSScreen::mainScreen`, where the pill shows today. |
+| Main screen | AppKit's `NSScreen::mainScreen`, where the pill shows today. AppKit defines it as the screen of the window with keyboard focus. It is not the Mac's main display: that is the first screen. Which screen it names while another app is in front is A12's probe. |
 | First screen | The first of `NSScreen::screens`, the one with the menu bar. Accessibility measures from its top left. |
 | Screen change | macOS's `NSApplicationDidChangeScreenParametersNotification`: a screen was added or removed, or a resolution or arrangement changed. |
 | At its Position | The window is where its last placement put it, within 0.5 points. |
 | Dragged pill | A meeting pill whose window the user moved with today's drag, so the window is away from its last placement. |
 | Clamp | To move a rect by the smallest distance that puts it inside another rect. |
-| Meeting pill | The pill while it draws a meeting state. Its whole shell is one click rect, and a drag moves the window. |
+| Meeting pill | A pill that is not a dictation's (`meeting`, `src/routes/pill/+page.svelte:52`): the recording, a detected call's offer and its other call states, the Local or Endpoint question, and the notes. Its whole shell is one click rect, and a drag moves the window. |
 | `pill_frame` | The message from the pill page to Rust with `hits`, the click rects, and `glass`, which the page sends empty until #587. |
 | Click rect | A rect of `hits`, as `[x, y, w, h]` in points from the window's top left. The window takes the mouse only while the pointer is over one. |
 | Poll | The Rust thread that checks every 40 ms, while a click rect is set, whether the pointer is over one. |
