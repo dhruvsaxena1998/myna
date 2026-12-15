@@ -38,7 +38,7 @@ How you work:
 
   The bare `perl -e 'alarm shift; exec @ARGV'` wrapper does not stop `gh`: a Go program ignores `SIGALRM`.
 
-Then run the **gate**: `config.md`'s *Gate* with the *Gate* rows of the local config applied, read from the absolute path in your brief (rules: `config.md`, *Local overrides*). When that file doesn't exist, the gate is `config.md`'s as it is. Run it in order, each with its deadline (background plus Monitor). Fix and re-run until it passes, or until you can't make progress.
+Then run the **gate**: `config.md`'s *Gate* with the *Gate* rows of the local config applied, read from the absolute path in your brief (rules: `config.md`, *Local overrides*). When that file doesn't exist, the gate is `config.md`'s as it is. Run it in order, each with its deadline (background plus Monitor). Your own gate run uses every row: path selection by *Runs when the diff touches* applies only to `pnpm gate`. Fix and re-run until it passes, or until you can't make progress.
 
 Write `## Round <n>` in the pack's `build.md`, above the earlier rounds (`formats/build.md`), with these `###` entries:
 

@@ -66,13 +66,14 @@ pnpm run test:ui                             # UI tests in headless WebKit, Taur
 - `pnpm run test:ui` runs Playwright against its own Vite server, on a port between 1500 and 1999 that each checkout gets from its path, so two worktrees can run it at once (`PW_PORT` sets another). A click on an element that never shows fails after 5 s. Install the browser once with `pnpm exec playwright install webkit`.
 - `cargo test` skips the tests that need downloaded speech models (they are marked `#[ignore]`).
 
-Before you push code to `main`, run the whole gate:
+Before you push code to `main`, run the gate:
 
 ```sh
-pnpm gate     # every check of .claude/factory/config.md's Gate table, in order; 15 to 30 minutes
+pnpm gate     # the checks of .claude/factory/config.md's Gate table that the changed files can affect; up to 30 minutes
+pnpm gate --all  # every check
 ```
 
-`pnpm install` and worktree setup install a `pre-push` hook that runs `.githooks/pre-push` as committed on your local `main`, so a branch you check out can't change it. That hook lets a code push to `main` through only when the gate passed on the pushed tree, and runs the gate itself when no pass is recorded. Pushes to other branches, tags, and pushes that change only `docs/` or `.md` files skip it.
+`pnpm install` and worktree setup install a `pre-push` hook that runs `.githooks/pre-push` as committed on your local `main`, so a branch you check out can't change it. That hook lets a code push to `main` through only when the gate passed on the pushed tree, and runs the gate itself when no pass is recorded. A pass of only some checks counts only when it ran against the `main` the push lands on. Pushes to other branches, tags, and pushes that change only `docs/` or `.md` files skip it, unless one of them is `.claude/factory/config.md`, which holds the gate's table.
 
 To see which code the tests run, measure line coverage, one command per layer. Run `mise install` first: `mise.toml` pins `cargo-llvm-cov`. The first Rust run asks to add the `llvm-tools-preview` rustup component.
 

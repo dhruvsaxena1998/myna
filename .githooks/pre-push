@@ -10,22 +10,31 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$remote_ref" = refs/heads/main ] || continue
   [ "${local_sha//0/}" = "" ] && continue # a delete
 
-  # A code change is a changed file not under docs/ and not ending in .md. A rename counts as a delete plus an add
-  # (--no-renames), so moving code into docs/ is a code change. When the remote commit is unknown here, git diff
-  # fails and the push counts as a code push.
+  # A code change is a changed file not under docs/ and not ending in .md, or a change to .claude/factory/config.md,
+  # which holds the gate's table. A rename counts as a delete plus an add (--no-renames), so moving code into docs/ is
+  # a code change. When the remote commit is unknown here, git diff fails and the push counts as a code push.
   if [ "${remote_sha//0/}" != "" ] && files=$(git diff --no-renames --name-only "$remote_sha" "$local_sha" 2>/dev/null); then
-    printf '%s\n' "$files" | grep -v -e '^docs/' -e '\.md$' | grep -q . || continue
+    printf '%s\n' "$files" | grep -v -e '^docs/' -e '\.md$' | grep -q . || printf '%s\n' "$files" | grep -q -x -F .claude/factory/config.md || continue
   fi
 
+  # The record is "<tree> <base> <scope>". A pass of every check (scope all, or an old record with only a tree)
+  # counts on any base. A partial pass counts only when its base is the remote main this push lands on.
   tree=$(git rev-parse "$local_sha^{tree}")
   record=$(git rev-parse --git-path gate-passed)
-  [ -f "$record" ] && [ "$(cat "$record")" = "$tree" ] && continue
+  if [ -f "$record" ] && read -r r_tree r_base r_scope < "$record" && [ "$r_tree" = "$tree" ]; then
+    case ${r_scope:-all} in
+      all) continue ;;
+      partial) [ "$r_base" = "$remote_sha" ] && continue ;;
+    esac
+  fi
+  # The gate this hook runs takes the remote main as its base. With no remote main (a new branch), it runs every check.
+  if [ "${remote_sha//0/}" != "" ]; then gate_args=(); export GATE_BASE=$remote_sha; else gate_args=(--all); unset GATE_BASE; fi
 
   if [ "$local_sha" = "$(git rev-parse HEAD)" ] && [ -z "$(git status --porcelain)" ]; then
     echo "pre-push: no gate pass recorded for this tree, running the gate (pnpm gate)" >&2
     root=$(git rev-parse --show-toplevel)
     # The gate's own tests make temp repos: keep git's hook variables out of them.
-    (cd "$root" && unset $(env | sed -n 's/^\(GIT_[A-Za-z_]*\)=.*/\1/p') && scripts/gate.sh </dev/null) >&2 || {
+    (cd "$root" && unset $(env | sed -n 's/^\(GIT_[A-Za-z_]*\)=.*/\1/p') && scripts/gate.sh ${gate_args[@]+"${gate_args[@]}"} </dev/null) >&2 || {
       echo "pre-push: the gate failed, push refused" >&2
       exit 1
     }

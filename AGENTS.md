@@ -45,8 +45,8 @@ Code you write or change follows `CODE_STANDARDS.md`. The review's standards rev
 - A test must never hold the database `Mutex` (or any lock) while calling code that takes the same lock, such as `markdown::sync`. That deadlocks `cargo test` forever.
 - A subagent's report lists every process it leaves running (test runs, dev servers, release panes). When asked what is still running, check with `ps` before answering.
 - Before saying work is done: Rust tests, `pnpm check` (svelte-check) and clippy with no new warnings.
-- Before a code push to `main` (any changed file not under `docs/` and not ending in `.md`), run every check of the gate with `pnpm gate`. The checks are the rows of `.claude/factory/config.md` *Gate*, all of them. Run it on the commit you push, with a clean tree, so it records the pass for that tree.
-- The `pre-push` hook (`.githooks/pre-push`) enforces this: with no recorded pass for the pushed tree, it runs the gate itself, 15 to 30 minutes. Run `pnpm gate`, and any push to `main` that can run the gate, in the background watched by Monitor. Never push to `main` with `--no-verify`.
+- Before a code push to `main` (any changed file not under `docs/` and not ending in `.md`, or a change to `.claude/factory/config.md`), run the gate with `pnpm gate`. It runs the rows of `.claude/factory/config.md` *Gate* that the changed files can affect, by each row's *Runs when the diff touches* patterns. `pnpm gate --all` runs every row. Run it on the commit you push, with a clean tree, so it records the pass for that tree.
+- The `pre-push` hook (`.githooks/pre-push`) enforces this: with no recorded pass for the pushed tree, or a pass of only some rows on another base than the remote `main`, it runs the gate itself on the changes since the remote `main`, up to 30 minutes. Run `pnpm gate`, and any push to `main` that can run the gate, in the background watched by Monitor. Never push to `main` with `--no-verify`.
 
 ### Review
 

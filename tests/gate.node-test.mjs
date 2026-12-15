@@ -22,10 +22,15 @@ function tempDir() {
 const put = (file, text) => (mkdirSync(dirname(file), { recursive: true }), writeFileSync(file, text));
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
 
-/** A *Gate* table with `rows` ([check, command, deadline cell]), in a config.md like the real one. */
+/**
+ * A *Gate* table with `rows` ([check, command, deadline cell, runs-when cell?]), in a config.md like the real one.
+ * The table has the *Runs when the diff touches* column when a row has a fourth cell.
+ */
 function config(rows) {
-  const table = rows.map(([c, cmd, d]) => `| ${c} | ${cmd} | ${d} |`).join("\n");
-  return `# Factory config\n\n## Models\n\n| a | b |\n|---|---|\n| x | y |\n\n## Gate\n\nThe local gate.\n\n| Check | Command | Deadline |\n|---|---|---|\n${table}\n\nA note.\n\n## Merge\n\n| m | n |\n|---|---|\n| 1 | 2 |\n`;
+  const paths = rows.some((r) => r.length > 3);
+  const table = rows.map(([c, cmd, d, p = ""]) => `| ${c} | ${cmd} | ${d} |${paths ? ` ${p} |` : ""}`).join("\n");
+  const head = paths ? "| Check | Command | Deadline | Runs when the diff touches |\n|---|---|---|---|" : "| Check | Command | Deadline |\n|---|---|---|";
+  return `# Factory config\n\n## Models\n\n| a | b |\n|---|---|\n| x | y |\n\n## Gate\n\nThe local gate.\n\n${head}\n${table}\n\nA note.\n\n## Merge\n\n| m | n |\n|---|---|\n| 1 | 2 |\n`;
 }
 
 /** A checkout with scripts/gate.sh, the hook, and `cfg` as config.md (none when null). `log` collects what checks ran. */
@@ -52,8 +57,8 @@ function checkout(cfg) {
 }
 const logCmd = (log, name, code = 0) => `\`echo ${name} >> '${log}'; exit ${code}\``;
 
-function gate(dir) {
-  const r = spawnSync(join(dir, "scripts/gate.sh"), [], { cwd: dir, env: ENV, encoding: "utf8" });
+function gate(dir, args = [], env = {}) {
+  const r = spawnSync(join(dir, "scripts/gate.sh"), args, { cwd: dir, env: { ...ENV, ...env }, encoding: "utf8" });
   return { status: r.status, out: r.stdout + r.stderr };
 }
 const record = (c) => {
@@ -183,7 +188,7 @@ test("AC12: a pass on a clean tree records the tree of HEAD", () => {
   const c = checkout(config([["ok", "`true`", "1 min"]]));
   const r = gate(c.dir);
   assert.equal(r.status, 0, r.out);
-  assert.equal(record(c), c.git("rev-parse", "HEAD^{tree}"));
+  assert.equal(record(c).split(" ")[0], c.git("rev-parse", "HEAD^{tree}"));
 });
 
 test("AC13: a pass with an uncommitted change or an untracked file records nothing and says why", () => {
@@ -312,4 +317,296 @@ test("trial-1 C2: a code file renamed into docs/ is a code change: the push runs
   assert.notEqual(r.status, 0, r.out);
   assert.deepEqual(c.ran(), ["a"]);
   assert.equal(c.remote(), before);
+});
+
+// ---- which checks run: the *Runs when the diff touches* column ----
+
+const ALL = ["builds", "rust", "unit", "ext"];
+
+/**
+ * A checkout whose Gate table has the four rows of ALL, each with its path patterns. `cmd(log, name)` is a row's
+ * command cell. `c.base` is the commit with the table; `c.save` commits files, `c.write` only writes them.
+ */
+function scoped(cmd = (log, name) => logCmd(log, name)) {
+  const c = checkout(null);
+  const paths = {
+    builds: "`src/*`, `src-tauri/*`",
+    rust: "`src-tauri/*`",
+    unit: "`scripts/*`, `.githooks/*`, `.claude/*`, `tests/*.node-test.mjs`",
+    ext: "`extension/*`",
+  };
+  put(join(c.dir, ".claude/factory/config.md"), config(ALL.map((n) => [n, cmd(c.log, n), "1 min", paths[n]])));
+  put(join(c.dir, "tests/a.node-test.mjs"), "1\n");
+  c.git("add", ".");
+  c.git("commit", "-q", "-m", "config");
+  c.base = c.git("rev-parse", "HEAD");
+  c.write = (...files) => files.forEach((f) => put(join(c.dir, f), `${f}\n`));
+  c.save = (...files) => (c.write(...files), c.git("add", "."), c.git("commit", "-q", "-m", "change"), c.git("rev-parse", "HEAD"));
+  return c;
+}
+/** Puts `c` on a branch `work` off `c.base`, with origin/main at `c.base`. */
+const onBranch = (c) => (c.git("update-ref", "refs/remotes/origin/main", c.base), c.git("checkout", "-q", "-b", "work"));
+
+test("path gate: only the checks whose patterns match a changed file run, and the gate says which and why", () => {
+  const c = scoped();
+  onBranch(c);
+  c.save("src-tauri/src/deep/x.rs"); // `*` also matches `/`
+  const r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ["builds", "rust"]);
+  assert.match(r.out, /^gate: changed files: 1; running: builds \(src-tauri\/src\/deep\/x\.rs\), rust \(src-tauri\/src\/deep\/x\.rs\); skipped: unit, ext/m);
+});
+
+test("path gate: uncommitted and untracked files count as changed, with main as the base when there is no origin/main", () => {
+  const c = scoped();
+  put(join(c.dir, "tests/a.node-test.mjs"), "2\n");
+  c.write("extension/a.js");
+  const r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ["unit", "ext"]);
+  assert.match(r.out, /^gate: changed files: 2; running: unit \(tests\/a\.node-test\.mjs\), ext \(extension\/a\.js\); skipped: builds, rust/m);
+});
+
+test("path gate: a changed file that matches no row runs every check and names the file", () => {
+  const c = scoped();
+  onBranch(c);
+  c.save("extension/a.js", "package.json");
+  const r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ALL);
+  assert.match(r.out, /^gate: running every check: .*package\.json/m);
+});
+
+test("path gate: a change to gate.sh, pre-push or config.md runs every check", () => {
+  for (const file of ["scripts/gate.sh", ".githooks/pre-push", ".claude/factory/config.md"]) {
+    const c = scoped();
+    onBranch(c);
+    writeFileSync(join(c.dir, file), `${readFileSync(join(c.dir, file), "utf8")}\n# a change\n`);
+    c.git("commit", "-q", "-am", "gate change");
+    const r = gate(c.dir);
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(c.ran(), ALL, file);
+    assert.match(r.out, /^gate: running every check: /m, file);
+  }
+});
+
+test("path gate: no changed file (the merge step's run on main) runs every check", () => {
+  const c = scoped();
+  c.git("update-ref", "refs/remotes/origin/main", c.base);
+  const r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ALL);
+  assert.match(r.out, /^gate: running every check: /m);
+});
+
+test("path gate: --all runs every check", () => {
+  const c = scoped();
+  onBranch(c);
+  c.save("extension/a.js");
+  const r = gate(c.dir, ["--all"]);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ALL);
+  assert.match(r.out, /^gate: running every check: /m);
+});
+
+test("path gate: files under docs/ and top-level .md files are not changed files", () => {
+  const c = scoped();
+  onBranch(c);
+  c.save("extension/a.js", "docs/wiki/a.txt", "docs/a.md", "README.md");
+  const r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ["ext"]);
+  assert.match(r.out, /^gate: changed files: 1; /m);
+});
+
+test("path gate: a nested .md file is a changed file, as tests read it", () => {
+  const c = scoped();
+  onBranch(c);
+  c.save(".claude/skills/x/SKILL.md");
+  const r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ["unit"]);
+});
+
+test("path gate: config.md changed together with a file a row matches runs every check, naming config.md", () => {
+  const c = scoped();
+  onBranch(c);
+  const cfg = join(c.dir, ".claude/factory/config.md");
+  writeFileSync(cfg, `${readFileSync(cfg, "utf8")}\n# a change\n`);
+  c.save("extension/a.js");
+  const r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ALL);
+  assert.match(r.out, /^gate: running every check: .*\.claude\/factory\/config\.md/m);
+});
+
+test("path gate: no base found (no main, or a GATE_BASE not in the repo) runs every check", () => {
+  const c = scoped();
+  c.git("branch", "-m", "main", "other");
+  c.save("extension/a.js");
+  let r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ALL);
+  assert.match(r.out, /^gate: running every check: /m);
+  rmSync(c.log);
+  r = gate(c.dir, [], { GATE_BASE: "1234567890123456789012345678901234567890" });
+  assert.deepEqual(c.ran(), ALL);
+  assert.match(r.out, /^gate: running every check: /m);
+});
+
+test("path gate: GATE_BASE sets the base", () => {
+  const c = scoped();
+  const first = c.save("extension/a.js");
+  c.save("src-tauri/x.rs");
+  const r = gate(c.dir, [], { GATE_BASE: first });
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ["builds", "rust"]);
+});
+
+test("path gate: a table with no Runs when column runs every check on any change", () => {
+  const c = checkout(null);
+  put(join(c.dir, ".claude/factory/config.md"), config([["a", logCmd(c.log, "a"), "1 min"], ["b", logCmd(c.log, "b"), "1 min"]]));
+  c.git("add", ".");
+  c.git("commit", "-q", "-m", "config");
+  c.base = c.git("rev-parse", "HEAD");
+  onBranch(c);
+  put(join(c.dir, "src/app.js"), "2\n");
+  c.git("commit", "-q", "-am", "change");
+  const r = gate(c.dir);
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ["a", "b"]);
+});
+
+test("path gate: the record holds the tree, the base and the scope", () => {
+  // A partial run.
+  let c = scoped();
+  onBranch(c);
+  c.save("extension/a.js");
+  assert.equal(gate(c.dir).status, 0);
+  assert.equal(record(c), `${c.git("rev-parse", "HEAD^{tree}")} ${c.base} partial`);
+  // Every check, asked for.
+  assert.equal(gate(c.dir, ["--all"]).status, 0);
+  assert.equal(record(c), `${c.git("rev-parse", "HEAD^{tree}")} ${c.base} all`);
+  // Every check, as no file changed: the base is HEAD.
+  c = scoped();
+  assert.equal(gate(c.dir).status, 0);
+  assert.equal(record(c), `${c.git("rev-parse", "HEAD^{tree}")} ${c.base} all`);
+});
+
+// ---- the hook and the scope of a recorded pass ----
+
+/** A scoped checkout pushed to a bare origin, with the hook installed. Each check logs "<name> base=<GATE_BASE>". */
+function scopedPushable() {
+  const c = scoped((log, n) => `\`echo "${n} base=$GATE_BASE" >> '${log}'\``);
+  const remote = join(dirname(c.dir), "remote.git");
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote], { env: ENV });
+  c.git("remote", "add", "origin", remote);
+  c.git("push", "-q", "origin", "main");
+  execFileSync(join(c.dir, "scripts/install-hook.sh"), { cwd: c.dir, env: ENV });
+  c.remote = () => execFileSync("git", ["-C", remote, "rev-parse", "main"], { env: ENV, encoding: "utf8" }).trim();
+  c.push = () => {
+    const r = spawnSync("git", ["-C", c.dir, "push", "-q", "origin", "main"], { env: ENV, encoding: "utf8" });
+    return { status: r.status, out: r.stdout + r.stderr };
+  };
+  c.setRecord = (text) => writeFileSync(resolve(c.dir, c.git("rev-parse", "--git-path", "gate-passed")), `${text}\n`);
+  return c;
+}
+
+test("path hook: with no record the hook runs the gate with GATE_BASE set to the remote main", () => {
+  const c = scopedPushable();
+  const before = c.remote();
+  const sha = c.save("extension/a.js");
+  const r = c.push();
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), [`ext base=${before}`]);
+  assert.equal(c.remote(), sha);
+});
+
+test("path hook: a partial pass whose base is the remote main lets the push through with no check", () => {
+  const c = scopedPushable();
+  const sha = c.save("extension/a.js");
+  assert.equal(gate(c.dir).status, 0);
+  assert.equal(record(c), `${c.git("rev-parse", "HEAD^{tree}")} ${c.remote()} partial`);
+  rmSync(c.log);
+  const r = c.push();
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), []);
+  assert.equal(c.remote(), sha);
+});
+
+test("path hook: a partial pass on another base: the hook runs the gate again on the remote main", () => {
+  const c = scopedPushable();
+  const before = c.remote();
+  const first = c.git("rev-list", "--max-parents=0", "HEAD");
+  const sha = c.save("extension/a.js");
+  c.setRecord(`${c.git("rev-parse", "HEAD^{tree}")} ${first} partial`);
+  const r = c.push();
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), [`ext base=${before}`]);
+  assert.equal(c.remote(), sha);
+});
+
+test("path hook: an all pass on any base, and an old record with only a tree, let the push through with no check", () => {
+  for (const scope of ["all", "old"]) {
+    const c = scopedPushable();
+    const first = c.git("rev-list", "--max-parents=0", "HEAD");
+    const sha = c.save("extension/a.js");
+    const tree = c.git("rev-parse", "HEAD^{tree}");
+    c.setRecord(scope === "all" ? `${tree} ${first} all` : tree);
+    const r = c.push();
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(c.ran(), [], scope);
+    assert.equal(c.remote(), sha);
+  }
+});
+
+test("path hook: a push to main that changes only .claude/factory/config.md runs the gate", () => {
+  const c = pushable(false);
+  const before = c.remote();
+  const cfg = join(c.dir, ".claude/factory/config.md");
+  c.commit(".claude/factory/config.md", `${readFileSync(cfg, "utf8")}\n# a change\n`);
+  const r = c.push("main");
+  assert.notEqual(r.status, 0, r.out);
+  assert.deepEqual(c.ran(), ["a"]);
+  assert.equal(c.remote(), before);
+});
+
+// ---- the real Gate table ----
+
+test("real gate table: real paths select the right checks", () => {
+  const c = checkout(null);
+  // The real config.md, with each check's command replaced by one that logs the check's name.
+  let on = false;
+  let n = 0;
+  const real = readFileSync(resolve(import.meta.dirname, "../.claude/factory/config.md"), "utf8").split("\n").map((line) => {
+    if (line.startsWith("## ")) on = /^## Gate\s*$/.test(line);
+    if (!on || !line.startsWith("|") || ++n <= 2) return line;
+    const cells = line.split("|");
+    cells[2] = ` ${logCmd(c.log, cells[1].trim().replaceAll(" ", "_"))} `;
+    return cells.join("|");
+  });
+  put(join(c.dir, ".claude/factory/config.md"), real.join("\n"));
+  c.git("add", ".");
+  c.git("commit", "-q", "-m", "config");
+  c.base = c.git("rev-parse", "HEAD");
+  onBranch(c);
+  const every = ["app_builds", "Rust_tests", "clippy", "frontend_types", "unit_tests", "extension_tests", "UI_tests"];
+  const runs = (file) => {
+    put(join(c.dir, file), "x\n");
+    c.git("add", ".");
+    c.git("commit", "-q", "-m", file);
+    rmSync(c.log, { force: true });
+    const r = gate(c.dir);
+    assert.equal(r.status, 0, r.out);
+    c.git("reset", "-q", "--hard", c.base);
+    return c.ran();
+  };
+  assert.deepEqual(runs("tests/extension/protocol.json"), ["Rust_tests", "clippy", "extension_tests"]);
+  const lib = runs("src-tauri/src/lib.rs");
+  for (const check of ["app_builds", "Rust_tests", "clippy", "unit_tests"]) assert.ok(lib.includes(check), `src-tauri/src/lib.rs: ${check}`);
+  const fixture = runs("tests/pill-fixture.ts");
+  for (const check of ["frontend_types", "UI_tests"]) assert.ok(fixture.includes(check), `tests/pill-fixture.ts: ${check}`);
+  assert.deepEqual(runs("scripts/warm-build.sh"), ["unit_tests"]);
+  assert.deepEqual(runs(".claude/skills/factory/formats/ledger.md"), ["unit_tests"]);
+  assert.deepEqual(runs("package.json"), every);
 });

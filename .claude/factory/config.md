@@ -32,19 +32,26 @@ The interview runs in the user's own session, on whatever model it uses.
 
 ## Gate
 
-The local gate: every check a build round must pass. Run from the job's worktree, in this order, stopping at the first failure. Each runs with a time limit (`AGENTS.md`, *Tests*): in the background, watched by Monitor with the deadline given.
+The local gate: the checks a build round must pass. Run from the job's worktree, in this order, stopping at the first failure. Each runs with a time limit (`AGENTS.md`, *Tests*): in the background, watched by Monitor with the deadline given.
 
-| Check | Command | Deadline |
-|---|---|---|
-| app builds | `pnpm tauri build --debug --no-bundle` | 15 min |
-| Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` | 10 min |
-| clippy | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets` (no warnings beyond those on `main`) | 10 min |
-| frontend types | `pnpm check` | 5 min |
-| unit tests | `pnpm test:unit` | 5 min |
-| extension tests | `pnpm test:extension` | 5 min |
-| UI tests | `pnpm test:ui` (only when the diff touches `src/` or `tests/`) | 10 min |
+| Check | Command | Deadline | Runs when the diff touches |
+|---|---|---|---|
+| app builds | `pnpm tauri build --debug --no-bundle` | 15 min | `src/*`, `src-tauri/*`, `models/*`, `static/*`, `.cargo/*`, `svelte.config.js`, `vite.config.js`, `tsconfig.json` |
+| Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` | 10 min | `src-tauri/*`, `models/*`, `.cargo/*`, `tests/extension/*` |
+| clippy | `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets` (no warnings beyond those on `main`) | 10 min | `src-tauri/*`, `models/*`, `.cargo/*`, `tests/extension/*` |
+| frontend types | `pnpm check` | 5 min | `src/*`, `tests/*.ts`, `tsconfig.json`, `svelte.config.js`, `vite.config.js` |
+| unit tests | `pnpm test:unit` | 5 min | `scripts/*`, `tests/*.mjs`, `.githooks/*`, `.claude/*`, `src/*`, `src-tauri/*` |
+| extension tests | `pnpm test:extension` | 5 min | `extension/*`, `tests/extension/*` |
+| UI tests | `pnpm test:ui` | 10 min | `src/*`, `static/*`, `tests/*.ts`, `playwright.config.ts`, `vite.config.js`, `svelte.config.js` |
 
 `scripts/gate.sh` (`pnpm gate`) reads this table: it runs the first backtick span of *Command* and reads "N min" from *Deadline*, so the command must come first in its cell.
+
+The gate runs only the checks that the changed files can affect:
+
+- **Changed files:** the files changed since the base, committed, uncommitted and untracked. The base is `$GATE_BASE`, else where the branch left `origin/main`, else where it left `main`. Files under `docs/` and top-level `.md` files don't count.
+- **A check runs** when a changed file matches one of its *Runs when the diff touches* patterns: bash `case` globs, where `*` also matches `/`. A row with no pattern runs on every change.
+- **Every check runs** on `pnpm gate --all`, when no base is found, when no file changed (the gate on `main` at step 7.3), when the change touches `scripts/gate.sh`, `.githooks/pre-push` or this file, and when a changed file matches no row.
+- **The record:** a pass records the tree, the base and the scope, `all` or `partial`. The push hook accepts a partial pass only when its base is the `main` the push lands on.
 
 A job that changes no code (docs, data, issues only) skips the gate and records "gate skipped: no code changed" in `build.md`.
 
@@ -73,7 +80,7 @@ One person can change these settings on their own machine without changing them 
   - A key or row it doesn't list stays as this file has it.
   - Only keys and rows are read. Its sentences change nothing, and this file's sentences (the gate's order and deadlines, the skipped gate for a job that changes no code) still apply.
   - A missing or empty file changes nothing.
-  - A *Gate* row whose first cell matches no row here is a new check: it is added after this file's rows, in the local config's order, and runs last. A *Models* row whose first cell matches no row here is not read.
+  - A *Gate* row whose first cell matches no row here is a new check: it is added after this file's rows, in the local config's order, and runs last. A *Models* row whose first cell matches no row here is not read. A local *Gate* row with no *Runs when the diff touches* cell runs on every change.
   - No row can be dropped. A check can only be replaced, command and deadline, by a row of the same name.
 - **When it is read:** each reader reads the file when it runs: the foreman at the start of each command and before each gate run, the builder each time it starts. An edit applies from the next read; a model already in a job's `state.md` stays (*Models*).
 - **Saying that a local row changed the gate:** when a check of a gate run came from a local *Gate* row (replaced or added), the run's record names those checks, never their commands, in one line: `gate rows from config.local.md: <check>, <check>`. The builder writes it in that round's gate results in `build.md`; the PR body carries the line of the foreman's own gate run before the PR (not `build.md`'s), a later run before merging with a different set adds its line to the PR as a comment, and the `needs-triage` issue filed when the check of `main` fails carries it beside the failing output. With no such check, the line is left out.
