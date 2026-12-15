@@ -187,7 +187,7 @@ test("the recording pill has Pause, Stop and Hide, and no Dismiss that would do 
 
 test("the question shows with Show the recording pill off, and a long name is cut inside the window", async ({ page }) => {
   // AC8, AC9
-  await page.setViewportSize({ width: 720, height: 100 }); // the pill window's size (tauri.conf.json)
+  await page.setViewportSize({ width: 496, height: 186 }); // the pill window's size (tauri.conf.json)
   await open(page);
   await emit(page, "meeting-show", false);
   const now = await page.evaluate(() => Date.now());
