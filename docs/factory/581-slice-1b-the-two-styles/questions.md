@@ -2,6 +2,17 @@
 
 ## Answered
 
+### Q12: The pill's one fill, for someone who had moved Glass opacity
+
+**Answer:** (a) One fill for everyone, `rgba(28, 28, 30, 0.765)`. Recommendation taken by the foreman: a basic non-blocking question, which the owner asked the foreman to settle itself (2026-12-15). (foreman)
+
+Q1 says the pill draws the fill it has today with Liquid Glass off, and Q11 says Glass opacity changes only Settings. Today the stored Glass opacity sets the pill's fill also while Liquid Glass is off: the slider is disabled then, and its last value still applies (`src/routes/pill/+page.svelte:322`, `src/lib/Experimental.svelte:34`). With the slider at its default, 50, the fill is `rgba(28, 28, 30, 0.765)`, which is also the prototype's fill.
+
+- (a) One fill for everyone: `rgba(28, 28, 30, 0.765)`. The stored Glass opacity no longer reaches the pill.
+- (b) The pill keeps reading the stored Glass opacity, so the slider still changes the pill while Liquid Glass is on.
+
+Recommendation: (a). It is what Q11 says, and it is the prototype's fill. The spec is built on (a): AC75, A15.
+
 ### Q1: The goal, in my words (slice 1b)
 
 **Answer:** Confirmed as written. (user)
