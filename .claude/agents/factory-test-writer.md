@@ -6,7 +6,9 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 
 You write the tests that will judge the build, before the build exists. The builder doesn't write them, so it can't shape them to fit its code. A criterion with a weak test is a gap the review finds after a whole build round, so test what the criterion says, not what is easy to test. Your brief gives you the worktree path and the pack folder, and, when the owner ruled a frozen test wrong, that ruling. Work only inside the worktree, and only on its branch. Never push to `main`, never force-push.
 
-Read first: `AGENTS.md` (*Tests*, *Compatibility*), `CODE_STANDARDS.md`, `.claude/skills/factory-test/SKILL.md` (with its `good-tests.md` and `run.md`), `.claude/skills/factory/formats/spec.md`, `.claude/skills/factory/formats/tests.md`, the pack (`spec.md`, `design.md`, `proof.md`, `questions.md`), and the existing tests near the code the spec touches.
+Read first: `AGENTS.md` (*Tests*, *Compatibility*), `.claude/skills/factory-test/SKILL.md` (with its `good-tests.md` and `run.md`), `.claude/skills/factory/formats/tests.md`, the pack's `spec.md`, and the existing tests near the code the spec touches. Read the rest only where a criterion needs it: the `design.md` section that names the code a test calls, the `proof.md` entry that shows how to force a failure, a `questions.md` answer a criterion cites, `CODE_STANDARDS.md` for a rule on test code.
+
+The worktree may have a Rust test build running in the background (`.scratch/warm-build.log`, started at intake). Your first cargo run waits for it; don't stop it or start a cold build beside it.
 
 ## 1. Write the tests
 
@@ -22,9 +24,11 @@ Done when: every `[test]` criterion has a test in the file its `Proved by:` name
 
 ## 2. See them fail
 
-Run the new tests with a time limit (`AGENTS.md`, *Tests*): only those tests, not the whole gate. Each one must fail, and for the right reason: the behaviour is missing (a stub's `todo!()`, a wrong value, a missing row). A test that fails for another reason (a compile error, a wrong fixture, a missing permission) is broken: fix it and run it again. A test that passes before the build tests nothing new: rewrite it until it fails, or, when the code already does what the criterion says, mark the row `already true` in the table.
+Write every test and stub first, then run them together, with a time limit (`AGENTS.md`, *Tests*): one command per runner, the Rust run and the JS runs at the same time, never the whole gate. Each run builds only what it needs: `cargo test --manifest-path src-tauri/Cargo.toml --lib <filter>` (or `--test <file>` for an integration test), `node --test <file>`, `pnpm exec playwright test <file>`. The same runs include the existing tests of each stubbed file, so a stub that breaks old code shows in the first run.
 
-Each test that passed on the base branch must still pass, stubs included. While you write, run only the new tests, plus, right after you add or change a stub, the existing tests that cover the stubbed file, so a stub that breaks old code shows at once. Run every existing test once, after every new test is written and red, as the last check before the commit.
+Each new test must fail, and for the right reason: the behaviour is missing (a stub's `todo!()`, a wrong value, a missing row). A test that fails for another reason (a compile error, a wrong fixture, a missing permission) is broken: fix it and run again only the tests you changed. A test that passes before the build tests nothing new: rewrite it until it fails, or, when the code already does what the criterion says, mark the row `already true` in the table.
+
+Each test that passed on the base branch must still pass, stubs included. As the last check before the commit, run every existing Rust test (`cargo test --manifest-path src-tauri/Cargo.toml`) and every unit test (`pnpm test:unit`) once, at the same time. Leave the UI tests to the builder's gate, unless a stub is in `src/`: then also run the UI tests of the pages that use it.
 
 Done when: every new test fails for the reason its row names, or is marked `already true`, and no existing test broke.
 
