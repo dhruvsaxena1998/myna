@@ -51,7 +51,7 @@ const worst = (page: Page) => page.evaluate(() => {
       const fg = rgba(getComputedStyle(el)[dot ? "backgroundColor" : "color"]);
       const main = !dot && !icon && getComputedStyle(el).color === "rgb(245, 245, 247)" && chain.slice(1).every((e) => rgba(getComputedStyle(e).backgroundColor)[3] === 0);
       const what = dot ? `.${el.className.split(" ")[0]} dot` : icon ? `icon in ${el.parentElement!.getAttribute("aria-label") ?? "pill"}` : el.textContent!.trim().slice(0, 24);
-      out.push({ what, ratio: +ratio(over(fg, back), back).toFixed(2), need: dot ? 0 : main || el.closest(".chip") ? 4.5 : 3, fill: getComputedStyle(box).backgroundColor });
+      out.push({ what, ratio: +ratio(over(fg, back), back).toFixed(2), need: dot ? 0 : main ? 4.5 : 3, fill: getComputedStyle(box).backgroundColor });
     }
   }
   return out;
@@ -82,7 +82,7 @@ for (const [frost, liquid] of [[50, false], [0, true], [50, true], [100, true]] 
         {
           for (const words of ["Local", "OpenAI"]) await expect(page.locator(".spot.on .hud").getByText(words)).toBeVisible();
           await expect(page.locator(".spot.on .hud").getByRole("img", { name: "Sends audio off this Mac" })).toBeVisible();
-          expect((await worst(page)).filter((r) => r.what === "Off Mac").map((r) => r.need), "the chip's words are held to 4.5:1").toEqual([4.5]);
+          expect((await worst(page)).filter((r) => r.what === "icon in Sends audio off this Mac").map((r) => r.need), "the off-device icon is held to 3:1 (Q29)").toEqual([3]);
         }
       // AC57: the dictation key's letters are light with Liquid Glass on or off.
       if (name === "Listening" && style === "capsule") await expect(page.locator(".spot.on .hud kbd").first()).toHaveCSS("color", "rgb(245, 245, 247)");

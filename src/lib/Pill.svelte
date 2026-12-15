@@ -1,6 +1,7 @@
 <!-- The pill, in one of two styles: one row of five slots (indicator, label, detail, time, buttons). Draws only; the pill window and
      the Settings preview feed it. The look is the prototype's (branch prototype/pill-motion); a state change is instant (#586 adds the motion). -->
 <script lang="ts">
+  import HostPill from "./HostPill.svelte";
   import Keys from "./Keys.svelte";
   import PillSlot from "./PillSlot.svelte";
   import { slots, type Shown, type Style } from "./pillState";
@@ -49,7 +50,7 @@
 {/snippet}
 {#snippet provider(def: boolean)}
   {#if stt}
-    <button class="b" class:primary={def} title={stt.name} onclick={() => onact("provider")}><span class="prov">{stt.name}{#if def}<span class="dflt">, default</span>{/if}</span>{#if stt.off}<span class="chip" role="img" aria-label="Sends audio off this Mac">Off Mac</span>{/if}</button>
+    <button class="b" class:primary={def} title={stt.name} onclick={() => onact("provider")}><span class="prov">{stt.name}{#if def}<span class="dflt">, default</span>{/if}</span>{#if stt.off}<span class="off"><HostPill off what="audio" /></span>{/if}</button>
   {/if}
 {/snippet}
 
@@ -194,10 +195,12 @@
   .b.icon.on { background: rgba(255, 255, 255, 0.22); }
   .b.primary { background: #0a84ff; }
   .b.primary:hover:not(:disabled) { background: #2a95ff; }
-  .b.danger { background: #ff453a; }
-  /* The provider's name is cut at 110 points, never the chip: the full name is the button's title. */
-  .prov { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  .b.danger, .b.danger:hover:not(:disabled) { background: #ff453a; }
+  /* The provider's name is cut at 110 points, never the icon: the full name is the button's title. */
+  .prov { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
   /* Hidden text that stays in the name's flow: an absolutely placed one adds a space before the comma. */
-  .dflt { font-size: 0; }
-  .chip { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 400; background: rgba(0, 0, 0, 0.28); color: var(--hud-fg); }
+  .dflt { font-size: 0; line-height: 0; }
+  /* The cloud icon of HostPill, as the rest of the app shows it: one text line high, so it is centred in the button beside the name. */
+  .off { display: inline-flex; align-items: center; height: 1lh; margin-left: 6px; vertical-align: top; }
+  .off :global(span.pill.only) { display: inline-flex; align-items: center; justify-content: center; height: 14px; width: 14px; }
 </style>

@@ -196,14 +196,14 @@ test("a call detected while the question shows wins: Start notes shows at once",
   await expect(page.getByRole("button", { name: "Start notes" })).toBeVisible();
 });
 
-// Q8: the Off Mac chip shows only when the Endpoint is off-device, and sits level with the buttons beside it.
+// Q8, Q29: the off-device icon shows only when the Endpoint is off-device, and sits level with the buttons beside it.
 for (const off of [true, false])
 test(`the Off Mac chip ${off ? "shows" : "does not show"} for an Endpoint that is ${off ? "off this Mac" : "on this Mac"}`, async ({ page }) => {
   await open(page);
   await ask(page, (await page.evaluate(() => Date.now())) + 10_000, { off });
-  const chip = page.locator(".spot.on .hud .chip");
+  const chip = page.locator('.spot.on .hud [role="img"][aria-label="Sends audio off this Mac"]'); // Q29: the icon, in place of the Off Mac chip
   if (!off) return void (await expect(chip).toHaveCount(0), await expect(page.locator(".spot.on").getByRole("img")).toHaveCount(0));
-  await expect(chip).toHaveText("Off Mac");
+  await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute("aria-label", "Sends audio off this Mac");
   await expect(chip).toHaveAttribute("role", "img");
   const mid = (el: Element) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };

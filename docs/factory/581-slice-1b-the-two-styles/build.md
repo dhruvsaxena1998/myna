@@ -1,5 +1,52 @@
 # Build
 
+## Round 3
+
+Status: F6 and F7 of `review-2.md` are fixed, and Q29 is built: the provider's button shows the off-device cloud icon in place of the "Off Mac" chip. The gate checks the CSS and tests can affect pass (*Gate*).
+
+### What changed
+
+- `src/lib/Pill.svelte`:
+  - F6: `.b.danger, .b.danger:hover:not(:disabled)` keep Stop?'s red while hovered (the hover rule outweighed `.b.danger`).
+  - Q29: the provider's button holds `HostPill` (`off`, `what="audio"`: the same icon, "Sends audio off this Mac" as its name and tooltip) in a `.off` wrapper, one text line high (`height: 1lh`, `vertical-align: top`), so the icon is centred in the button. The `.chip` rule is gone.
+  - F7: `.prov` has `vertical-align: top` (was `bottom`) and `.dflt` has `line-height: 0`, so the words of every button in both Transcribe rows share one baseline.
+- `tests/pill-buttons.spec.ts` (new): F6, capsule and wave (Stop? is red at rest and while hovered); F7 and Q29, capsule and wave, in both Transcribe rows (the text of the three buttons within 1 point of one top, each centred in its button within 1 point, one icon, on the provider's button, centred vertically). I saw them red on round 2's CSS (the hovered Stop? turned white-grey; "Local" sat 2.5 points high) and green after.
+- `docs/wiki/product/stories/05-meeting-capture.md`: the Transcribe line says the cloud icon, not the chip.
+- `exhibits/pill-capsule-meeting-dark.png`, `pill-wave-meeting-dark.png`: retaken, same setup as round 2 (headless WebKit at 2x, Reduce Motion on, dark; the prototype from `origin/prototype/pill-motion` in a temporary detached worktree inside this one, removed after; no local branch made). The Transcribe rows show the icon. The prototype's own provider row still has its chip, as it is the prototype.
+
+Frozen test lines changed, by the owner's authority for Q29 only (nothing else in a frozen test changed):
+
+- `tests/calls.spec.ts`, `the Off Mac chip shows for an Endpoint that is off this Mac` (AC13, the Q8 test; the name is unchanged): the `chip` locator is `.spot.on .hud [role="img"][aria-label="Sends audio off this Mac"]` (was `.spot.on .hud .chip`); `toHaveText("Off Mac")` is `toBeVisible()`. The name, role and centring asserts stay.
+- `tests/pill-states.spec.ts`, the longest-payloads test (AC13): the same locator, `text: "Off Mac"` is gone from the object and from `toMatchObject` (`{ full: true }`), and a comment says "icon still shows". The `.chip` in the `inside()` selector list (line 117) is left: it matches nothing now, and `svg` there covers the icon.
+- `tests/pill-glass-contrast.spec.ts` (AC57): in `worst()` the 4.5 floor no longer applies to `el.closest(".chip")` (the icon gets 3:1); the Transcribe check reads the row `icon in Sends audio off this Mac` and expects need `[3]` (was the row `Off Mac`, `[4.5]`).
+
+Not changed: `pill-fixture.ts` (the buttons' names are the same: the icon's label sits in the button's name), and the pack's `spec.md` and `context.md` still say "chip" where Q29 now overrides them.
+
+### Gate
+
+Not the whole gate: the build, Rust, clippy, unit and extension checks are unchanged since round 1 (989a3c16), as no Rust or logic changed: only one component's CSS and markup, three test files and a new one.
+
+- `pnpm check`: pass, 4 s. 310 files, 0 errors, 0 warnings.
+- `pnpm test:ui`: pass, 5.8 min. Tests 572 -> 576 (the four new ones of `tests/pill-buttons.spec.ts`).
+- Build, Rust, clippy, unit, extension: not run; unchanged since round 1.
+
+<details><summary>Output</summary>
+
+```
+$ svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+COMPLETED 310 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+...
+  576 passed (5.8m)
+```
+
+</details>
+
+A first full run, before the last CSS change, failed eight tests: `.b` as `inline-flex` split ", default" from the name ("Local , default"). I took `inline-flex` off `.b` and aligned with `vertical-align` and `1lh` instead; those eight and the pill specs pass, then the full run above.
+
+### Left running
+
+None.
+
 ## Round 2
 
 Status: the two blocking review findings are fixed in the wiki, and the screenshots of AC19, AC20 and AC53 are in `exhibits/`. No code changed.

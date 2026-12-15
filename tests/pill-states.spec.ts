@@ -157,18 +157,18 @@ test("long text ends in an ellipsis", async ({ page }) => {
     const detail = await cut("detail");
     expect(detail, `${style} detail cut`).toMatchObject({ cut: true });
     expect(detail!.width).toBeLessThanOrEqual(200.5);
-    // The provider's name is cut at 110 points, and its Off Mac chip shows in full.
+    // The provider's name is cut at 110 points, and its off-device icon still shows (Q29).
     await fresh(page, style);
     await byName("Transcribe, Local first", { worst: true }).play(page);
     await settle(page);
     const prov = await page.evaluate(() => {
       const p = [...document.querySelectorAll<HTMLElement>(".spot.on .hud [data-slot=buttons] *")].find((e) => getComputedStyle(e).textOverflow === "ellipsis");
-      const chip = document.querySelector<HTMLElement>(".spot.on .hud .chip");
-      return { name: p ? { width: p.getBoundingClientRect().width, cut: p.scrollWidth > p.clientWidth + 0.5 } : null, chip: chip ? { text: chip.textContent?.trim(), full: chip.scrollWidth <= chip.clientWidth + 0.5, w: chip.getBoundingClientRect().width } : null };
+      const chip = document.querySelector<HTMLElement>('.spot.on .hud [role="img"][aria-label="Sends audio off this Mac"]');
+      return { name: p ? { width: p.getBoundingClientRect().width, cut: p.scrollWidth > p.clientWidth + 0.5 } : null, chip: chip ? { full: chip.scrollWidth <= chip.clientWidth + 0.5, w: chip.getBoundingClientRect().width } : null };
     });
     expect(prov.name, `${style} provider name`).toMatchObject({ cut: true });
     expect(prov.name!.width).toBeLessThanOrEqual(110.5);
-    expect(prov.chip).toMatchObject({ text: "Off Mac", full: true });
+    expect(prov.chip).toMatchObject({ full: true });
     expect(prov.chip!.w).toBeGreaterThan(0);
   }
   // Capsule's Listening hint has no 200-point maximum: Ctrl+Alt+Shift+Space shows in full, keycaps included (A17).
