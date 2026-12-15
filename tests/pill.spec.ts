@@ -168,9 +168,9 @@ test("sits against the edges of its position, in both styles", async ({ page }) 
       await emit(page, "pill-look", { style, place });
       await settle(page);
       const b = await box(page);
-      if (place.startsWith("top")) expect(b.y, `${style} ${place}`).toBeCloseTo(12, 0);
-      else expect(vp.height - b.y - b.height, `${style} ${place}`).toBeCloseTo(24, 0);
-      if (place.endsWith("right")) expect(vp.width - b.x - b.width, `${style} ${place}`).toBeCloseTo(24, 0);
+      if (place.startsWith("top")) expect(b.y, `${style} ${place}`).toBeCloseTo(8, 0);
+      else expect(vp.height - b.y - b.height, `${style} ${place}`).toBeCloseTo(8, 0);
+      if (place.endsWith("right")) expect(vp.width - b.x - b.width, `${style} ${place}`).toBeCloseTo(8, 0);
       else expect(Math.abs(b.x + b.width / 2 - vp.width / 2), `${style} ${place}`).toBeLessThan(1);
     }
 });
@@ -351,7 +351,7 @@ test("the pill page reports only pill_frame", async ({ page }) => {
 // #581 AC30: in each style the thumbs buttons, and after thumbs down the pressed button and Fix it, are inside the click rects.
 // Also for the Ask after Added without cleanup with the worst-case reason, where each is inside the window too.
 test("the thumbs buttons are inside the click rects", async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 100 });
+  await page.setViewportSize({ width: 496, height: 186 });
   await openPill(page);
   const worstRows = rows({ worst: true });
   for (const style of STYLES)
@@ -363,7 +363,7 @@ test("the thumbs buttons are inside the click rects", async ({ page }) => {
     const check = async (names: string[]) => {
       for (const name of names) {
         const b = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
-        expect(b.x >= 0 && b.x + b.width <= 720 && b.y >= 0 && b.y + b.height <= 100, `${style} ${name} is inside the window`).toBe(true);
+        expect(b.x >= 0 && b.x + b.width <= 496 && b.y >= 0 && b.y + b.height <= 186, `${style} ${name} is inside the window`).toBe(true);
         await expect.poll(async () => (await lastFrame(page))!.hits.some((r) => r[0] <= b.x + 1 && r[1] <= b.y + 1 && r[0] + r[2] >= b.x + b.width - 1 && r[1] + r[3] >= b.y + b.height - 1), `${style} ${name}`).toBe(true);
       }
     };

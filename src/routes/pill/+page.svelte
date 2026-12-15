@@ -236,9 +236,10 @@
     opacity: 0; visibility: hidden; translate: 0 8px;
     transition: opacity var(--dur-fast) var(--ease-in), translate var(--dur-fast) var(--ease-in), visibility 0s var(--dur-fast); }
   .spot.on { opacity: 1; visibility: visible; translate: 0 0; transition: opacity var(--dur) var(--ease-out), translate var(--dur) var(--ease-out); }
-  .bottom, .bottom-right { bottom: var(--sp-5); }
-  .top, .top-right { top: var(--sp-3); }
+  /* 8px is the window's margin (MARGIN in src-tauri/src/pill.rs): Rust places the window so the gaps to the screen hold. */
+  .bottom, .bottom-right { bottom: 8px; }
+  .top, .top-right { top: 8px; }
   .top, .top-right { translate: 0 -8px; }
   .bottom, .top { left: 0; right: 0; justify-content: center; }
-  .bottom-right, .top-right { right: var(--sp-5); }
+  .bottom-right, .top-right { right: 8px; }
 </style>

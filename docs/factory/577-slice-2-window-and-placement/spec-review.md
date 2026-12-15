@@ -1,0 +1,159 @@
+# Spec review
+
+## Cycle 4 (full)
+
+### Goal, in my words
+
+Written from `spec.md`, `design.md` and `context.md` alone, before any other file was read.
+
+- **Goal:** The pill's window has one size that never changes, 496 × 186 points: the largest pill of the later slices, 480 × 170, with 8 points of room on each side. At each of the four Positions the user sees the pill where it is today on the main screen, at the same distances from the screen's edges (24 points at the bottom and right, 12 at the top), and every button of the pill still takes its clicks.
+- **Problem:** The window is 720 × 100 points today. That is too low for the card a later slice draws and leaves no room for the drag's lift, and a transparent window that changes size flickers, so the window needs its final size before those slices. Once the window has room around the pill, the page can't keep the distances to the screen alone, so Rust must place the window for them.
+- **Not asked:** The pill on the screen the user types on. Moving a pill that shows when a new Position is saved. Keeping the pill on a screen when the screens change. A call's offer placed at launch. The new drag with its lift, the springs, the live card, Liquid Glass on the pill. Any new visible state, settings key, command, event or database change.
+- **Unsure:** none.
+
+Differences from the confirmed goal (Q23): none. Q23's "480 × 170 window with an 8-point margin on each side" is the 496 × 186 window of `spec.md`. Q23 says the page "reports its click rects and glass rect"; the report is on `main` since slice 1a and `glass` stays empty until #587, as *What changes* and *Out of scope* say.
+
+### Gaps
+
+No gaps.
+
+A full check of the whole pack at tier low: the 13 checks, and each *Must never happen* item against the main path and its one-fault ways. No pack file other than this one changed, and no question is open.
+
+Checked and holding:
+
+- **The geometry (A14).** `frame` gives the window's top as the visible frame's top less 12 plus 8, so 4 points below it. Its bottom is 16 points above the visible frame's bottom and its right edge 16 points inside the right (24 less 8). Each gap (24, 24, 12) is larger than the margin (8), so the window is inside the visible frame at every Position. A14 is settled with no probe.
+- **The gaps the user sees.** The page's 8 points (AC4) plus the window's offset (AC15) give 24, 24 and 12, as today (`src/routes/pill/+page.svelte:239` to `243`, `src-tauri/src/pill.rs:83` and `84`). `design.md`'s numbers for one step alone (8; 40 and 16) are right.
+- **Must never happen.** 1: AC1 to AC3; nothing in `src-tauri/src/` sets the window's size today. 2: AC5 and AC15 to AC17, and AC23 for no main screen; a stored Position that is none of the four reads as `bottom` before `place` gets it (`src-tauri/src/pill.rs:28`). 3: AC8 to AC11 and AC13; the poll and `pill_frame` don't change. 4: AC43. 5: AC40.
+- **The counts of *Summary*:** 24 criteria, 16 by test and 8 by reading, and 22 of slice 2b.
+- **The line numbers** that `spec.md`, `design.md` and `context.md` cite, in `pill.rs`, `tauri.conf.json`, the pill page, `Pill.svelte`, `session.rs`, `meeting_session.rs`, `lib.rs` and the four spec files. The seven 720 × 100 viewports that `design.md` lists are all the specs set for the pill page.
+- **The test names** of AC10 to AC13 and AC46 exist (`tests/pill.spec.ts:287`, `313`, `334`, `378`, `tests/meeting.spec.ts:631`).
+- **The premise of AC6 and AC7,** measured on the pill page in a 496 × 186 viewport: with the fixture's default rows Call ended is wider than Recording in both styles (433 against 297 points in Capsule, 436 against 347 in Waveform).
+- **Risk:** no High or Medium row of `risk.md` matches (Q24). **ADR:** none needed. **Network calls:** the job writes no script. **Size:** a split entry exists (Q11, Q22), so no `Split into` or `Cut scope` entry is added.
+
+### Notes for the builder
+
+- AC6 and AC7: play the fixture's default rows, not `rows({ worst: true })`. With the worst-case payloads Capsule's Recording is 459 points wide, wider than Call ended (433), so the pill would get narrower.
+- AC17: test a value such as `middle`. `frame` keeps today's rule (a value that starts with `top` or ends in `right` is placed there), and `place` only ever gets one of the four (`src-tauri/src/pill.rs:28`).
+- `tests/pill-fixture.ts` and `tests/pill-frame.ts` each export a `box` and a `lastFrame`. `design.md` means the ones of `tests/pill-fixture.ts`, which take the page.
+- `docs/wiki/product/stories/01-app-shell.md:109` names 720×100 in the plan of an old ticket. It is history: leave it.
+- Check 5 of `design.md` needs the dev app on a screen. If it can't be run or seen, say so in `build.md` and don't report the check as done.
+
+## Cycle 3 (focused)
+
+Focused on the edits of cycle 2 and the owner's answer to Q24: `spec.md` (*Summary*, the line above the criteria, AC42, A14), `design.md` (the `place` section and *Tests*), `context.md` (the decisions) and `questions.md` (Q24 to Q28), with each criterion and design step they name. *Summary* changed, so step 1 ran again. 3 gaps, all fixed (Q29 to Q31). No question is open. The focused check found gaps, so no full check ran in this cycle.
+
+### Goal, in my words
+
+Written from `spec.md`, `design.md` and `context.md`.
+
+- **Goal:** The pill's window gets one size that never changes, 496 × 186 points: room for the largest pill of the later slices and 8 points around it. The user sees the pill where it is today at each Position on the main screen, with the same distances to the screen's edges, and every button still takes its clicks.
+- **Problem:** The window is too low for a later slice's card and has no room for the drag's lift, and a transparent window that resizes flickers. So it needs its final size now. With room around the pill, the page alone can't keep the distances to the screen's edges, so Rust must place the window for them.
+- **Not asked:** The pill on the screen the user works on. Moving a pill that shows when a new Position is saved. Keeping the pill on a screen when the screens change. A call's offer placed. The new drag, the springs, the live card, Liquid Glass on the pill. Any new visible state, settings key or database change.
+- **Unsure:** none.
+
+Differences from the confirmed goal (Q23): none. Q23 says the page "reports its click rects and glass rect"; the report is on `main` since slice 1a and `glass` stays empty until #587, as `spec.md` *What changes* and *Out of scope* say.
+
+### Gaps
+
+- Check 3, Q24's answer against the pack: `slices.md` says low and Q24 is answered, while `spec.md` *Summary* and *Risk* still said `slices.md` gives medium and that Q24 is open and blocking, and `context.md` said Q24 is open. Fixed in Q29.
+- Check 3 and step 3, A14 against `frame`'s arithmetic and AC15: A14, Q25 and `design.md` said the window's top edge is 4 points above the visible frame's top, under the menu bar. It is 4 points below it: every gap is larger than the margin, so the window is inside the visible frame at every Position. The assumption was false and its probe had nothing to measure. `design.md`'s "28 points with step 2 alone" was the same slip (16). Fixed in Q30: A14 is `settled`, with no probe for the proof stage.
+- Check 9, `design.md` *Tests*: "the three test names" for AC2 and AC15 to AC17, which name four tests. Fixed in Q31.
+
+Checked and holding: the counts of *Summary* (24 criteria, 16 by test, 8 by reading, 22 of slice 2b); AC42 against `docs/wiki/product/stories/04-dictation.md:31` and the page's *How it works today* and *Decisions* sections; the tests of AC10 to AC13 and AC46 set no viewport (`tests/pill.spec.ts:287`, `313`, `334`, `378`, `tests/meeting.spec.ts:631`); the seven 720 × 100 viewports that `design.md` lists are all there are for the pill page; `pnpm test:unit` is a row of the gate; Q23 has the title of a goal entry; a split entry exists (Q11, Q22), so no `Split into` or `Cut scope` entry is added.
+
+### Notes for the builder
+
+- A14 needs no probe. Cycle 2's note "A14's probe needs a real window" no longer holds. The builder's check 5 at `top` and `top-right` still shows the 12-point gap by eye.
+- Q24's text names A14's probe as one of three safeguards. The owner's answer stands without it: AC15 to AC17 and check 5 remain, and the case the probe guarded against can't happen.
+- A comment at `MARGIN` can say that every gap must stay larger than the margin: that is what keeps the window inside the visible frame.
+
+## Cycle 2 (focused)
+
+Focused on the change since cycle 1: the pack was narrowed to slice 2a ([Q23](questions.md)). *Summary* and *What changes* changed, so step 1 ran again. The change rewrote `spec.md`, `design.md` and `context.md`, so every criterion, *Must never happen* item, design step and assumption of slice 2a was checked. 5 gaps: 4 fixed (Q25 to Q28), 1 asked (Q24, blocking).
+
+### Goal, in my words
+
+Written from `spec.md`, `design.md` and `context.md`.
+
+- **Goal:** The pill's window has one size that never changes, big enough for the largest pill of the later slices with room around it. To the user the pill is where it is today at each Position, with the same distances to the screen's edges, and every button still takes its clicks.
+- **Problem:** The window is too low for the card of a later slice and has no room for the drag's lift, and a transparent window that resizes flickers. So the window needs its final size now. Once the window has room around the pill, the page alone can't keep the distances to the screen's edges.
+- **Not asked:** The pill on the screen the user works on. Moving a pill that shows when a new Position is saved. Keeping the pill on a screen when the screens change. A call's offer placed. The new drag, the springs, the live card, Liquid Glass on the pill. Any new visible state, settings key or database change.
+- **Unsure:** none.
+
+Differences from the confirmed goal: none in content. The entry that narrows the goal to slice 2a, Q23, did not have the title `The goal, in my words`, so by `formats/questions.md` the confirmed goal was still Q1, which also names the focused screen and placing again. Fixed in Q28.
+
+### Gaps
+
+- Check 3 and check 6, the tier: `spec.md` *Risk* says low and `slices.md` says medium. By `risk.md` no High or Medium row matches the lines slice 2a changes, and the tier sets who signs off the tests and whether the job merges itself. Asked in Q24.
+- Step 3, an assumption nobody listed: at a top Position the window's top edge is 4 points above the visible frame's top, under the menu bar, where today's window never is. If AppKit pushes the panel back, the top gap is 16 points and no test sees it. Fixed in Q25 (A14, `probe needed`).
+- Check 3, AC42 against the wiki page as it is on `main`: the page already says "on the screen you type on" (`docs/wiki/product/stories/04-dictation.md:31`), so a reading of AC42 failed on today's text. Fixed in Q26.
+- Check 1 and check 9, the viewport of the tests of AC10 to AC13 and AC46: `spec.md` and `design.md` said they run in 496 × 186, the tests set no viewport, and AC14 only covers a spec that sets one. Two readings for the test writer. Fixed in Q27.
+- Step 1 and check 8, the confirmed goal: Q23 did not have the title of a goal entry. Fixed in Q28.
+
+Checked and holding: the counts of *Summary* (24 criteria, 16 by test, 8 by reading, 22 of slice 2b); `frame`'s arithmetic against AC15 to AC17 and the gaps of `src/routes/pill/+page.svelte:239` to `243`; the window is inside the visible frame at every Position but for those 4 points at the top; no window-state plugin restores an old size; nothing but `tauri.conf.json` sets the window's size; `tests/*.node-test.mjs` runs in the gate; a split entry exists (Q11, Q22), so no new one.
+
+### Notes for the builder
+
+- The comment above `.spot` (`src/routes/pill/+page.svelte:223`) says the window sits against the same screen edges. It is wrong after this change: correct it with the comment on the 8-point margin. *Outputs* says "nothing else" of the page's rules, not of its comments.
+- `tests/pill.spec.ts:162`, `sits against the edges of its position, in both styles`, expects 24 and 12 and becomes red with the new rules. It belongs with the tests written first, with 8 points, as do the viewport changes in the existing specs (AC14).
+- AC6 and AC7 rely on Call ended being wider than Recording in both styles. If it is not in one style, the test writer says so before the freeze.
+- The existing tests of `pill.rs` (lines 243 to 256) don't depend on the frame's size. Moving them to 496 × 186 keeps their comments true and serves no criterion: keep the change small.
+- `docs/wiki/product/stories/01-app-shell.md:109` names 720×100 in an old ticket's plan. It is history: leave it.
+- A14's probe needs a real window. If it can't run before the build, the builder's check 5 at `top` and `top-right` is the proof: the gap below the menu bar is 12 points, not 16.
+- The cycle 1 note "Only their viewport changes (AC14)" for AC10 to AC13 and AC46 no longer holds: those tests set no viewport and get none (Q27).
+
+## Cycle 1 (full)
+
+Four lenses (break, code, states, format), then one fix pass. 23 gaps after merging: 15 fixed (Q12 to Q21), 8 asked in 7 new open questions (Q5 to Q11), 3 of them blocking.
+
+### Goal, in my words
+
+Written by the states lens from `spec.md`, `design.md` and `context.md` only, before `questions.md`.
+
+- **Goal:** The pill's window has one size that never changes. The pill keeps today's distances to the screen's edges at each Position, and it shows on the screen the user works on. When the user saves a new Position, or when the screens change, the pill moves to the right place at once and is never left off every screen.
+- **Problem:** Today the pill always shows on the main screen, also when the user types on another one. A new Position saved during a meeting doesn't move the pill until the next dictation or recording. A monitor unplugged or a resolution change during a meeting can leave the pill off every screen. The window is too low for the card of a later slice, and a window that resizes flickers.
+- **Not asked:** The new drag of the meeting pill (lift, drop, clamp at the drop). Springs and motion. The live card. Liquid Glass on the pill. Any new visible state, settings key or database change. Keeping a dragged spot across dictations.
+- **Unsure:**
+  - "Shows on the focused screen": (a) the screen is picked only when the window is placed; (b) a pill that shows follows the focus to another screen. The pack did (a) and never said so.
+  - "A new Position moves the pill at once", on which screen: (a) the screen the pill is on; (b) the focused screen at the save, which is the screen of Myna's Settings window. The design did (b) and no criterion said which.
+
+Differences from `questions.md` Q1: none. Q1 is silent on both Unsure points: the first is fixed in Q21, the second is asked in Q6.
+
+### Gaps
+
+- *Must never happen* 1, normal use, a pill that shows before any placement since launch: a detected call's offer shows with no `place` (`src-tauri/src/lib.rs:1117`), `setup` places nothing, and AC29 moves nothing for it on a screen change, so it can be left off every screen with no criterion. Asked in Q5. [break] [code] [states]
+- Check 2 and check 3, the screen of a placement that is not a start: AC28, AC32, AC33 and AC38 name no screen, and the design uses the focused screen, which at a save is the screen of Myna's Settings window. Two readings. Asked in Q6. [break] [code] [states]
+- Check 10, AC26 against "today's drag stays": a save that changes only the style placed the window and put a dragged pill back. Asked in Q7; AC26 and `design.md` follow its recommended option. [break] [code] [states]
+- Check 2, a screen change while a meeting pill shows at its Position: `design.md` accepted a limit (macOS moves the window before the notification, the poll counts it as dragged) that `spec.md` didn't carry and no owner answer accepted. Asked in Q8; the limit is in *Out of scope*, and A5's probe measures it. [break] [code] [states]
+- Check 2, today's drag in the taller window: the reach of a dragged pill shrinks by about 95 points until #578, and *What stays* said the drag is as today. Asked in Q9; *Out of scope* says what the user loses. [break] [states]
+- Check 2, the read is slow (one fault): the pill shows at the last placement's spot for up to 0.3 s, then moves, and no criterion or *Out of scope* line said so. Asked in Q10. [break] [states]
+- Check 1, A7 and AC39: "fast enough" and "for a moment" had no number. Asked in Q10; A7 has a bound of 50 ms and AC39 one outcome by eye. [format]
+- Check 5, sized: 46 criteria, no `Split into` or `Cut scope` entry. Asked in Q11. [format]
+- *Must never happen* 4, "never takes focus": no criterion was linked or checked it. Fixed in Q12 (AC43). [break] [format]
+- Check 11, the Position in three places: `design.md` had no one-source note, and the screen-change path used a copy that stays old after a placement with no screen. Fixed in Q13. [break]
+- Step 3, an assumption nobody listed: `setFrameOrigin` to a screen that is not the main one shows the panel there. Fixed in Q14 (A11, `probe needed`). [break]
+- Check 9, the messaging timeout: it was set on the app's element only, and Apple sets it per element. Fixed in Q15 (AC22, A4). [code]
+- Check 9, `tests/calls.spec.ts:190` sets 720 × 100 and `design.md` left the file out; `tests/meeting.spec.ts` sets none, against *Outputs*. Fixed in Q16. [code]
+- Check 9, the poll: `design.md` said both that the poll stays and that it gets the `away` call. Fixed in Q16. [code]
+- Check 3, AC12's test: one test was named for two outcomes that two tests prove. Fixed in Q17 (AC12, AC46). [code]
+- Check 1, AC27: its test proves the ticket rule, not "it moves nothing". Fixed in Q18 (AC45, by reading). [format]
+- Check 1, AC37: two actions and two outcomes in one criterion. Fixed in Q18 (AC44). [format]
+- Check 8, A10: not an assumption a probe can settle. Fixed in Q19 (removed). [format]
+- Words, "main screen": `NSScreen::mainScreen` is not the Mac's main display, so AC25 couldn't be judged by eye. Fixed in Q20 (glossary, AC25, A12). [states]
+- Words, "meeting pill": "meeting state" was defined nowhere, and the code's meaning is every pill that is not a dictation's. Fixed in Q20. [states]
+- Check 2, the focus moves to another screen while a pill shows: the pack never said the pill stays. Fixed in Q21. [states]
+- Check 3, a dictation on another screen during a meeting moves the one window, and the meeting pill stays there. Fixed in Q21 (*Out of scope*, as AC36 does today for a dragged pill). [code]
+- Check 9, A8: it assumed every pill that shows was placed. Fixed with Q5's reference in A8; the state itself is asked in Q5. [code]
+
+### Notes for the builder
+
+- `applied`: store the origin read back from `ns.frame().origin` after `setFrameOrigin`, not the computed one. A centred x can end in .5, AppKit may round it, and that sits on the 0.5-point limit of `away`.
+- A screen change comes as several notifications in a row. A `By` move takes no ticket; don't make it raise one. An earlier `Place` that is still reading then applies and clears `dragged`, which ends at the Position.
+- `src-tauri/src/fnkey.rs:264` passes no queue (`None`), so its block runs on the posting thread. AppKit posts the screen notification on the main thread, so `None` works here too.
+- If A5's probe shows that macOS moves the window and posts the notification in one pass of the main run loop, the limit of Q8 can't happen: the poll's closure also runs on the main thread.
+- The test doubles of `place` (`src-tauri/src/session.rs:1798`, `src-tauri/src/meeting_session.rs:925`) need no change: `place` keeps its signature.
+- `tests/pill.spec.ts:387` expects the pill's y under 30 at `top-right`. It is 8 in the new window, so the line still holds.
+- AC10 to AC13 and AC46 name tests that exist on `main` and pass today. They prove what stays: the test writer should not expect them to fail first. Only their viewport changes (AC14).
+- The `## Wiki pages` entry of `context.md` asks for more than AC42 checks: also that the window has one size, and a *Decisions* line for the fixed size. Write all of it.
+- `docs/wiki/product/stories/04-dictation.md:31` already says "on the screen you type on". Keep one line for it, with this pack's link.
+- `design.md` step 3's "Done when" needs a second screen. With one screen, record the second-screen check in `build.md` as not run.

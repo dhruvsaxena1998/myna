@@ -125,20 +125,20 @@ const inside = (page: Page) =>
   });
 
 test("the longest payloads stay inside the pill", async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 100 }); // the pill window (tauri.conf.json)
+  await page.setViewportSize({ width: 496, height: 186 }); // the pill window (tauri.conf.json)
   await openPill(page);
   for (const style of STYLES) await eachRow(page, style, { worst: true }, async () => expect(await inside(page)).toEqual([]));
 });
 
 test("no state is wider than 480 points", async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 100 });
+  await page.setViewportSize({ width: 496, height: 186 });
   await openPill(page);
   for (const style of STYLES)
     await eachRow(page, style, { worst: true }, async () => expect((await box(page)).width).toBeLessThanOrEqual(480.5));
 });
 
 test("long text ends in an ellipsis", async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 100 });
+  await page.setViewportSize({ width: 496, height: 186 });
   await openPill(page);
   // The element of a slot that cuts its text with "…", and how wide it is.
   const cut = (name: string, selector = "*") =>
@@ -183,7 +183,7 @@ test("long text ends in an ellipsis", async ({ page }) => {
 });
 
 test("only the detail gives way at 480 points", async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 100 });
+  await page.setViewportSize({ width: 496, height: 186 });
   await openPill(page);
   const widths = (name: string) => Promise.all(["label", "time", "buttons"].map(async (s) => (await readSlot(page, s)).width));
   let squeezed = 0;
@@ -472,7 +472,7 @@ const OWN: [string, string | null][] = [
 ];
 
 test("Myna's own error and warning texts show in full", async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 100 });
+  await page.setViewportSize({ width: 496, height: 186 });
   await openPill(page);
   const wide = (name: string) =>
     page.evaluate((n) => {

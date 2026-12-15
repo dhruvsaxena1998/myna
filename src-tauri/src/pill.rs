@@ -7,7 +7,7 @@
 use objc2::ClassType;
 use objc2_app_kit::{NSEvent, NSPanel, NSScreen, NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior as B, NSWindowStyleMask};
 use std::sync::Mutex;
-use objc2_foundation::{MainThreadMarker, NSPoint};
+use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 use crate::{look, storage};
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
@@ -72,18 +72,33 @@ pub fn setup(w: &WebviewWindow) {
     ns.orderFrontRegardless();
 }
 
-/// Moves the pill window to `place` ("bottom", "top-right", ...) on the screen the user is typing on.
-/// The page sets the pill inside the window against the same edges.
+/// Moves the pill window to `place` ("bottom", "top-right", ...) on the main screen.
+/// The page sets the pill `MARGIN` points inside the window.
 pub fn place(app: &AppHandle, place: String) {
     let Some(w) = app.get_webview_window("pill") else { return };
     let _ = app.run_on_main_thread(move || {
         let (Some(ns), Some(mtm)) = (ns(&w), MainThreadMarker::new()) else { return };
         let Some(screen) = NSScreen::mainScreen(mtm) else { return };
-        let (f, size) = (screen.visibleFrame(), ns.frame().size); // visible: below the menubar, above the Dock
-        let x = if place.ends_with("right") { f.origin.x + f.size.width - size.width } else { f.origin.x + (f.size.width - size.width) / 2.0 };
-        let y = if place.starts_with("top") { f.origin.y + f.size.height - size.height } else { f.origin.y };
-        ns.setFrameOrigin(NSPoint::new(x, y));
+        // visible: below the menubar, above the Dock. Only the origin is set: the window's size is the config's.
+        let to = frame(screen.visibleFrame(), &place, ns.frame().size);
+        ns.setFrameOrigin(to.origin);
     });
+}
+
+/// The points between the window's edge and the pill. The page's `.spot` offsets are the same 8 px.
+const MARGIN: f64 = 8.0;
+/// The pill's gaps to the visible frame (not the window's): at the bottom, at the right and at the top.
+const GAP_BOTTOM: f64 = 24.0;
+const GAP_RIGHT: f64 = 24.0;
+const GAP_TOP: f64 = 12.0;
+
+/// The pill window's frame on the screen with visible frame `visible`, for the Position `place` (#577, slice 2a).
+/// AppKit's y grows upward. An unknown `place` is the bottom, as before.
+fn frame(visible: NSRect, place: &str, size: NSSize) -> NSRect {
+    let (o, v) = (visible.origin, visible.size);
+    let x = if place.ends_with("right") { o.x + v.width - GAP_RIGHT + MARGIN - size.width } else { o.x + (v.width - size.width) / 2.0 };
+    let y = if place.starts_with("top") { o.y + v.height - GAP_TOP + MARGIN - size.height } else { o.y + GAP_BOTTOM - MARGIN };
+    NSRect::new(NSPoint::new(x, y), size)
 }
 
 /// The pill shows it; setup's key test listens too.
@@ -240,12 +255,12 @@ mod tests {
     #[test]
     fn the_pointer_is_inside_only_over_the_buttons() {
         use objc2_foundation::{NSRect, NSSize};
-        // A 720×100 window at (100, 50); the buttons 40×20 at 10 px from its top left.
-        let frame = NSRect::new(NSPoint::new(100.0, 50.0), NSSize::new(720.0, 100.0));
+        // A 496×186 window at (100, 50); the buttons 40×20 at 10 px from its top left.
+        let frame = NSRect::new(NSPoint::new(100.0, 50.0), NSSize::new(496.0, 186.0));
         let r = [10.0, 10.0, 40.0, 20.0];
-        assert!(inside(r, NSPoint::new(120.0, 130.0), frame)); // 20 in, 20 down
+        assert!(inside(r, NSPoint::new(120.0, 216.0), frame)); // 20 in, 20 down
         assert!(!inside(r, NSPoint::new(120.0, 60.0), frame)); // near the bottom
-        assert!(!inside(r, NSPoint::new(200.0, 130.0), frame)); // right of them
+        assert!(!inside(r, NSPoint::new(200.0, 216.0), frame)); // right of them
     }
 
     // Job 518, AC47: the payloads the pill window gets, as the page reads them.
@@ -253,9 +268,9 @@ mod tests {
     #[test]
     fn the_pointer_is_over_any_of_several_rects() {
         use objc2_foundation::{NSRect, NSSize};
-        let frame = NSRect::new(NSPoint::new(100.0, 50.0), NSSize::new(720.0, 100.0));
+        let frame = NSRect::new(NSPoint::new(100.0, 50.0), NSSize::new(496.0, 186.0));
         let (a, b) = ([10.0, 10.0, 40.0, 20.0], [200.0, 30.0, 60.0, 30.0]);
-        let (in_a, in_b, in_none) = (NSPoint::new(120.0, 130.0), NSPoint::new(330.0, 110.0), NSPoint::new(600.0, 70.0));
+        let (in_a, in_b, in_none) = (NSPoint::new(120.0, 216.0), NSPoint::new(330.0, 196.0), NSPoint::new(600.0, 70.0));
         assert!(over(&[a, b], in_a, frame));
         assert!(over(&[a, b], in_b, frame));
         assert!(!over(&[a, b], in_none, frame));
@@ -363,5 +378,63 @@ mod tests {
         let conn = crate::storage::open(tmp.path()).unwrap();
         conn.execute_batch("INSERT INTO setting VALUES ('pill_style', 'blob'), ('pill_place', 'middle')").unwrap();
         assert_eq!(look(&conn), Ok(Look { style: "capsule".into(), place: "bottom".into() }));
+    }
+
+    // #577 slice 2a. The window's inner area: the frame shrunk by the 8-point margin on each side.
+    fn inner(f: NSRect) -> (f64, f64, f64, f64) {
+        (f.origin.x + 8.0, f.origin.y + 8.0, f.origin.x + f.size.width - 8.0, f.origin.y + f.size.height - 8.0)
+    }
+    fn visible(x: f64, y: f64) -> NSRect {
+        NSRect::new(NSPoint::new(x, y), NSSize::new(1440.0, 875.0))
+    }
+    const WINDOW: (f64, f64) = (496.0, 186.0);
+
+    // AC2
+    #[test]
+    fn the_window_keeps_its_size_at_every_position() {
+        for place in PLACES {
+            let f = frame(visible(0.0, 0.0), place, NSSize::new(WINDOW.0, WINDOW.1));
+            assert_eq!((f.size.width, f.size.height), WINDOW, "{place}");
+        }
+    }
+
+    fn gaps_hold(x: f64, y: f64) {
+        let v = visible(x, y);
+        let (vr, vt) = (v.origin.x + v.size.width, v.origin.y + v.size.height);
+        for place in PLACES {
+            let (l, b, r, t) = inner(frame(v, place, NSSize::new(WINDOW.0, WINDOW.1)));
+            if place.starts_with("top") {
+                assert_eq!(vt - t, 12.0, "{place}: 12 below the top");
+            } else {
+                assert_eq!(b - v.origin.y, 24.0, "{place}: 24 above the bottom");
+            }
+            if place.ends_with("right") {
+                assert_eq!(vr - r, 24.0, "{place}: 24 from the right edge");
+            } else {
+                assert_eq!(l - v.origin.x, vr - r, "{place}: centred");
+            }
+        }
+    }
+
+    // AC15
+    #[test]
+    fn the_pill_keeps_todays_gaps_at_each_position() {
+        gaps_hold(0.0, 0.0);
+    }
+
+    // AC16
+    #[test]
+    fn the_gaps_hold_on_a_screen_left_of_the_first() {
+        gaps_hold(-1920.0, 200.0);
+    }
+
+    // AC17
+    #[test]
+    fn an_unknown_position_is_placed_at_the_bottom() {
+        let v = visible(0.0, 0.0);
+        let size = NSSize::new(WINDOW.0, WINDOW.1);
+        let (got, bottom) = (frame(v, "middle", size), frame(v, "bottom", size));
+        assert_eq!((got.origin.x, got.origin.y), (bottom.origin.x, bottom.origin.y));
+        assert_eq!((got.size.width, got.size.height), WINDOW);
     }
 }
