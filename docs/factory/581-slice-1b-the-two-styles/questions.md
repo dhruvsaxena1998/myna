@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q30: One round for F6, F7 and Q29
+
+**Answer:** Merge them: round 3 fixes F6 and builds Q29's icon (which takes in F7) in one pass, and runs the tests once. For Q29 only, the builder may update the frozen tests that name the chip's words (AC13, AC57), listing each changed line in `build.md`; the tests are frozen again after the round. (user)
+
+The factory's order is the test writer first, then the builder. The owner chose one round to save time and tokens.
+
 ### Q29: The Off Mac mark is the app's cloud icon, not a text chip
 
 **Answer:** The provider's button shows the same off-device icon as the rest of the app, the cloud of `src/lib/HostPill.svelte` named "Sends audio off this Mac", in place of the "Off Mac" text chip, centred vertically in the button. It still shows whenever the Endpoint is off-device, in either order. This replaces the text chip of #517 Q8 for this slice. (user)
