@@ -1,19 +1,5 @@
 ## Open
 
-### Q2: Does this slice build the card's motion, with #586 still open?
-
-**Blocking:** yes — it decides whether the card moves at all in this slice, and two of the issue's criteria.
-
-**Impact:** the card jumps open and shut, or this slice builds motion that #586 then has to fit — the user — normal use — a change to one component.
-
-#586 (the springs, the cross-fade, Reduce Motion followed live) is not built, so on `main` every state change is instant. The issue asks for a card that "grows", and for Reduce Motion to turn its motion and the dots off.
-
-- (a) This slice gives the card its own spring (the prototype's stiffness 0.11 and damping 0.86) on its height and width and on the row's stretch, the line's fade-in, and the dots. It reads Reduce Motion live for these. The row's slots stay instant until #586.
-- (b) The card opens and closes at once, as every state change does today. Only the dots move, and Reduce Motion stops them. #586 adds the card's spring.
-- (c) Build #586 first, then this slice.
-
-Recommendation: (a). It is what the issue's criteria describe, it is one spring on one element, and #586 keeps the slots.
-
 ## Answered
 
 ### Q1: The goal, in my words
@@ -119,3 +105,17 @@ The issue and #517 say each line is "cut to its last two rows". The prototype cu
 - (b) The first two rows, ending in "…", as the prototype's code does. The dots don't show after a long last line.
 
 Recommendation: (a). The issue says it twice, and the prototype never drew a long line, so nothing approved by eye is lost.
+
+### Q2: Does this slice build the card's motion, with #586 still open?
+
+**Answer:** (b) The card opens and closes at once, as every state change does today. Only the dots move, and Reduce Motion stops them. #586 adds the card's spring and the line's fade-in. (user)
+
+The owner wants the live text showing first, and all motion in #586.
+
+#586 (the springs, the cross-fade, Reduce Motion followed live) is not built, so on `main` every state change is instant. The issue asks for a card that "grows", and for Reduce Motion to turn its motion and the dots off.
+
+- (a) This slice gives the card its own spring (the prototype's stiffness 0.11 and damping 0.86) on its height and width and on the row's stretch, the line's fade-in, and the dots. It reads Reduce Motion live for these. The row's slots stay instant until #586.
+- (b) The card opens and closes at once, as every state change does today. Only the dots move, and Reduce Motion stops them. #586 adds the card's spring.
+- (c) Build #586 first, then this slice.
+
+Recommendation: (a). It is what the issue's criteria describe, it is one spring on one element, and #586 keeps the slots.
