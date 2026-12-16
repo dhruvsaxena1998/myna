@@ -22,21 +22,24 @@ pub const ALLOW: &str = "Allow it in Settings › Voice typing";
 pub struct Look {
     pub style: String,
     pub place: String,
+    pub live_text: bool,
 }
 
 pub fn look(conn: &Connection) -> Result<Look, String> {
     let read = |key, choices: &[&str]| storage::read_choice(conn, key, choices, choices[0]).map_err(|e| format!("Couldn't read the pill's look: {e}"));
-    Ok(Look { style: read("pill_style", &STYLES)?, place: read("pill_place", &PLACES)? })
+    let live_text = storage::read_switch(conn, "pill_live_text", true).map_err(|e| format!("Couldn't read the pill's look: {e}"))?;
+    Ok(Look { style: read("pill_style", &STYLES)?, place: read("pill_place", &PLACES)?, live_text })
 }
 
-pub fn set_look(conn: &Connection, style: &str, place: &str) -> Result<(), String> {
+pub fn set_look(conn: &Connection, style: &str, place: &str, live_text: bool) -> Result<(), String> {
     if !STYLES.contains(&style) || !PLACES.contains(&place) {
         return Err(format!("{style} at {place} isn't one of the choices."));
     }
     for (k, v) in [("pill_style", style), ("pill_place", place)] {
         storage::write_text(conn, k, v).map_err(|e| format!("Couldn't save the pill's look: {e}"))?;
     }
-    Ok(())
+    // Last, so a refused or failed save leaves the switch as it was (#579).
+    storage::write_switch(conn, "pill_live_text", live_text).map_err(|e| format!("Couldn't save the pill's look: {e}"))
 }
 
 pub fn ns(w: &WebviewWindow) -> Option<&NSWindow> {
@@ -566,17 +569,41 @@ mod tests {
     fn look_defaults_to_capsule_at_the_bottom_and_saves_only_listed_choices() {
         let tmp = tempfile::tempdir().unwrap();
         let conn = crate::storage::open(tmp.path()).unwrap();
-        let is = |s: &str, p: &str| Look { style: s.into(), place: p.into() };
+        let is = |s: &str, p: &str| Look { style: s.into(), place: p.into(), live_text: true };
         assert_eq!(look(&conn), Ok(is("capsule", "bottom")));
-        set_look(&conn, "wave", "top-right").unwrap();
+        set_look(&conn, "wave", "top-right", true).unwrap();
         assert_eq!(look(&conn), Ok(is("wave", "top-right")));
-        assert!(set_look(&conn, "huge", "top").is_err());
-        assert!(set_look(&conn, "capsule", "middle").is_err());
+        assert!(set_look(&conn, "huge", "top", true).is_err());
+        assert!(set_look(&conn, "capsule", "middle", true).is_err());
         assert_eq!(look(&conn), Ok(is("wave", "top-right")));
     }
 
     fn stored(conn: &Connection, key: &str) -> Option<String> {
         conn.query_row("SELECT value FROM setting WHERE key = ?1", [key], |r| r.get(0)).ok()
+    }
+
+    // #579 AC17
+    #[test]
+    fn the_look_carries_the_live_text_switch_and_a_missing_row_reads_on() {
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        assert_eq!(stored(&conn, "pill_live_text"), None);
+        assert!(look(&conn).unwrap().live_text, "no row reads as on");
+        set_look(&conn, "wave", "top-right", false).unwrap();
+        let saved = look(&conn).unwrap();
+        assert!(!saved.live_text, "saved off reads off");
+        assert_eq!(stored(&conn, "pill_live_text").as_deref(), Some("0"));
+        assert_eq!(stored(&conn, "pill_style").as_deref(), Some("wave"));
+        assert_eq!(stored(&conn, "pill_place").as_deref(), Some("top-right"));
+        assert_eq!(serde_json::to_value(&saved).unwrap(), serde_json::json!({ "style": "wave", "place": "top-right", "live_text": false }));
+        // Only the new row: each key is read on its own.
+        let tmp = tempfile::tempdir().unwrap();
+        let conn = crate::storage::open(tmp.path()).unwrap();
+        conn.execute_batch("INSERT INTO setting VALUES ('pill_live_text', '0')").unwrap();
+        assert_eq!(look(&conn), Ok(Look { style: "capsule".into(), place: "bottom".into(), live_text: false }));
+        set_look(&conn, "capsule", "bottom", true).unwrap();
+        assert_eq!(stored(&conn, "pill_live_text").as_deref(), Some("1"));
+        assert!(look(&conn).unwrap().live_text);
     }
 
     // #581 AC1
@@ -586,7 +613,7 @@ mod tests {
         let conn = crate::storage::open(tmp.path()).unwrap();
         for old in ["orb", "card", "blob"] {
             conn.execute("INSERT INTO setting(key, value) VALUES ('pill_style', ?1), ('pill_place', 'top') ON CONFLICT(key) DO UPDATE SET value = excluded.value", [old]).unwrap();
-            assert_eq!(look(&conn), Ok(Look { style: "capsule".into(), place: "top".into() }), "stored {old}");
+            assert_eq!(look(&conn), Ok(Look { style: "capsule".into(), place: "top".into(), live_text: true }), "stored {old}");
         }
         assert_eq!(STYLES.as_slice(), ["capsule", "wave"].as_slice());
     }
@@ -596,15 +623,15 @@ mod tests {
     fn set_look_refuses_orb_and_card() {
         let tmp = tempfile::tempdir().unwrap();
         let conn = crate::storage::open(tmp.path()).unwrap();
-        set_look(&conn, "wave", "top-right").unwrap();
+        set_look(&conn, "wave", "top-right", true).unwrap();
         for refused in ["orb", "card"] {
-            assert!(set_look(&conn, refused, "bottom").is_err(), "{refused} must be refused");
+            assert!(set_look(&conn, refused, "bottom", true).is_err(), "{refused} must be refused");
             assert_eq!(stored(&conn, "pill_style").as_deref(), Some("wave"));
             assert_eq!(stored(&conn, "pill_place").as_deref(), Some("top-right"));
         }
-        set_look(&conn, "capsule", "top").unwrap();
+        set_look(&conn, "capsule", "top", true).unwrap();
         assert_eq!(stored(&conn, "pill_style").as_deref(), Some("capsule"));
-        set_look(&conn, "wave", "top").unwrap();
+        set_look(&conn, "wave", "top", true).unwrap();
         assert_eq!(stored(&conn, "pill_style").as_deref(), Some("wave"));
     }
 
@@ -615,7 +642,7 @@ mod tests {
         let conn = crate::storage::open(tmp.path()).unwrap();
         conn.execute_batch("INSERT INTO setting VALUES ('pill_style', 'orb'), ('pill_place', 'bottom')").unwrap();
         let read = look(&conn).unwrap();
-        set_look(&conn, &read.style, "top-right").unwrap();
+        set_look(&conn, &read.style, "top-right", true).unwrap();
         assert_eq!(stored(&conn, "pill_style").as_deref(), Some("capsule"));
         assert_eq!(stored(&conn, "pill_place").as_deref(), Some("top-right"));
     }
@@ -625,7 +652,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let conn = crate::storage::open(tmp.path()).unwrap();
         conn.execute_batch("INSERT INTO setting VALUES ('pill_style', 'blob'), ('pill_place', 'middle')").unwrap();
-        assert_eq!(look(&conn), Ok(Look { style: "capsule".into(), place: "bottom".into() }));
+        assert_eq!(look(&conn), Ok(Look { style: "capsule".into(), place: "bottom".into(), live_text: true }));
     }
 
     // #577 slice 2a. The window's inner area: the frame shrunk by the 8-point margin on each side.

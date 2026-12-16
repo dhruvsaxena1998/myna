@@ -131,6 +131,8 @@
   }
   // Shared by General (look, the experimental switch) and Experimental (Liquid Glass): one look, saved whole.
   let look = $derived(data.appearance.ok ? data.appearance.look : null);
+  // The pill's look (Listen › Pill): PillLook tells the page each saved look, so coming back to Listen shows it with no reload (#579).
+  let pillLook = $derived(data.look?.ok ? data.look.look : null); // assignable
   // AI providers changes it; read it again on the way out, so the pages after it (Listen's and Write's cleanup rows) never show the old one.
   let ai = $derived(data.ai?.ok ? data.ai.ai : null);
   const nav = $derived(PAGES.filter((p) => p.id !== "experimental" || look?.experimental));
@@ -299,8 +301,8 @@
             {:else}
               <VoiceShortcut bind:voice globe={data.globe} {ai} perms={data.perms} setup={() => go("ai")} />
               {#if voice.on}
-                {#if data.look?.ok}<PillLook initial={data.look.look} listening={{ state: "listening", hold: true, key: voice.key, left: null }} />
-                {:else}<ErrorState title="Myna couldn't read the pill's look" message={data.look?.error ?? ""} />{/if}
+                {#if pillLook}<PillLook initial={pillLook} saved={(l) => (pillLook = l)} showLive={(voice.live ?? true) && !!sttPick?.live} listening={{ state: "listening", hold: true, key: voice.key, left: null }} />
+                {:else}<ErrorState title="Myna couldn't read the pill's look" message={data.look?.ok === false ? data.look.error : ""} />{/if}
               {/if}
             {/if}
           {:else if view.page === "understand"}
@@ -328,13 +330,12 @@
                     </span>
                   </li>
                   <UnloadAfter initial={data.models.unload} bind:error={unloadError} />
-                  {#if voice?.on}
-                    {@const can = !!pick?.live}
-                    <!-- Greyed out for a model that can't, it keeps the saved value (#518, Q33). -->
+                  <!-- Shown only for a model that can do it; for another it isn't in the page, and `voice_live` keeps its value (#518, #579 Q24). -->
+                  {#if voice?.on && pick?.live}
                     <li class="row">
                       <span><label class="name" for="voice-live">Transcribe while you talk</label>
-                        <span class="desc">{can ? "Transcribes while you talk." : "Not available for this model"}</span></span>
-                      <input id="voice-live" type="checkbox" role="switch" class="switch" disabled={!can} checked={voice.live ?? true} onchange={(e) => saveLive(e.currentTarget.checked)} />
+                        <span class="desc">Transcribes while you talk.</span></span>
+                      <input id="voice-live" type="checkbox" role="switch" class="switch" checked={voice.live ?? true} onchange={(e) => saveLive(e.currentTarget.checked)} />
                     </li>
                   {/if}
                 </ul>

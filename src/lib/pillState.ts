@@ -3,11 +3,13 @@
 // the page turns the times into seconds.
 export type Style = "capsule" | "wave";
 export type Place = "bottom" | "top" | "bottom-right" | "top-right";
-export type Look = { style: Style; place: Place };
+/** `live_text`: the card of the last lines shows while you talk (#579); a look that comes without it reads as on. */
+export type Look = { style: Style; place: Place; live_text?: boolean };
 
 export type Shown =
-  /** `left`: seconds until a dictation from the menu bar stops by itself, once 30 or fewer are left of its `limit`; else null. */
-  | { state: "listening"; hold: boolean; key: string; limit?: number; left: number | null }
+  /** `left`: seconds until a dictation from the menu bar stops by itself, once 30 or fewer are left of its `limit`; else null.
+   *  `id`: the dictation's, which the lines event carries (#579); the Settings preview has none. */
+  | { state: "listening"; hold: boolean; key: string; limit?: number; left: number | null; id?: number }
   | { state: "writing" | "cleaning" | "added" }
   /** Added as the rules left it: `reason` says why the cleanup didn't count. */
   | { state: "fallback"; reason: string }
