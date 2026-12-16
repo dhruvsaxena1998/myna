@@ -1,5 +1,18 @@
 ## Open
 
+### Q27: Keep the spec review's fixes?
+
+**Blocking:** yes — the build follows these fixes.
+
+**Impact:** the build follows a fix the owner doesn't want — the owner — normal use — a changed answer and one more review cycle.
+
+The spec review answered Q19, Q20, Q21, Q22 and Q26 itself, from the owner's recorded answers and the code.
+
+- (a) Keep them all.
+- (b) Overturn the ones the owner names.
+
+Recommendation: (a).
+
 ## Answered
 
 ### Q26: The pack carries Q23 to Q25

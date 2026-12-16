@@ -1,5 +1,31 @@
 # Spec review
 
+## Cycle 3 (focused, then full)
+
+### Goal, in my words
+
+- **Goal:** While a dictation records, the person who dictates can read in the pill the last three pieces of what Myna heard, before they stop. They can turn that off with a switch in the pill's settings and keep the faster paste: Myna still transcribes during the dictation, and the pill stays as it is today. A switch that can do nothing is not shown at all, the new one and "Transcribe while you talk".
+- **Problem:** Since #518 Myna transcribes while you talk and sends the last three chunk texts to the pill page, which draws none of them, so nobody can read what Myna heard before the release. There is no way to keep the faster paste with a pill that keeps its size. And a switch that can't be used is shown greyed out today.
+- **Not asked:** any motion but the three dots (#586), Liquid Glass (#587), the drag (#578), live text for meetings (#267), VoiceOver reading the lines, a card in the Settings preview, any change to what Myna transcribes or pastes, any other greyed-out row of Settings.
+- **Unsure:** nothing. Each point the three files could leave open names its answer (Q3, Q5, Q18, Q23, Q24).
+
+Differences from `questions.md` Q1: none. Q1 says "while I hold the Shortcut"; the pack also covers a locked and a menu dictation, which its glossary puts under "the hold". The rule that a switch which can do nothing is hidden is not in Q1: the owner added it in Q23 and Q24.
+
+The pack has no change since the commit of cycle 2 (`c334d31d`), so the focused check ran on what that commit itself changed: the text Q26 put into `spec.md`, `design.md` and `context.md` for Q23 to Q25. It found no gap, and the full check followed in the same run: the 13 checks, each *Must never happen* item and the stored `pill_live_text` against the code, and every line reference of `context.md` and A3 to A21.
+
+### Gaps
+
+No gaps.
+
+### Notes for the builder
+
+- The docs step: `README.md` line 11 says "Every state is one row", and `docs/wiki/product/stories/04-dictation.md` line 31 says "Every state is one row of five slots". With a card, Listening is a row and a card. Bring both lines in step when you write the card's lines, so the page doesn't say two things. The decision on line 77, "built from one row of slots", still holds.
+- `load` in `tests/pill-fixture.ts:32` waits for 12 `plugin:event|listen` calls before a test goes on. Register the `dictation-lines` listener in the same array as the others (`src/routes/pill/+page.svelte:151`), so it is up when `load` returns; the test writer may raise the count to 13.
+- `MODELS` of `tests/voice.spec.ts` has no `live` field, and no other spec opens Settings with a model whose `live` is true. So the new row is hidden in every existing Settings test, and only the three tests under `design.md` *Existing tests that change* change.
+- `PillLook`'s `look` is derived from its `initial` prop (`src/lib/PillLook.svelte:8`). When the Settings page keeps the saved look and passes it back as `initial`, `look` is derived again from it. With two saves in flight (the switch, then Style, before the first answers) the first answer would show the old Style for a moment. Give the page the look of the newest save, or skip an answer that is not the newest. This needs two presses within one IPC call, so it has no criterion.
+- `set_look` is called only from `src-tauri/src/lib.rs:527`, and the other readers of `pill::look` (`session.rs:628`, `meeting_session.rs:125`, `lib.rs:1100` and `lib.rs:1913`) read only `place`. The new field needs no change in them, which keeps AC18's files untouched.
+- The notes of cycles 1 and 2 hold.
+
 ## Cycle 2 (focused)
 
 Since cycle 1 only `questions.md` changed: the owner answered Q15 to Q18, and Q23, Q24 and Q25 are new. The check ran on those answers and on what they touch: *What changes* (*The switch*), *Must never happen* 2 and 3, AC13 to AC15, AC19 to AC23, `design.md` *The switch* and *Docs*, A4, and the "Transcribe while you talk" row of #518. 7 gaps, all fixed in Q26. Nothing is open.
