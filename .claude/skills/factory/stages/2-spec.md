@@ -32,14 +32,14 @@ Then interview the user with the [factory-understand](../../factory-understand/S
 
 When one is true, ask one blocking question in the next round, `Q<n>: Slice into tickets?`: say which signal you saw, then list the slices in order. Each one is a vertical slice: what it makes work, its risk, and the slices it is blocked by. Recommend which slice this job builds, normally the first. The options: these slices, a change to them (merge, split, reorder), or one job after all. With none true, ask nothing about size.
 
-When the owner approves slices:
+When the owner approves slices, the phases stay in this job's pack, under one ticket. Make no new issue for a slice: one ticket carries the whole effort, and its pack records every status.
 
-1. Run tracker *Slices*: a parent issue that holds the goal, the slices and the shared decisions (the answers so far that hold for every slice), and one issue for each later slice.
-2. This job builds the slice the owner picked. Its issue becomes that slice: tracker *Slices* changes its title and puts `Part of #<parent>` first in its body. The job keeps its id, branch and pack.
-3. Restate the goal for this slice only and ask the owner to confirm it. Record it as a new `The goal, in my words` entry that supersedes `Q1` (*Every step*, *Questions*). Narrow the rest of the interview to this slice, and move each recorded answer that belongs to a later slice to the parent's shared decisions or to that slice's issue.
+1. Write `slices.md` in the pack folder: the goal, each slice in order (its title, what it makes work, its risk, the slices it is blocked by, and its status: `planned`, `building`, `merged`), and the shared decisions (the answers so far that hold for every slice). Commit it with the pack.
+2. This job builds the slice the owner picked. The job keeps its id, its issue, branch and pack; the slice's name goes into `state.md` and `slices.md`, not into a new ticket.
+3. Restate the goal for this slice only and ask the owner to confirm it. Record it as a new `The goal, in my words` entry that supersedes `Q1` (*Every step*, *Questions*). Narrow the rest of the interview to this slice, and move each recorded answer that belongs to a later slice to `slices.md`'s shared decisions.
 
 Then start `factory-spec` with the worktree path, the pack path, the issue and the assumptions the code didn't settle. It writes `spec.md`, `design.md` and `context.md`.
 
 After `factory-spec` returns, count the questions (*Every step*, *State*). When a question is open, ask as *Every step*, *Questions*, *Asking* says. When none is open, start the spec review without a wait.
 
-Done when: the user confirmed the goal (`Q1`, or the entry that supersedes it), every new state is listed with its questions answered, the size check ran at both points and any slices the owner approved exist as issues, each coverage topic was asked or ruled out, the interview is over, `spec.md`, `design.md` and `context.md` exist, and every open question is under `## Open`.
+Done when: the user confirmed the goal (`Q1`, or the entry that supersedes it), every new state is listed with its questions answered, the size check ran at both points and any approved slices are recorded in `slices.md`, each coverage topic was asked or ruled out, the interview is over, `spec.md`, `design.md` and `context.md` exist, and every open question is under `## Open`.

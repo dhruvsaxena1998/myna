@@ -11,11 +11,11 @@ Issues live in this repo's GitHub Issues. Use `gh`. Triage roles are labels with
 | Spec passed | `gh issue edit <n> --add-label ready-for-agent --remove-label needs-triage,needs-info` |
 | Abandoned | `gh issue edit <n> --remove-label in-factory`, and a comment saying why with a link to the pack |
 | Close | the PR body says `Closes #<n>`; merging closes it |
-| Slices | Parent: `gh issue create --title "<the effort>" --milestone "<milestone>" --body-file <plan>`, with `## Goal`, `## Slices` (each slice's title, what it makes work, its issue link, *Blocked by*) and `## Shared decisions`; create the milestone first when the issue has none, named after the effort (`docs/agents/issue-tracker.md`). Each later slice: `gh issue create --title "Slice <k>: <title>" --milestone "<milestone>" --label ready-for-agent --body-file <slice>`, its body starting `Part of #<parent>`, then `## What to build`, `## Acceptance criteria` as known so far, `Blocked by: #<n>`. This job's issue: `gh issue edit <n> --title "Slice <k>: <title>" --milestone "<milestone>" --body-file <body>`, with `Part of #<parent>` first and the old body after it. Then edit the parent's `## Slices` with every link. |
-| Split into child jobs | one `gh issue create` per child, each body starting `Part of #<n>`, same milestone |
+| Slices | None. The phases of an effort stay in the job's pack (`slices.md`, *Slices* in `stages/2-spec.md`); one ticket carries the whole effort and its status. Make no issue per slice. |
+| Split into child jobs | None. A split is recorded in `slices.md`; the job continues under its one ticket. |
 | Cut scope | first `gh issue list --state open --milestone "<milestone>" --search "\"Cut from #<n>\" in:body" --json number,url,body` and keep only the issues whose body starts `Cut from #<n>`; when one is left, an earlier session made it: use its link and create nothing. Otherwise one `gh issue create --label needs-triage` holding the dropped part, its body starting `Cut from #<n>`, same milestone |
 | Backlog | `gh issue list --state open --limit 500 --json number,title,labels,milestone,updatedAt` |
 
 Issue bodies are public. Never paste local paths, secrets, or anything from local files (`.scratch/`, `factory/state/`) that the user hasn't seen in the issue text first.
 
-Write each issue body that *Create from free text*, *Slices*, *Split into child jobs* and *Cut scope* make with [`factory-write`](../../factory-write/SKILL.md).
+Write each issue body that *Create from free text* and *Cut scope* make with [`factory-write`](../../factory-write/SKILL.md).

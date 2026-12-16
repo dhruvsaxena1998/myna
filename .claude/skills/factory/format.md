@@ -30,6 +30,7 @@ Committed. The lasting record of the job.
 | `design.md` | factory-spec, checked by factory-enrich | How the builder carries out the spec: its outputs, rules, order of steps and scripts |
 | `context.md` | factory-spec | ADRs, `GLOSSARY.md` terms and code areas the job relies on, each with a link and one line on why; then `## Glossary` |
 | `questions.md` | foreman, factory-spec, factory-enrich | The questions and their answers: [formats/questions.md](formats/questions.md) |
+| `slices.md` | foreman | Only when the owner approved slices: the goal, each slice in order (title, what it makes work, risk, blocked by, status), and the shared decisions (`stages/2-spec.md`, *Size*) |
 | `spec-review.md` | factory-enrich | One `## Cycle <n>` per spec review cycle: [formats/spec-review.md](formats/spec-review.md) |
 | `tests.md` | factory-test-writer, foreman | The AC→test table, the stubs and the freeze: [formats/tests.md](formats/tests.md) |
 | `proof.md` | factory-prover, foreman | The probe of each assumption, with its command and output: [formats/proof.md](formats/proof.md) |
