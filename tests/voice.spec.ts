@@ -782,9 +782,10 @@ test("AC82: the Settings page with a modifier-only key and Input Monitoring miss
   }
 });
 
-// AC5 (Q8, Q33, Q45): the switch is on Understand, after Unload after, and follows the active voice typing model's
-// `live`; greyed out, it keeps the saved value. Hidden with voice typing off; Listen has no such row.
-test("transcribe while you talk is on Understand and greyed out for a model that can't use it", async ({ page }) => {
+// AC5 (Q8, Q33, Q45), #579 AC25 (Q24): the switch is on Understand, after Unload after, and shows only for an active voice typing
+// model whose `live` is true; for another model, or none, it is not in the page, and `voice_live` is kept. Hidden with voice typing off;
+// Listen has no such row.
+test("transcribe while you talk is on Understand and hidden for a model that can't use it", async ({ page }) => {
   // MODELS with the active voice typing model's `live` set, or no active model.
   const models = (live: boolean, active: string | null = "p") => {
     const all = JSON.parse(MODELS);
@@ -814,7 +815,7 @@ test("transcribe while you talk is on Understand and greyed out for a model that
   await expect(sw(on)).toBeChecked();
   await expect(sw(on)).toBeEnabled();
 
-  // Greyed out: a model that can't, and no active model. It shows the saved value and saves nothing.
+  // Hidden: a model that can't, and no active model. Nothing is saved, and the last row is Unload after.
   const cases: [string, string, object][] = [
     ["a model that can't, saved off", models(false), { live: false }],
     ["a model that can't, saved on", models(false), { live: true }],
@@ -823,14 +824,18 @@ test("transcribe while you talk is on Understand and greyed out for a model that
   for (const [name, list, voice] of cases) {
     const p = await page.context().newPage();
     await open(p, "Alt+Space", false, { models: list, voice, at: "Understand" });
-    await expect(sw(p), name).toBeDisabled();
-    const saved = (voice as { live?: boolean }).live ?? true;
-    if (saved) await expect(sw(p), name).toBeChecked();
-    else await expect(sw(p), name).not.toBeChecked();
-    await expect(row(p), name).toContainText("Not available for this model");
-    await sw(p).click({ force: true });
+    await expect(p.getByRole("heading", { name: "Speech-to-text", exact: true }), name).toBeVisible();
+    await expect(sw(p), name).toHaveCount(0);
+    await expect(p.getByText("Not available for this model"), name).toHaveCount(0);
+    await expect(stt(p).getByRole("listitem").last(), name).toContainText("Unload model when idle");
     expect(await calls(p, "voice_set"), name).toEqual([]);
   }
+
+  // A model that can, saved off: the switch shows, is enabled and is off.
+  const saved = await page.context().newPage();
+  await open(saved, "Alt+Space", false, { models: models(true), voice: { live: false }, at: "Understand" });
+  await expect(sw(saved)).toBeEnabled();
+  await expect(sw(saved)).not.toBeChecked();
 
   // Voice typing off: Understand still shows its model rows, but not the switch.
   const off = await page.context().newPage();

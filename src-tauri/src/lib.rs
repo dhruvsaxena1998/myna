@@ -524,10 +524,10 @@ fn pill_look_set(app: AppHandle, d: tauri::State<Data>, style: String, place: St
     let moved = {
         let db = d.db.lock().unwrap();
         let before = pill::look(&db).ok().map(|l| l.place);
-        pill::set_look(&db, &style, &place)?;
+        pill::set_look(&db, &style, &place, true)?;
         before.as_deref() != Some(place.as_str())
     };
-    let _ = app.emit_to("pill", "pill-look", pill::Look { style, place: place.clone() });
+    let _ = app.emit_to("pill", "pill-look", pill::Look { style, place: place.clone(), live_text: true });
     if moved {
         pill::place_on(&app, place, pill::Which::Own);
     }

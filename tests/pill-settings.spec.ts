@@ -1,5 +1,6 @@
 import { expect, test } from "./coverage";
-import { fakeTauri } from "./tauri";
+import type { Page } from "@playwright/test";
+import { fakeTauri, MODELS } from "./tauri";
 import { emit, openPill, settle, STYLES } from "./pill-fixture";
 
 async function open(page: import("@playwright/test").Page, setFails = false, look = { style: "capsule", place: "top" }) {
@@ -30,12 +31,12 @@ test("saves a new choice and the preview follows, without moving the page", asyn
   await open(page);
   const desk = page.getByRole("img", { name: /^Preview/ });
   const before = [await desk.boundingBox(), await page.getByLabel("Position").boundingBox()];
-  expect(before[0]!.height).toBe(128); // a fixed height, whatever the style (the stage keeps its height, #579 grows it)
+  expect(before[0]!.height).toBe(128); // a fixed height, whatever the style (the stage keeps its height, whatever the style)
   await page.getByLabel("Style").selectOption("wave");
   await page.getByLabel("Position").selectOption("bottom-right");
   await expect(page.getByRole("img", { name: "Preview: Waveform pill, Bottom right" })).toBeVisible();
   const sets = await page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "pill_look_set").map((c: any) => c[1]));
-  expect(sets).toEqual([{ style: "wave", place: "top" }, { style: "wave", place: "bottom-right" }]);
+  expect(sets).toEqual([{ style: "wave", place: "top", liveText: true }, { style: "wave", place: "bottom-right", liveText: true }]);
   expect([await desk.boundingBox(), await page.getByLabel("Position").boundingBox()]).toEqual(before);
 });
 
@@ -93,4 +94,157 @@ test("the Waveform preview shows a still sample trace", async ({ page }) => {
   expect(new Set(first).size, "the bars are not all one height").toBeGreaterThan(1);
   await page.waitForTimeout(1000);
   expect(await bars(), "the same one second later").toEqual(first);
+});
+
+// #579 slice 4: the switch "Show your words as you talk". It shows only while "Transcribe while you talk" is on and the voice typing
+// model can do it; it keeps its stored value while it is hidden.
+type Setup = { look?: object; live?: boolean | null; model?: "live" | "dead" | "none" | "empty"; fails?: boolean };
+async function openS(page: Page, o: Setup = {}) {
+  const list = (live: boolean, active: string | null) => {
+    const all = JSON.parse(MODELS);
+    all[0].active = active;
+    for (const m of all[0].models) m.live = live;
+    return JSON.stringify(all);
+  };
+  const models = o.model === "dead" ? list(false, "p") : o.model === "none" ? list(true, null) : o.model === "empty" ? "[]" : list(true, "p");
+  await fakeTauri(page, `{
+    storage_status: () => "/tmp/Myna", models_list: () => (${models}),
+    voice_get: () => ({ on: true, key: "Alt+Space", clean: null, mode: "hold", paste: "clipboard"${o.live === undefined || o.live === null ? "" : `, live: ${o.live}`} }),
+    voice_set: () => {},
+    pill_look_get: () => (${JSON.stringify(o.look ?? { style: "capsule", place: "top" })}),
+    pill_look_set: () => { if (window.__fail || ${!!o.fails}) throw "Couldn't save the pill's look: disk full"; },
+  }`);
+  await page.goto("/settings");
+  await page.getByRole("option", { name: "Listen" }).click();
+}
+const go = (page: Page, name: "Listen" | "Understand") => page.getByRole("option", { name }).click();
+const NAME = "Show your words as you talk";
+const live = (page: Page) => page.getByRole("switch", { name: NAME });
+const talk = (page: Page) => page.getByRole("switch", { name: "Transcribe while you talk" });
+const sets = (page: Page) => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "pill_look_set").map((c: any) => c[1]));
+const voiceSets = (page: Page) => page.evaluate(() => (window as any).__calls.filter((c: any) => c[0] === "voice_set").length);
+
+// AC13
+test("Show your words as you talk is on at first and saves with the look", async ({ page, context }) => {
+  await openS(page);
+  await expect(live(page)).toBeVisible();
+  await expect(live(page)).toBeChecked();
+  const position = await page.getByLabel("Position").boundingBox();
+  expect((await live(page).boundingBox())!.y, "after Position").toBeGreaterThan(position!.y);
+  await live(page).click();
+  await expect(live(page)).not.toBeChecked();
+  expect(await sets(page)).toEqual([{ style: "capsule", place: "top", liveText: false }]);
+  await page.getByLabel("Style").selectOption("wave");
+  await expect.poll(async () => (await sets(page)).length).toBe(2);
+  expect((await sets(page))[1]).toEqual({ style: "wave", place: "top", liveText: false });
+
+  const fresh = await context.newPage();
+  await openS(fresh);
+  await fresh.getByLabel("Style").selectOption("wave");
+  await expect.poll(async () => (await sets(fresh)).length).toBe(1);
+  expect((await sets(fresh))[0]).toEqual({ style: "wave", place: "top", liveText: true });
+});
+
+// AC14, Must never happen 2
+test("a failed save of the switch puts it back and says why", async ({ page }) => {
+  await openS(page, { fails: true });
+  await expect(live(page)).toBeChecked();
+  await live(page).click();
+  await expect(page.getByText("Couldn't save the pill's look: disk full")).toBeVisible();
+  await expect(live(page)).toBeChecked();
+});
+
+// AC15
+test("the switch is hidden while Transcribe while you talk is off", async ({ page }) => {
+  await openS(page, { live: false });
+  await expect(page.getByLabel("Style")).toBeVisible();
+  await expect(page.getByLabel("Position")).toBeVisible();
+  await expect(live(page)).toHaveCount(0);
+  await expect(page.getByText(NAME)).toHaveCount(0);
+  await go(page, "Understand");
+  await talk(page).click();
+  await expect(talk(page)).toBeChecked();
+  await go(page, "Listen");
+  await expect(live(page)).toBeVisible();
+  await expect(live(page)).toBeEnabled();
+  await expect(page.getByRole("listitem").filter({ has: live(page) })).toContainText("Shows the last lines in the pill while you hold the keys.");
+  const position = await page.getByLabel("Position").boundingBox();
+  expect((await live(page).boundingBox())!.y).toBeGreaterThan(position!.y);
+  await go(page, "Understand");
+  await talk(page).click();
+  await expect(talk(page)).not.toBeChecked();
+  await go(page, "Listen");
+  await expect(page.getByLabel("Position")).toBeVisible();
+  await expect(live(page)).toHaveCount(0);
+});
+
+// AC16
+test("the preview keeps its height and draws no card", async ({ page }) => {
+  for (const style of ["capsule", "wave"]) {
+    await openS(page, { look: { style, place: "bottom", live_text: true } });
+    await expect(page.locator(".stage .hud")).toBeVisible();
+    expect((await page.getByRole("img", { name: /^Preview/ }).boundingBox())!.height).toBe(128);
+    await expect(page.locator(".stage .card")).toHaveCount(0);
+    await expect(page.locator(".stage .hud .card p")).toHaveCount(0);
+  }
+});
+
+// AC20, Must never happen 2
+test("a hidden switch keeps its stored value", async ({ page, context }) => {
+  for (const stored of [false, true]) {
+    const p = stored ? await context.newPage() : page;
+    await openS(p, { live: false, look: { style: "capsule", place: "top", live_text: stored } });
+    await expect(live(p)).toHaveCount(0);
+    await p.getByLabel("Style").selectOption("wave");
+    await expect.poll(async () => (await sets(p)).length).toBe(1);
+    expect((await sets(p))[0], `stored ${stored}`).toEqual({ style: "wave", place: "top", liveText: stored });
+    await go(p, "Understand");
+    await talk(p).click();
+    await go(p, "Listen");
+    await expect(live(p)).toBeVisible();
+    if (stored) await expect(live(p)).toBeChecked();
+    else await expect(live(p)).not.toBeChecked();
+  }
+});
+
+// AC21, Must never happen 2
+test("the switch is hidden for a model that can't transcribe while you talk", async ({ page, context }) => {
+  let n = 0;
+  for (const model of ["dead", "none", "empty"] as const) {
+    const p = n++ === 0 ? page : await context.newPage();
+    await openS(p, { model, look: { style: "capsule", place: "top", live_text: false } });
+    await expect(p.getByLabel("Style"), model).toBeVisible();
+    await expect(p.getByLabel("Position"), model).toBeVisible();
+    await expect(live(p), model).toHaveCount(0);
+    await expect(p.getByText(NAME), model).toHaveCount(0);
+    await expect(p.getByText("Not available for this model"), model).toHaveCount(0);
+    await p.getByLabel("Position").selectOption("bottom");
+    await expect.poll(async () => (await sets(p)).length, model).toBe(1);
+    expect((await sets(p))[0], model).toEqual({ style: "capsule", place: "bottom", liveText: false });
+  }
+});
+
+// AC22, Must never happen 2
+test("a saved look is still shown after leaving Listen and coming back", async ({ page, context }) => {
+  await openS(page);
+  await live(page).click();
+  await expect(live(page)).not.toBeChecked();
+  await page.getByLabel("Style").selectOption("wave");
+  await expect.poll(async () => (await sets(page)).length).toBe(2);
+  await go(page, "Understand");
+  await go(page, "Listen");
+  await expect(live(page)).not.toBeChecked();
+  await expect(page.getByLabel("Style")).toHaveValue("wave");
+  await page.getByLabel("Position").selectOption("bottom");
+  await expect.poll(async () => (await sets(page)).length).toBe(3);
+  expect((await sets(page))[2]).toEqual({ style: "wave", place: "bottom", liveText: false });
+
+  const failing = await context.newPage();
+  await openS(failing);
+  await failing.evaluate(() => ((window as any).__fail = true));
+  await live(failing).click();
+  await expect(failing.getByText("Couldn't save the pill's look: disk full")).toBeVisible();
+  await go(failing, "Understand");
+  await go(failing, "Listen");
+  await expect(live(failing)).toBeChecked();
 });
