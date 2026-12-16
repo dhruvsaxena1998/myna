@@ -52,9 +52,10 @@
   const draw = $derived.by(() => ((last = cur ?? last), last));
   const meeting = $derived(cur !== null && !on);
 
+  type LiveLines = { id: number; lines: string[]; more: boolean };
   // The last lines of the dictation that shows (the `dictation-lines` event), kept also while the switch is off so that
   // switching it on shows them at once. The card shows only for the Listening of the dictation they belong to.
-  let live = $state<{ id: number; lines: string[]; more: boolean } | null>(null);
+  let live = $state<LiveLines | null>(null);
   const card = $derived(seen && look.live_text !== false && cur?.state === "listening" && live !== null && live.id === cur.id && live.lines.length > 0 ? live : null);
 
   // Dragging the recording pill (or the notes being written, a detected call) moves the whole pill window, until the next dictation or recording puts it back in its place.
@@ -191,7 +192,7 @@
       listen<boolean>("pill-hover", ({ payload }) => ask && ask.rated !== "up" && close(payload ? 8000 : 1500)),
       listen<number>("dictation-level", ({ payload }) => (wave = [...wave.slice(1), payload])),
       listen<number>("meeting-level", ({ payload }) => (meetWave = [...meetWave.slice(1), payload])),
-      listen<{ id: number; lines: string[]; more: boolean }>("dictation-lines", ({ payload }) => void (cur?.state === "listening" && cur.id === payload.id && (live = payload))),
+      listen<LiveLines>("dictation-lines", ({ payload }) => void (cur?.state === "listening" && cur.id === payload.id && (live = payload))),
       listen<Look>("pill-look", ({ payload }) => ((look = { ...payload, style: style(payload.style) }), (seen = true))),
       listen<boolean>("meeting-show", ({ payload }) => (showPill = payload)),
     ];

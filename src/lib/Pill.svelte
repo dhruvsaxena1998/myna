@@ -140,10 +140,10 @@
 <style>
   /* One fill, whatever Liquid Glass says (#581 Q12): today's tint at the default Glass opacity, flat, with no blur and no outer shadow
      (WebKit's blur and drop shadow in this transparent window drew a haze). Dark in both themes, like system HUDs. */
-  .hud { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; max-width: 480px; overflow: hidden; color: var(--hud-fg);
+  .hud { --card-w: 400px; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; max-width: 480px; overflow: hidden; color: var(--hud-fg);
     background: rgba(28, 28, 30, 0.765); box-shadow: inset 0 0 0 0.5px var(--hud-edge); font: 13px/18px var(--font); }
   .hud.below { flex-direction: column-reverse; }
-  .hud.carded { min-width: 400px; }
+  .hud.carded { min-width: var(--card-w); }
   .capsule { border-radius: 20px; }
   .wave { border-radius: 14px; }
   /* The row: the five slots. It is not called "row": Settings has a global rule for that class. */
@@ -154,7 +154,7 @@
 
   /* The card (#579): the last lines, oldest first, the newest bright. It has the row's flat fill and no motion but the dots. A line shows
      its last two rows: the box is two rows high and its text is aligned to the bottom, so the start is cut. */
-  .card { flex: none; width: 400px; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 12px 16px 0; white-space: normal; }
+  .card { flex: none; width: var(--card-w); box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 12px 16px 0; white-space: normal; }
   .below .card { padding: 0 16px 12px; }
   .card p { margin: 0; max-height: 36px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; color: var(--hud-fg); }
   .card p span { flex: none; overflow-wrap: anywhere; }

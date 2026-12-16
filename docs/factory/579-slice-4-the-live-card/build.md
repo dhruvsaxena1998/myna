@@ -1,5 +1,44 @@
 # Build
 
+## Round 2
+
+### What changed
+
+- `docs/wiki/product/stories/04-dictation.md` (F1): the `dictation-lines` bullet cites the spec of #518 and its Q1 beside the spec of #579; the "Show your words as you talk" bullet has no #518 bracket.
+- `src/lib/Pill.svelte` (F2): the card's width is the custom property `--card-w: 400px` on `.hud`, read by `.hud.carded` and `.card` with `var()`.
+- `src/routes/pill/+page.svelte` (F3): the event's type is named `LiveLines` once and used for `live` and the `dictation-lines` listener.
+- No frozen test changed; no behaviour change, so no new test.
+
+### Gate
+
+- app builds: pass, 39 s
+- Rust tests: pass, 68 s
+- clippy: pass, 16 s; 13 warnings, none in a changed file
+- frontend types: pass, 6 s
+- unit tests: pass, 76 s
+- extension tests: pass, 0 s
+- UI tests: pass, 317 s
+
+Test counts: Rust 884 -> 884, unit 152 -> 152, extension 30 -> 30, UI 606 -> 606.
+
+<details><summary>Last lines of each check</summary>
+
+```
+build: Built application at: .../src-tauri/target/debug/myna (exit 0)
+rust: test result: ok. 884 passed; 0 failed; 13 ignored
+clippy: warning: `myna` (lib test) generated 13 warnings (9 duplicates)
+check: COMPLETED 312 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
+unit: ℹ pass 152, fail 0
+extension: ℹ pass 30, fail 0
+ui: 606 passed (5.3m)
+```
+
+</details>
+
+### Left running
+
+None.
+
 ## Round 1
 
 ### What changed
