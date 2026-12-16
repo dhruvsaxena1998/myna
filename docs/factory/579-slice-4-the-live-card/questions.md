@@ -39,63 +39,6 @@ The issue and #517 say each line is "cut to its last two rows". The prototype cu
 
 Recommendation: (a). The issue says it twice, and the prototype never drew a long line, so nothing approved by eye is lost.
 
-### Q4: When does the card close?
-
-**Blocking:** no — the prototype plays it this way.
-
-**Impact:** the lines go at the release, while Myna still writes — the user — normal use — one condition.
-
-- (a) When the pill leaves Listening (the release, Esc, an error): the card closes and its lines are dropped. The prototype plays it so.
-- (b) The lines stay through Writing and close at Added.
-
-Recommendation: (a).
-
-### Q5: Speech is heard and no text is back yet (`lines` empty, `more` true): a card?
-
-**Blocking:** no — a small detail of the first second.
-
-**Impact:** the pill shows a card with only dots before the first words — the user — normal use — one condition.
-
-- (a) No card until the first text. The prototype has no card without a line.
-- (b) A card that holds only the three dots.
-
-Recommendation: (a).
-
-### Q7: Does the Settings preview's stage grow to 200 px in this slice?
-
-**Blocking:** no — the preview draws Listening only, with no card.
-
-**Impact:** the preview's stage is taller with nothing in the new space — the user — normal use — one number.
-
-#517 grows the stage to 200 px "so the card fits", and #581 left that to this slice. The preview shows no lines.
-
-- (a) Leave the stage as it is. The preview draws no card, so it needs no room for one.
-- (b) Grow it to 200 px now.
-
-Recommendation: (a).
-
-### Q13: The new switch: on or off by default?
-
-**Blocking:** yes — it decides what every user sees after the update.
-
-**Impact:** the card shows for people who didn't ask for it, or nobody finds the live text — the user — normal use — one default.
-
-- (a) On: the live text shows unless the user switches it off. "Transcribe while you talk" is on by default too.
-- (b) Off: the pill stays as today until the user switches the live text on.
-
-Recommendation: (a). The live text is this milestone's first goal, and the switch is there for those who don't want it.
-
-### Q14: Where does the switch sit, and what is it called?
-
-**Blocking:** no — a later move or rename is cheap; the stored key is the part that stays.
-
-**Impact:** the switch is harder to find — the user — normal use — one row moved.
-
-- (a) In Settings, right under "Transcribe while you talk", named "Show your words in the pill", greyed out while "Transcribe while you talk" is off. Stored as a new key, `voice_live_text`.
-- (b) In the pill's settings, beside Style and Position.
-
-Recommendation: (a). It only does something while "Transcribe while you talk" is on.
-
 ## Answered
 
 ### Q8: The design to build is the approved prototype
@@ -126,3 +69,57 @@ Added by the owner in the first round: some people want the faster paste and no 
 
 The owner asked why VoiceOver came up at all; the foreman read that as "nothing new for VoiceOver here". The options were (a) not read, and (b) each new line announced.
 
+### Q13: The new switch: on or off by default?
+
+**Answer:** On by default while "Transcribe while you talk" is on. While "Transcribe while you talk" is off, the switch can't be switched on. (user)
+
+- (a) On: the live text shows unless the user switches it off. "Transcribe while you talk" is on by default too.
+- (b) Off: the pill stays as today until the user switches the live text on.
+
+Recommendation: (a). The live text is this milestone's first goal, and the switch is there for those who don't want it.
+
+### Q14: Where does the switch sit, and what is it called?
+
+**Answer:** In the pill's settings, beside Style and Position, because the switch changes how the pill is drawn. (user)
+
+The name and the key are the foreman's: "Show your words as you talk", stored as a new key `pill_live_text`. The row is greyed out while "Transcribe while you talk" is off.
+
+- (a) In Settings, right under "Transcribe while you talk", named "Show your words in the pill", greyed out while "Transcribe while you talk" is off. Stored as a new key, `voice_live_text`.
+- (b) In the pill's settings, beside Style and Position.
+
+Recommendation: (a). It only does something while "Transcribe while you talk" is on.
+
+### Q4: When does the card close?
+
+**Answer:** (a) The card closes when the pill leaves Listening, and its lines are dropped. Recommendation taken. (user)
+
+Taken by the owner's standing rule for small non-blocking details: the foreman takes the recommendation.
+
+- (a) When the pill leaves Listening (the release, Esc, an error): the card closes and its lines are dropped. The prototype plays it so.
+- (b) The lines stay through Writing and close at Added.
+
+Recommendation: (a).
+
+### Q5: Speech is heard and no text is back yet (`lines` empty, `more` true): a card?
+
+**Answer:** (a) No card until the first text. Recommendation taken. (user)
+
+Taken by the owner's standing rule for small non-blocking details: the foreman takes the recommendation.
+
+- (a) No card until the first text. The prototype has no card without a line.
+- (b) A card that holds only the three dots.
+
+Recommendation: (a).
+
+### Q7: Does the Settings preview's stage grow to 200 px in this slice?
+
+**Answer:** (a) The stage stays as it is. Recommendation taken. (user)
+
+Taken by the owner's standing rule for small non-blocking details: the foreman takes the recommendation.
+
+#517 grows the stage to 200 px "so the card fits", and #581 left that to this slice. The preview shows no lines.
+
+- (a) Leave the stage as it is. The preview draws no card, so it needs no room for one.
+- (b) Grow it to 200 px now.
+
+Recommendation: (a).
