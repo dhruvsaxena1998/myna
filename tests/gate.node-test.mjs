@@ -608,6 +608,6 @@ test("real gate table: real paths select the right checks", () => {
   const fixture = runs("tests/pill-fixture.ts");
   for (const check of ["frontend_types", "UI_tests"]) assert.ok(fixture.includes(check), `tests/pill-fixture.ts: ${check}`);
   assert.deepEqual(runs("scripts/warm-build.sh"), ["unit_tests"]);
-  assert.deepEqual(runs(".claude/skills/factory/formats/ledger.md"), ["unit_tests"]);
+  assert.deepEqual(runs(".claude/skills/factory/format.md"), ["unit_tests"]);
   assert.deepEqual(runs("package.json"), every);
 });

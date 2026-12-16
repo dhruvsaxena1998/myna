@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: deprecated
 ---
 
 # Factory job numbers come from Claude Code hooks that read the transcripts for numbers only
+
+Deprecated on 2026-12-16: the owner removed the job log, the claim, the prices, the ledger and the `Factory-Stage` trailers, because no one read the numbers. The factory keeps no numbers about a job now.
 
 The factory had no numbers about a running job once the clean-up of 2026-12-12 removed the usage records (#545). Now the foreman's Claude Code session claims its job with `pnpm factory:claim <id>`, and hooks on `UserPromptSubmit`, `Stop`, `SubagentStart` and `SubagentStop` append one line per event to a local job log, `factory/state/<id>/log.jsonl`. The hooks read the prompt and the Claude Code transcripts in memory and keep only numbers, times, model names, subagent types and hashes, never the text of a message, a reply or a tool (#545 Q3, Q7).
 

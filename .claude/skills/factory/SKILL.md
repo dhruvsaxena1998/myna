@@ -27,15 +27,13 @@ Free text in the chat that answers a job's open questions counts as answers: you
 
 ## Every step
 
-- **Claim:** run `pnpm factory:claim <id>` as your first action on `/factory <id>` and `/factory approve <id>`, and each time you turn to another job in this session. Until this session claims a job, the hooks write nothing to its job log (`format.md`, *Job log*). When `pnpm factory:claim <id>` or `pnpm factory:prices <id>` exits 1, go on with the job as if it had passed, and show the owner the line it printed once, in your next message.
-- **State:** after each step, update `factory/state/<id>/state.md` in the main checkout (stage, `waiting`, and whatever else changed). Keep its `prices` line as it is: the job's cost uses the prices pinned at intake.
+- **State:** after each step, update `factory/state/<id>/state.md` in the main checkout (stage, `waiting`, and whatever else changed).
   - After each change to `questions.md`, count again from the file: set `open_questions` to the number of entries under `## Open`, and `blocking_questions` to the number of those entries that are blocking. An open entry with no `**Blocking:**` line counts as blocking (`formats/questions.md`).
 - **Questions:** record every interview question and every later decision in `questions.md` in the form of `format.md` (*`questions.md`*): the answer first, as `**Answer:** <answer> (user)`, then the reasoning. When an answer replaces an earlier one, add ` [superseded by Q<n>]` to the end of the earlier entry's heading.
   - **Asking.** Ask every open question in one chat message, blocking ones first. Never ask the owner to confirm a label. A non-blocking question still needs an answer before the build (step 3): the owner can answer it, or say to take its recommendation.
   - **How to show a question.** Show each open question in full, blocking or not, in the round format of the [factory-understand](../factory-understand/SKILL.md) skill (its `questions.md`): `❓ **Q<n> - <title>** (blocking | not blocking): <the question in plain words>`, its options as a list, `💥 <the impact>` from its `**Impact:**` line, then `➡️ <the recommended option and why>`. Write each so the owner can answer it without the pack. Blocking questions come first. Then, before the non-blocking ones, one line: the owner can answer any of them, move one to blocking, or say to take the recommendations.
   - **Moved to blocking.** When the owner moves a question to blocking, rewrite its label to `**Blocking:** yes — <the owner's reason, or "moved by the owner"> (user)` and count the questions again (*State*).
-- **Commit and push** the pack on the job branch after each step: `git -C <worktree> add docs/factory && git -C <worktree> commit -m "<subject>" --trailer "Factory-Stage: <stage>" && git push -u origin <branch>`. The pushed branch is what keeps the pack safe across machines and sessions.
-  - **The trailer.** Every commit you make on the job branch, the freeze commit of step 3c included, has the trailer `Factory-Stage: <stage>`, where `<stage>` is the `stage` that `state.md` holds right after the step. The ledger reads each stage's minutes from these trailers, so a step commit with no trailer makes the ledger's stage minutes partial (`formats/ledger.md`).
+- **Commit and push** the pack on the job branch after each step: `git -C <worktree> add docs/factory && git -C <worktree> commit -m "<subject>" && git push -u origin <branch>`. The pushed branch is what keeps the pack safe across machines and sessions.
 - **Permissions:** when a reviewer reports `permission needed: …`, or a subagent's receipt has `status: blocked` and `needs: permission: …`, set `waiting: permission`, tell the user which app needs which permission and why, and run that step again once they've granted it. Never route around a refused permission.
 - **Models:** start each subagent with the `model` (and `effort`, where set) from `state.md` `models`.
 
@@ -90,4 +88,4 @@ A job whose output is data, docs or issues (for example, a migration) still runs
 
 ## Abandoning
 
-When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, `wt remove` the worktree. The branch and pack stay on the remote as the record. An abandoned job gets no ledger. Then suggest the next job as in step 7.6.
+When the user drops a job: tracker *Abandoned*, `state.md` stage `abandoned`, `wt remove` the worktree. The branch and pack stay on the remote as the record. Then suggest the next job as in step 7.6.
