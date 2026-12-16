@@ -1,87 +1,89 @@
 ---
 v: 1
 id: 577
-computed: "2026-12-15T15:27:15.790Z"
-started: "2026-12-15T13:49:36.000Z"
-head: "10402d196a343ce0ed19085cddfd75368bb85164"
+computed: "2026-12-16T03:13:53.258Z"
+started: "2026-12-15T15:58:03.000Z"
+head: "c8ccf3e6906550382c3fe261f06d95d6a211062d"
 prices: "2026-12-15"
 partial: [owner_wait, machine_minutes, blocking_findings]
-minutes: {"total":97.7,"owner_wait":28,"machine":69.3,"unknown":0.4}
-stages: {"spec":{"minutes":21.4,"owner_wait":1.7},"enrich":{"minutes":44.1,"owner_wait":26.3},"proof":{"minutes":6.5,"owner_wait":0},"tests":{"minutes":2.5,"owner_wait":0},"build":{"minutes":13.9,"owner_wait":0},"review":{"minutes":9.4,"owner_wait":0},"pr":{"minutes":0,"owner_wait":0}}
-owner_wait: {"questions":0.7,"tests":0,"spec-change":0,"high-risk-start":0,"verify":0,"permission":0,"approve":0,"rounds-exhausted":0,"apply":0,"none":27.3}
-tokens: {"total":{"input":552,"output":316956,"cache_read":20731165,"cache_write_5m":1240846,"cache_write_1h":131861,"calls":260},"stages":{"spec":{"input":208,"output":164728,"cache_read":8825329,"cache_write_5m":522099,"cache_write_1h":65329,"calls":101},"enrich":{"input":118,"output":104807,"cache_read":3056603,"cache_write_5m":377872,"cache_write_1h":26590,"calls":53},"tests":{"input":60,"output":16537,"cache_read":1840600,"cache_write_5m":117068,"cache_write_1h":8689,"calls":28},"build":{"input":166,"output":30884,"cache_read":7008633,"cache_write_5m":223807,"cache_write_1h":31253,"calls":78}},"models":{"claude-fable-5-2":{"input":208,"output":230582,"cache_read":6200711,"cache_write_5m":899971,"cache_write_1h":0,"calls":104},"claude-haiku-5-5":{"input":186,"output":52181,"cache_read":10353190,"cache_write_5m":0,"cache_write_1h":131861,"calls":77},"claude-opus-5-5":{"input":30,"output":7062,"cache_read":443489,"cache_write_5m":139090,"cache_write_1h":0,"calls":15},"claude-sonnet-5-5":{"input":128,"output":27131,"cache_read":3733775,"cache_write_5m":201785,"cache_write_1h":0,"calls":64}},"subagent_types":{"factory-builder":{"input":84,"output":13453,"cache_read":2839482,"cache_write_5m":84717,"cache_write_1h":0,"calls":42},"factory-enrich":{"input":150,"output":161080,"cache_read":3974050,"cache_write_5m":662141,"cache_write_1h":0,"calls":75},"factory-spec":{"input":58,"output":69502,"cache_read":2226661,"cache_write_5m":237830,"cache_write_1h":0,"calls":29},"factory-test-writer":{"input":34,"output":12093,"cache_read":729138,"cache_write_5m":61097,"cache_write_1h":0,"calls":17},"foreman":{"input":186,"output":52181,"cache_read":10353190,"cache_write_5m":0,"cache_write_1h":131861,"calls":77},"general-purpose":{"input":40,"output":8647,"cache_read":608644,"cache_write_5m":195061,"cache_write_1h":0,"calls":20}}}
-cost: {"total":22.2139,"stages":{"spec":11.6636,"enrich":8.1687,"tests":0.5821,"build":1.7994},"models":{"claude-fable-5-2":19.4648,"claude-haiku-5-5":0.6742,"claude-opus-5-5":0.9255,"claude-sonnet-5-5":1.1494},"subagent_types":{"factory-builder":0.6304,"factory-enrich":13.8606,"factory-spec":5.6042,"factory-test-writer":0.3467,"foreman":0.6742,"general-purpose":1.0978}}
-counts: {"spec_review_cycles":4,"build_rounds":1,"blocking_findings":{},"questions":{"total":31,"owner":14,"spec_review":17,"parent":0,"other":0,"open":0,"superseded":2}}
-size: {"files":9,"added":253,"removed":30}
+minutes: {"total":675.8,"owner_wait":603.1,"machine":72.7,"unknown":0}
+stages: {"spec":{"minutes":7.9,"owner_wait":0.2},"enrich":{"minutes":87.5,"owner_wait":61.3},"proof":{"minutes":86.8,"owner_wait":0},"tests":{"minutes":469.7,"owner_wait":535.8},"build":{"minutes":2.6,"owner_wait":0},"review":{"minutes":21.3,"owner_wait":0},"pr":{"minutes":0,"owner_wait":5.8}}
+owner_wait: {"questions":61.5,"tests":535.8,"spec-change":0,"high-risk-start":0,"verify":0,"permission":0,"approve":5.8,"rounds-exhausted":0,"apply":0,"none":0}
+tokens: {"total":{"input":1128,"output":656856,"cache_read":45441725,"cache_write_5m":2679642,"cache_write_1h":527390,"calls":524},"stages":{"spec":{"input":256,"output":217834,"cache_read":11495133,"cache_write_5m":683489,"cache_write_1h":68858,"calls":125},"enrich":{"input":386,"output":312085,"cache_read":14180407,"cache_write_5m":1212799,"cache_write_1h":60381,"calls":177},"tests":{"input":94,"output":28995,"cache_read":3294087,"cache_write_5m":178133,"cache_write_1h":284342,"calls":44},"build":{"input":262,"output":60031,"cache_read":12574372,"cache_write_5m":321568,"cache_write_1h":60027,"calls":124},"review":{"input":54,"output":20514,"cache_read":1173220,"cache_write_5m":183470,"cache_write_1h":14705,"calls":25},"pr":{"input":76,"output":17397,"cache_read":2724506,"cache_write_5m":100183,"cache_write_1h":39077,"calls":29}},"models":{"claude-fable-5-2":{"input":390,"output":445185,"cache_read":11998157,"cache_write_5m":1794176,"cache_write_1h":0,"calls":195},"claude-haiku-5-5":{"input":402,"output":105476,"cache_read":25081932,"cache_write_5m":0,"cache_write_1h":527390,"calls":166},"claude-opus-5-5":{"input":120,"output":51973,"cache_read":2098687,"cache_write_5m":424672,"cache_write_1h":0,"calls":60},"claude-sonnet-5-5":{"input":216,"output":54222,"cache_read":6262949,"cache_write_5m":460794,"cache_write_1h":0,"calls":103}},"subagent_types":{"factory-builder":{"input":152,"output":30548,"cache_read":4999121,"cache_write_5m":282661,"cache_write_1h":0,"calls":71},"factory-enrich":{"input":292,"output":326384,"cache_read":7991414,"cache_write_5m":1394956,"cache_write_1h":0,"calls":146},"factory-prover":{"input":56,"output":29397,"cache_read":1041403,"cache_write_5m":102112,"cache_write_1h":0,"calls":28},"factory-spec":{"input":98,"output":118801,"cache_read":4006743,"cache_write_5m":399220,"cache_write_1h":0,"calls":49},"factory-test-writer":{"input":54,"output":22089,"cache_read":1098673,"cache_write_5m":122162,"cache_write_1h":0,"calls":27},"foreman":{"input":402,"output":105476,"cache_read":25081932,"cache_write_5m":0,"cache_write_1h":527390,"calls":166},"general-purpose":{"input":74,"output":24161,"cache_read":1222439,"cache_write_5m":378531,"cache_write_1h":0,"calls":37}}}
+cost: {"total":45.8161,"stages":{"spec":15.6633,"enrich":24.5892,"tests":1.1974,"build":2.6084,"review":1.3616,"pr":0.3963},"models":{"claude-fable-5-2":38.1519,"claude-haiku-5-5":1.7602,"claude-opus-5-5":3.583,"claude-sonnet-5-5":2.3209},"subagent_types":{"factory-builder":1.5123,"factory-enrich":28.6055,"factory-prover":1.307,"factory-spec":9.5464,"factory-test-writer":0.6363,"foreman":1.7602,"general-purpose":2.4483}}
+counts: {"spec_review_cycles":8,"build_rounds":2,"blocking_findings":{"2":0},"questions":{"total":43,"owner":20,"spec_review":23,"parent":0,"other":0,"open":0,"superseded":4}}
+size: {"files":5,"added":426,"removed":9}
 ---
 
 # Ledger
 
-97.7 minutes in total: 28 (partial) waiting on the owner, 69.3 (partial) machine time, 0.4 unknown. Cost $22.21. Partial: owner wait, machine time, blocking findings.
+675.8 minutes in total: 603.1 (partial) waiting on the owner, 72.7 (partial) machine time, 0 unknown. Cost $45.82. Partial: owner wait, machine time, blocking findings.
 
 ## Stages
 
 | Stage | Minutes | Owner wait | Tokens in | Tokens out | Cost |
 | --- | --- | --- | --- | --- | --- |
-| spec | 21.4 | 1.7 (partial) | 9412965 | 164728 | $11.66 |
-| enrich | 44.1 | 26.3 (partial) | 3461183 | 104807 | $8.17 |
-| proof | 6.5 | 0 (partial) | 0 | 0 | $0.00 |
-| tests | 2.5 | 0 (partial) | 1966417 | 16537 | $0.58 |
-| build | 13.9 | 0 (partial) | 7263859 | 30884 | $1.80 |
-| review | 9.4 | 0 (partial) | 0 | 0 | $0.00 |
-| pr | 0 | 0 (partial) | 0 | 0 | $0.00 |
+| spec | 7.9 | 0.2 (partial) | 12247736 | 217834 | $15.66 |
+| enrich | 87.5 | 61.3 (partial) | 15453973 | 312085 | $24.59 |
+| proof | 86.8 | 0 (partial) | 0 | 0 | $0.00 |
+| tests | 469.7 | 535.8 (partial) | 3756656 | 28995 | $1.20 |
+| build | 2.6 | 0 (partial) | 12956229 | 60031 | $2.61 |
+| review | 21.3 | 0 (partial) | 1371449 | 20514 | $1.36 |
+| pr | 0 | 5.8 (partial) | 2863842 | 17397 | $0.40 |
 
 ## Owner wait by reason
 
 | Reason | Minutes |
 | --- | --- |
-| questions | 0.7 (partial) |
-| tests | 0 (partial) |
+| questions | 61.5 (partial) |
+| tests | 535.8 (partial) |
 | spec-change | 0 (partial) |
 | high-risk-start | 0 (partial) |
 | verify | 0 (partial) |
 | permission | 0 (partial) |
-| approve | 0 (partial) |
+| approve | 5.8 (partial) |
 | rounds-exhausted | 0 (partial) |
 | apply | 0 (partial) |
-| none | 27.3 (partial) |
+| none | 0 (partial) |
 
 ## Tokens and cost by model
 
 | Model | Input | Output | Cache read | Cache write 5m | Cache write 1h | Calls | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `claude-fable-5-2` | 208 | 230582 | 6200711 | 899971 | 0 | 104 | $19.46 |
-| `claude-haiku-5-5` | 186 | 52181 | 10353190 | 0 | 131861 | 77 | $0.67 |
-| `claude-opus-5-5` | 30 | 7062 | 443489 | 139090 | 0 | 15 | $0.93 |
-| `claude-sonnet-5-5` | 128 | 27131 | 3733775 | 201785 | 0 | 64 | $1.15 |
+| `claude-fable-5-2` | 390 | 445185 | 11998157 | 1794176 | 0 | 195 | $38.15 |
+| `claude-haiku-5-5` | 402 | 105476 | 25081932 | 0 | 527390 | 166 | $1.76 |
+| `claude-opus-5-5` | 120 | 51973 | 2098687 | 424672 | 0 | 60 | $3.58 |
+| `claude-sonnet-5-5` | 216 | 54222 | 6262949 | 460794 | 0 | 103 | $2.32 |
 
 ## Tokens and cost by subagent type
 
 | Subagent type | Input | Output | Cache read | Cache write 5m | Cache write 1h | Calls | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `factory-builder` | 84 | 13453 | 2839482 | 84717 | 0 | 42 | $0.63 |
-| `factory-enrich` | 150 | 161080 | 3974050 | 662141 | 0 | 75 | $13.86 |
-| `factory-spec` | 58 | 69502 | 2226661 | 237830 | 0 | 29 | $5.60 |
-| `factory-test-writer` | 34 | 12093 | 729138 | 61097 | 0 | 17 | $0.35 |
-| `foreman` | 186 | 52181 | 10353190 | 0 | 131861 | 77 | $0.67 |
-| `general-purpose` | 40 | 8647 | 608644 | 195061 | 0 | 20 | $1.10 |
+| `factory-builder` | 152 | 30548 | 4999121 | 282661 | 0 | 71 | $1.51 |
+| `factory-enrich` | 292 | 326384 | 7991414 | 1394956 | 0 | 146 | $28.61 |
+| `factory-prover` | 56 | 29397 | 1041403 | 102112 | 0 | 28 | $1.31 |
+| `factory-spec` | 98 | 118801 | 4006743 | 399220 | 0 | 49 | $9.55 |
+| `factory-test-writer` | 54 | 22089 | 1098673 | 122162 | 0 | 27 | $0.64 |
+| `foreman` | 402 | 105476 | 25081932 | 0 | 527390 | 166 | $1.76 |
+| `general-purpose` | 74 | 24161 | 1222439 | 378531 | 0 | 37 | $2.45 |
 
 ## Counts
 
 | Count | Value |
 | --- | --- |
-| Spec review cycles | 4 |
-| Build rounds | 1 |
-| Questions in total | 31 |
-| Questions answered by the owner | 14 |
-| Questions answered by the spec review | 17 |
+| Spec review cycles | 8 |
+| Build rounds | 2 |
+| Blocking findings, round 2 | 0 (partial) |
+| Questions in total | 43 |
+| Questions answered by the owner | 20 |
+| Questions answered by the spec review | 23 |
 | Questions answered from the parent issue | 0 |
 | Questions answered other ways | 0 |
 | Questions open | 0 |
-| Questions superseded | 2 |
+| Questions superseded | 4 |
 
 ## Size
 
 | Files | Lines added | Lines removed |
 | --- | --- | --- |
-| 9 | 253 | 30 |
+| 5 | 426 | 9 |

@@ -4,6 +4,88 @@
 
 ## Answered
 
+### Q35: Does a meeting started from the pill's own button move the pill to the focused screen?
+
+**Answer:** (a) Yes, a start on the focused screen. Recommendation taken. (user)
+
+A meeting's start places the window on the focused screen (AC36, [Q6](#q6-which-screen-does-the-pill-go-to-on-a-new-position-and-on-a-screen-change)). The pill never takes focus, so a click on it leaves the frontmost app as it was. When the user's focused window is on another screen than the pill, the start moves the pill there. On the same screen it only puts a dragged pill back at its Position, as today.
+
+ One rule for every start, and `meeting_session.rs` stays unchanged. `spec.md` *Out of scope* names the case.
+
+### Q34: Is the window 496 × 186 points on a screen of another scale factor?
+
+**Answer:** (a) It stays 496 × 186 points. Recommendation taken. (user)
+
+A placement now moves the window between screens, and before this slice it only went to the main screen. `tao` handles a window's scale change itself and may set its size again. AC43 only proves that Myna's own code sets nothing but the origin.
+
+ The fixed size is slice 2a's promise ([Q23](#q23-the-goal-in-my-words-superseded-by-q32)), and the page's layout relies on it. `spec.md` (AC53, A11, *Must never happen* 4) is written for (a).
+
+### Q33: Where does a pill go when a smaller resolution leaves its centre on no screen?
+
+**Answer:** (a) It goes to the focused screen. Recommendation taken. (user)
+
+AC44 said that a resolution change "leaves the whole pill on that screen". A smaller resolution can leave the centre of the window (a pill at its Position, [Q6](#q6-which-screen-does-the-pill-go-to-on-a-new-position-and-on-a-screen-change)) or of the click rect (a dragged pill, [Q4](#q4-how-does-rust-know-a-pill-was-dragged-and-which-screen-is-its-screen)) outside every screen's frame, when macOS doesn't move the window itself first (A5's probe measures that). By Q4 and Q6 that pill's screen is then gone, and it goes to its Position on the focused screen, which can be the other screen. With one screen, or with the focus on the pill's screen, nothing differs.
+
+ It is one rule for every screen change, the pill is whole and on a screen either way, and it is where the user works. `spec.md` (AC44, *What changes*, *Out of scope*) is written for (a).
+
+### Q36: Which entry is the confirmed goal of slice 2b?
+
+**Answer:** Q32. Its title is now `The goal, in my words`, as `formats/questions.md` asks of an entry that narrows the goal to one slice, and Q23's heading says it is superseded by Q32. Both answers and texts are unchanged. (enrich)
+
+With the title "Is the goal for slice 2b right?" the newest `The goal, in my words` entry was Q23, slice 2a's goal, which says that the focused screen and placing again are not its part (lens format). The same fix as [Q28](#q28-which-entry-is-the-confirmed-goal-of-this-job) made for slice 2a.
+
+### Q37: Which assumptions did the design rely on without listing them?
+
+**Answer:** Three. A4's probe gets a fifth case, the read with Accessibility turned off: no centre within 0.35 s and no system prompt. A5's probe also prints whether each screen-change notification runs on the main thread, and `design.md` says to pass the main queue when one doesn't. The new A19, settled, says how the frontmost app's pid is read with no new feature: `objc2::msg_send![&app, processIdentifier]`, and `design.md`'s read names it. (enrich)
+
+A user on a first run, or one who only records meetings, has not allowed Accessibility, and each meeting start and call's offer now makes the read; a prompt there would be a new visible state. The screen-change block returns when it is not on the main thread, so a notification on another thread would silently place nothing (lens break). The typed `NSRunningApplication::processIdentifier` needs the `libc` feature of `objc2-app-kit`, which `src-tauri/Cargo.toml:37` doesn't turn on, while `design.md` says `Cargo.toml` doesn't change (lens code).
+
+### Q38: Which criteria and words allowed two readings?
+
+**Answer:** Five places, each reworded with no change of behaviour. AC42 names what each page says, with the offer line of `05-meeting-capture.md`. AC25 names the screen to compare with: the one A12's probe recorded in `proof.md`. AC47 and AC48 say "a placement on the pill's own screen (a new Position, or a screen change with the pill at its Position)" in place of "a placement that is not a start". *Must never happen* 3 uses AC30's words: a screen change moves a dragged pill "while it is partly outside its screen's visible frame or on no screen", as [Q4](#q4-how-does-rust-know-a-pill-was-dragged-and-which-screen-is-its-screen) (a) says. `context.md`'s glossary defines "placement state", "saved look" and "screen-change block". (enrich)
+
+A call's offer, the launch and a screen change with a dragged pill are also placements that are not a start, and they don't pick the own screen (lens states). The other four are from lens format and lens states.
+
+### Q39: Is a pill that shows with no start, and is not a call's offer, placed?
+
+**Answer:** No. "Needs Input Monitoring" and the notes pill after Try again, Transcribe again or a launch show where the last placement put the window, as today. [Q5](#q5-is-a-pill-that-shows-with-no-dictation-or-meeting-start-placed) decided it: its option (b) is (a), the launch placement so that no pill is ever unplaced, plus the placement of a call's offer, and of nothing else. `spec.md` *Out of scope* now names these pills. (enrich)
+
+*What changes* and *Out of scope* named only the call's offer (lens states).
+
+### Q40: Which new `.lock()` lines does the builder's check allow?
+
+**Answer:** Those of `PLACING`, the database locks of the three `lib.rs` changes, and one `POLL.lock()` in the screen-change block, which reads the first click rect. `design.md`'s check 3 names it. Its check 4 says which lines its `grep` matches today, and its `place_on` says why the `PLACING` guard of step 1 must be dropped before `run_on_main_thread`. (enrich)
+
+Check 3 listed no `POLL` lock, while the block can't read the click rect through `pass()`, which ends the poll when there is no rect (lens code).
+
+### Q41: A7 is wrong: a read of an app that answers took 114.5 ms. What does the user see?
+
+**Answer:** (a) Accept one visible move on a slow read, and raise AC39's bound from 50 ms to 150 ms. (user)
+
+The proof stage (`proof.md`, *Run 2*) timed 47 reads of an app that answers. One took 114.5 ms, the first read of the first run, and the other 46 took under 27 ms. So A7's bound of 50 ms is wrong, and AC39 ("the pill is not seen on the first screen at any time") can fail on such a read. No *Must never happen* item breaks: the pill still lands on the right screen.
+
+[Q10](#q10-what-does-the-user-see-when-the-focused-window-read-is-slow-superseded-by-q41) stands in its choice: the start is not delayed, and one move is accepted. Its bound and its "not seen at the old spot" are replaced. `spec.md` carries it in AC39, A7 (a known limit), *Out of scope* and *Risk*.
+
+### Q42: A5, A11 and A12 are unproven: they need a second screen. Build without them?
+
+**Answer:** Accept them as known risks. Check them by hand on a two-screen setup with `pnpm tauri dev` before the merge, and list that check in the PR. (user)
+
+The proof Mac has one screen, and the probes may not change system settings (`proof.md`, *Run 2*). A5 is the screen-change notification, A11 the window on a screen that is not the main one and on another scale factor, A12 the screen that `NSScreen::mainScreen` names. `spec.md` *Risk* names the three with what the hand check does for each. `proof.md` keeps them as unproven.
+
+### Q43: What follows from Q41 and Q42 in the pack?
+
+**Answer:** Two fixes. `design.md` passes the main queue to the screen-change observer, where it passed no queue and relied on A5's probe for the thread. AC25 compares with the screen that the hand check of A12 records in the PR, where it named a record in `proof.md` that doesn't exist. (enrich)
+
+With no queue, a notification that AppKit posts on another thread makes the block return, and nothing is placed: the pill can be left off every screen (*Must never happen* 1). `design.md` already named the main queue as the way out, and `proof.md` says it stands. It costs one argument and no new crate feature (`src-tauri/Cargo.toml:36`). A12 stays unproven in `proof.md` ([Q42](#q42-a5-a11-and-a12-are-unproven-they-need-a-second-screen-build-without-them)), so AC25 as written could not be judged.
+
+The lines that named a probe's result before the build now say that the assumption is unproven: *Must never happen* 4, the Q8 limit in *Out of scope* and in `design.md`, and A5, A11 and A12.
+
+### Q32: The goal, in my words
+
+**Answer:** (a) Yes, as written. (user)
+
+Draft: the pill shows on the screen of the focused window of the frontmost app, read with a 0.1 s timeout, and on the main screen when that read fails. A new Position, and a screen change, place the pill on its own screen while that screen exists, and on the focused screen when it is gone. A dragged meeting pill is clamped on screen (the drag itself is #578). A call's offer is placed at launch and when it shows. Slice 2a's window is already in place (merged, PR #595).
+
 ### Q24: What risk tier is slice 2a?
 
 **Answer:** (a) Low: a reviewer agent signs off the tests and the job merges itself. Recommendation taken. (user)
@@ -55,7 +137,7 @@ A14 and Q25 said the top edge is 4 points above the visible frame's top, under t
 
 **Answer:** Four, one for each of AC2, AC15, AC16 and AC17, with the names `spec.md` gives. `design.md` *Tests* said three. (enrich)
 
-### Q23: The goal, in my words
+### Q23: The goal, in my words [superseded by Q32]
 
 **Answer:** (a) Yes, as written. (user)
 
@@ -129,7 +211,7 @@ A window drag stops the window's top edge at the menu bar. The window grows from
 
 Recommendation: (a).
 
-### Q10: What does the user see when the focused-window read is slow?
+### Q10: What does the user see when the focused-window read is slow? [superseded by Q41]
 
 **Answer:** (a) Recommendation taken. (user)
 
