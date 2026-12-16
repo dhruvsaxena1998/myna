@@ -7,10 +7,10 @@ created: 2026-12-16
 
 ## Summary
 
-While a dictation records, the pill draws a [card](context.md#glossary) with the last three [lines](context.md#glossary) of your words, and a new switch in the pill's settings, "Show your words as you talk", turns the card off.
+While a dictation records, the pill draws a [card](context.md#glossary) with the last three [lines](context.md#glossary) of your words, and a new switch in the pill's settings, "Show your words as you talk", turns the card off. A switch that can do nothing is not shown: the new one, and "Transcribe while you talk" for a model that can't do it.
 Out: every motion but the three dots (#586), Liquid Glass (#587), the drag (#578), live text for meetings (#267), and any change to how Myna transcribes.
 Risk tier: high, because the job adds a key to the `setting` table.
-24 criteria: 22 by test (21 in Playwright, 1 in Rust), 1 by reading, 1 by screenshot. `questions.md` has four open questions: one blocking (Q17, a split) and three non-blocking (Q15, Q16, Q18).
+25 criteria: 23 by test (22 in Playwright, 1 in Rust), 1 by reading, 1 by screenshot. `questions.md` has no open question.
 
 ## Problem
 
@@ -34,12 +34,12 @@ How the builder does it is in [design.md](design.md). Every word with a meaning 
 
 **When there is no card.**
 
-- The pill draws no card while `lines` is empty, also when the event says more text is coming ([Q5](questions.md)).
+- A dictation starts with the usual pill. The pill draws no card while `lines` is empty, also when the event says more text is coming, and changes from the row to the card when the first text is back ([Q5](questions.md), [Q25](questions.md)).
 - The page draws nothing from a lines event whose id is not the id of the dictation the pill shows, or that arrives while the pill doesn't show Listening.
 - When the pill leaves Listening (the release, Esc, an error), the card closes and its lines are dropped ([Q4](questions.md)). A new dictation starts with no card.
 - After a chunk fails, Rust sends no more lines for that dictation (#518, AC65). The card stays as the last event drew it until the release.
 - The Listening row of a menu dictation's last 30 s keeps its card. A dictation during a meeting shows the card as any dictation does, and its pill takes no click.
-- Until the pill page has read the look from Rust, at its start or when the read fails, it draws no card. The first look that arrives decides ([Q18](questions.md), open and non-blocking; the criteria follow the recommended option).
+- Until the pill page has read the look from Rust, at its start or when the read fails, it draws no card. The first look that arrives decides ([Q18](questions.md)).
 
 **What the card doesn't change.**
 
@@ -51,12 +51,21 @@ How the builder does it is in [design.md](design.md). Every word with a meaning 
 **The switch.**
 
 - The pill's settings (Settings › Listen › Pill) get a third row after Style and Position: a switch named "Show your words as you talk" ([Q14](questions.md)).
-- It is on by default: a data folder with no stored value reads as on ([Q13](questions.md)).
+- It is on by default: a data folder with no stored value reads as on ([Q23](questions.md)).
 - With the switch off and "Transcribe while you talk" on, Myna transcribes during the hold exactly as with the switch on, and the pill never draws a card ([Q12](questions.md)). A change of the switch reaches a pill that shows at once.
-- While "Transcribe while you talk" is off, the row is greyed out and can't be switched on, and its description says "Needs Transcribe while you talk" ([Q13](questions.md)). What the greyed-out switch shows, and whether a speech model that can't transcribe while you talk greys it out too (with the description "Not available for this model"), are open and non-blocking ([Q15](questions.md), [Q16](questions.md)); the criteria follow the recommended options.
+- The row shows only while "Transcribe while you talk" is on and the voice typing model can transcribe while you talk. Otherwise the row is not in the page at all: while "Transcribe while you talk" is off, with a model that can't do it, with no voice typing model picked, and when the model list didn't load. There is no greyed-out state: a row that shows can be switched on and off. Its description is "Shows the last lines in the pill while you hold the keys." ([Q23](questions.md)).
+- A hidden row keeps its stored value: a change of Style or Position while it is hidden saves the stored value again, and the row shows that value when it comes back ([Q23](questions.md)).
 - Settings shows the saved look, also after you leave Listen and come back with no reload: the switch, the Style and the Position ([Q19](questions.md)). Today the page shows the look it loaded; this job changes that on purpose.
 - The value is stored under a new settings key, `pill_live_text`. No other key changes ([Q14](questions.md), `AGENTS.md` *Compatibility*).
-- `README.md` and the wiki page say what the pill shows and what the switch does (`context.md`, *Wiki pages*).
+
+**"Transcribe while you talk".**
+
+- The switch "Transcribe while you talk" (Settings › Understand, #518) shows only when the voice typing model can transcribe while you talk. With another model, or with none picked, the row is not in the page, and the text "Not available for this model" is gone. Today the row is greyed out there (#518, Q33); this job changes that on purpose ([Q24](questions.md)).
+- Its stored value, `voice_live`, is kept while the row is hidden, and the row shows it when a model that can do it is picked again. Nothing else about the switch changes: where it sits, its default, its description "Transcribes while you talk.", and that it is not shown while voice typing is off or the model list didn't load.
+
+**The docs.**
+
+- `README.md` and the wiki page say what the pill shows, what the new switch does, and when each of the two switches shows (`context.md`, *Wiki pages*).
 
 ## Must never happen
 
@@ -71,9 +80,11 @@ No item is of class security or data loss: the job deletes nothing, and the only
    - The switch goes off while a card shows: AC12.
    - The save of the switch is refused: Settings shows the old value, which is the stored one, and says why: AC14.
    - The user saves the switch off, leaves Listen and comes back: Settings shows off, and a later change of Style saves off: AC22.
-   - The pill page can't read the look at its start, or hasn't read it yet: it draws no card until a look arrives: AC23 ([Q18](questions.md), recommended option).
+   - The row is hidden with the switch stored off, and the user changes Style or Position: the save sends the stored off, not the default: AC20, AC21.
+   - The pill page can't read the look at its start, or hasn't read it yet: it draws no card until a look arrives: AC23 ([Q18](questions.md)).
 3. **The switch never changes what Myna transcribes or pastes.** Class: correctness. Behind it: [Q12](questions.md).
    - The switch is off during a dictation: the Dictation session and the chunks code have no changed line, so they can't read the switch: AC18.
+   - "Transcribe while you talk" is hidden for a model that can't do it: hiding it saves nothing, so `voice_live` keeps its value: AC25.
 4. **A build older than this one keeps working on the data this one writes.** Class: stored data, compatibility. Behind it: [Q14](questions.md), `AGENTS.md` *Compatibility*.
    - The key is missing (data from before this job, or written by an older build): it reads as on: AC17.
    - An older build reads data that has the key: it reads `pill_style` and `pill_place` as before and ignores the new key, because the job only adds a key: AC18.
@@ -87,7 +98,7 @@ No item is of class security or data loss: the job deletes nothing, and the only
 
 ## Acceptance criteria
 
-The Playwright tests run the pill page in WebKit with the faked backend (`tests/pill-fixture.ts`). Unless a row says otherwise, a Settings test fakes "Transcribe while you talk" on and a voice typing model that can transcribe while you talk (`live` true, as `tests/voice.spec.ts:789` builds one): with the `models_list: () => []` of today's `open` helper the new row is greyed out. "Lines event" is `dictation-lines { id, lines, more }`. Unless a row says otherwise, the dictation is `dictation { state: "listening", hold: true, key: "Alt+Space", limit: 300, id: 7 }`, the lines event has `id: 7`, and the look has the switch on.
+The Playwright tests run the pill page in WebKit with the faked backend (`tests/pill-fixture.ts`). Unless a row says otherwise, a Settings test fakes "Transcribe while you talk" on and a voice typing model that can transcribe while you talk (`live` true, as `tests/voice.spec.ts:789` builds one): with the `models_list: () => []` of today's `open` helper the new row is not shown. "Lines event" is `dictation-lines { id, lines, more }`. Unless a row says otherwise, the dictation is `dictation { state: "listening", hold: true, key: "Alt+Space", limit: 300, id: 7 }`, the lines event has `id: 7`, and the look has the switch on.
 
 ### The card
 
@@ -112,7 +123,7 @@ The Playwright tests run the pill page in WebKit with the faked backend (`tests/
 | AC12 | [test] | The pill page with a look whose `live_text` is false: a lines event with three lines during Listening draws no card. With the switch on and a card showing, a `pill-look` event with `live_text: false` removes the card in the same dictation; a `pill-look` event with `live_text: true` brings back the lines the dictation has. A look with no `live_text` field draws the card. Proved by: `tests/pill-card.spec.ts`, `with the switch off the pill draws no card, and it follows the switch during a dictation`. |
 | AC13 | [test] | In Settings › Listen with "Transcribe while you talk" on and a look with no `live_text` field: the Pill section has a switch named "Show your words as you talk" after Position, and it is on. Switching it off calls `pill_look_set` once, with the arguments `{ style, place, liveText: false }` and the style and Position unchanged; a change of Style after that calls `pill_look_set` with `liveText: false`. With the switch never pressed, a change of Style calls it with `liveText: true`. Proved by: `tests/pill-settings.spec.ts`, `Show your words as you talk is on at first and saves with the look`. |
 | AC14 | [test] | When `pill_look_set` fails on a press of the switch, the switch goes back to its value from before the press, and the Pill section's status line shows the error text. Proved by: `tests/pill-settings.spec.ts`, `a failed save of the switch puts it back and says why`. |
-| AC15 | [test] | In Settings › Listen with "Transcribe while you talk" stored off: the switch "Show your words as you talk" is disabled, its row's description is "Needs Transcribe while you talk", and a click on it calls no command. After "Transcribe while you talk" is switched on in Understand and Listen is opened again, with no reload, the switch is enabled and its description is "Shows the last lines in the pill while you hold the keys." ([Q13](questions.md)). Proved by: `tests/pill-settings.spec.ts`, `the switch is greyed out while Transcribe while you talk is off`. |
+| AC15 | [test] | In Settings › Listen with "Transcribe while you talk" stored off: the Pill section shows Style and Position, and the page has no switch named "Show your words as you talk" and no text "Show your words as you talk". After "Transcribe while you talk" is switched on in Understand and Listen is opened again, with no reload, the switch shows after Position, is enabled, and its row's description is "Shows the last lines in the pill while you hold the keys." After "Transcribe while you talk" is switched off again in Understand and Listen is opened again, the page has no such switch ([Q23](questions.md)). Proved by: `tests/pill-settings.spec.ts`, `the switch is hidden while Transcribe while you talk is off`. |
 | AC16 | [test] | The Settings preview, in both styles: its stage is 128 px high, and the previewed pill holds no card. Proved by: `tests/pill-settings.spec.ts`, `the preview keeps its height and draws no card`. |
 | AC17 | [test] | In Rust, on a new database: the look reads with the live text switch on while the `setting` table has no `pill_live_text` row. After a save with the switch off, the look reads off, the stored value is `0`, and `pill_style` and `pill_place` hold the saved style and Position. With only a `pill_live_text` row of `0` and no `pill_style` or `pill_place` row, the look reads Capsule, Bottom centre, off. The look's JSON, as `pill_look_get` returns it and `pill-look` sends it, has `style`, `place` and `live_text`. Proved by: `src-tauri/src/pill.rs`, `the_look_carries_the_live_text_switch_and_a_missing_row_reads_on`. |
 | AC18 | [reading] | The diff adds one settings key, `pill_live_text`, and renames, retypes or removes none: `pill_style`, `pill_place` and `voice_live` keep their names and values, and `src-tauri/src/storage.rs` has no changed line. `src-tauri/src/session.rs`, `src-tauri/src/chunks.rs`, `src-tauri/src/dictation.rs` and `src-tauri/src/voice.rs` have no changed line, and `pill::lines` still sends every lines event whatever the switch says. |
@@ -121,17 +132,18 @@ The Playwright tests run the pill page in WebKit with the faked backend (`tests/
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC20 | [test] | In Settings › Listen with "Transcribe while you talk" stored off and `pill_live_text` stored on: the disabled switch shows off; a change of Style then calls `pill_look_set` with `liveText: true`, the stored value; and after "Transcribe while you talk" is switched on in Understand and Listen is opened again, with no reload, the switch shows on. The same with `pill_live_text` stored off: the change of Style sends `liveText: false`, and the switch then shows off ([Q15](questions.md), recommended option). Proved by: `tests/pill-settings.spec.ts`, `the greyed-out switch shows off and keeps its stored value`. |
-| AC21 | [test] | In Settings › Listen with "Transcribe while you talk" on and `pill_live_text` stored on: with a voice typing model that can't transcribe while you talk, and with `models_list` giving no model, the switch is disabled, shows off, and its row's description is "Not available for this model" ([Q16](questions.md), recommended option). Proved by: `tests/pill-settings.spec.ts`, `the switch is greyed out for a model that can't transcribe while you talk`. |
+| AC20 | [test] | In Settings › Listen with "Transcribe while you talk" stored off and `pill_live_text` stored off (a look with `live_text: false`): the switch is not shown; a change of Style calls `pill_look_set` with `liveText: false`, the stored value; and after "Transcribe while you talk" is switched on in Understand and Listen is opened again, with no reload, the switch shows and is off. The same with `pill_live_text` stored on: the change of Style sends `liveText: true`, and the switch then shows on ([Q23](questions.md)). Proved by: `tests/pill-settings.spec.ts`, `a hidden switch keeps its stored value`. |
+| AC21 | [test] | In Settings › Listen with "Transcribe while you talk" on and `pill_live_text` stored off: with a picked voice typing model that can't transcribe while you talk (`live` false), with no voice typing model picked, and with `models_list` giving no model, the Pill section shows Style and Position, the page has no switch named "Show your words as you talk" and no text "Not available for this model", and a change of Position calls `pill_look_set` with `liveText: false` ([Q23](questions.md)). Proved by: `tests/pill-settings.spec.ts`, `the switch is hidden for a model that can't transcribe while you talk`. |
 | AC22 | [test] | In Settings › Listen: after the switch is switched off and Style is set to Waveform (both saves succeed), opening Understand and then Listen again, with no reload, shows the switch off and Style Waveform; a change of Position then calls `pill_look_set` with `style: "wave"` and `liveText: false`. After a save of the switch that fails, the same walk shows the switch at its value from before the press ([Q19](questions.md)). Proved by: `tests/pill-settings.spec.ts`, `a saved look is still shown after leaving Listen and coming back`. |
-| AC23 | [test] | The pill page whose `pill_look_get` fails: during Listening the pill shows in Capsule at Bottom centre, as today, and a lines event with three lines draws no card. A `pill-look` event with `live_text: true` then shows those lines in the same dictation ([Q18](questions.md), recommended option). Proved by: `tests/pill-card.spec.ts`, `a pill that can't read its look draws no card`. |
+| AC23 | [test] | The pill page whose `pill_look_get` fails: during Listening the pill shows in Capsule at Bottom centre, as today, and a lines event with three lines draws no card. A `pill-look` event with `live_text: true` then shows those lines in the same dictation ([Q18](questions.md)). Proved by: `tests/pill-card.spec.ts`, `a pill that can't read its look draws no card`. |
 | AC24 | [test] | With `dictation { state: "listening", hold: false, key: "Alt+Space", limit: 20, id: 7 }` (the row of the last 30 s, with "Adding in" and the countdown): a lines event with three lines shows the card with those lines, and the row still shows "Adding in". With a meeting's Recording pill showing, then the `listening` of dictation 7 and a lines event with three lines: the card shows those lines, and the last `pill_frame` the page sent has `hits: []`. Proved by: `tests/pill-card.spec.ts`, `the card shows in the last 30 s and for a dictation during a meeting`. |
+| AC25 | [test] | On Settings › Understand with voice typing on: with a picked voice typing model whose `live` is false and `voice_live` stored on, the same with it stored off, and with no voice typing model picked, the page has no switch named "Transcribe while you talk" and no text "Not available for this model"; the last row of the Speech-to-text section is "Unload model when idle"; and `voice_set` was not called. With a picked model whose `live` is true and `voice_live` stored off, the switch shows, is enabled and is off; with it stored on or missing, it is on ([Q24](questions.md)). Proved by: `tests/voice.spec.ts`, `transcribe while you talk is on Understand and hidden for a model that can't use it`. |
 
 ### The look
 
 | AC | Check | Criterion |
 |---|---|---|
-| AC19 | [screenshot] | The pill with three lines, the newest of two rows and `more` true: Capsule at Bottom centre, Waveform at Bottom centre and Waveform at Top centre. Settings › Listen › Pill with the new row on, and greyed out. The owner compares the pill with the prototype's `lines3` state. In `exhibits/`: `pill-capsule-lines3-dark.png`, `pill-wave-lines3-dark.png`, `pill-wave-lines3-top-dark.png`, `settings-pill-live-text-dark.png`, `settings-pill-live-text-off-dark.png`. |
+| AC19 | [screenshot] | The pill with three lines, the newest of two rows and `more` true: Capsule at Bottom centre, Waveform at Bottom centre and Waveform at Top centre. Settings › Listen › Pill with the new row showing and on, and with "Transcribe while you talk" off, where the row is not shown. The owner compares the pill with the prototype's `lines3` state. In `exhibits/`: `pill-capsule-lines3-dark.png`, `pill-wave-lines3-dark.png`, `pill-wave-lines3-top-dark.png`, `settings-pill-live-text-dark.png`, `settings-pill-live-text-hidden-dark.png`. |
 
 ## Out of scope
 
@@ -143,6 +155,8 @@ The Playwright tests run the pill page in WebKit with the faked backend (`tests/
 - A taller Settings preview stage, and a preview with lines ([Q7](questions.md)).
 - Liquid Glass on the pill and its card: #587. The drag: #578. Live text for meetings: #267.
 - A click on the card, and any button in it.
+- A greyed-out state of either switch, and the texts "Needs Transcribe while you talk" and "Not available for this model": asked and not taken ([Q23](questions.md), [Q24](questions.md)).
+- Any other row that Settings greys out today: only the two switches change.
 
 ## Risk
 
@@ -152,13 +166,14 @@ Tier: **high**, by the table of `.claude/skills/factory-review/risk.md`. The tie
 - **IPC (medium):** matches. The command `pill_look_set` takes one more argument, and the look that `pill_look_get` returns and `pill-look` sends gets the field `live_text`. The pill page becomes a consumer of `dictation-lines`, whose name and payload stay.
 - **Shared frontend state (medium):** matches. `src/lib/pillState.ts` (`Look`, `Shown`) is used by the pill route and the Settings route.
 - **Concurrency (high):** no match. The Dictation session, the chunks code and every lock, thread and channel stay as they are (AC18).
+- **Low:** hiding "Transcribe while you talk" for a model that can't do it (Q24) changes one row's markup in `src/routes/settings/+page.svelte`. It saves nothing and reads no new value (AC25).
 - **Names a build looks up, Agent sandbox, User data loss, Permissions & signing, Background work, Browser extension:** no match.
 
 The foreman's first read was medium. The Stored data row is the difference. The review sets the tier from the real diff, and a high-risk change waits for `/factory approve 579`.
 
 ## Assumptions
 
-A1 to A6 are the ones the foreman asked to settle. A7 to A12 are the foreman's, said to the owner and not corrected. A13 to A16 were made while writing. A17 to A20 are the spec review's (cycle 1).
+A1 to A6 are the ones the foreman asked to settle. A7 to A12 are the foreman's, said to the owner and not corrected. A13 to A16 were made while writing. A17 to A20 are the spec review's (cycle 1), and A21 is cycle 2's.
 
 - A1: The cut to the last two rows can be drawn in WKWebView with CSS only: a box two rows high with `overflow: hidden`, its text aligned to the bottom (a flex column with `justify-content: flex-end` and one child that doesn't shrink), and the dots inline at the end of the text. probe needed: in Playwright's WebKit, a page with such a box 368 px wide at `13px/18px`, a text of four rows ending in an inline-flex of three 4 px dots; print the box's height (36), and the rects of the first word, the last word and the dots against the box's rect. Repeat with one word of 200 letters and `overflow-wrap: anywhere`: print the box's height (36) and the rects of the word's first letter, its last letter and the dots against the box's rect.
 - A2: Three lines of two rows each in Waveform make a pill 170 points high: 44 (the row) + 12 (the card's padding) + 3 × 36 (the lines, at an 18 px line height) + 2 × 3 (the gaps). The inline dots add no height to a line's last row. The numbers are in `src/lib/Pill.svelte:133`, `src/lib/Pill.svelte:135` and the prototype's `.lines` rule; the drawn height is not proved. probe needed: the probe of A1 also prints the height of a column of three such boxes with a 3 px gap and 12 px of top padding (126), with and without the dots.
@@ -180,3 +195,4 @@ A1 to A6 are the ones the foreman asked to settle. A7 to A12 are the foreman's, 
 - A18: In Capsule the Listening row with the fixture's longest Shortcut (`LCtrl+RAlt+LShift+Space`) is wider than 400 points, so AC3 reaches the case of a row wider than the card. probe needed: `openPill` in Capsule, play the row "Listening, hold" of `rows({ worst: true })` and print the pill's width. If it is 400 or less, the foreman rewrites AC3's Capsule case before the tests are written.
 - A19: The Settings page reads the look once, in its load, and builds `PillLook` again from that copy each time Listen opens, so without a new step a saved look is lost on the page until a reload (AC22). The page already keeps `voice` as a value its saves update. settled: `src/routes/settings/+page.ts:33`, `src/routes/settings/+page.svelte:67`, `src/routes/settings/+page.svelte:302`, `src/lib/PillLook.svelte:8`
 - A20: Two existing tests read the arguments of `pill_look_set` and change with the new argument: `tests/pill-settings.spec.ts:38` compares them with `toEqual`, and `tests/commands.node-test.mjs:354` lists the call of `PillLook.svelte` as one it can't read. A page argument `liveText` reaches the Rust argument `live_text`. settled: `tests/pill-settings.spec.ts:38`, `tests/commands.node-test.mjs:354`, `tests/commands.node-test.mjs:386`, `tests/commands.node-test.mjs:23`
+- A21: One existing test asserts the greyed-out "Transcribe while you talk" that Q24 removes: `tests/voice.spec.ts:787`, in its three cases of lines 818 to 833 (`toBeDisabled`, the saved value shown, "Not available for this model"). No other test and no other source line reads that text or the switch's `disabled`. The row is drawn in one place, under `voice?.on`, with `can = !!pick?.live`. settled: `tests/voice.spec.ts:826`, `tests/voice.spec.ts:830`, `src/routes/settings/+page.svelte:331`, `src/routes/settings/+page.svelte:336`

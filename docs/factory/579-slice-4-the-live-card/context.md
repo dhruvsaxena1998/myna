@@ -9,17 +9,19 @@
 - [Q6](questions.md): the card is hidden from VoiceOver. AC10 follows it.
 - [Q7](questions.md): the Settings preview's stage keeps its height and draws no card. AC16 follows it.
 - [Q8](questions.md) to [Q11](questions.md): #576's shared decisions: the prototype is the design, the fill is flat, the window is 480 × 170 and never resizes, and the two existing keys keep their names and values. Q12 to Q14 replace the "nothing new is stored" of Q11 for one key.
-- [Q12](questions.md) to [Q14](questions.md): the switch "Show your words as you talk": in the pill's settings, on by default, greyed out while "Transcribe while you talk" is off, stored as `pill_live_text`. AC12 to AC15 and AC17 follow them.
-- [Q15](questions.md), [Q16](questions.md): open and non-blocking: what the greyed-out switch shows, and whether a model that can't transcribe while you talk greys it out, with which description. AC20 and AC21 follow the recommended options.
-- [Q17](questions.md): open and blocking: split the job into the card and the switch, or keep one PR.
-- [Q18](questions.md): open and non-blocking: what the pill draws when it can't read the look. AC23 follows the recommended option, no card.
+- [Q12](questions.md) to [Q14](questions.md): the switch "Show your words as you talk": in the pill's settings, stored as `pill_live_text`, and it changes only what the pill draws. AC12 to AC14 and AC17 follow them. Q13's "can't be switched on" is replaced by Q23.
+- [Q23](questions.md): the pill's switch is hidden, never greyed out: it shows only while "Transcribe while you talk" is on and the model can do it, it is on by default, and a hidden row keeps its stored value. It replaces Q13's second half, Q15 and Q16. AC15, AC20 and AC21 follow it.
+- [Q24](questions.md): "Transcribe while you talk" is hidden for a model that can't do it, where #518 (Q33) greys it out. AC25 follows it.
+- [Q25](questions.md): a dictation starts with the usual pill, and the card shows at the first text. It confirms Q5.
+- [Q17](questions.md): the job stays one PR: the card ships with its switch.
+- [Q18](questions.md): the pill draws no card until it has read a look. AC23 follows it.
 - [Q19](questions.md): Settings keeps the look it shows in step with each save; `design.md`, *One source* names the order of the writes. AC22 follows it.
 - [Q20](questions.md): the two existing tests that the new argument of `pill_look_set` changes.
 - [Q21](questions.md), [Q22](questions.md): criteria made testable (AC3, AC5, AC8, AC15 split into AC15, AC20 and AC21), the card in the last 30 s and during a meeting (AC24), and the words added below.
 - [#579](https://github.com/dhruvsaxena1998/myna/issues/579): the issue. Its criterion "Reduce Motion: the card changes size with no motion" holds in every mode here (Q2).
 - [#576](https://github.com/dhruvsaxena1998/myna/issues/576), *Shared decisions*: the source of Q8 to Q11.
 - [#517](https://github.com/dhruvsaxena1998/myna/issues/517), *The live card*, *Motion*, *The window*, *Accessibility*, *Testing Decisions*: the full design. This job builds *The live card* without its springs.
-- [`docs/factory/518-transcribe-while-you-talk-cut/spec.md`](../518-transcribe-while-you-talk-cut/spec.md), AC45 to AC47 and AC65: what the lines event carries, when `more` is true, and that no lines go out after a failure or after the stop.
+- [`docs/factory/518-transcribe-while-you-talk-cut/spec.md`](../518-transcribe-while-you-talk-cut/spec.md), AC45 to AC47 and AC65: what the lines event carries, when `more` is true, and that no lines go out after a failure or after the stop. Its AC5 and Q33 grey the "Transcribe while you talk" switch out for a model that can't do it; Q24 of this job replaces that part with a hidden row.
 - [ADR 0006](../../adr/0006-dictation-transcribes-in-chunks-while-it-records.md): a dictation is transcribed in chunks while it records. The lines are the chunks' texts. This job relies on it and doesn't change it.
 - [ADR 0008](../../adr/0008-pill-reports-its-rects-in-one-message-per-frame.md): the page reports its click rects in one `pill_frame` per frame. The card adds no rect (AC11).
 - [`AGENTS.md`](../../../AGENTS.md), *Compatibility*: settings keys are added, never renamed or reused, and data written before a new key still loads. `pill_live_text` is added, and a missing row reads as on (AC17, AC18).
@@ -43,7 +45,8 @@
 - `src/lib/Pill.svelte`: the row. `.hud` (line 116, CSS line 132) is the flex row and the pill's box today; the row heights are at lines 134 and 135; the trace's space `.grow` exists only in Waveform's voice states (line 121).
 - `src/lib/pillState.ts`: `Look` (line 6), `Shown` and its `listening` state without `id` (line 10), `shown()` (line 55), `slots()` (line 125), `words()` for the status element (line 136). Used by the pill route and the Settings route.
 - `src/lib/PillLook.svelte`: the pill's settings: Style, Position and the preview; `save` calls `pill_look_set` with the whole look (line 18); the stage is 128 px high (line 51).
-- `src/routes/settings/+page.svelte`: `voice` (line 67), `saveLive` (line 119), `sttPick` (line 153), `PillLook` on the Listen page (line 302), the "Transcribe while you talk" row on the Understand page (lines 333 to 338).
+- `src/routes/settings/+page.svelte`: `voice` (line 67), `saveLive` (line 119), `sttPick` (line 153), `PillLook` on the Listen page (line 302), the "Transcribe while you talk" row on the Understand page (lines 331 to 338), greyed out today when `can` is false (line 337).
+- `tests/voice.spec.ts`: the test of that row (line 787), with its three greyed-out cases (lines 818 to 833) and `models(live, active)` (line 789), which builds the model list with a picked model that can or can't.
 - `src-tauri/src/pill.rs`: `Look`, `look` and `set_look` (lines 21 to 40); `listening_payload` with `id` (line 474); `lines` and `lines_payload` (lines 479 to 487); the look's tests (line 566 on).
 - `src-tauri/src/lib.rs`: `pill_look_get` (line 518) and `pill_look_set` (line 523), which sends `pill-look` (line 530).
 - `src-tauri/src/storage.rs`: `read_switch` (line 136) and `write_switch` (line 151): a switch is stored as `1` or `0`, and a missing row reads as the default. Unchanged.
@@ -62,7 +65,7 @@ None.
 
 ## Wiki pages
 
-- `docs/wiki/product/stories/04-dictation.md`: the pill draws the lines in a card (what it shows, when it closes, that only the dots move); the switch "Show your words as you talk"; the **Code:** line gets `src/lib/PillLook.svelte`, `tests/pill-card.spec.ts` and `tests/pill-settings.spec.ts`
+- `docs/wiki/product/stories/04-dictation.md`: the pill draws the lines in a card (what it shows, when it closes, that only the dots move); the switch "Show your words as you talk" and when it shows; "Transcribe while you talk" is not shown for a model that can't do it (line 57); the **Code:** line gets `src/lib/PillLook.svelte`, `tests/pill-card.spec.ts` and `tests/pill-settings.spec.ts`
 
 ## Glossary
 
@@ -84,8 +87,10 @@ None.
 | Look | The pill's settings as one object: style, Position and, from this job, the live text switch. |
 | Settings preview | The pill that Settings › Listen › Pill draws to show the chosen style and Position. Drawn by `src/lib/PillLook.svelte`; it never moves and never has a card. |
 | Stage | The box the Settings preview sits in, 128 px high. |
-| Transcribe while you talk | The switch in Settings › Understand that turns the chunks path on. Stored as `voice_live`, on by default. |
-| Show your words as you talk | The new switch in Settings › Listen › Pill. Off: the pill draws no card. Stored as `pill_live_text`, on by default. Also "the live text switch", "the pill's switch". |
+| Transcribe while you talk | The switch in Settings › Understand that turns the chunks path on. Stored as `voice_live`, on by default. From this job, shown only when the voice typing model can do it. |
+| Show your words as you talk | The new switch in Settings › Listen › Pill. Off: the pill draws no card. Stored as `pill_live_text`, on by default. Shown only while "Transcribe while you talk" is on and the voice typing model can do it. Also "the live text switch", "the pill's switch". |
+| Hidden (of a switch) | The switch's row is not in the page: no label, no description, no disabled input. Its stored value stays as it is. |
+| Can transcribe while you talk | Said of a voice typing model whose `live` is true in the model list: today Parakeet TDT v3 (GGUF) only. |
 | Status element | The visually hidden `role="status"` element of the pill page. It holds the state's words for VoiceOver. |
 | Click rect | A rect of the window that takes clicks, reported by the page in `pill_frame`. A dictation pill reports none while it shows Listening. |
 | Inner area | The 480 × 170 points of the pill's window inside its 8-point margin. |

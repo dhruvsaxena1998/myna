@@ -2,6 +2,12 @@
 
 ## Answered
 
+### Q26: The pack carries Q23 to Q25
+
+**Answer:** `spec.md`, `design.md` and `context.md` now say what Q23, Q24 and Q25 say. The pill's switch is hidden and never greyed out: AC15, AC20 and AC21 are rewritten, with their ids kept, and each checks that a save from a hidden row sends the stored value. "Transcribe while you talk" is hidden for a model that can't do it: the new AC25, a design step, and the existing test `tests/voice.spec.ts:787`, which becomes AC25's test (A21). AC19's fifth screenshot shows the row hidden. The wiki and `README.md` steps name both switches. No text names Q15 to Q18 as open. (enrich)
+
+After the owner's answers only `questions.md` had changed, so the criteria and the design still built the greyed-out row with its two extra descriptions, and nothing built Q24. The texts "Needs Transcribe while you talk" and "Not available for this model" are gone from the app. `context.md`'s glossary gets "Hidden (of a switch)" and "Can transcribe while you talk". Q14's note "The row is greyed out while "Transcribe while you talk" is off" is the foreman's and is replaced by Q23; Q14's answer, where the switch sits, stands.
+
 ### Q19: Settings keeps the look it shows in step with each save
 
 **Answer:** After a save, the Settings page keeps the saved look, so leaving Listen and coming back with no reload shows the saved switch, Style and Position, and a later save sends them. `design.md`, *One source* names the one point where a change takes effect and the order of the writes. New: AC22, A19, a failure state under *Must never happen* 2. (enrich)

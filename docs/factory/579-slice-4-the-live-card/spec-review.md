@@ -1,5 +1,28 @@
 # Spec review
 
+## Cycle 2 (focused)
+
+Since cycle 1 only `questions.md` changed: the owner answered Q15 to Q18, and Q23, Q24 and Q25 are new. The check ran on those answers and on what they touch: *What changes* (*The switch*), *Must never happen* 2 and 3, AC13 to AC15, AC19 to AC23, `design.md` *The switch* and *Docs*, A4, and the "Transcribe while you talk" row of #518. 7 gaps, all fixed in Q26. Nothing is open.
+
+### Gaps
+
+- Check 3 (consistent), Q23 against the pack: `spec.md` (*The switch*, AC15, AC20, AC21, AC19), `design.md` (*Outputs*, *The switch*, *Docs*) and `context.md` still built a greyed-out row with the descriptions "Needs Transcribe while you talk" and "Not available for this model", where the owner said the row is hidden and never greyed out. Fixed in Q26.
+- Check 2 and check 9, Q24 with no criterion and no design step: nothing in the pack hid "Transcribe while you talk" for a model that can't do it, or checked that its stored value is kept. Fixed in Q26 (AC25, `design.md` *"Transcribe while you talk" (Q24)*, a failure state under *Must never happen* 3).
+- Check 3, an existing test: `tests/voice.spec.ts:787` asserts the greyed-out "Transcribe while you talk" in three cases (`toBeDisabled`, "Not available for this model") and fails once Q24 is built; the file was not in `design.md` *Outputs*. Fixed in Q26 (A21, *Existing tests that change*).
+- Check 10, *Must never happen* 2 with a hidden row: AC21 didn't check what a change of Style or Position saves while the row is hidden because of the model, so a save of the default over a stored off had no criterion in that state. Fixed in Q26 (AC21 checks `liveText: false`; a new failure state under item 2 names AC20 and AC21).
+- Check 8 (format), stale text: *Summary* said four questions were open, and *What changes*, *Must never happen* 2, AC20, AC21, AC23, `design.md` and `context.md` named Q15 to Q18 as open or as "recommended option". Fixed in Q26.
+- `AGENTS.md` *Shipping*, the wiki: `docs/wiki/product/stories/04-dictation.md` line 57 says the switch "is greyed out with "Not available for this model"", and `README.md` line 10 doesn't say when the switch shows; `design.md` *Docs* and `context.md` *Wiki pages* had no step for either. Fixed in Q26.
+- Words (`context.md`, *Glossary*): "hidden" and "can transcribe while you talk" had no row, and the rows of the two switches didn't say when each shows. Fixed in Q26.
+
+### Notes for the builder
+
+- One expression decides whether the pill's row shows, `(voice.live ?? true) && !!sttPick?.live`, and the same `!!pick?.live` decides the "Transcribe while you talk" row. Both are already reactive on the Settings page (`voice` and `sttActive` are updated by a save and a pick), so the rows follow a change with no reload and no new state.
+- The helper `open` of `tests/pill-settings.spec.ts:5` fakes `models_list: () => []`, so the new row is hidden in every existing test of that file. That is what keeps `the pill's rows each take one line` and the preview tests as they are. AC13 to AC15, AC20 and AC22 need a model list with a picked model whose `live` is true; `models(live, active)` in `tests/voice.spec.ts:789` builds one, and `models(true, null)` is "no model picked" for AC21 and AC25.
+- Render nothing for a hidden row: not a `disabled` input, not `hidden`, not `display: none`. AC15, AC21 and AC25 look for the switch by role and for the text, and expect neither.
+- AC25's "`voice_set` was not called" is how the test reads "the stored value is kept": the page has nothing else that writes `voice_live`.
+- The note of cycle 1 that said the new row "is greyed out" under `models_list: () => []` now reads "is hidden"; its other notes hold.
+- `docs/factory/518-transcribe-while-you-talk-cut/` is the record of #518 and stays as it is. The wiki page is the place that changes.
+
 ## Cycle 1 (full)
 
 Four lens reviews (break, code, states, format), merged. 16 gaps: 14 fixed, 2 asked (Q17 blocking, Q18 non-blocking). Three gaps were found by more than one lens.
