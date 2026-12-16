@@ -351,7 +351,6 @@ const UNREAD = [
   'src/lib/Correct.svelte: act("fix_dismiss")',
   'src/lib/Fixes.svelte: act("fix_add")',
   'src/lib/Fixes.svelte: act("fix_dismiss")',
-  'src/lib/PillLook.svelte: invoke("pill_look_set")',
 ];
 
 test("437 AC33: the real commands, fakes, default answers and app calls agree", () => {
