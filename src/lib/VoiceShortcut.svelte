@@ -20,6 +20,7 @@
   import type { Ai } from "./AiProviders.svelte";
   import { PRESS, Recorder } from "./recorder.svelte";
   import ShortcutButton from "./ShortcutButton.svelte";
+  import { modsOnly } from "./shortcut";
 
   // `globe`: the 🌐 key is set to Do Nothing, so fn only starts voice typing.
   // `ai`: the Fast model, which Dictate with cleanup needs; `setup` opens the AI providers page.
@@ -60,6 +61,8 @@
   // 0.1 s to 0.5 s: under 0.1 s no tap would lock, and over 0.5 s a press where you talked would be dropped (Q48).
   const SECONDS = [100, 200, 300, 400, 500];
   const lock = $derived(voice.double_tap_lock ?? true);
+  // Double-tap only works for a shortcut with a key (hotkey.rs `only_on`), so its row shows only when one of the shortcuts has one.
+  const keyed = $derived([voice.key, voice.key2, voice.clean, voice.clean2].some((k) => !!k && !modsOnly(k)));
 </script>
 
 <!-- Leaving the window ends recording, so the shortcut never stays switched off. -->
@@ -103,11 +106,13 @@
         <input id="voice-lock" type="checkbox" role="switch" class="switch" checked={lock}
           onchange={(e) => save({ ...voice, double_tap_lock: e.currentTarget.checked, double_tap_only: e.currentTarget.checked && !!voice.double_tap_only })} />
       </li>
-      <li class="row">
-        <span><label class="name" for="voice-only">Double-tap only</label>{@render desc("For shortcuts with a key: hold does nothing, two taps start.")}</span>
-        <input id="voice-only" type="checkbox" role="switch" class="switch" disabled={!lock} checked={lock && !!voice.double_tap_only}
-          onchange={(e) => save({ ...voice, double_tap_only: e.currentTarget.checked })} />
-      </li>
+      {#if keyed}
+        <li class="row">
+          <span><label class="name" for="voice-only">Double-tap only</label>{@render desc("Holding does nothing. Tap twice to start, tap again to stop. For a shortcut with a key, like ⌥ Space.")}</span>
+          <input id="voice-only" type="checkbox" role="switch" class="switch" disabled={!lock} checked={lock && !!voice.double_tap_only}
+            onchange={(e) => save({ ...voice, double_tap_only: e.currentTarget.checked })} />
+        </li>
+      {/if}
       <!-- The quick tap: let go sooner and the dictation is dropped, unless a second tap locks it (Q44, Q48). -->
       <li class="row">
         <span><label class="name" for="voice-min">Count as a tap under</label>{@render desc(lock ? "A shorter press is a tap: tap twice to lock." : "A shorter press adds nothing.")}</span>

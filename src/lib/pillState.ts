@@ -33,8 +33,9 @@ export type Shown =
 
 export const STYLES: [Style, string][] = [["capsule", "Capsule"], ["wave", "Waveform"]];
 export const PLACES: [Place, string][] = [["bottom", "Bottom centre"], ["top", "Top centre"], ["bottom-right", "Bottom right"], ["top-right", "Top right"]];
-/** Bars in the waveform; the pill window keeps this many recent levels. */
-export const WAVE = 48;
+/** Bars in the waveform; the pill window keeps this many recent levels. Enough to fill the widest row (480 points, 4.5 a bar);
+ *  a narrower row shows the newest ones. */
+export const WAVE = 96;
 
 /** A look's style as drawn: Capsule for anything but `wave` (an older build stored `orb` and `card`). */
 export const style = (value: unknown): Style => (value === "wave" ? "wave" : "capsule");

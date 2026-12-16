@@ -180,7 +180,8 @@
   .hud :global(kbd .side) { color: inherit; } /* the mark takes the keycap's colour on the HUD, and sits on the baseline (DESIGN.md Keycap) */
 
   /* One indicator box, the same size in every state. */
-  .lead { display: grid; place-items: center; min-width: 18px; height: 18px; }
+  /* `place-content`: Waveform's 24-point badge is taller than the box, and must overflow it evenly, not downward. */
+  .lead { display: grid; place-items: center; place-content: center; min-width: 18px; height: 18px; }
   .lvl { display: flex; align-items: center; gap: 2px; height: 14px; }
   .lvl i { width: 2.5px; height: 14px; border-radius: 2px; background: currentColor; transition: transform 80ms linear; }
   .still .lvl i { transition: none; }

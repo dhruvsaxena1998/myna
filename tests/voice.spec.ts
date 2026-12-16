@@ -698,6 +698,21 @@ test("AC59: a screen reader hears a key by its names, sides and fn included", as
   }
 });
 
+test("double-tap only shows only when a shortcut has a key, and says what it does", async ({ page }) => {
+  const only = page.getByRole("switch", { name: "Double-tap only" });
+  await open(page, "Alt+Space");
+  await expect(page.getByRole("listitem").filter({ has: only })).toContainText("Holding does nothing. Tap twice to start, tap again to stop. For a shortcut with a key, like ⌥ Space.");
+  // Modifiers only, alone or together: the switch does nothing there (hotkey.rs `only_on`), so it isn't shown. The lock stays.
+  for (const key of ["RAlt", "LCtrl+LAlt+LSuper"]) {
+    await open(page, key, false, { voice: { double_tap_only: true } });
+    await expect(page.getByRole("switch", { name: "Double-tap to lock" })).toBeVisible();
+    await expect(only).toHaveCount(0);
+  }
+  // One shortcut with a key is enough, also when it is the cleanup one.
+  await open(page, "RAlt", false, { clean: "Alt+KeyC" });
+  await expect(only).toBeVisible();
+});
+
 test("AC62: the lock, double-tap only and the tap time show; turning the lock off saves double-tap only off (Q48, trial 5 C402)", async ({ page }) => {
   await open(page, "Alt+Space", false, { voice: { double_tap_only: true } });
   const lock = page.getByRole("switch", { name: "Double-tap to lock" });
