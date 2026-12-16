@@ -1,5 +1,31 @@
 ## Open
 
+### Q15: What does the greyed-out switch show?
+
+**Blocking:** no — a small UI detail of one Settings row, and a later change is one line.
+
+**Impact:** the greyed-out row reads a little differently from what the owner pictured — the user — normal use — one line in `PillLook.svelte`.
+
+While "Transcribe while you talk" is off, "Show your words as you talk" can't be switched on (Q13). The answer doesn't say what the greyed-out switch shows, or what its description says.
+
+- (a) It shows off, and the stored value is kept: when "Transcribe while you talk" goes on again, the switch shows what was stored. Description: "Needs Transcribe while you talk". With the switch usable: "Shows the last lines in the pill while you hold the keys."
+- (b) It shows its stored value, greyed out, as "Transcribe while you talk" does for a model that can't do it (#518, Q33).
+
+Recommendation: (a). The owner's words were "we can't even switch on the new switch", which reads as a switch that is off. The spec's AC15 and `design.md` follow (a).
+
+### Q16: A speech model that can't transcribe while you talk: is the new row greyed out too?
+
+**Blocking:** no — a small UI detail; the pill draws no card in this case whatever the row shows.
+
+**Impact:** with another voice typing model, the row looks usable and does nothing — the user — normal use — one expression in the Settings page.
+
+With a voice typing model other than Parakeet TDT v3 (GGUF), "Transcribe while you talk" is greyed out and keeps its stored value, which may be on. No lines are sent then.
+
+- (a) Greyed out too: the row can be used only when "Transcribe while you talk" is on and the model can do it.
+- (b) Greyed out only when the stored "Transcribe while you talk" is off.
+
+Recommendation: (a). The row should look usable only when it does something. AC15 and `design.md` follow (a).
+
 ## Answered
 
 ### Q1: The goal, in my words

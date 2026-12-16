@@ -4,3 +4,161 @@ title: "Slice 4: The live card and its lines"
 issue: https://github.com/dhruvsaxena1998/myna/issues/579
 created: 2026-12-16
 ---
+
+## Summary
+
+While a dictation records, the pill draws a [card](context.md#glossary) with the last three [lines](context.md#glossary) of your words, and a new switch in the pill's settings, "Show your words as you talk", turns the card off.
+Out: every motion but the three dots (#586), Liquid Glass (#587), the drag (#578), live text for meetings (#267), and any change to how Myna transcribes.
+Risk tier: high, because the job adds a key to the `setting` table.
+19 criteria: 17 by test (16 in Playwright, 1 in Rust), 1 by reading, 1 by screenshot. `questions.md` has two open questions, both non-blocking (Q15, Q16).
+
+## Problem
+
+Since #518, Myna transcribes a dictation in [chunks](context.md#glossary) while you talk, and Rust sends the last three chunk texts to the pill page in the [lines event](context.md#glossary). The page doesn't listen to that event (`src/routes/pill/+page.svelte`), so the pill shows only Listening and the clock. The person who dictates can't read what Myna heard before they release the [Shortcut](context.md#glossary).
+
+Some people want the faster paste of "Transcribe while you talk" and a pill that keeps its size ([Q12](questions.md)). There is no setting for that today.
+
+## What changes
+
+How the builder does it is in [design.md](design.md). Every word with a meaning of its own is in [context.md](context.md#glossary).
+
+**The card.**
+
+- While the pill shows [Listening](context.md#glossary) and the lines event of that dictation has at least one line, the pill draws a card with up to three lines, oldest first. The card is above the [row](context.md#glossary) at the bottom [Positions](context.md#glossary) and below it at the top Positions ([Q1](questions.md), [Q10](questions.md)).
+- With a card, the pill is 400 points wide and the row is as wide as the card. The time sits at the row's right end. In Waveform the trace fills the space between the badge and the time. When the row alone is wider than 400 points (a long Shortcut in Capsule), the pill keeps the row's width, and the lines stay a block of 400 points in its centre, as the prototype draws it.
+- At the right Positions the pill's right edge stays and the pill grows to the left. At the centred Positions its centre stays.
+- The newest line is bright and the older lines are dim. Three dots end the last line while the event says more text is coming.
+- A line longer than two rows shows its last two rows. Its start is cut with no "…", and the dots still show ([Q3](questions.md)). This differs from the prototype, whose code cuts to the first two rows.
+- The card has the row's flat fill: no Liquid Glass, no blur, no shadow ([Q9](questions.md)).
+- The card opens, grows and closes at once. Only the three dots move, and they stop while Reduce Motion is on, also when Reduce Motion changes while the pill shows ([Q2](questions.md)). The prototype's spring on the card, its fade-in of a new line and its fade of a line's colour are #586's.
+
+**When there is no card.**
+
+- The pill draws no card while `lines` is empty, also when the event says more text is coming ([Q5](questions.md)).
+- The page draws nothing from a lines event whose id is not the id of the dictation the pill shows, or that arrives while the pill doesn't show Listening.
+- When the pill leaves Listening (the release, Esc, an error), the card closes and its lines are dropped ([Q4](questions.md)). A new dictation starts with no card.
+- After a chunk fails, Rust sends no more lines for that dictation (#518, AC65). The card stays as the last event drew it until the release.
+- The Listening row of a locked dictation's last 30 s keeps its card. A dictation during a meeting shows the card as any dictation does.
+
+**What the card doesn't change.**
+
+- A dictation pill takes no click, with or without a card.
+- The card is hidden from VoiceOver. The [status element](context.md#glossary) says the same words as today ([Q6](questions.md)).
+- The window keeps its size, 480 × 170 points inside an 8-point margin. The largest pill, three lines of two rows each in Waveform, is 170 points high and fits ([Q10](questions.md)).
+- The Settings preview draws no card, and its stage keeps its height ([Q7](questions.md)).
+
+**The switch.**
+
+- The pill's settings (Settings › Listen › Pill) get a third row after Style and Position: a switch named "Show your words as you talk" ([Q14](questions.md)).
+- It is on by default: a data folder with no stored value reads as on ([Q13](questions.md)).
+- With the switch off and "Transcribe while you talk" on, Myna transcribes during the hold exactly as with the switch on, and the pill never draws a card ([Q12](questions.md)). A change of the switch reaches a pill that shows at once.
+- While "Transcribe while you talk" is off, the row is greyed out and can't be switched on ([Q13](questions.md)). What the greyed-out switch shows, and whether a speech model that can't transcribe while you talk greys it out too, are open and non-blocking ([Q15](questions.md), [Q16](questions.md)); the criteria follow the recommended options.
+- The value is stored under a new settings key, `pill_live_text`. No other key changes ([Q14](questions.md), `AGENTS.md` *Compatibility*).
+- `README.md` and the wiki page say what the pill shows and what the switch does (`context.md`, *Wiki pages*).
+
+## Must never happen
+
+No item is of class security or data loss: the job deletes nothing, and the only thing it stores is one new switch. So no item needs a fault matrix, and the interview left no failure model open.
+
+1. **The pill never shows words that are not from the dictation it shows.** Class: correctness. Behind it: [Q1](questions.md), [Q4](questions.md).
+   - A lines event with another dictation's id arrives during Listening: AC6.
+   - A lines event arrives late, after the pill left Listening (Writing, a result, no pill, a meeting pill): AC6.
+   - A new dictation starts while the page still holds the last dictation's lines: AC7.
+2. **With the switch off, the pill never draws a card.** Class: correctness. Behind it: [Q12](questions.md).
+   - Lines arrive with the switch off: AC12.
+   - The switch goes off while a card shows: AC12.
+   - The save of the switch is refused: Settings shows the old value, which is the stored one, and says why: AC14.
+   - The pill page can't read the look at its start: it draws the default look, card on, as it draws the default style today (A13). Accepted; no criterion.
+3. **The switch never changes what Myna transcribes or pastes.** Class: correctness. Behind it: [Q12](questions.md).
+   - The switch is off during a dictation: the Dictation session and the chunks code have no changed line, so they can't read the switch: AC18.
+4. **A build older than this one keeps working on the data this one writes.** Class: stored data, compatibility. Behind it: [Q14](questions.md), `AGENTS.md` *Compatibility*.
+   - The key is missing (data from before this job, or written by an older build): it reads as on: AC17.
+   - An older build reads data that has the key: it reads `pill_style` and `pill_place` as before and ignores the new key, because the job only adds a key: AC18.
+   - A crash between the writes of the three keys: each key is read on its own, so any mix loads: AC17.
+5. **The card never takes a click meant for the app under it.** Class: correctness. Behind it: #517, *The window*.
+   - A card shows during Listening: the page reports no click rect: AC11.
+6. **No part of the pill is cut off by its window.** Class: correctness. Behind it: [Q10](questions.md).
+   - The largest card, at each of the four Positions: AC3.
+   - A line of one long word with no space: AC5.
+
+## Acceptance criteria
+
+The Playwright tests run the pill page in WebKit with the faked backend (`tests/pill-fixture.ts`). "Lines event" is `dictation-lines { id, lines, more }`. Unless a row says otherwise, the dictation is `dictation { state: "listening", hold: true, key: "Alt+Space", limit: 300, id: 7 }`, the lines event has `id: 7`, and the look has the switch on.
+
+### The card
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC1 | [test] | In Capsule and in Waveform at Bottom centre, during Listening, a lines event with one, two and then three short lines: after each event the card shows exactly those lines, oldest first, above the row; the pill is 400 points wide; the row is as wide as the pill; the time's distance to the pill's right edge is the same as with no card; and in Waveform the trace's space runs from the badge to the time. Proved by: `tests/pill-card.spec.ts`, `the card shows one, two and three lines and the row is as wide as the card`. |
+| AC2 | [test] | In both styles with three lines: at Top centre and Top right the card is below the row and the pill's top edge is 8 points from the window's top; at Bottom right and Top right the pill's right edge is at the same place as with no card; at Bottom centre and Top centre the pill's centre is the window's centre, within 1 point. Proved by: `tests/pill-card.spec.ts`, `at a top Position the card is below the row, and the pill keeps its edge`. |
+| AC3 | [test] | In Waveform at each of the four Positions, with three lines that each fill more than two rows and `more` true: the pill is 170 points high within 1 point, the pill's box is inside the window's inner area (8 points from each edge of the 496 × 186 window), and each line's box and the dots are inside the pill's box. In Capsule with the fixture's longest Shortcut and the same lines, the pill is no wider than 480 points and the block of lines is 400 points wide. Proved by: `tests/pill-card.spec.ts`, `three lines of two rows each stay inside the window at each Position`. |
+| AC4 | [test] | With three lines and `more` true: the last line's colour is `rgb(245, 245, 247)`, the two older lines' colour is `rgba(245, 245, 247, 0.42)`, and the three dots (4 points each) are inside the last line and in no other line. A lines event with the same lines and `more` false: no dots. Proved by: `tests/pill-card.spec.ts`, `the newest line is bright, older lines are dim, and the dots end the last line while more is coming`. |
+| AC5 | [test] | A line whose text fills four rows at 400 points, with `more` true: the line's box is two rows high (36 points); its last word and the dots are inside the box; its first word is not; and its text holds no "…". The same holds for a line that is one word of 200 letters. Proved by: `tests/pill-card.spec.ts`, `a line longer than two rows shows its last two rows`. |
+| AC6 | [test] | Each of these draws no card and leaves the pill at its width and height from before the event: a lines event with `id: 8` during the Listening of dictation 7; a lines event with `id: 7` while the pill shows Writing, while it shows Added, after `dictation { state: "idle" }`, and while a meeting's Recording pill shows; a lines event with `lines: []` and `more: true` during Listening. Proved by: `tests/pill-card.spec.ts`, `a lines event with another id, outside Listening or with no line draws nothing`. |
+| AC7 | [test] | With a card of three lines showing: `dictation { state: "writing" }` removes the card, and the pill has the height of the row. The same for `{ state: "error", … }` and `{ state: "idle" }`. A new `listening` with `id: 9` then shows no card, and a lines event with `id: 9` shows only that event's lines. Proved by: `tests/pill-card.spec.ts`, `the card closes when the pill leaves Listening, and a new dictation starts with none`. |
+| AC8 | [test] | With Reduce Motion on and with it off: one animation frame after a lines event that opens the card, adds a line or follows a close, the pill's width and height are their final values, and the same values 300 ms later. Proved by: `tests/pill-card.spec.ts`, `the card opens, grows and closes within one frame`. |
+| AC9 | [test] | With a card and `more` true: with Reduce Motion off, each dot's computed `animation-name` is not `none`; with Reduce Motion on it is `none`, and the dots are still visible. Changing the emulated Reduce Motion with the page open changes it both ways, with no reload. Proved by: `tests/pill-card.spec.ts`, `Reduce Motion stops the dots, also when it changes while the pill shows`. |
+| AC10 | [test] | With a card of three lines: the card is under an element with `aria-hidden="true"`, the accessibility snapshot of the page holds none of the lines' words, and the status element's text is "Listening Release Option Space to paste", the same as before the lines event. Proved by: `tests/pill-card.spec.ts`, `the card is hidden from VoiceOver and the status words stay`. |
+| AC11 | [test] | With a card of three lines during Listening, in both styles: the last `pill_frame` the page sent has `hits: []` and `glass: []`. Proved by: `tests/pill-card.spec.ts`, `a dictation pill with a card takes no click`. |
+
+### The switch
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC12 | [test] | The pill page with a look whose `live_text` is false: a lines event with three lines during Listening draws no card. With the switch on and a card showing, a `pill-look` event with `live_text: false` removes the card in the same dictation; a `pill-look` event with `live_text: true` brings back the lines the dictation has. A look with no `live_text` field draws the card. Proved by: `tests/pill-card.spec.ts`, `with the switch off the pill draws no card, and it follows the switch during a dictation`. |
+| AC13 | [test] | In Settings › Listen with "Transcribe while you talk" on and a look with no `live_text` field: the Pill section has a switch named "Show your words as you talk" after Position, and it is on. Switching it off calls `pill_look_set` once, with the switch off and the style and Position unchanged; a change of Style after that calls `pill_look_set` with the switch still off. Proved by: `tests/pill-settings.spec.ts`, `Show your words as you talk is on at first and saves with the look`. |
+| AC14 | [test] | When `pill_look_set` fails on a press of the switch, the switch goes back to its value from before the press, and the Pill section's status line shows the error text. Proved by: `tests/pill-settings.spec.ts`, `a failed save of the switch puts it back and says why`. |
+| AC15 | [test] | In Settings › Listen with "Transcribe while you talk" stored off and `pill_live_text` stored on: the switch "Show your words as you talk" is disabled, shows off, and a click on it calls no command; a change of Style then calls `pill_look_set` with the stored value, on ([Q15](questions.md), recommended option). After "Transcribe while you talk" is switched on in Understand and Listen is opened again, with no reload, the switch is enabled and on. With the voice typing model set to one that can't transcribe while you talk, the switch is disabled too ([Q16](questions.md), recommended option). Proved by: `tests/pill-settings.spec.ts`, `the switch is greyed out while Transcribe while you talk is off`. |
+| AC16 | [test] | The Settings preview, in both styles: its stage is 128 px high, and the previewed pill holds no card. Proved by: `tests/pill-settings.spec.ts`, `the preview keeps its height and draws no card`. |
+| AC17 | [test] | In Rust, on a new database: the look reads with the live text switch on while the `setting` table has no `pill_live_text` row. After a save with the switch off, the look reads off, the stored value is `0`, and `pill_style` and `pill_place` hold the saved style and Position. With only a `pill_live_text` row of `0` and no `pill_style` or `pill_place` row, the look reads Capsule, Bottom centre, off. The look's JSON, as `pill_look_get` returns it and `pill-look` sends it, has `style`, `place` and `live_text`. Proved by: `src-tauri/src/pill.rs`, `the_look_carries_the_live_text_switch_and_a_missing_row_reads_on`. |
+| AC18 | [reading] | The diff adds one settings key, `pill_live_text`, and renames, retypes or removes none: `pill_style`, `pill_place` and `voice_live` keep their names and values, and `src-tauri/src/storage.rs` has no changed line. `src-tauri/src/session.rs`, `src-tauri/src/chunks.rs`, `src-tauri/src/dictation.rs` and `src-tauri/src/voice.rs` have no changed line, and `pill::lines` still sends every lines event whatever the switch says. |
+
+### The look
+
+| AC | Check | Criterion |
+|---|---|---|
+| AC19 | [screenshot] | The pill with three lines, the newest of two rows and `more` true: Capsule at Bottom centre, Waveform at Bottom centre and Waveform at Top centre. Settings › Listen › Pill with the new row on, and greyed out. The owner compares the pill with the prototype's `lines3` state. In `exhibits/`: `pill-capsule-lines3-dark.png`, `pill-wave-lines3-dark.png`, `pill-wave-lines3-top-dark.png`, `settings-pill-live-text-dark.png`, `settings-pill-live-text-off-dark.png`. |
+
+## Out of scope
+
+- The card's spring, the fade-in of a new line, the fade of a line's colour, and the springs of the row's slots: #586 ([Q2](questions.md)). Until then the card changes size at once in every mode.
+- The prototype's cut to the first two rows with "…" (`-webkit-line-clamp: 2`): not used ([Q3](questions.md)).
+- The chunks, the lines event and what Rust sends: #518, done. This job changes no line of them.
+- A card that holds only the dots while no text is back ([Q5](questions.md)), and lines that stay through Writing ([Q4](questions.md)): asked and not taken.
+- VoiceOver reading the lines ([Q6](questions.md)).
+- A taller Settings preview stage, and a preview with lines ([Q7](questions.md)).
+- Liquid Glass on the pill and its card: #587. The drag: #578. Live text for meetings: #267.
+- A click on the card, and any button in it.
+
+## Risk
+
+Tier: **high**, by the table of `.claude/skills/factory-review/risk.md`. The tier is the highest row that matches.
+
+- **Stored data (high):** matches. The job adds the `setting` table key `pill_live_text`. It adds only: no migration, no renamed or retyped key (AC17, AC18). #518 (`voice_live`) and #581 (`pill_style`) were set high by the same row.
+- **IPC (medium):** matches. The command `pill_look_set` takes one more argument, and the look that `pill_look_get` returns and `pill-look` sends gets the field `live_text`. The pill page becomes a consumer of `dictation-lines`, whose name and payload stay.
+- **Shared frontend state (medium):** matches. `src/lib/pillState.ts` (`Look`, `Shown`) is used by the pill route and the Settings route.
+- **Concurrency (high):** no match. The Dictation session, the chunks code and every lock, thread and channel stay as they are (AC18).
+- **Names a build looks up, Agent sandbox, User data loss, Permissions & signing, Background work, Browser extension:** no match.
+
+The foreman's first read was medium. The Stored data row is the difference. The review sets the tier from the real diff, and a high-risk change waits for `/factory approve 579`.
+
+## Assumptions
+
+A1 to A6 are the ones the foreman asked to settle. A7 to A12 are the foreman's, said to the owner and not corrected. A13 to A16 were made while writing.
+
+- A1: The cut to the last two rows can be drawn in WKWebView with CSS only: a box two rows high with `overflow: hidden`, its text aligned to the bottom (a flex column with `justify-content: flex-end` and one child that doesn't shrink), and the dots inline at the end of the text. probe needed: in Playwright's WebKit, a page with such a box 368 px wide at `13px/18px`, a text of four rows ending in an inline-flex of three 4 px dots; print the box's height (36), and the rects of the first word, the last word and the dots against the box's rect. Repeat with one word of 200 letters and `overflow-wrap: anywhere`.
+- A2: Three lines of two rows each in Waveform make a pill 170 points high: 44 (the row) + 12 (the card's padding) + 3 × 36 (the lines, at an 18 px line height) + 2 × 3 (the gaps). The inline dots add no height to a line's last row. The numbers are in `src/lib/Pill.svelte:133`, `src/lib/Pill.svelte:135` and the prototype's `.lines` rule; the drawn height is not proved. probe needed: the probe of A1 also prints the height of a column of three such boxes with a 3 px gap and 12 px of top padding (126), with and without the dots.
+- A3: The switch is applied in the pill page. The look that `pill_look_get` returns and `pill-look` sends gets a field, and Rust keeps sending every lines event, so the Dictation session doesn't change. settled: `src-tauri/src/lib.rs:518`, `src-tauri/src/lib.rs:530`, `src/routes/pill/+page.svelte:144`, `src/routes/pill/+page.svelte:187`
+- A4: `PillLook.svelte` can get the value of "Transcribe while you talk" as a prop from the Settings page, which holds it in `voice` and updates it on a save, so the row follows a change with no reload. Whether the voice typing model can transcribe while you talk is `sttPick?.live` on the same page. settled: `src/routes/settings/+page.svelte:67`, `src/routes/settings/+page.svelte:119`, `src/routes/settings/+page.svelte:153`, `src/routes/settings/+page.svelte:302`
+- A5: During the tail the pill shows Writing: Rust shows it at the stop. Rust sends no lines event after the stop, because it checks the recording slot under its lock before each send. A stop with under 0.25 s of audio has no tail and no Writing, and its pill leaves Listening on the next `dictation` event. The page drops a late lines event in either case (AC6). settled: `src-tauri/src/session.rs:745`, `src-tauri/src/session.rs:1046`
+- A6: `main` has no reader of Reduce Motion in the pill: #586 isn't built. A CSS `@media (prefers-reduced-motion: reduce)` rule is enough for the dots, follows a change live, and is how the app already stops another row of dots. The Playwright config runs every test with Reduce Motion on unless a test says otherwise. settled: `src/lib/AskPanel.svelte:214`, `playwright.config.ts:15`
+- A7: The card takes no click: a dictation pill reports no click rect while it shows Listening, and that code doesn't change. settled: `src/routes/pill/+page.svelte:209`
+- A8: A new dictation has a new id, sent in its `listening` payload, and Rust shows Listening in one place only, so a second `listening` with the same id doesn't happen. settled: `src-tauri/src/pill.rs:474`, `src-tauri/src/session.rs:672`
+- A9: After a chunk failure Rust sends no more lines for that dictation and nothing tells the page to clear them, so the last lines, and the dots if the last event had `more` true, stay until the release. settled: `src-tauri/src/session.rs:1040`
+- A10: The lines event carries the dictation's id, so the page can compare it with the id of the `listening` it shows. The `listening` type on the page has no `id` field yet. settled: `src-tauri/src/pill.rs:485`, `src/lib/pillState.ts:10`
+- A11: The Listening row of the last 30 s is a `listening` state like the others, so it keeps its card. settled: `src/lib/pillState.ts:93`
+- A12: A dictation state wins over every meeting state in what the pill shows, so a dictation during a meeting shows its card. settled: `src/lib/pillState.ts:58`
+- A13: When the pill page can't read the look at its start, it keeps the default look. The default look has the live text on. settled: `src/routes/pill/+page.svelte:144`
+- A14: When the row alone is wider than 400 points, the pill keeps the row's width and the lines are a 400-point block in its centre, as the prototype's shell centres its card. settled: `src/routes/prototype-pill/+page.svelte:446` and `:465` on `origin/prototype/pill-motion`
+- A15: The tests of #581 and #577 that read the pill's box (`.spot.on .hud`) keep passing when `.hud` stays the pill's outer box and the row becomes an element inside it. probe needed: `pnpm test:ui` on `tests/pill-states.spec.ts`, `tests/pill-window.spec.ts` and `tests/pill-settings.spec.ts` after step 2 of `design.md`.
+- A16: An id of a dictation (its start time in unix ms) is a whole number below 2^53, so the page compares the two ids as numbers with `===`. settled: `src-tauri/src/session.rs:672`
