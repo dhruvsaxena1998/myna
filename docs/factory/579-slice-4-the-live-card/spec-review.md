@@ -1,5 +1,39 @@
 # Spec review
 
+## Cycle 5 (focused, then full)
+
+Cycle 4 found gaps, so this cycle starts focused. The pack has no change since the commit of cycle 4 (`d466a83d`), so the focused check ran on what that commit itself changed: the text Q30 put into `spec.md` (AC3, A15, A18, A22, *What changes*), `design.md` (the markup, the CSS, *Selectors the tests use*, step 2, the checks) and `context.md` for Q28 and Q29. It found no gap, and the full check followed in the same run.
+
+### Goal, in my words
+
+- **Goal:** While a dictation records, the person who dictates can read in the pill the last three pieces of what Myna has heard so far, before they stop. A switch in the pill's settings turns that off: Myna still transcribes during the dictation, and the pill stays the one row it is today. A switch that can do nothing is not in Settings at all: the new one, and "Transcribe while you talk" for a model that can't do it.
+- **Problem:** Since #518 Myna sends the last three chunk texts to the pill page while you talk, and the page draws none of them, so nobody can read what Myna heard before the release. Someone who wants the faster paste and a pill that keeps its size has no setting for that. And a switch that can't be used is shown greyed out.
+- **Not asked:** any motion but the three dots (#586), Liquid Glass (#587), the drag (#578), live text for meetings (#267), VoiceOver reading the lines, a card or a taller stage in the Settings preview, any change to what Myna transcribes or pastes, any other greyed-out row of Settings.
+- **Unsure:** nothing. Each point the three files could leave open names its answer (Q3, Q5, Q18, Q23, Q24, Q28, Q29).
+
+Differences from `questions.md` Q1: none. Q1 says "while I hold the Shortcut"; `spec.md` (*When there is no card*) also covers a menu dictation and a dictation during a meeting, which `context.md` puts under "the hold". The hidden switches are not in Q1: the owner added them in Q23 and Q24.
+
+### Gaps
+
+No gaps.
+
+The focused check, against the code and `proof.md`:
+
+- AC3's Capsule payload (`hold: false`, the longest Shortcut, `id: 7`) is the fixture's row "Listening, menu" (`tests/pill-fixture.ts:117` and `:132`), which the proof measured at 412 points: over 400 and under 480. AC1, AC2 and AC24 keep the default Shortcut, whose row is under 400 points, so "the pill is 400 points wide" holds there.
+- `design/tokens.css` is the one global stylesheet (`src/routes/+layout.svelte:2`) and has no rule for `strip`, `card`, `carded`, `below`, `old` or `dots`, and no bare `p` or `i` rule. No `:global(…)` rule of a component names one of them. A22 holds.
+- `design.md` names `.strip` in each place it named `.row`, and no criterion names a selector.
+
+The full check: the 13 checks hold. Each *Must never happen* item and the stored `pill_live_text` were tried against the code again (`src-tauri/src/pill.rs:21` to `:40`, `src-tauri/src/lib.rs:518` to `:535`, `src-tauri/src/storage.rs:136` and `:151`, `src/routes/pill/+page.svelte`, `src/lib/Pill.svelte`, `src/lib/PillLook.svelte`, `src/routes/settings/+page.svelte:302` and `:331`), and each likely way names its criterion. The line references of `context.md` and of A3 to A22 point where they say. *Summary*'s counts match the tables (25 criteria: 22 Playwright tests, 1 Rust test, 1 reading, 1 screenshot). `## Open` is empty.
+
+### Notes for the builder
+
+- Two more spec files load the pill page and read `.spot.on .hud`: `tests/meeting.spec.ts` (line 231 on, and the frame test at line 657) and `tests/calls.spec.ts` (line 204, the pill's box inside the window and no wider than 480 points). A15's probe, step 2 and the checks of `design.md` name only the six `tests/pill*.spec.ts` files. Run these two as well after step 2 and before you report: the gate runs every UI test, so a break there would otherwise show only at the gate. They read the pill's text, its count and its outer box, which `tests/pill-states.spec.ts` reads too and the proof's second run passed, so a break is not expected and this is not a gap.
+- AC1's "the trace's space runs from the badge to the time" has no number. Today's `.grow` has `margin-left: 8px` and the time slot has 8 points of padding (`src/lib/Pill.svelte:177` and `:124`): the space with a card keeps those two distances and is wider than with no card.
+- AC10's "under an element with `aria-hidden="true"`" includes the card's own element: `design.md` puts the attribute on `.card`. The tests read the accessibility tree with `ariaSnapshot()` (`tests/pill-fixture.ts:82`), which Playwright 1.64 has.
+- `tests/select-menu.spec.ts:8` and `tests/tauri.ts:26` fake a look with no `live_text`. Both read as on and need no change.
+- A1, A2 and A17 keep `probe needed` in `spec.md`; `proof.md` (run 1) shows all three hold. A15 and A18 are the two the next proof run checks as rewritten.
+- The notes of cycles 1 to 4 hold, with `.row` read as `.strip`.
+
 ## Cycle 4 (full)
 
 Cycle 3 found no gap, so this cycle is full. Since then the proof ran (`proof.md`) and the owner answered Q27, Q28 and Q29. 4 gaps, all fixed in Q30. Nothing is open.
