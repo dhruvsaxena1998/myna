@@ -1,6 +1,6 @@
 ---
-frozen:
-signed:
+frozen: 29e872a94e47da14e672e7635e51716281df280f
+signed: owner
 ---
 
 14 `[test]` criteria: 14 tests red, 0 `already true`, 21 criteria by reading or after apply with no test. No row needs the owner; the owner checks the tests before the freeze.
