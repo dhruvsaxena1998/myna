@@ -10,7 +10,12 @@
 - [Q7](questions.md): the Settings preview's stage keeps its height and draws no card. AC16 follows it.
 - [Q8](questions.md) to [Q11](questions.md): #576's shared decisions: the prototype is the design, the fill is flat, the window is 480 × 170 and never resizes, and the two existing keys keep their names and values. Q12 to Q14 replace the "nothing new is stored" of Q11 for one key.
 - [Q12](questions.md) to [Q14](questions.md): the switch "Show your words as you talk": in the pill's settings, on by default, greyed out while "Transcribe while you talk" is off, stored as `pill_live_text`. AC12 to AC15 and AC17 follow them.
-- [Q15](questions.md), [Q16](questions.md): open and non-blocking: what the greyed-out switch shows, and whether a model that can't transcribe while you talk greys it out. AC15 follows the recommended options.
+- [Q15](questions.md), [Q16](questions.md): open and non-blocking: what the greyed-out switch shows, and whether a model that can't transcribe while you talk greys it out, with which description. AC20 and AC21 follow the recommended options.
+- [Q17](questions.md): open and blocking: split the job into the card and the switch, or keep one PR.
+- [Q18](questions.md): open and non-blocking: what the pill draws when it can't read the look. AC23 follows the recommended option, no card.
+- [Q19](questions.md): Settings keeps the look it shows in step with each save; `design.md`, *One source* names the order of the writes. AC22 follows it.
+- [Q20](questions.md): the two existing tests that the new argument of `pill_look_set` changes.
+- [Q21](questions.md), [Q22](questions.md): criteria made testable (AC3, AC5, AC8, AC15 split into AC15, AC20 and AC21), the card in the last 30 s and during a meeting (AC24), and the words added below.
 - [#579](https://github.com/dhruvsaxena1998/myna/issues/579): the issue. Its criterion "Reduce Motion: the card changes size with no motion" holds in every mode here (Q2).
 - [#576](https://github.com/dhruvsaxena1998/myna/issues/576), *Shared decisions*: the source of Q8 to Q11.
 - [#517](https://github.com/dhruvsaxena1998/myna/issues/517), *The live card*, *Motion*, *The window*, *Accessibility*, *Testing Decisions*: the full design. This job builds *The live card* without its springs.
@@ -44,6 +49,8 @@
 - `src-tauri/src/storage.rs`: `read_switch` (line 136) and `write_switch` (line 151): a switch is stored as `1` or `0`, and a missing row reads as the default. Unchanged.
 - `src-tauri/src/session.rs`: Listening shown with the dictation's id (line 672); Writing shown at the stop (line 745); the read loop that sends the lines, and stops after a failure and after the stop (lines 1040 to 1049). Unchanged.
 - `src-tauri/src/voice.rs`: `voice_live` read with a default of on (line 155). Unchanged.
+- `tests/commands.node-test.mjs`: `UNREAD` (line 344 on), the calls whose arguments the test can't read; it lists `PillLook.svelte`'s `pill_look_set` (line 354).
+- `src/routes/settings/+page.ts`: the look read once in the page's load (line 33).
 - `tests/pill-fixture.ts`: `openPill`, `fresh`, `emit`, `settle`, `box`, `lastFrame`, `rows` (the row "Listening, hold" and the worst-case Shortcut). `tests/pill-window.spec.ts`: the window's numbers (`W`, `H`, `M`). `tests/pill-settings.spec.ts`: how a spec opens Settings › Listen with a faked look.
 - `playwright.config.ts` (line 15): WebKit, with Reduce Motion on by default.
 - The prototype: `git show origin/prototype/pill-motion:src/routes/prototype-pill/+page.svelte`: the states `lines1` to `lines3` (lines 22 to 24), the card's markup (lines 390 to 394), and the rules `.shell`, `.card`, `.lines` and `.dots` (lines 446 to 472).
@@ -55,7 +62,7 @@ None.
 
 ## Wiki pages
 
-- `docs/wiki/product/stories/04-dictation.md`: the pill draws the lines in a card (what it shows, when it closes, that only the dots move); the switch "Show your words as you talk"; the **Code:** line gets `src/lib/PillLook.svelte` and `tests/pill-card.spec.ts`
+- `docs/wiki/product/stories/04-dictation.md`: the pill draws the lines in a card (what it shows, when it closes, that only the dots move); the switch "Show your words as you talk"; the **Code:** line gets `src/lib/PillLook.svelte`, `tests/pill-card.spec.ts` and `tests/pill-settings.spec.ts`
 
 ## Glossary
 
@@ -67,12 +74,16 @@ None.
 | Line | One dictation chunk's text as the card shows it. At most three show, oldest first. A line is at most two rows high. |
 | Row (of a line) | One row of text inside a line, 18 points high. Not the pill's row. |
 | Lines event | The event `dictation-lines { id, lines, more }` that Rust sends to the pill page: the dictation's id, its last three chunk texts, and whether speech still waits for its text (#518). |
+| Badge | Waveform's round mark at the row's left end, 24 points wide. It holds a microphone while the pill shows Listening. |
+| Trace | Waveform's level bars, in the row's flexible space between the badge and the time, newest on the right. Capsule has none. |
 | Dots | Three 4-point dots after the last line while `more` is true. The only thing in the card that moves. |
 | Listening | The pill's state while a dictation records. Its `dictation` payload carries the dictation's id. |
 | The hold | The time the Shortcut is held, or a locked or menu dictation runs: while the pill shows Listening. |
 | Position | Where the pill sits on the screen: Bottom centre, Top centre, Bottom right or Top right. Stored as `pill_place`. |
 | Pill's style | Capsule or Waveform. Stored as `pill_style`. Not a cleanup Style. |
 | Look | The pill's settings as one object: style, Position and, from this job, the live text switch. |
+| Settings preview | The pill that Settings › Listen › Pill draws to show the chosen style and Position. Drawn by `src/lib/PillLook.svelte`; it never moves and never has a card. |
+| Stage | The box the Settings preview sits in, 128 px high. |
 | Transcribe while you talk | The switch in Settings › Understand that turns the chunks path on. Stored as `voice_live`, on by default. |
 | Show your words as you talk | The new switch in Settings › Listen › Pill. Off: the pill draws no card. Stored as `pill_live_text`, on by default. Also "the live text switch", "the pill's switch". |
 | Status element | The visually hidden `role="status"` element of the pill page. It holds the state's words for VoiceOver. |

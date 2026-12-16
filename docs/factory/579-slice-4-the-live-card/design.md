@@ -12,10 +12,11 @@ Keep the change in the files below. The tier is high only because of the new set
 | `src/lib/Pill.svelte` | The props `lines`, `more` and `below`; the card; `.hud` becomes the pill's outer box with the row inside it. |
 | `src/routes/pill/+page.svelte` | The `dictation-lines` listener, the held lines, and the three props passed to `Pill`. |
 | `src/lib/PillLook.svelte` | The row "Show your words as you talk"; the prop that greys it out. |
-| `src/routes/settings/+page.svelte` | Passes that prop to `PillLook`. |
+| `src/routes/settings/+page.svelte` | Passes that prop to `PillLook`, and keeps the look it loaded in step with each save (*One source* below). |
 | `src-tauri/src/pill.rs` | `Look.live_text`, read and written under `pill_live_text`; the test of AC17. |
 | `src-tauri/src/lib.rs` | `pill_look_set` takes and sends the third value. |
-| `tests/pill-card.spec.ts` (new), `tests/pill-settings.spec.ts`, `tests/pill-fixture.ts` | The tests of AC1 to AC16. The test writer writes them first; the builder doesn't change a frozen test. |
+| `tests/pill-card.spec.ts` (new), `tests/pill-settings.spec.ts`, `tests/pill-fixture.ts` | The tests of AC1 to AC16 and AC20 to AC24. The test writer writes them first; the builder doesn't change a frozen test. |
+| `tests/pill-settings.spec.ts`, `tests/commands.node-test.mjs` | Two existing tests that the new argument changes (*Existing tests that change* below). |
 | Docs | `docs/wiki/product/stories/04-dictation.md` and `README.md` (*Docs* below). |
 
 ## Rules
@@ -25,15 +26,40 @@ Keep the change in the files below. The tier is high only because of the new set
 - Hold `live: { id: number; lines: string[]; more: boolean } | null`.
 - On `dictation-lines`: keep the payload when `cur?.state === "listening"` and `cur.id === payload.id`. Otherwise drop it. Compare the ids as numbers.
 - On `dictation`: set `live = null` when the payload is not `listening`, or when its `id` differs from `live?.id`. Do this before the early return for `idle`.
-- The card's lines are `live.lines` when all of these hold, else none: `look.live_text !== false`, `cur?.state === "listening"`, `live?.id === cur.id`, and `live.lines.length > 0`.
+- The card's lines are `live.lines` when all of these hold, else none: a look has arrived from Rust, `look.live_text !== false`, `cur?.state === "listening"`, `live?.id === cur.id`, and `live.lines.length > 0`.
+- "A look has arrived" is false at the page's start and becomes true when `pill_look_get` answers or a `pill-look` event comes. A failed `pill_look_get` leaves it false, so the pill draws the default style and Position and no card (AC23, Q18's recommended option). The page still keeps the lines meanwhile.
 - The page keeps the lines also while the switch is off, so switching it on during a dictation shows them at once (AC12).
 - A `listening` with no `id` (the fixture's older rows, the Settings preview) never matches a lines event. That is intended.
 
-**A missing `live_text` is on.** Everywhere on the page side, read the switch as `look.live_text !== false`: a fake backend or an older payload without the field draws the card (AC12, AC13).
+**A missing `live_text` is on.** Everywhere on the page side, read the switch as `look.live_text !== false`: a fake backend or an older payload without the field draws the card (AC12, AC13). This is about a look that arrived without the field, not about a look that never arrived (the rule above).
 
 **No motion but the dots.** Give the card, the row's width and a line's colour no `transition` and no spring. Don't copy the prototype's `transition: color .4s ease`, its `in:lineIn` or its `Spring`s: they are #586's. The page's existing fade of `.spot` stays as it is.
 
 **The page reports the same click rects.** Don't change `measure()`. `.hud` stays the element the `ResizeObserver` watches.
+
+## One source
+
+The switch's value is in four places: the `setting` table (`pill_live_text`), the pill page's `look`, the Settings page's copy of the look, and `PillLook`'s `look`. The `setting` table is the source. A change takes effect at one point: when `set_look` has written `pill_live_text`, its last write.
+
+The order of a save:
+
+1. `PillLook` shows the new value at once, and calls `pill_look_set`.
+2. `set_look` writes `pill_style`, `pill_place`, then `pill_live_text`.
+3. `pill_look_set` sends `pill-look` with the saved look, and the pill page takes it.
+4. The call answers. `PillLook` tells the Settings page the saved look, and the page keeps it as it keeps `voice` (`src/routes/settings/+page.svelte:67`), so the next `PillLook` it builds starts from the saved look (AC22).
+
+What each place holds when a step fails:
+
+- `set_look` refuses the style or Position, or a write fails: `pill_live_text` is not written (it is the last write), no event goes out, and the call fails. `PillLook` puts the old look back and tells the Settings page nothing. Every place holds the old value (AC14, AC22).
+- The `pill-look` event doesn't reach the pill page: the table and Settings hold the new value, and the pill page holds the old one until the next `pill-look` or its next start. This needs a failed send to a page that is up, which is rare: no criterion.
+- The pill page starts and can't read the look: it holds no value and draws no card (AC23).
+
+`PillLook` never tells the Settings page a look that wasn't saved, and the Settings page never changes the look on its own.
+
+## Existing tests that change
+
+- `tests/pill-settings.spec.ts:38` compares the arguments of `pill_look_set` with `toEqual`. Each of its two objects gets `liveText: true`: the fake look has no `live_text`, which reads as on. The test writer makes this change with AC13's test. The comment on line 33, "#579 grows it", loses that half (Q7).
+- `tests/commands.node-test.mjs:354` lists `src/lib/PillLook.svelte: invoke("pill_look_set")` in `UNREAD`, the calls whose arguments it can't read. With the arguments written out as `{ style, place, liveText }` the test can read them and line 386 fails on the extra entry: remove the entry. The test then checks the three names against the Rust command.
 
 ## `Pill.svelte`: the markup
 
@@ -86,24 +112,25 @@ If the probe of A1 shows that WebKit doesn't cut the start this way, stop and re
 **`PillLook.svelte`.**
 
 - A third `<li class="row">` after Position, before the preview's stage: the label "Show your words as you talk", and `<input type="checkbox" role="switch" class="switch">`, built as the "Transcribe while you talk" row is (`src/routes/settings/+page.svelte:335`).
-- The description, until Q15 is answered: "Shows the last lines in the pill while you hold the keys." when the switch can be used, and "Needs Transcribe while you talk" when it is greyed out.
-- A new prop, `live: boolean`: true when "Transcribe while you talk" is on and the voice typing model can do it. The Settings page passes `(voice.live ?? true) && !!sttPick?.live` (Q16's recommended option). With `live` false the input is `disabled` and shows off, whatever is stored (Q15's recommended option).
-- `save` sends the look's stored `live_text`, never what the greyed-out input shows: a change of Style while the row is greyed out must not store off (AC15).
-- `save` calls `pill_look_set` with `{ style, place, liveText }`. A failed save puts the old look back and shows the error, as today (AC14).
+- The description has three texts, until Q15 and Q16 are answered: "Shows the last lines in the pill while you hold the keys." when the switch can be used; "Needs Transcribe while you talk" when "Transcribe while you talk" is off (AC15); and "Not available for this model" when it is on and the row is greyed out because of the model: the model can't do it, no model is picked, or the model list didn't load (AC21). The last text is the one the "Transcribe while you talk" row shows in the same case (`src/routes/settings/+page.svelte:336`).
+- The Settings page tells `PillLook` two things: whether "Transcribe while you talk" is on (`voice.live ?? true`), and whether the voice typing model can do it (`!!sttPick?.live`). The row can be used only when both are true (Q16's recommended option); which is false picks the description. When the row can't be used, the input is `disabled` and shows off, whatever is stored (Q15's recommended option).
+- `save` sends the look's stored `live_text`, never what the greyed-out input shows: a change of Style while the row is greyed out must not store off (AC20).
+- `save` calls `pill_look_set` with `{ style, place, liveText }`, where `liveText` is always a boolean: `look.live_text !== false` for a look that came without the field (AC13). A failed save puts the old look back and shows the error, as today (AC14).
+- After a save that succeeded, `PillLook` gives the saved look to the Settings page (*One source*, step 4).
 
 ## Order of steps
 
 1. Rust: `Look.live_text`, `look`, `set_look`, `pill_look_set`. Done when: `cargo test pill::` passes with AC17's test green, and `cargo clippy` shows no new warning.
 2. `Pill.svelte`: `.hud` as the outer box with `.row` inside, no card yet. Done when: `tests/pill-states.spec.ts`, `tests/pill-window.spec.ts`, `tests/pill-settings.spec.ts` and `tests/pill.spec.ts` pass as before (A15).
-3. `pillState.ts` and the pill page: the listener, the held lines, the props. `Pill.svelte`: the card and its CSS. Done when: AC1 to AC12 pass.
-4. `PillLook.svelte` and the Settings page: the row and its prop. Done when: AC13 to AC16 pass.
+3. `pillState.ts` and the pill page: the listener, the held lines, the props. `Pill.svelte`: the card and its CSS. Done when: AC1 to AC12, AC23 and AC24 pass.
+4. `PillLook.svelte` and the Settings page: the row and its prop. Done when: AC13 to AC16 and AC20 to AC22 pass, and `pnpm test:unit` passes with the `UNREAD` entry removed.
 5. The docs. Done when: each line under *Docs* is in the diff.
 6. The screenshots of AC19, into `exhibits/`, from a dev build (`pnpm tauri dev`) or from the Playwright page.
 7. The checks below.
 
 ## Docs
 
-- `docs/wiki/product/stories/04-dictation.md`, *How it works today*: replace "The pill doesn't draw them yet (#579)" in the line on the lines event with what the pill draws: the card, three lines, the last two rows, the dots, when it closes, and that only the dots move. Add one line for the switch: its name, where it is, on by default, greyed out while "Transcribe while you talk" is off, and that it changes only what the pill draws. Add `src/lib/PillLook.svelte`, `tests/pill-card.spec.ts` and `tests/pill-settings.spec.ts` to the **Code:** line when they are missing. Each line links this pack's `spec.md`.
+- `docs/wiki/product/stories/04-dictation.md`, *How it works today*: replace "The pill doesn't draw them yet (#579)" in the line on the lines event with what the pill draws: the card, three lines, the last two rows, the dots, when it closes, and that only the dots move. Add one line for the switch: its name, where it is, on by default, greyed out while "Transcribe while you talk" is off or the model can't do it, that it changes only what the pill draws, and that the pill draws no card until it has read the look. Add `src/lib/PillLook.svelte`, `tests/pill-card.spec.ts` and `tests/pill-settings.spec.ts` to the **Code:** line when they are missing. Each line links this pack's `spec.md`.
 - `README.md`: the pill's line under what works today (line 11) says that the pill shows your words while you talk and names the switch. The planned line "The pill showing your words while you talk (#517)" (line 36) loses that part and keeps "Transcribe while you talk on more models (#516)".
 - `GLOSSARY.md`: no new entry. The pill's words are this pack's, as in #577 and #581.
 
