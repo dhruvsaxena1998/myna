@@ -1,4 +1,39 @@
-5 probes: 3 hold, 2 wrong, 0 unproven. The owner and the spec review need to decide on A15 (the inner element can't be named `.row`, because the Settings page styles every `.prefs .row`) and A18 (in Capsule, the "Listening, hold" row with the longest Shortcut is 389 points wide, not over 400, but the "Listening, menu" row is 412).
+5 probe-needed items: 2 probed, 3 carried; 5 hold, 0 wrong, 0 unproven. Nothing needs the owner. A15 and A18, rewritten after Run 1 (Q28, Q29), now hold.
+
+## Run 2
+
+### A1: The cut to the last two rows can be drawn in WKWebView with CSS only
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A2: Three lines of two rows each in Waveform make a pill 170 points high
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A15: The existing pill tests keep passing when `.hud` stays the outer box and the row moves into an element inside it with the class `strip`
+
+**Result:** holds
+
+- Probe: step 2 of `design.md` applied to `src/lib/Pill.svelte`, then reverted. The five slots, the trace and the end space moved into `<div class="strip">` inside `.hud`. `.hud` became `flex-direction: column; align-items: center; overflow: hidden` and kept its fill, edge, `max-width: 480px`, font and corner radius (20 px Capsule, 14 px Waveform). `.strip` took `display: flex; align-items: center; align-self: stretch; white-space: nowrap`, the height (40 px, Waveform 44 px) and the paddings (`0 6px 0 12px`, Waveform `0 7px 0 14px`).
+- Command: `pnpm exec playwright test tests/pill.spec.ts tests/pill-states.spec.ts tests/pill-window.spec.ts tests/pill-settings.spec.ts tests/pill-buttons.spec.ts tests/pill-glass-contrast.spec.ts tests/meeting.spec.ts tests/calls.spec.ts --reporter=line`
+- Output: `198 passed (4.2m)`, exit 0. Per file: `pill.spec.ts` 31, `pill-states.spec.ts` 21, `pill-window.spec.ts` 6, `pill-settings.spec.ts` 7 (with `:57 › the preview draws the same as the pill`, the test that failed in Run 1), `pill-buttons.spec.ts` 4, `pill-glass-contrast.spec.ts` 66, `meeting.spec.ts` 46, `calls.spec.ts` 17. `meeting.spec.ts` and `calls.spec.ts` also read `.spot.on .hud`, and they pass too.
+
+### A17: A change of the emulated Reduce Motion reaches a page that is already open in Playwright's WebKit
+
+**Result:** holds (carried from Run 1, unchanged)
+
+### A18: In Capsule the row of a menu dictation with the fixture's longest Shortcut is wider than 400 points and no wider than 480
+
+**Result:** holds
+
+- Probe: a scratch spec under `tests/`. It calls `openPill(page, { style })`, plays "Listening, menu" and then "Listening, hold" of `rows({ worst: true })`, and then emits AC3's exact payload `dictation { state: "listening", hold: false, key: "LCtrl+RAlt+LShift+Space", limit: 300, id: 7 }`. After each one it waits with `settle` and prints the width of `box(page)`. It ran in Capsule and Waveform, once with step 2 of `design.md` applied (`.strip`) and twice on the code as it is.
+- Command: `pnpm exec playwright test tests/zz-probe-a18.spec.ts --reporter=line`
+- Output, the same in all three runs:
+  - `A18 capsule row="Listening, menu" width=411.609375 text="Listening Press ⌃L⌥R⇧LSpace again to paste 0:00"`
+  - `A18 capsule row="Listening, hold" width=389.109375`
+  - `A18 capsule AC3-payload width=411.609375`
+  - `A18 wave … width=246.125` for all three
+- The menu row and AC3's payload are 411.6 points wide in Capsule: more than 400 and no more than 480. The held row is 389.1 points, as the assumption says. Adding `id: 7` to the payload doesn't change the width.
 
 ## Run 1
 
