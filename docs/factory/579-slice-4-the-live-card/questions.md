@@ -1,57 +1,5 @@
 ## Open
 
-### Q15: What does the greyed-out switch show?
-
-**Blocking:** no — a small UI detail of one Settings row, and a later change is one line.
-
-**Impact:** the greyed-out row reads a little differently from what the owner pictured — the user — normal use — one line in `PillLook.svelte`.
-
-While "Transcribe while you talk" is off, "Show your words as you talk" can't be switched on (Q13). The answer doesn't say what the greyed-out switch shows, or what its description says.
-
-- (a) It shows off, and the stored value is kept: when "Transcribe while you talk" goes on again, the switch shows what was stored. Description: "Needs Transcribe while you talk". With the switch usable: "Shows the last lines in the pill while you hold the keys."
-- (b) It shows its stored value, greyed out, as "Transcribe while you talk" does for a model that can't do it (#518, Q33).
-
-Recommendation: (a). The owner's words were "we can't even switch on the new switch", which reads as a switch that is off. The spec's AC20 and `design.md` follow (a).
-
-### Q16: A speech model that can't transcribe while you talk: is the new row greyed out too?
-
-**Blocking:** no — a small UI detail; the pill draws no card in this case whatever the row shows.
-
-**Impact:** with another voice typing model, the row looks usable and does nothing — the user — normal use — one expression in the Settings page.
-
-With a voice typing model other than Parakeet TDT v3 (GGUF), "Transcribe while you talk" is greyed out and keeps its stored value, which may be on. No lines are sent then.
-
-- (a) Greyed out too: the row can be used only when "Transcribe while you talk" is on and the model can do it. Its description then says "Not available for this model", the text the "Transcribe while you talk" row shows in the same case. The same holds while no voice typing model is picked or the model list didn't load.
-- (b) Greyed out only when the stored "Transcribe while you talk" is off.
-
-Recommendation: (a). The row should look usable only when it does something. AC21 and `design.md` follow (a).
-
-### Q17: Split into: the card, then the switch?
-
-**Blocking:** yes — a split changes the scope and the risk tier of this job.
-
-**Impact:** one PR of 24 criteria at high risk is slower to review, and a problem in the switch holds back the card — the owner — normal use — a split after the build means a second pack and a rebase.
-
-The spec has 24 criteria, more than about 15, in two groups.
-
-- (a) Split. Child 1, the card: AC1 to AC11, AC24 and the three pill screenshots of AC19. It stores nothing, so it is medium risk (IPC, Shared frontend state). Child 2, the switch: AC12 to AC18, AC20 to AC23 and the two Settings screenshots of AC19. It is stacked on child 1 and keeps the high tier.
-- (b) Keep one PR. The card ships with its switch, as the owner asked in the interview (Q12).
-
-Recommendation: (b). The two groups are not independent: child 2 needs child 1's code, so it would be a stacked PR, and the card would ship for a while with no way to switch it off. The change stays in about seven source files.
-
-### Q18: What does the pill draw when it can't read the look?
-
-**Blocking:** no — it is seen only after one failed read at the pill page's start, and a later change is one line.
-
-**Impact:** with (a), a user who switched the live text off sees the card until the next start or the next change of the look; with (b), a user who has it on sees no card for that time — the user — after one fault — one line in the pill page.
-
-The pill page reads the look once at its start (`pill_look_get`). When the read fails, the page keeps the default look and doesn't try again. Today that means Capsule at Bottom centre. With the new switch the default look would have the card on, also for a user who stored it off: *Must never happen* 2 says the pill never draws a card with the switch off.
-
-- (a) The default look, card on, as the default style is drawn today. *Must never happen* 2 gets this exception in its wording.
-- (b) No card until a look arrives (the read's answer, or a `pill-look` event). The pill is then the pill of today.
-
-Recommendation: (b). It keeps the promise with no exception, and what the user gets in the fault is the pill they have today. AC23 and `design.md` follow (b).
-
 ## Answered
 
 ### Q19: Settings keeps the look it shows in step with each save
@@ -110,7 +58,7 @@ Added by the owner in the first round: some people want the faster paste and no 
 
 The owner asked why VoiceOver came up at all; the foreman read that as "nothing new for VoiceOver here". The options were (a) not read, and (b) each new line announced.
 
-### Q13: The new switch: on or off by default?
+### Q13: The new switch: on or off by default? [superseded by Q23]
 
 **Answer:** On by default while "Transcribe while you talk" is on. While "Transcribe while you talk" is off, the switch can't be switched on. (user)
 
@@ -191,3 +139,69 @@ The owner wants the live text showing first, and all motion in #586.
 - (c) Build #586 first, then this slice.
 
 Recommendation: (a). It is what the issue's criteria describe, it is one spring on one element, and #586 keeps the slots.
+
+### Q17: Split into: the card, then the switch?
+
+**Answer:** (b) Keep one PR. The card ships with its switch. (user)
+
+The owner: "if it's not much we can keep it in a single" PR.
+
+The spec has 24 criteria, more than about 15, in two groups.
+
+- (a) Split. Child 1, the card: AC1 to AC11, AC24 and the three pill screenshots of AC19. It stores nothing, so it is medium risk (IPC, Shared frontend state). Child 2, the switch: AC12 to AC18, AC20 to AC23 and the two Settings screenshots of AC19. It is stacked on child 1 and keeps the high tier.
+- (b) Keep one PR. The card ships with its switch, as the owner asked in the interview (Q12).
+
+Recommendation: (b). The two groups are not independent: child 2 needs child 1's code, so it would be a stacked PR, and the card would ship for a while with no way to switch it off. The change stays in about seven source files.
+
+### Q18: What does the pill draw when it can't read the look?
+
+**Answer:** (b) No card until a look arrives. Recommendation taken. (user)
+
+Taken by the owner's standing rule for small non-blocking details. The owner also said the pill shows "as usual" until text is transcribed.
+
+The pill page reads the look once at its start (`pill_look_get`). When the read fails, the page keeps the default look and doesn't try again. Today that means Capsule at Bottom centre. With the new switch the default look would have the card on, also for a user who stored it off: *Must never happen* 2 says the pill never draws a card with the switch off.
+
+- (a) The default look, card on, as the default style is drawn today. *Must never happen* 2 gets this exception in its wording.
+- (b) No card until a look arrives (the read's answer, or a `pill-look` event). The pill is then the pill of today.
+
+Recommendation: (b). It keeps the promise with no exception, and what the user gets in the fault is the pill they have today. AC23 and `design.md` follow (b).
+
+### Q15: What does the greyed-out switch show? [superseded by Q23]
+
+**Answer:** Neither. The row is never greyed out: it is hidden (Q23). (user)
+
+While "Transcribe while you talk" is off, "Show your words as you talk" can't be switched on (Q13). The answer doesn't say what the greyed-out switch shows, or what its description says.
+
+- (a) It shows off, and the stored value is kept: when "Transcribe while you talk" goes on again, the switch shows what was stored. Description: "Needs Transcribe while you talk". With the switch usable: "Shows the last lines in the pill while you hold the keys."
+- (b) It shows its stored value, greyed out, as "Transcribe while you talk" does for a model that can't do it (#518, Q33).
+
+Recommendation: (a). The owner's words were "we can't even switch on the new switch", which reads as a switch that is off. The spec's AC20 and `design.md` follow (a).
+
+### Q16: A speech model that can't transcribe while you talk: is the new row greyed out too? [superseded by Q23]
+
+**Answer:** Neither. The row is never greyed out: it is hidden (Q23). (user)
+
+With a voice typing model other than Parakeet TDT v3 (GGUF), "Transcribe while you talk" is greyed out and keeps its stored value, which may be on. No lines are sent then.
+
+- (a) Greyed out too: the row can be used only when "Transcribe while you talk" is on and the model can do it. Its description then says "Not available for this model", the text the "Transcribe while you talk" row shows in the same case. The same holds while no voice typing model is picked or the model list didn't load.
+- (b) Greyed out only when the stored "Transcribe while you talk" is off.
+
+Recommendation: (a). The row should look usable only when it does something. AC21 and `design.md` follow (a).
+
+### Q23: The pill's switch is hidden, never greyed out
+
+**Answer:** "Show your words as you talk" shows in the pill's settings only while "Transcribe while you talk" is on and the voice typing model can do it. Otherwise the row is not shown at all. There is no greyed-out state: when the row shows, it can be switched on or off. It is on by default, and a hidden row keeps its stored value. (user)
+
+This replaces Q13's "can't be switched on", and Q15 and Q16, which asked what a greyed-out row shows. The owner: "no greyed out switch … it can just be enabled or disabled".
+
+### Q24: "Transcribe while you talk" is hidden for a model that can't do it
+
+**Answer:** The "Transcribe while you talk" switch shows only when the voice typing model can transcribe while you talk. With another model the switch is not shown, where #518 (Q33) greys it out. Its stored value is kept. This job adds it with its own acceptance criteria. (user)
+
+The owner asked for the same rule as Q23 on the model's switch: a switch that can do nothing is not shown.
+
+### Q25: The pill is the usual row until the first text
+
+**Answer:** A dictation starts with the usual pill. The card shows once the first text is back, and the pill changes from the row to the card then. The motion of that change is #586's (Q2). (user)
+
+This confirms Q5.
