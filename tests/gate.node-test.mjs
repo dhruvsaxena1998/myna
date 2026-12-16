@@ -20,7 +20,8 @@ function tempDir() {
   return d;
 }
 const put = (file, text) => (mkdirSync(dirname(file), { recursive: true }), writeFileSync(file, text));
-const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+// No GIT_* and no GATE_BASE of the caller: the pre-push hook exports GATE_BASE when it runs the gate, and it would set the base of every gate a test runs.
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_") && k !== "GATE_BASE"));
 
 /**
  * A *Gate* table with `rows` ([check, command, deadline cell, runs-when cell?]), in a config.md like the real one.
