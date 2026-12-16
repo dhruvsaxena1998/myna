@@ -1,18 +1,5 @@
 ## Open
 
-### Q27: Keep the spec review's fixes?
-
-**Blocking:** yes — the build follows these fixes.
-
-**Impact:** the build follows a fix the owner doesn't want — the owner — normal use — a changed answer and one more review cycle.
-
-The spec review answered Q19, Q20, Q21, Q22 and Q26 itself, from the owner's recorded answers and the code.
-
-- (a) Keep them all.
-- (b) Overturn the ones the owner names.
-
-Recommendation: (a).
-
 ## Answered
 
 ### Q26: The pack carries Q23 to Q25
@@ -224,3 +211,7 @@ The owner asked for the same rule as Q23 on the model's switch: a switch that ca
 **Answer:** A dictation starts with the usual pill. The card shows once the first text is back, and the pill changes from the row to the card then. The motion of that change is #586's (Q2). (user)
 
 This confirms Q5.
+
+### Q27: Keep the spec review's fixes?
+
+**Answer:** (a) Keep them all: Q19, Q20, Q21, Q22 and Q26. Recommendation taken. (user)
