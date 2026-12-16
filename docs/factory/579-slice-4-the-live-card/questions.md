@@ -215,3 +215,15 @@ This confirms Q5.
 ### Q27: Keep the spec review's fixes?
 
 **Answer:** (a) Keep them all: Q19, Q20, Q21, Q22 and Q26. Recommendation taken. (user)
+
+### Q28: The proof found A15 wrong: the inner row can't be named `.row`
+
+**Answer:** The row's element inside `.hud` gets a class name that no page styles, not `.row`. A15 is rewritten to say so. Recommendation taken. (user)
+
+Taken by the owner's standing rule for small details that only the builder notices. The probe (`proof.md`, A15): with the class `.row`, the Settings page's rule `.prefs .row` (`design/tokens.css:301`) made the preview 60 points taller and `tests/pill-settings.spec.ts:57` failed. With another class name all 65 tests of the three pill specs passed. The options were another class name, or a change to the Settings rule.
+
+### Q29: The proof found A18 wrong: which Capsule row is wider than 400 points
+
+**Answer:** AC3's Capsule case plays the row "Listening, menu" with the fixture's longest Shortcut, which is 412 points wide. A18 names that row. Recommendation taken. (user)
+
+Taken by the owner's standing rule for small details that only the builder notices. The probe (`proof.md`, A18): "Listening, hold" with the longest Shortcut is 389 points wide, not over 400; "Listening, menu" is 412. The options were the menu row, or dropping the wider-than-the-card case from AC3.
