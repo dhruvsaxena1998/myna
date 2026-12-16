@@ -1,6 +1,6 @@
 ---
-frozen:
-signed:
+frozen: 677bc2b79940162db37cc736d50f5127f6b135ca
+signed: owner
 ---
 
 24 `[test]` criteria (AC1 to AC17, AC20 to AC25; AC18 is `[reading]`, AC19 is `[screenshot]`): 23 tests red, 1 already true, 1 stub. No row needs the owner.
