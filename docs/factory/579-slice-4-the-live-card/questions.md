@@ -1,17 +1,5 @@
 ## Open
 
-### Q1: The goal, in my words
-
-**Blocking:** yes — the spec is written from the confirmed goal.
-
-**Impact:** the spec builds the wrong thing — the owner — normal use — a new spec.
-
-While I hold the Shortcut with "Transcribe while you talk" on, the pill grows a card that shows the last three chunks of my words, so I can read what Myna heard before I release. The card sits above the row, or below it at a top Position. With lines the card is 400 points wide, the row stretches to that width, the time sits at the right edge, and Waveform's trace fills the row. The newest line is bright and older lines are dim. Three dots end the last line while more text is coming. The page draws the `dictation-lines` event of #518 only when its id is the id of the dictation the pill shows.
-
-The problem: #518 sends the lines and the pill draws none of them.
-
-Out: the chunks and the lines event (#518, done), the springs of the row's slots (#586), the drag (#578), Liquid Glass (#587), live text for meetings (#267).
-
 ### Q2: Does this slice build the card's motion, with #586 still open?
 
 **Blocking:** yes — it decides whether the card moves at all in this slice, and two of the issue's criteria.
@@ -26,20 +14,15 @@ Out: the chunks and the lines event (#518, done), the springs of the row's slots
 
 Recommendation: (a). It is what the issue's criteria describe, it is one spring on one element, and #586 keeps the slots.
 
-### Q3: A line longer than two rows: its first two rows, or its last two?
-
-**Blocking:** yes — it changes which words the user reads.
-
-**Impact:** a long chunk shows its start and hides its newest words and the dots — the user — normal use — a change to one style rule and its test.
-
-The issue and #517 say each line is "cut to its last two rows". The prototype cuts to the first two rows and ends them in "…" (`-webkit-line-clamp: 2`), which also cuts the three dots off a long last line. The prototype's sample lines are all two rows or shorter, so it never showed this case.
-
-- (a) The last two rows: the end of the chunk shows, its start is cut with no "…", and the dots always show.
-- (b) The first two rows, ending in "…", as the prototype's code does. The dots don't show after a long last line.
-
-Recommendation: (a). The issue says it twice, and the prototype never drew a long line, so nothing approved by eye is lost.
-
 ## Answered
+
+### Q1: The goal, in my words
+
+**Answer:** While I hold the Shortcut with "Transcribe while you talk" and the pill's live text switch (Q12) both on, the pill grows a card that shows the last three chunks of my words, so I can read what Myna heard before I release. The card sits above the row, or below it at a top Position. With lines the card is 400 points wide, the row stretches to that width, the time sits at the right edge, and Waveform's trace fills the row. The newest line is bright and older lines are dim. Three dots end the last line while more text is coming. The page draws the `dictation-lines` event of #518 only when its id is the id of the dictation the pill shows. With the pill's switch off, Myna still transcribes during the hold and the pill stays as today. (user)
+
+The problem: #518 sends the lines and the pill draws none of them.
+
+Out: the chunks and the lines event (#518, done), the springs of the row's slots (#586), the drag (#578), Liquid Glass (#587), live text for meetings (#267).
 
 ### Q8: The design to build is the approved prototype
 
@@ -123,3 +106,16 @@ Taken by the owner's standing rule for small non-blocking details: the foreman t
 - (b) Grow it to 200 px now.
 
 Recommendation: (a).
+
+### Q3: A line longer than two rows: its first two rows, or its last two?
+
+**Answer:** (a) The last two rows: the end of the chunk shows, its start is cut with no "…", and the dots always show. Recommendation taken. (user)
+
+This differs from the prototype's code, which cuts to the first two rows.
+
+The issue and #517 say each line is "cut to its last two rows". The prototype cuts to the first two rows and ends them in "…" (`-webkit-line-clamp: 2`), which also cuts the three dots off a long last line. The prototype's sample lines are all two rows or shorter, so it never showed this case.
+
+- (a) The last two rows: the end of the chunk shows, its start is cut with no "…", and the dots always show.
+- (b) The first two rows, ending in "…", as the prototype's code does. The dots don't show after a long last line.
+
+Recommendation: (a). The issue says it twice, and the prototype never drew a long line, so nothing approved by eye is lost.
