@@ -61,17 +61,6 @@ Recommendation: (a).
 
 Recommendation: (a).
 
-### Q6: Does VoiceOver read the lines?
-
-**Blocking:** no — #517 already keeps everything but the state's words silent.
-
-**Impact:** VoiceOver talks over the user's own dictation — the user — normal use — one attribute.
-
-- (a) No. The card is hidden from VoiceOver, as the clock and the trace are (#517, *Accessibility*).
-- (b) Yes, each new line is announced.
-
-Recommendation: (a).
-
 ### Q7: Does the Settings preview's stage grow to 200 px in this slice?
 
 **Blocking:** no — the preview draws Listening only, with no card.
@@ -84,6 +73,28 @@ Recommendation: (a).
 - (b) Grow it to 200 px now.
 
 Recommendation: (a).
+
+### Q13: The new switch: on or off by default?
+
+**Blocking:** yes — it decides what every user sees after the update.
+
+**Impact:** the card shows for people who didn't ask for it, or nobody finds the live text — the user — normal use — one default.
+
+- (a) On: the live text shows unless the user switches it off. "Transcribe while you talk" is on by default too.
+- (b) Off: the pill stays as today until the user switches the live text on.
+
+Recommendation: (a). The live text is this milestone's first goal, and the switch is there for those who don't want it.
+
+### Q14: Where does the switch sit, and what is it called?
+
+**Blocking:** no — a later move or rename is cheap; the stored key is the part that stays.
+
+**Impact:** the switch is harder to find — the user — normal use — one row moved.
+
+- (a) In Settings, right under "Transcribe while you talk", named "Show your words in the pill", greyed out while "Transcribe while you talk" is off. Stored as a new key, `voice_live_text`.
+- (b) In the pill's settings, beside Style and Position.
+
+Recommendation: (a). It only does something while "Transcribe while you talk" is on.
 
 ## Answered
 
@@ -102,3 +113,16 @@ Recommendation: (a).
 ### Q11: Stored data
 
 **Answer:** Nothing new is stored. The `pill_style` and `pill_place` keys keep their names and values, and there is no database change. (from #576)
+
+### Q12: A switch for the live text in the pill
+
+**Answer:** A new switch in Settings turns the live text in the pill on or off. With it off and "Transcribe while you talk" on, Myna still transcribes during the hold and the pill never grows a card, as today. The switch changes only what the pill draws. (user)
+
+Added by the owner in the first round: some people want the faster paste and no growing pill.
+
+### Q6: Does VoiceOver read the lines?
+
+**Answer:** No. The card is hidden from VoiceOver, as the clock and the trace are (#517, *Accessibility*). Recommendation taken. (user)
+
+The owner asked why VoiceOver came up at all; the foreman read that as "nothing new for VoiceOver here". The options were (a) not read, and (b) each new line announced.
+
