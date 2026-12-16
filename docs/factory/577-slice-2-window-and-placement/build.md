@@ -1,5 +1,43 @@
 # Build
 
+## Round 1 (slice 2b)
+
+### What changed
+
+- `src-tauri/src/pill.rs`: the stubs filled in (`Which`, `Move`, `Placing`, `flip`, `screen_of`, `pick`, `clamp`, `after_screens`); the `PLACING` lock; the focused-window read through Accessibility (`focused_centre`); `place` now calls `place_on(.., Which::Focused)`, with one short thread per placement and a ticket check on the main thread; `on_screens` and `observe_screens` (observer on the main queue, started in `setup`); the poll's main-thread closure calls `away`.
+- `src-tauri/src/lib.rs`: `pill_look_set` places with `Which::Own` only when the Position changed (AC26); the launch places with `Which::Main` (AC49); the `Do::Offer` arm calls `pill::place` (AC50).
+- `README.md`, `docs/wiki/product/stories/04-dictation.md` (how it works, one decision), `docs/wiki/product/stories/05-meeting-capture.md` (offer line) (AC42).
+- Frozen tests are unchanged; the 14 now pass.
+
+### Gate
+
+- app builds: pass (89 s)
+- Rust tests: pass (81 s)
+- clippy: pass (136 s); 15 warnings, none in lines this round adds (`src/lib.rs:1363` is an older line)
+- frontend types: pass (5 s)
+- unit tests: pass (68 s)
+- extension tests: pass (1 s)
+- UI tests: pass (287 s)
+
+Test counts: Rust 869 -> 883 passed (the 14 frozen tests); UI 585 passed.
+
+<details><summary>Last lines of output</summary>
+
+```
+test result: ok. 883 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out
+585 passed (4.8m)
+```
+
+</details>
+
+Checks of `design.md`: the `spawn`/`Mutex`/`.lock()` diff lines are the one `spawn` in `place_on`, `PLACING` and its short single-statement locks, the one `POLL` lock of `on_screens`, and the three database locks of `lib.rs`; no new `makeKey`, `orderFront`, `activate`, `setFrame` or `setContentSize` in `pill.rs`.
+
+Not run: the `pnpm tauri dev` hand check (a builder can't see the screen or plug in a second screen). Not run, for the owner: the criteria after apply (AC24, AC25, AC37, AC38, AC39, AC44, AC51, AC53), and the hand check of `spec.md` *Risk* on two screens: A5, A11 and A12.
+
+### Left running
+
+None.
+
 ## Round 1
 
 ### What changed

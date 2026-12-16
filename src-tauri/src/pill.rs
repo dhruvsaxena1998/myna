@@ -6,6 +6,7 @@
 
 use objc2::ClassType;
 use objc2_app_kit::{NSEvent, NSPanel, NSScreen, NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior as B, NSWindowStyleMask};
+use std::ffi::c_void;
 use std::sync::Mutex;
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 use crate::{look, storage};
@@ -70,19 +71,87 @@ pub fn setup(w: &WebviewWindow) {
     ns.setCollectionBehavior(B::CanJoinAllSpaces | B::FullScreenAuxiliary | B::Stationary | B::IgnoresCycle);
     ns.setHidesOnDeactivate(false);
     ns.orderFrontRegardless();
+    observe_screens(w.app_handle().clone());
 }
 
-/// Moves the pill window to `place` ("bottom", "top-right", ...) on the main screen.
-/// The page sets the pill `MARGIN` points inside the window.
+/// Moves the pill window to `place` ("bottom", "top-right", ...) on the focused screen: the one holding the
+/// focused window's centre, and the main screen when the read fails. The page sets the pill `MARGIN` points
+/// inside the window.
 pub fn place(app: &AppHandle, place: String) {
+    place_on(app, place, Which::Focused);
+}
+
+/// Places the window at `place` on the screen `which` asks for. The newest placement wins. Never waits for the
+/// focused-window read: it runs on its own thread, so the caller (the main thread) returns at once.
+pub fn place_on(app: &AppHandle, place: String, which: Which) {
     let Some(w) = app.get_webview_window("pill") else { return };
-    let _ = app.run_on_main_thread(move || {
-        let (Some(ns), Some(mtm)) = (ns(&w), MainThreadMarker::new()) else { return };
-        let Some(screen) = NSScreen::mainScreen(mtm) else { return };
-        // visible: below the menubar, above the Dock. Only the origin is set: the window's size is the config's.
-        let to = frame(screen.visibleFrame(), &place, ns.frame().size);
-        ns.setFrameOrigin(to.origin);
+    let t = PLACING.lock().unwrap().ask(place.clone());
+    let app = app.clone();
+    if which == Which::Main {
+        apply(&app, w, place, which, None, t);
+        return;
+    }
+    std::thread::spawn(move || {
+        let centre = focused_centre();
+        apply(&app, w, place, which, centre, t);
     });
+}
+
+/// Step two of a placement, on the main thread: a newer placement makes this one do nothing.
+fn apply(app: &AppHandle, w: WebviewWindow, place: String, which: Which, centre: Option<NSPoint>, t: u64) {
+    let _ = app.run_on_main_thread(move || {
+        if !PLACING.lock().unwrap().newest(t) {
+            return;
+        }
+        let (Some(ns), Some(mtm)) = (ns(&w), MainThreadMarker::new()) else { return };
+        let screens = NSScreen::screens(mtm);
+        if screens.is_empty() {
+            return;
+        }
+        let frames: Vec<NSRect> = screens.iter().map(|s| s.frame()).collect();
+        let main = NSScreen::mainScreen(mtm).and_then(|m| frames.iter().position(|f| *f == m.frame())).unwrap_or(0);
+        let centre = centre.map(|c| flip(c, frames[0].size.height));
+        let i = pick(which, centre_of(ns.frame()), centre, &frames, main);
+        // visible: below the menubar, above the Dock. Only the origin is set: the window's size is the config's.
+        let to = frame(screens.objectAtIndex(i).visibleFrame(), &place, ns.frame().size);
+        ns.setFrameOrigin(to.origin);
+        let o = ns.frame().origin; // read back: AppKit may round it
+        PLACING.lock().unwrap().applied((o.x, o.y));
+    });
+}
+
+/// A screen change, on the main thread: places the window again, or clamps a dragged pill.
+fn on_screens(app: &AppHandle) {
+    if MainThreadMarker::new().is_none() {
+        return;
+    }
+    let Some(w) = app.get_webview_window("pill") else { return };
+    let Some(ns) = ns(&w) else { return };
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    let window = ns.frame();
+    let (want, dragged) = {
+        let p = PLACING.lock().unwrap();
+        (p.want.clone(), p.dragged)
+    };
+    let hit = POLL.lock().unwrap().rects.first().copied();
+    let screens: Vec<(NSRect, NSRect)> = NSScreen::screens(mtm).iter().map(|s| (s.frame(), s.visibleFrame())).collect();
+    match after_screens(window, want.as_deref(), dragged, hit, &screens) {
+        Move::Stay => {}
+        Move::Place(p, which) => place_on(app, p, which),
+        Move::By(dx, dy) => ns.setFrameOrigin(NSPoint::new(window.origin.x + dx, window.origin.y + dy)),
+    }
+}
+
+/// Watches for a change of the screens (one plugged in or out, a new resolution) for the app's whole run.
+fn observe_screens(app: AppHandle) {
+    use objc2_app_kit::NSApplicationDidChangeScreenParametersNotification;
+    use objc2_foundation::{NSNotificationCenter, NSOperationQueue};
+    // The main queue, so the block runs on the main thread whichever thread AppKit posts from.
+    let block = block2::RcBlock::new(move |_| on_screens(&app));
+    let queue = NSOperationQueue::mainQueue();
+    // SAFETY: the name is AppKit's own constant; the block is kept alive below.
+    let observer = unsafe { NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(NSApplicationDidChangeScreenParametersNotification), None, Some(&queue), &block) };
+    std::mem::forget(observer); // for the app's whole run
 }
 
 /// The points between the window's edge and the pill. The page's `.spot` offsets are the same 8 px.
@@ -101,18 +170,18 @@ fn frame(visible: NSRect, place: &str, size: NSSize) -> NSRect {
     NSRect::new(NSPoint::new(x, y), size)
 }
 
-// Slice 2b stubs (tests first): no behaviour yet, the builder replaces each body.
 /// The screen a placement asks for.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Which {
+pub enum Which {
+    /// The main screen, with no read: the launch.
     Main,
+    /// The screen of the focused window.
     Focused,
+    /// The screen the pill is on now, else the focused one.
     Own,
 }
 
 /// What a screen change does to the window.
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq)]
 enum Move {
     Stay,
@@ -120,51 +189,162 @@ enum Move {
     Place(String, Which),
 }
 
-/// The placement state, under one lock in the build.
-#[allow(dead_code)]
+/// The placement state, under one lock (`PLACING`). Its methods take `&mut self`, so a test builds its own.
 #[derive(Default)]
 struct Placing {
+    /// The newest placement asked for.
     ticket: u64,
+    /// Its Position: none until a placement is asked for.
     want: Option<String>,
+    /// The window's origin as the last applied placement left it.
     placed: Option<(f64, f64)>,
+    /// The poll saw the window away from `placed`.
     dragged: bool,
 }
 
-#[allow(dead_code)]
 impl Placing {
-    fn ask(&mut self, _place: String) -> u64 {
-        todo!()
+    /// A placement for `place` is asked for: the new newest ticket.
+    fn ask(&mut self, place: String) -> u64 {
+        self.ticket += 1;
+        self.want = Some(place);
+        self.ticket
     }
-    fn newest(&self, _t: u64) -> bool {
-        todo!()
+    fn newest(&self, t: u64) -> bool {
+        self.ticket == t
     }
-    fn applied(&mut self, _origin: (f64, f64)) {
-        todo!()
+    /// A placement was applied and the window's origin read back: it counts as at its Position again.
+    fn applied(&mut self, origin: (f64, f64)) {
+        self.placed = Some(origin);
+        self.dragged = false;
     }
-    fn away(&mut self, _origin: (f64, f64)) -> bool {
-        todo!()
+    /// True when `origin` is more than 0.5 points from the last placement; then the window counts as dragged.
+    fn away(&mut self, origin: (f64, f64)) -> bool {
+        let Some(p) = self.placed else { return false };
+        let away = (origin.0 - p.0).abs() > 0.5 || (origin.1 - p.1).abs() > 0.5;
+        self.dragged |= away;
+        away
     }
 }
 
-#[allow(dead_code)]
-fn flip(_at: NSPoint, _first_height: f64) -> NSPoint {
-    todo!()
+/// Held for one call of one method, in a statement of its own: never across `run_on_main_thread`, an
+/// Accessibility call, a `POLL` lock or the database lock.
+static PLACING: Mutex<Placing> = Mutex::new(Placing { ticket: 0, want: None, placed: None, dragged: false });
+
+/// Accessibility's point (from the top left of the first screen, y down) as AppKit's (from its bottom left, y up).
+fn flip(at: NSPoint, first_height: f64) -> NSPoint {
+    NSPoint::new(at.x, first_height - at.y)
 }
-#[allow(dead_code)]
-fn screen_of(_centre: Option<NSPoint>, _frames: &[NSRect], _main: usize) -> usize {
-    todo!()
+
+fn holds(r: NSRect, p: NSPoint) -> bool {
+    p.x >= r.origin.x && p.x < r.origin.x + r.size.width && p.y >= r.origin.y && p.y < r.origin.y + r.size.height
 }
-#[allow(dead_code)]
-fn pick(_which: Which, _window: NSPoint, _focused: Option<NSPoint>, _frames: &[NSRect], _main: usize) -> usize {
-    todo!()
+
+fn centre_of(r: NSRect) -> NSPoint {
+    NSPoint::new(r.origin.x + r.size.width / 2.0, r.origin.y + r.size.height / 2.0)
 }
-#[allow(dead_code)]
-fn clamp(_pill: NSRect, _visible: NSRect) -> (f64, f64) {
-    todo!()
+
+/// The first screen whose frame holds `centre`, else `main`.
+fn screen_of(centre: Option<NSPoint>, frames: &[NSRect], main: usize) -> usize {
+    centre.and_then(|c| frames.iter().position(|f| holds(*f, c))).unwrap_or(main)
 }
-#[allow(dead_code)]
-fn after_screens(_window: NSRect, _want: Option<&str>, _dragged: bool, _hit: Option<[f64; 4]>, _screens: &[(NSRect, NSRect)]) -> Move {
-    todo!()
+
+/// The screen a placement of kind `which` goes to. `window` is the centre of the pill's window.
+fn pick(which: Which, window: NSPoint, focused: Option<NSPoint>, frames: &[NSRect], main: usize) -> usize {
+    match which {
+        Which::Main => main,
+        Which::Focused => screen_of(focused, frames, main),
+        Which::Own => frames.iter().position(|f| holds(*f, window)).unwrap_or_else(|| screen_of(focused, frames, main)),
+    }
+}
+
+/// The smallest move, per axis, that puts `pill` inside `visible`. Too big for it: the left or bottom edges meet.
+fn clamp(pill: NSRect, visible: NSRect) -> (f64, f64) {
+    let axis = |p: f64, len: f64, v: f64, vlen: f64| {
+        if len > vlen || p < v {
+            v - p
+        } else if p + len > v + vlen {
+            v + vlen - (p + len)
+        } else {
+            0.0
+        }
+    };
+    (axis(pill.origin.x, pill.size.width, visible.origin.x, visible.size.width), axis(pill.origin.y, pill.size.height, visible.origin.y, visible.size.height))
+}
+
+/// What a screen change does. `want` is the Position of the newest placement, `hit` the first click rect (CSS
+/// pixels from the window's top left), and a screen is its frame and its visible frame.
+fn after_screens(window: NSRect, want: Option<&str>, dragged: bool, hit: Option<[f64; 4]>, screens: &[(NSRect, NSRect)]) -> Move {
+    let Some(want) = want else { return Move::Stay };
+    let want = want.to_string();
+    if !dragged {
+        return Move::Place(want, Which::Own);
+    }
+    let Some(h) = hit else { return Move::Place(want, Which::Focused) };
+    // The click rect in screen coordinates: the reverse of `inside`.
+    let pill = NSRect::new(NSPoint::new(window.origin.x + h[0], window.origin.y + window.size.height - h[1] - h[3]), NSSize::new(h[2], h[3]));
+    let Some((_, visible)) = screens.iter().find(|(f, _)| holds(*f, centre_of(pill))) else { return Move::Place(want, Which::Focused) };
+    match clamp(pill, *visible) {
+        (0.0, 0.0) => Move::Stay,
+        (dx, dy) => Move::By(dx, dy),
+    }
+}
+
+#[link(name = "ApplicationServices", kind = "framework")]
+unsafe extern "C" {
+    fn AXUIElementCreateApplication(pid: i32) -> *const c_void;
+    fn AXUIElementSetMessagingTimeout(element: *const c_void, seconds: f32) -> i32;
+    fn AXUIElementCopyAttributeValue(element: *const c_void, attribute: *const c_void, value: *mut *const c_void) -> i32;
+    fn AXValueGetValue(value: *const c_void, kind: u32, out: *mut c_void) -> bool;
+    fn CFRelease(cf: *const c_void);
+}
+
+/// A copied Core Foundation value, released when dropped.
+struct Owned(*const c_void);
+impl Drop for Owned {
+    fn drop(&mut self) {
+        // SAFETY: the pointer came from a Create or Copy call and is released once.
+        unsafe { CFRelease(self.0) };
+    }
+}
+
+/// The attribute `name` of `element`, or none on any error.
+fn attribute(element: &Owned, name: &str) -> Option<Owned> {
+    let key = core_foundation::string::CFString::new(name);
+    let mut out: *const c_void = std::ptr::null();
+    // SAFETY: `element` is a live AXUIElement, `key` a live CFString and `out` a valid pointer.
+    let err = unsafe { AXUIElementCopyAttributeValue(element.0, core_foundation::base::TCFType::as_concrete_TypeRef(&key).cast(), &mut out) };
+    (err == 0 && !out.is_null()).then_some(Owned(out))
+}
+
+/// Reads the AXValue `v` as a pair of numbers: `kind` 1 is a CGPoint, 2 a CGSize.
+fn pair(v: &Owned, kind: u32) -> Option<(f64, f64)> {
+    let mut out = [0f64; 2];
+    // SAFETY: a CGPoint and a CGSize are two f64; `out` holds both. A value of another type returns false.
+    unsafe { AXValueGetValue(v.0, kind, out.as_mut_ptr().cast()) }.then_some((out[0], out[1]))
+}
+
+/// The centre of the focused window of the frontmost app, in Accessibility's coordinates (from the top left of the
+/// first screen, y down); none on any failure. Each read waits at most 0.1 s. Runs off the main thread (#577).
+fn focused_centre() -> Option<NSPoint> {
+    let app = objc2_app_kit::NSWorkspace::sharedWorkspace().frontmostApplication()?;
+    // SAFETY: a plain message send; the typed `processIdentifier` needs a feature Cargo.toml doesn't turn on.
+    let pid: i32 = unsafe { objc2::msg_send![&app, processIdentifier] };
+    if pid < 0 {
+        return None;
+    }
+    // SAFETY: Create returns an owned element; `Owned` releases it.
+    let element = Owned(unsafe { AXUIElementCreateApplication(pid) });
+    if element.0.is_null() {
+        return None;
+    }
+    // SAFETY: live elements.
+    unsafe { AXUIElementSetMessagingTimeout(element.0, 0.1) };
+    let window = attribute(&element, "AXFocusedWindow")?;
+    // SAFETY: live element; the timeout is per element.
+    unsafe { AXUIElementSetMessagingTimeout(window.0, 0.1) };
+    let (x, y) = pair(&attribute(&window, "AXPosition")?, 1)?;
+    let (w, h) = pair(&attribute(&window, "AXSize")?, 2)?;
+    Some(NSPoint::new(x + w / 2.0, y + h / 2.0))
 }
 
 /// The pill shows it; setup's key test listens too.
@@ -253,6 +433,8 @@ fn poll(app: AppHandle) {
                 // The page can't see the pointer leave: the window stops taking the mouse first. So this tells it.
                 let _ = a.emit_to("pill", "pill-hover", take);
             }
+            let o = ns.frame().origin;
+            PLACING.lock().unwrap().away((o.x, o.y)); // a window away from its placement was dragged
         });
         if rects.is_none() {
             break;

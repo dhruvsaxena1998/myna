@@ -521,8 +521,16 @@ fn pill_look_get(d: tauri::State<Data>) -> Result<pill::Look, String> {
 
 #[tauri::command]
 fn pill_look_set(app: AppHandle, d: tauri::State<Data>, style: String, place: String) -> Result<(), String> {
-    pill::set_look(&d.db.lock().unwrap(), &style, &place)?;
-    let _ = app.emit_to("pill", "pill-look", pill::Look { style, place });
+    let moved = {
+        let db = d.db.lock().unwrap();
+        let before = pill::look(&db).ok().map(|l| l.place);
+        pill::set_look(&db, &style, &place)?;
+        before.as_deref() != Some(place.as_str())
+    };
+    let _ = app.emit_to("pill", "pill-look", pill::Look { style, place: place.clone() });
+    if moved {
+        pill::place_on(&app, place, pill::Which::Own);
+    }
     Ok(())
 }
 
@@ -1089,6 +1097,10 @@ fn watch_calls(app: AppHandle) {
             let shown = match d {
                 Do::Offer(o) => {
                     s.give_way(); // a stopped meeting's question on the pill ends, with the default
+                    let look = pill::look(&app.state::<Data>().db.lock().unwrap());
+                    if let Ok(look) = look {
+                        pill::place(&app, look.place); // before the offer shows: on the focused screen
+                    }
                     serde_json::json!({ "state": "offer", "title": o.title, "label": o.label, "saved": o.saved })
                 }
                 Do::Back(at) => {
@@ -1898,6 +1910,10 @@ pub fn run() {
                     fnkey::answer(app.handle().clone(), answers);
                     if let Some(w) = app.get_webview_window("pill") {
                         pill::setup(&w);
+                        let look = pill::look(&app.state::<Data>().db.lock().unwrap());
+                        if let Ok(look) = look {
+                            pill::place_on(app.handle(), look.place, pill::Which::Main);
+                        }
                     }
                     let l = look::get(&app.state::<Data>().db.lock().unwrap(), models::macos_major());
                     if let Ok(l) = l {
