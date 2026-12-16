@@ -9,7 +9,7 @@ Keep the change in the files below. The tier is high only because of the new set
 | File | What |
 |---|---|
 | `src/lib/pillState.ts` | `Look` gets `live_text?: boolean`; the `listening` state of `Shown` gets `id?: number`. |
-| `src/lib/Pill.svelte` | The props `lines`, `more` and `below`; the card; `.hud` becomes the pill's outer box with the row inside it. |
+| `src/lib/Pill.svelte` | The props `lines`, `more` and `below`; the card; `.hud` becomes the pill's outer box with the row inside it, in an element with the class `strip` (Q28). |
 | `src/routes/pill/+page.svelte` | The `dictation-lines` listener, the held lines, and the three props passed to `Pill`. |
 | `src/lib/PillLook.svelte` | The row "Show your words as you talk"; the prop that shows or hides it. |
 | `src/routes/settings/+page.svelte` | Passes that prop to `PillLook`, and keeps the look it loaded in step with each save (*One source* below). The "Transcribe while you talk" row is drawn only for a model that can do it (*"Transcribe while you talk"* below). |
@@ -64,7 +64,7 @@ What each place holds when a step fails:
 
 ## `Pill.svelte`: the markup
 
-`.hud` stays the pill's outer box, because the page's `measure()` and every pill spec read the pill's size from `.spot.on .hud`. The five slots move into a new `.row` inside it.
+`.hud` stays the pill's outer box, because the page's `measure()` and every pill spec read the pill's size from `.spot.on .hud`. The five slots move into a new `.strip` inside it. Don't name it `row`: the Settings page's global rule `.prefs .row` (`design/tokens.css:301`) would style it in the preview, which then draws 60 px wider than the pill and fails `tests/pill-settings.spec.ts:57` (`proof.md`, A15; Q28). The glossary's word for the element stays "row".
 
 ```svelte
 <div class="hud {style}" class:still class:below class:carded={lines.length > 0}>
@@ -75,7 +75,7 @@ What each place holds when a step fails:
       {/each}
     </div>
   {/if}
-  <div class="row"> …the five slots, the trace's space and the end space, as today… </div>
+  <div class="strip"> …the five slots, the trace's space and the end space, as today… </div>
 </div>
 ```
 
@@ -85,10 +85,10 @@ What each place holds when a step fails:
 
 ## `Pill.svelte`: the CSS
 
-The numbers are the prototype's (`git show origin/prototype/pill-motion:src/routes/prototype-pill/+page.svelte`, the rules `.shell`, `.row`, `.card`, `.lines`, `.dots`).
+The numbers are the prototype's (`git show origin/prototype/pill-motion:src/routes/prototype-pill/+page.svelte`, the rules `.shell`, `.row`, `.card`, `.lines`, `.dots`). The prototype's `.row` is this job's `.strip`.
 
 - `.hud`: a column (`flex-direction: column`, `align-items: center`, `overflow: hidden`), with today's fill, edge, `max-width: 480px` and font. `.hud.below` is `column-reverse`. `.hud.carded` has `min-width: 400px`. The corner radius stays 20 px in Capsule and 14 px in Waveform, with or without a card.
-- `.row`: today's row rules, moved from `.hud`: `display: flex`, `align-items: center`, `align-self: stretch`, `white-space: nowrap`, the height (40 px in Capsule, 44 px in Waveform) and the paddings (`0 6px 0 12px`, Waveform `0 7px 0 14px`).
+- `.strip`: today's row rules, moved from `.hud`: `display: flex`, `align-items: center`, `align-self: stretch`, `white-space: nowrap`, the height (40 px in Capsule, 44 px in Waveform) and the paddings (`0 6px 0 12px`, Waveform `0 7px 0 14px`).
 - `.card`: `flex: none`, `width: 400px`, `box-sizing: border-box`, `padding: 12px 16px 0`, a column with `gap: 3px`, `white-space: normal`. Under `.below`: `padding: 0 16px 12px`.
 - `.card p`: `margin: 0`, colour `#f5f5f7`, `max-height: 36px` (two rows of the 18 px line height), `overflow: hidden`, `display: flex`, `flex-direction: column`, `justify-content: flex-end`. Its one child `span` has `flex: none` and `overflow-wrap: anywhere`. The text overflows upward and the box cuts its start: this is the cut to the last two rows (A1). Don't use `-webkit-line-clamp`.
 - `.card p.old`: colour `rgba(245, 245, 247, 0.42)`.
@@ -99,7 +99,7 @@ If the probe of A1 shows that WebKit doesn't cut the start this way, stop and re
 
 ## Selectors the tests use
 
-`.spot.on .hud` (the pill's box), `.hud .row`, `.hud .card`, `.card p` (a line), `.card p.old`, `.card .dots i`, and the existing `[data-slot]` and `[data-kind]`.
+`.spot.on .hud` (the pill's box), `.hud .strip` (the row), `.hud .card`, `.card p` (a line), `.card p.old`, `.card .dots i`, and the existing `[data-slot]` and `[data-kind]`.
 
 ## The switch
 
@@ -129,7 +129,7 @@ If the probe of A1 shows that WebKit doesn't cut the start this way, stop and re
 ## Order of steps
 
 1. Rust: `Look.live_text`, `look`, `set_look`, `pill_look_set`. Done when: `cargo test pill::` passes with AC17's test green, and `cargo clippy` shows no new warning.
-2. `Pill.svelte`: `.hud` as the outer box with `.row` inside, no card yet. Done when: `tests/pill-states.spec.ts`, `tests/pill-window.spec.ts`, `tests/pill-settings.spec.ts` and `tests/pill.spec.ts` pass as before (A15).
+2. `Pill.svelte`: `.hud` as the outer box with `.strip` inside, no card yet. Done when: every existing pill spec passes as before: `tests/pill.spec.ts`, `tests/pill-states.spec.ts`, `tests/pill-window.spec.ts`, `tests/pill-settings.spec.ts`, `tests/pill-buttons.spec.ts` and `tests/pill-glass-contrast.spec.ts` (A15).
 3. `pillState.ts` and the pill page: the listener, the held lines, the props. `Pill.svelte`: the card and its CSS. Done when: AC1 to AC12, AC23 and AC24 pass.
 4. `PillLook.svelte` and the Settings page: the row and its prop, and the "Transcribe while you talk" row. Done when: AC13 to AC16, AC20 to AC22 and AC25 pass, and `pnpm test:unit` passes with the `UNREAD` entry removed.
 5. The docs. Done when: each line under *Docs* is in the diff.
@@ -146,6 +146,6 @@ If the probe of A1 shows that WebKit doesn't cut the start this way, stop and re
 
 - `cargo test pill::` with a time limit of 10 minutes; a run that hits the limit is a hung test.
 - `pnpm check`, and `cargo clippy` with no new warning.
-- `pnpm test:ui` for the four pill specs and `tests/voice.spec.ts`, and `pnpm test:unit`.
+- `pnpm test:ui` for every pill spec (`tests/pill*.spec.ts`, the new `tests/pill-card.spec.ts` included) and `tests/voice.spec.ts`, and `pnpm test:unit`.
 - `git diff --stat main` lists no file of AC18.
 - The report lists every process left running.

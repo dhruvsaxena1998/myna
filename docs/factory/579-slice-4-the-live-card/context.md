@@ -17,6 +17,9 @@
 - [Q18](questions.md): the pill draws no card until it has read a look. AC23 follows it.
 - [Q19](questions.md): Settings keeps the look it shows in step with each save; `design.md`, *One source* names the order of the writes. AC22 follows it.
 - [Q20](questions.md): the two existing tests that the new argument of `pill_look_set` changes.
+- [Q28](questions.md): the row's element inside `.hud` has the class `strip`, not `row`, which the Settings page styles. `spec.md` A15 and A22, and `design.md` follow it.
+- [Q29](questions.md): AC3's Capsule case is the row of a menu dictation with the longest Shortcut, the one that is wider than 400 points. AC3 and A18 follow it.
+- [`proof.md`](proof.md): the first proof run. A1, A2 and A17 hold; A15 and A18 were wrong as written.
 - [Q21](questions.md), [Q22](questions.md): criteria made testable (AC3, AC5, AC8, AC15 split into AC15, AC20 and AC21), the card in the last 30 s and during a meeting (AC24), and the words added below.
 - [#579](https://github.com/dhruvsaxena1998/myna/issues/579): the issue. Its criterion "Reduce Motion: the card changes size with no motion" holds in every mode here (Q2).
 - [#576](https://github.com/dhruvsaxena1998/myna/issues/576), *Shared decisions*: the source of Q8 to Q11.
@@ -54,7 +57,8 @@
 - `src-tauri/src/voice.rs`: `voice_live` read with a default of on (line 155). Unchanged.
 - `tests/commands.node-test.mjs`: `UNREAD` (line 344 on), the calls whose arguments the test can't read; it lists `PillLook.svelte`'s `pill_look_set` (line 354).
 - `src/routes/settings/+page.ts`: the look read once in the page's load (line 33).
-- `tests/pill-fixture.ts`: `openPill`, `fresh`, `emit`, `settle`, `box`, `lastFrame`, `rows` (the row "Listening, hold" and the worst-case Shortcut). `tests/pill-window.spec.ts`: the window's numbers (`W`, `H`, `M`). `tests/pill-settings.spec.ts`: how a spec opens Settings › Listen with a faked look.
+- `design/tokens.css`: the app's one global stylesheet, loaded in `src/routes/+layout.svelte` (line 2). Its rule `.prefs .row` (line 301) styles every `.row` inside Settings, the preview's pill included.
+- `tests/pill-fixture.ts`: `openPill`, `fresh`, `emit`, `settle`, `box`, `lastFrame`, `rows` (the rows "Listening, hold" and "Listening, menu", and the worst-case Shortcut; line 131 on). Its `listen` helper sends no `id` (line 117), so a test of the card sends its own `listening` payload. `tests/pill-window.spec.ts`: the window's numbers (`W`, `H`, `M`). `tests/pill-settings.spec.ts`: how a spec opens Settings › Listen with a faked look.
 - `playwright.config.ts` (line 15): WebKit, with Reduce Motion on by default.
 - The prototype: `git show origin/prototype/pill-motion:src/routes/prototype-pill/+page.svelte`: the states `lines1` to `lines3` (lines 22 to 24), the card's markup (lines 390 to 394), and the rules `.shell`, `.card`, `.lines` and `.dots` (lines 446 to 472).
 - `README.md`: the pill's line (line 11) and the planned line (line 36).
@@ -72,7 +76,7 @@ None.
 | Word | Meaning |
 |---|---|
 | Pill | The small floating window part that shows what a dictation or a meeting is doing. Drawn by `src/lib/Pill.svelte` on the pill page. |
-| Row | The pill's one line of five slots: indicator, label, detail, time, buttons. 40 points high in Capsule, 44 in Waveform. |
+| Row | The pill's one line of five slots: indicator, label, detail, time, buttons. 40 points high in Capsule, 44 in Waveform. From this job its element is `.strip` inside `.hud`; the class `row` is a row of Settings. |
 | Card | The area of the pill that holds the lines: above the row at a bottom Position, below it at a top Position. 400 points wide. Also "the live card". |
 | Line | One dictation chunk's text as the card shows it. At most three show, oldest first. A line is at most two rows high. |
 | Row (of a line) | One row of text inside a line, 18 points high. Not the pill's row. |

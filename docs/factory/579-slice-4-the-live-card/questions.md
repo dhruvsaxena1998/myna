@@ -2,6 +2,18 @@
 
 ## Answered
 
+### Q30: The pack carries Q28 and Q29
+
+**Answer:** `spec.md`, `design.md` and `context.md` now say what Q28 and Q29 say. The row's element inside `.hud` has the class `strip`: `design.md` (the markup, the CSS, *Selectors the tests use*, step 2) and A15 name it, and the new A22 records that no global rule styles a class the pill adds. AC3's Capsule case sends the `listening` of a menu dictation (`hold: false`) with the longest Shortcut and `id: 7`, and A18 names the row "Listening, menu". A15's probe and step 2 of `design.md` run every existing pill spec. (enrich)
+
+After the owner's answers only `questions.md` and `proof.md` had changed, so the design still built `.row`, the tests would have read `.hud .row`, and AC3 still reached its Capsule case with the default dictation (`hold: true`), whose row is 389 points wide.
+
+- The name `strip` is the one the proof's second run passed with (`proof.md`, A15: 65 passed). The frozen tests read the row by this selector, so the design names it and doesn't leave it to the builder.
+- With `.row` the preview was 60 px wider than the pill (`proof.md`: 385.2 against 325 in Capsule). Q28's note says "taller"; the width is what the probe measured.
+- AC3 gives the payload and not only the row's name, because the fixture's `listen` helper sends no `id` (`tests/pill-fixture.ts:117`), and a `listening` with no id never matches a lines event.
+- A15's probe named three specs and step 2 named four. `tests/pill-buttons.spec.ts` and `tests/pill-glass-contrast.spec.ts` read `.spot.on .hud` too, so both lists now name all six existing pill specs.
+- A1, A2 and A17 held and keep their lines. A15 and A18 stay `probe needed` with their new text: the next proof run checks them as written now.
+
 ### Q26: The pack carries Q23 to Q25
 
 **Answer:** `spec.md`, `design.md` and `context.md` now say what Q23, Q24 and Q25 say. The pill's switch is hidden and never greyed out: AC15, AC20 and AC21 are rewritten, with their ids kept, and each checks that a save from a hidden row sends the stored value. "Transcribe while you talk" is hidden for a model that can't do it: the new AC25, a design step, and the existing test `tests/voice.spec.ts:787`, which becomes AC25's test (A21). AC19's fifth screenshot shows the row hidden. The wiki and `README.md` steps name both switches. No text names Q15 to Q18 as open. (enrich)

@@ -1,5 +1,34 @@
 # Spec review
 
+## Cycle 4 (full)
+
+Cycle 3 found no gap, so this cycle is full. Since then the proof ran (`proof.md`) and the owner answered Q27, Q28 and Q29. 4 gaps, all fixed in Q30. Nothing is open.
+
+### Goal, in my words
+
+- **Goal:** While a dictation records, the person who dictates can read in the pill the last three pieces of what Myna has heard so far, before they stop. A switch in the pill's settings turns that off: Myna still transcribes during the dictation, and the pill stays the one row it is today. A switch that can do nothing is not in Settings at all: the new one, and "Transcribe while you talk" for a model that can't do it.
+- **Problem:** Since #518 Myna sends the last three chunk texts to the pill page while you talk, and the page draws none of them, so nobody can read what Myna heard before the release. Someone who wants the faster paste and a pill that keeps its size has no setting for that. And a switch that can't be used is shown greyed out.
+- **Not asked:** any motion but the three dots (#586), Liquid Glass (#587), the drag (#578), live text for meetings (#267), VoiceOver reading the lines, a card or a taller stage in the Settings preview, any change to what Myna transcribes or pastes, any other greyed-out row of Settings.
+- **Unsure:** nothing. The three files name an answer for each point they could leave open (Q3, Q5, Q18, Q23, Q24).
+
+Differences from `questions.md` Q1: none. Q1 says "while I hold the Shortcut"; `spec.md` (*When there is no card*) also covers a menu dictation and a dictation during a meeting, which `context.md` puts under "the hold". The hidden switches are not in Q1: the owner added them in Q23 and Q24.
+
+### Gaps
+
+- Check 3 and check 9 (consistent, design), Q28 against the pack: `design.md` still moved the slots into `.row` (the markup, the CSS, *Selectors the tests use*, step 2), which `proof.md` shows the Settings rule `.prefs .row` styles in the preview, so `tests/pill-settings.spec.ts:57` fails. A15 still said the restructure passes as written. Fixed in Q30 (the class is `strip`).
+- Check 1 and check 3 (testable, consistent), Q29 against the pack: AC3's Capsule case used the default dictation (`hold: true`), whose row is 389 points wide with the longest Shortcut, so "the pill is wider than 400 points" could not pass. A18 still named the row "Listening, hold". Fixed in Q30 (AC3 sends `hold: false` with `id: 7`; A18 names "Listening, menu").
+- Step 3, an assumption nobody listed: the class names the pill adds (`card`, `dots`, `old`, `carded`, `below`, and the row's new one) are styled by no global rule. A15 failed on exactly this for `row`. The code settles it: `design/tokens.css` is the one global stylesheet and has no rule for them. Fixed in Q30 (A22, settled).
+- Check 3, the existing tests: A15's probe named three pill specs and step 2 of `design.md` four, but six existing specs read `.spot.on .hud` or `.stage .hud`; `tests/pill-buttons.spec.ts` and `tests/pill-glass-contrast.spec.ts` were in neither list. Fixed in Q30.
+
+The other checks hold. Each *Must never happen* item and the stored `pill_live_text` were tried against the code again (`src-tauri/src/pill.rs:21` to `:40`, `src-tauri/src/lib.rs:518` to `:535`, `src/routes/pill/+page.svelte`, `src/lib/PillLook.svelte`, `src/routes/settings/+page.svelte:302` and `:331`), and each likely way names its criterion. The line references of `context.md` and of A3 to A21 still point where they say.
+
+### Notes for the builder
+
+- AC3's Capsule case can't use the fixture's row as it is: `listen` in `tests/pill-fixture.ts:117` sends no `id`. Send the payload AC3 gives.
+- The two older lines are `rgba(245, 245, 247, 0.42)` on the pill's fill, the prototype's colour (Q8, AC4). Over a white desktop that is about 2.7:1, under the 3:1 that `tests/pill-glass-contrast.spec.ts` holds the pill's grey words to. That spec sends no lines event, so it doesn't see the card, and no criterion sets a contrast for a dim line. Keep the prototype's colour, and don't add the card to that spec. The owner sees the colour in AC19's screenshots.
+- `.hud` gets `overflow: hidden` in step 2. `proof.md` (A15, second run) shows the existing specs pass with it; if a focus ring or a button's hover is cut at the pill's edge in the dev build, say so in the report and don't drop the rule, since the card's corners need it.
+- The notes of cycles 1 to 3 hold, with `.row` read as `.strip`.
+
 ## Cycle 3 (focused, then full)
 
 ### Goal, in my words
