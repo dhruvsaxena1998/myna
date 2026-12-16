@@ -30,4 +30,4 @@ No findings.
 
 ## Manual checks
 
-- AC19: waits for the owner's sign-off of the five screenshots in `exhibits/`.
+- AC19: signed off by the owner on 2026-12-16: the five screenshots in `exhibits/` pass.
