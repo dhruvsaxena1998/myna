@@ -27,17 +27,19 @@ pub struct Look {
 
 pub fn look(conn: &Connection) -> Result<Look, String> {
     let read = |key, choices: &[&str]| storage::read_choice(conn, key, choices, choices[0]).map_err(|e| format!("Couldn't read the pill's look: {e}"));
-    Ok(Look { style: read("pill_style", &STYLES)?, place: read("pill_place", &PLACES)?, live_text: true })
+    let live_text = storage::read_switch(conn, "pill_live_text", true).map_err(|e| format!("Couldn't read the pill's look: {e}"))?;
+    Ok(Look { style: read("pill_style", &STYLES)?, place: read("pill_place", &PLACES)?, live_text })
 }
 
-pub fn set_look(conn: &Connection, style: &str, place: &str, _live_text: bool) -> Result<(), String> {
+pub fn set_look(conn: &Connection, style: &str, place: &str, live_text: bool) -> Result<(), String> {
     if !STYLES.contains(&style) || !PLACES.contains(&place) {
         return Err(format!("{style} at {place} isn't one of the choices."));
     }
     for (k, v) in [("pill_style", style), ("pill_place", place)] {
         storage::write_text(conn, k, v).map_err(|e| format!("Couldn't save the pill's look: {e}"))?;
     }
-    Ok(())
+    // Last, so a refused or failed save leaves the switch as it was (#579).
+    storage::write_switch(conn, "pill_live_text", live_text).map_err(|e| format!("Couldn't save the pill's look: {e}"))
 }
 
 pub fn ns(w: &WebviewWindow) -> Option<&NSWindow> {
