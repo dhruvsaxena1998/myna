@@ -11,6 +11,7 @@
   type Dictation = Extract<Shown, { state: "listening" | "writing" | "cleaning" | "added" | "fallback" | "error" }>;
 
   let look = $state<Look>({ style: "capsule", place: "bottom" });
+  let seen = $state(false); // a look has come from Rust; until then the page draws no card, since it can't know the switch (#579)
   let spot: HTMLElement;
   // What the dictation last said, and whether it shows; kept after it goes so the text doesn't vanish before the fade.
   let dict = $state<Dictation>({ state: "listening", hold: true, key: "Alt+Space", left: null });
@@ -50,6 +51,11 @@
   let last: Shown = { state: "listening", hold: true, key: "Alt+Space", left: null };
   const draw = $derived.by(() => ((last = cur ?? last), last));
   const meeting = $derived(cur !== null && !on);
+
+  // The last lines of the dictation that shows (the `dictation-lines` event), kept also while the switch is off so that
+  // switching it on shows them at once. The card shows only for the Listening of the dictation they belong to.
+  let live = $state<{ id: number; lines: string[]; more: boolean } | null>(null);
+  const card = $derived(seen && look.live_text !== false && cur?.state === "listening" && live !== null && live.id === cur.id && live.lines.length > 0 ? live : null);
 
   // Dragging the recording pill (or the notes being written, a detected call) moves the whole pill window, until the next dictation or recording puts it back in its place.
   let press: { x: number; y: number } | null = null;
@@ -141,7 +147,7 @@
   }
 
   $effect(() => {
-    invoke<Look>("pill_look_get").then((l) => (look = { ...l, style: style(l.style) }), () => {}); // the default look until it answers
+    invoke<Look>("pill_look_get").then((l) => ((look = { ...l, style: style(l.style) }), (seen = true)), () => {}); // the default look and no card until it answers
     invoke<{ show_pill?: boolean } | null>("meeting_get").then((n) => (showPill = n?.show_pill !== false), () => {}); // missing: shown
     const tick = setInterval(() => {
       if (dict.state === "listening") secs = Math.floor((Date.now() - started) / 1000);
@@ -153,6 +159,7 @@
         clearTimeout(hide);
         ask = null;
         on = payload.state !== "idle";
+        if (payload.state !== "listening" || payload.id !== live?.id) live = null; // a new dictation starts with no lines
         if (payload.state === "idle") return;
         if (payload.state === "listening") (wave = Array(WAVE).fill(0)), (started = Date.now()), (secs = 0);
         dict = payload;
@@ -184,7 +191,8 @@
       listen<boolean>("pill-hover", ({ payload }) => ask && ask.rated !== "up" && close(payload ? 8000 : 1500)),
       listen<number>("dictation-level", ({ payload }) => (wave = [...wave.slice(1), payload])),
       listen<number>("meeting-level", ({ payload }) => (meetWave = [...meetWave.slice(1), payload])),
-      listen<Look>("pill-look", ({ payload }) => (look = { ...payload, style: style(payload.style) })),
+      listen<{ id: number; lines: string[]; more: boolean }>("dictation-lines", ({ payload }) => void (cur?.state === "listening" && cur.id === payload.id && (live = payload))),
+      listen<Look>("pill-look", ({ payload }) => ((look = { ...payload, style: style(payload.style) }), (seen = true))),
       listen<boolean>("meeting-show", ({ payload }) => (showPill = payload)),
     ];
     return () => (clearInterval(tick), un.forEach((p) => p.then((f) => f())));
@@ -223,7 +231,7 @@
 <!-- The window sits against the same screen edges (pill.rs `place`), so the pill keeps clear of the menubar and Dock. -->
 <!-- svelte-ignore a11y_no_static_element_interactions (dragging is pointer-only; the window never takes keyboard focus) -->
 <div class="spot {look.place}" class:on={cur !== null} class:drag={meeting} bind:this={spot} onpointerdown={down} onpointermove={drag} onpointerup={up}>
-  <Pill style={look.style} state={draw} levels={draw.state === "recording" ? meetWave : wave} secs={draw.state === "recording" ? meetSecs : secs} {now} {wt} gone={cur === null} onact={act} />
+  <Pill style={look.style} state={draw} levels={draw.state === "recording" ? meetWave : wave} secs={draw.state === "recording" ? meetSecs : secs} {now} {wt} gone={cur === null} lines={card?.lines ?? []} more={card?.more ?? false} below={look.place === "top" || look.place === "top-right"} onact={act} />
 </div>
 <!-- The state's words, once, for VoiceOver: nothing else of the pill is a live region, so the clock and the countdowns are never read. -->
 <span class="sr-only" role="status">{words(cur, cur?.state === "listening" ? spoken(cur.key) : "")}</span>

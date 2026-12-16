@@ -1,5 +1,6 @@
-<!-- The pill, in one of two styles: one row of five slots (indicator, label, detail, time, buttons). Draws only; the pill window and
-     the Settings preview feed it. The look is the prototype's (branch prototype/pill-motion); a state change is instant (#586 adds the motion). -->
+<!-- The pill, in one of two styles: one row of five slots (indicator, label, detail, time, buttons), and above or below it the card of
+     the last lines of a dictation (#579). Draws only; the pill window and the Settings preview feed it. The look is the prototype's
+     (branch prototype/pill-motion); a state change is instant (#586 adds the motion). -->
 <script lang="ts">
   import HostPill from "./HostPill.svelte";
   import Keys from "./Keys.svelte";
@@ -9,8 +10,9 @@
   // `levels`: the last mic levels, 0 to 1, oldest first; the newest drives the bars and the glyph's wave. `secs`: the clock.
   // `now`: unix ms, for the countdowns. `wt`: seconds, for the trace rolling while Myna works. `still`: the preview, no moving trace.
   // `gone`: the pill is going, so it draws no button. `onact(name)`: a button was pressed.
-  let { style, state, levels, secs, now = 0, wt = 0, still = false, gone = false, onact = () => {} }: {
-    style: Style; state: Shown; levels: number[]; secs: number; now?: number; wt?: number; still?: boolean; gone?: boolean; onact?: (name: string) => void;
+  // `lines`: the card's lines, oldest first, none for no card. `more`: dots end the last line. `below`: the card is under the row.
+  let { style, state, levels, secs, now = 0, wt = 0, still = false, gone = false, lines = [], more = false, below = false, onact = () => {} }: {
+    style: Style; state: Shown; levels: number[]; secs: number; now?: number; wt?: number; still?: boolean; gone?: boolean; lines?: string[]; more?: boolean; below?: boolean; onact?: (name: string) => void;
   } = $props();
 
   const s = $derived(gone ? { ...slots(state, style), acts: "" } : slots(state, style));
@@ -113,26 +115,56 @@
 {/snippet}
 
 <!-- No role and no aria-live: the page's status element says the state's words once (#517 Q9). -->
-<div class="hud {style}" class:still>
+<div class="hud {style}" class:still class:below class:carded={lines.length > 0}>
+  {#if lines.length}
+    <div class="card" aria-hidden="true">
+      {#each lines as l, i}
+        <p class:old={i < lines.length - 1}><span>{l}{#if more && i === lines.length - 1}<span class="dots"><i></i><i></i><i></i></span>{/if}</span></p>
+      {/each}
+    </div>
+  {/if}
+  <div class="strip">
   <PillSlot name="indicator" k={s.lead}>{#snippet children(k)}{@render leadSlot(k)}{/snippet}</PillSlot>
   <PillSlot name="label" k={s.label} pad={8}>{#snippet children(k)}{@render labelSlot(k)}{/snippet}</PillSlot>
   <PillSlot name="detail" k={s.keys ? `keys:${s.keys}` : s.sub} pad={6} shrink>{#snippet children()}{@render detailSlot()}{/snippet}</PillSlot>
   <!-- The flexible space. In Waveform's states about the voice it holds the trace: newest on the right, up to the time. -->
   {#if style === "wave" && s.trace}
     <span class="grow"><span class="trace">{#each levels as v, i}<i class:dim={flat || s.trace === "think"} style:height="{bar(v, i)}px"></i>{/each}</span></span>
-  {/if}
+  {:else if lines.length}<span class="fill"></span>{/if}
   <PillSlot name="time" k={s.time} pad={8}>{#snippet children(k)}{@render timeSlot(k)}{/snippet}</PillSlot>
   <PillSlot name="buttons" k={s.acts} pad={10}>{#snippet children(k)}{@render actsSlot(k)}{/snippet}</PillSlot>
   {#if !s.acts}<span class="end"></span>{/if}
+  </div>
 </div>
 
 <style>
   /* One fill, whatever Liquid Glass says (#581 Q12): today's tint at the default Glass opacity, flat, with no blur and no outer shadow
      (WebKit's blur and drop shadow in this transparent window drew a haze). Dark in both themes, like system HUDs. */
-  .hud { display: flex; align-items: center; box-sizing: border-box; max-width: 480px; padding: 0 6px 0 12px; color: var(--hud-fg); white-space: nowrap;
+  .hud { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; max-width: 480px; overflow: hidden; color: var(--hud-fg);
     background: rgba(28, 28, 30, 0.765); box-shadow: inset 0 0 0 0.5px var(--hud-edge); font: 13px/18px var(--font); }
-  .capsule { height: 40px; border-radius: 20px; }
-  .wave { height: 44px; border-radius: 14px; padding: 0 7px 0 14px; }
+  .hud.below { flex-direction: column-reverse; }
+  .hud.carded { min-width: 400px; }
+  .capsule { border-radius: 20px; }
+  .wave { border-radius: 14px; }
+  /* The row: the five slots. It is not called "row": Settings has a global rule for that class. */
+  .strip { display: flex; align-items: center; align-self: stretch; box-sizing: border-box; padding: 0 6px 0 12px; white-space: nowrap; }
+  .capsule .strip { height: 40px; }
+  .wave .strip { height: 44px; padding: 0 7px 0 14px; }
+  .fill { flex: 1; }
+
+  /* The card (#579): the last lines, oldest first, the newest bright. It has the row's flat fill and no motion but the dots. A line shows
+     its last two rows: the box is two rows high and its text is aligned to the bottom, so the start is cut. */
+  .card { flex: none; width: 400px; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 12px 16px 0; white-space: normal; }
+  .below .card { padding: 0 16px 12px; }
+  .card p { margin: 0; max-height: 36px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; color: var(--hud-fg); }
+  .card p span { flex: none; overflow-wrap: anywhere; }
+  .card p.old { color: rgba(245, 245, 247, 0.42); }
+  .dots { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: middle; }
+  .dots i { width: 4px; height: 4px; border-radius: 50%; background: rgba(245, 245, 247, 0.5); animation: dot 1s ease-in-out infinite; }
+  .dots i:nth-child(2) { animation-delay: 0.15s; }
+  .dots i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes dot { 50% { opacity: 0.25; } }
+  @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
   .end { flex: none; width: 6px; }
   .wave .end { width: 7px; }
 
