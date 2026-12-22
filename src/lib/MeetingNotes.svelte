@@ -1,7 +1,7 @@
 <!-- The Meeting notes page (docs/settings.html, VIEWS.meetings): the switch and its shortcut, the Summary and transcript cleanup, the muted-voice switch, the browser add-on, models and permissions. -->
 <script lang="ts" module>
   /** `key` is an accelerator, or "" for no shortcut. */
-  export type Notes = { on: boolean; key: string; keep_teams: boolean; keep_meet: boolean; offer_calls: boolean; stop_on_end: boolean; show_pill: boolean; ask_write_up: boolean };
+  export type Notes = { on: boolean; key: string; keep_teams: boolean; keep_meet: boolean; offer_calls: boolean; stop_on_end: boolean; show_pill: boolean; ask_write_up: boolean; video?: boolean };
 </script>
 
 <script lang="ts">
@@ -39,6 +39,11 @@
       if (keep) keepError = String(err);
       else rec.error = String(err);
     }
+  }
+  // Asked for here, so macOS's pop-up never comes in the middle of a call.
+  async function video(on: boolean) {
+    await save({ ...notes, video: on });
+    if (on && notes.video && !perms.screen) await invoke("permission_ask", { kind: "screen" }).catch(() => {}); // the Permissions row shows it's still off
   }
   const recording = $derived(rec.recording === "notes");
   const keysDesc = $derived(recording ? PRESS : "Works from any app, even when the window is closed.");
@@ -82,6 +87,10 @@
         <span><label class="name" for="ask-write-up">Ask before writing up</label><span class="desc">When a meeting stops, the pill waits 10 seconds with Skip, so you can keep the recording without writing it up. Write it up later from the meeting. Off, it’s written up at once unless you’ve saved an Endpoint.</span></span>
         <input id="ask-write-up" type="checkbox" role="switch" class="switch" checked={notes.ask_write_up} onchange={(e) => save({ ...notes, ask_write_up: e.currentTarget.checked })} />
       </li>
+      <li class="row">
+        <span><label class="name" for="video">Record the call’s window</label><span class="desc">Saves a video of the call app’s window with the meeting, on this Mac only. If the app has several windows, Myna asks which one. The picture stands still while that window is minimised or fully covered. Up to about 450 MB an hour. Needs Screen Recording.</span></span>
+        <input id="video" type="checkbox" role="switch" class="switch" checked={notes.video ?? false} onchange={(e) => video(e.currentTarget.checked)} />
+      </li>
     {/if}
   </ul>
   <p class="err" role="status">{rec.error}</p>
@@ -108,6 +117,6 @@
   {@render models()}
   <section aria-labelledby="perm-h">
     <h2 id="perm-h">Permissions</h2>
-    <ul class="list"><Permissions initial={perms} kinds={["mic", "audio", ...(notes.key ? (["ax", "input"] as const) : [])]} rows shortcut /></ul>
+    <ul class="list"><Permissions initial={perms} kinds={["mic", "audio", ...(notes.video ? (["screen"] as const) : []), ...(notes.key ? (["ax", "input"] as const) : [])]} rows shortcut /></ul>
   </section>
 {/if}

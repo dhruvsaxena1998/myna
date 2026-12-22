@@ -47,9 +47,8 @@ pub fn ns(w: &WebviewWindow) -> Option<&NSWindow> {
     w.ns_window().ok().map(|p| unsafe { &*p.cast::<NSWindow>() })
 }
 
-/// Puts the pill window on screen for good. Runs on the main thread, in setup.
-pub fn setup(w: &WebviewWindow) {
-    let Some(ns) = ns(w) else { return };
+/// Makes a window one that floats over every app and never takes the focus from it. On the main thread, in setup.
+fn panel(ns: &NSWindow) {
     // A non-activating panel: a click on 👍/👎 leaves the app being typed into frontmost and focused.
     // Same as tauri-nspanel: swap the class, since only an NSPanel honours NonactivatingPanel.
     // SAFETY: raw object_setClass, as tauri-nspanel does: tao's window class is 8 bytes bigger (its own ivar),
@@ -69,12 +68,56 @@ pub fn setup(w: &WebviewWindow) {
             eprintln!("dictation: the pill can't stop a click activating Myna on this macOS");
         }
     }
-    ns.setIgnoresMouseEvents(true);
     ns.setLevel(NSStatusWindowLevel);
     ns.setCollectionBehavior(B::CanJoinAllSpaces | B::FullScreenAuxiliary | B::Stationary | B::IgnoresCycle);
     ns.setHidesOnDeactivate(false);
+}
+
+/// Puts the pill window on screen for good. Runs on the main thread, in setup.
+pub fn setup(w: &WebviewWindow) {
+    let Some(ns) = ns(w) else { return };
+    panel(ns);
+    ns.setIgnoresMouseEvents(true);
     ns.orderFrontRegardless();
     observe_screens(w.app_handle().clone());
+}
+
+/// Readies the window picker, hidden. Runs on the main thread, in setup.
+pub fn setup_picker(w: &WebviewWindow) {
+    if let Some(ns) = ns(w) {
+        panel(ns);
+    }
+}
+
+/// The pill's row, and the gap between it and the window picker.
+const ROW: f64 = 48.0;
+
+/// Shows the window picker beside the pill, on the side away from the screen's edge, or hides it.
+pub fn picker(app: &AppHandle, on: bool) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let window = |l| handle.get_webview_window(l);
+        let (Some(pill), Some(picker)) = (window("pill"), window("picker")) else { return };
+        let (Some(pill), Some(ns), Some(mtm)) = (ns(&pill), ns(&picker), MainThreadMarker::new()) else { return };
+        if !on {
+            return ns.orderOut(None);
+        }
+        let (p, size) = (pill.frame(), ns.frame().size);
+        let screens = NSScreen::screens(mtm);
+        let Some(visible) = screens.iter().find(|s| holds(s.frame(), centre_of(p))).or_else(|| screens.firstObject()).map(|s| s.visibleFrame()) else { return };
+        let to = beside(p, size, visible);
+        ns.setFrameOrigin(to);
+        ns.orderFrontRegardless();
+    });
+}
+
+/// Where a window of `size` goes beside the pill's window `pill`: above a pill at the bottom, below one at the top.
+fn beside(pill: NSRect, size: NSSize, visible: NSRect) -> NSPoint {
+    let top = centre_of(pill).y > centre_of(visible).y;
+    let x = pill.origin.x + (pill.size.width - size.width) / 2.0;
+    let y = if top { pill.origin.y + pill.size.height - 2.0 * MARGIN - ROW - size.height } else { pill.origin.y + 2.0 * MARGIN + ROW };
+    let (dx, dy) = clamp(NSRect::new(NSPoint::new(x, y), size), visible);
+    NSPoint::new(x + dx, y + dy)
 }
 
 /// Moves the pill window to `place` ("bottom", "top-right", ...) on the focused screen: the one holding the
@@ -316,7 +359,7 @@ fn attribute(element: &Owned, name: &str) -> Option<Owned> {
     let mut out: *const c_void = std::ptr::null();
     // SAFETY: `element` is a live AXUIElement, `key` a live CFString and `out` a valid pointer.
     let err = unsafe { AXUIElementCopyAttributeValue(element.0, core_foundation::base::TCFType::as_concrete_TypeRef(&key).cast(), &mut out) };
-    (err == 0 && !out.is_null()).then_some(Owned(out))
+    (err == 0 && !out.is_null()).then(|| Owned(out)) // not then_some: that makes and drops an Owned of null when the read fails
 }
 
 /// Reads the AXValue `v` as a pair of numbers: `kind` 1 is a CGPoint, 2 a CGSize.
@@ -727,6 +770,16 @@ mod tests {
         NSPoint::new(x, y)
     }
 
+    #[test]
+    fn the_picker_sits_beside_the_pill_and_stays_on_the_screen() {
+        let (screen, size) = (r(0.0, 0.0, 1512.0, 900.0), NSSize::new(496.0, 340.0));
+        let pill = |place| frame(screen, place, NSSize::new(496.0, 186.0));
+        assert_eq!(beside(pill("bottom"), size, screen), NSPoint::new(508.0, 80.0));
+        assert_eq!(beside(pill("top"), size, screen), NSPoint::new(508.0, 492.0));
+        let right = beside(pill("bottom-right"), size, screen);
+        assert!(right.x + size.width <= 1512.0);
+    }
+
     // AC18
     #[test]
     fn an_accessibility_point_is_flipped_with_the_first_screens_height() {
@@ -743,6 +796,13 @@ mod tests {
         assert_eq!(screen_of(Some(pt(2000.0, 500.0)), &f, 0), 1, "inside the second screen");
         assert_eq!(screen_of(Some(pt(100.0, 100.0)), &f, 1), 0, "inside the first screen, whatever the main one is");
         assert_eq!(screen_of(Some(pt(1440.0, 10.0)), &f, 0), 1, "the right edge of a frame is not inside it");
+    }
+
+    #[test]
+    fn an_attribute_that_cant_be_read_is_none() {
+        // SAFETY: a Create call; no process has this pid, so every read of it fails.
+        let nobody = Owned(unsafe { AXUIElementCreateApplication(i32::MAX) });
+        assert!(attribute(&nobody, "AXFocusedWindow").is_none());
     }
 
     // AC20

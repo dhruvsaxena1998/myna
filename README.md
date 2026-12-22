@@ -29,7 +29,8 @@ Not built yet. The stories are in [`docs/wiki/product/stories/`](docs/wiki/produ
 - Muted in the call, not recorded: while Google Meet or the Gather app shows you muted, your side of the recording is silence and the other side keeps recording. The pill says "Muted in <app>". When the call ends, recording stops at once and the pill asks whether to keep going. When the same app is in a call again within 30 seconds, the pill asks whether to resume that recording or start a new one. Calls on AirPods record the other side cleanly, and a mic that Safari or another WebKit browser turns down during a call is raised back to a normal level.
 - Speakers and transcripts
 - Browser extension for Google Meet and Teams
-- Screenshots and window video
+- Window video of the call (Settings › Meeting notes › Record the call’s window, off by default): a video of the call app's window, never the whole screen, played in step with the audio on the meeting page. With several windows of the app open, you pick one from previews. A covered or minimised window pauses the picture.
+- Screenshots of the meeting window
 - Folders
 - Summary and transcript cleanup
 - Chat

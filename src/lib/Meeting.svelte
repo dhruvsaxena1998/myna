@@ -74,6 +74,15 @@
   let length = $state(page.duration_ms ?? 0); // the page is remade for each meeting
   let audioErr = $state("");
   let until: number | null = null; // a speaker's clip stops here, ms
+  // The window video, muted: the audio leads and the picture follows it, so a video that ends early never cuts the sound.
+  let stage = $state<HTMLElement>();
+  let video = $state<HTMLVideoElement>();
+  let videoGone = $state(false); // its file can't be played
+  function follow(slack = 0) {
+    if (!video || !isFinite(video.duration)) return;
+    const to = Math.min(at / 1000, video.duration);
+    if (Math.abs(video.currentTime - to) > slack) video.currentTime = to;
+  }
   async function play(from?: number, to?: number) {
     if (!audio) return;
     (audioErr = ""), (until = to ?? null);
@@ -375,6 +384,7 @@
     if (e.key === "Escape" && !e.defaultPrevented && (pop || spk || deleting)) return void (e.preventDefault(), (pop = ""), (spk = null), (deleting = false));
     // Esc goes back and Space plays, unless something else wants the key: a field, an open menu, a modifier.
     const t = e.target as Element;
+    if (e.key === "Escape" && document.fullscreenElement) return; // it leaves full screen, not the meeting
     if (e.defaultPrevented || pop || e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]") || document.querySelector(":popover-open")) return;
     if (e.key === "Escape" && draft === null) (e.preventDefault(), onback());
     else if (e.key === " " && !t.closest("button, a, [role^=menuitem]") && !writing(page)) (e.preventDefault(), paused ? play() : audio?.pause());
@@ -483,7 +493,7 @@
     <button class="btn" aria-pressed={panel && tab === "transcript"} onclick={() => open("transcript")}>{@render icon('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>')}Transcript</button>
   {/if}
   {#if deleting}
-    <span class="del-ask">Delete this meeting and its audio?</span>
+    <span class="del-ask">Delete this meeting and its {page.video ? "audio and video" : "audio"}?</span>
     <button class="btn" use:focusOn onclick={() => (deleting = false)}>Cancel</button>
     <button class="btn danger" onclick={remove}>Delete</button>
   {:else if !writing(page) && !busy}
@@ -516,18 +526,31 @@
       {#if unsaved}<p class="note">{unsaved}</p>{/if}
       {#if mdNote}<p class="note">{mdNote}</p>{/if}
       {#if !writing(page)}
-        <div class="player" role="group" aria-label="Meeting audio">
+        <div class="stage" class:film={page.video && !videoGone} bind:this={stage}>
+        {#if page.video && !videoGone}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Play is the button under it) -->
+          <video bind:this={video} src={convertFileSrc(`video-${page.id}`, "meeting")} muted playsinline preload="metadata" aria-label="Video of the call’s window"
+            onclick={() => (paused ? play() : audio?.pause())} onloadedmetadata={() => follow()} onerror={() => (videoGone = true)}></video>
+        {/if}
+        <div class="player" role="group" aria-label={page.video && !videoGone ? "Meeting video" : "Meeting audio"}>
           <!-- svelte-ignore a11y_media_has_caption -->
-          <audio bind:this={audio} {src} preload="metadata" onplay={() => (paused = false)} onpause={() => (paused = true)} onended={() => (paused = true)}
-            ontimeupdate={() => { at = audio!.currentTime * 1000; if (until !== null && at >= until) (until = null), audio!.pause(); }} onloadedmetadata={() => isFinite(audio!.duration) && (length = audio!.duration * 1000)}></audio>
+          <audio bind:this={audio} {src} preload="metadata" onplay={() => ((paused = false), follow(), video?.play().catch(() => {}))} onpause={() => ((paused = true), video?.pause())} onended={() => ((paused = true), video?.pause())} onseeked={() => ((at = audio!.currentTime * 1000), follow())}
+            ontimeupdate={() => { at = audio!.currentTime * 1000; follow(0.25); if (until !== null && at >= until) (until = null), audio!.pause(); }} onloadedmetadata={() => isFinite(audio!.duration) && (length = audio!.duration * 1000)}></audio>
           <button class="btn icon" aria-label={paused ? "Play" : "Pause"} onclick={() => (paused ? play() : audio?.pause())}>
             {@render icon(paused ? '<path d="M8 5.5v13l10.5-6.5z"/>' : '<path d="M8 5v14M16 5v14"/>')}
           </button>
           <span class="ptime">{clock(at)}</span>
           <input type="range" aria-label="Position" min="0" max={Math.max(1, length)} step="1000" value={at}
-            oninput={(e) => { at = +e.currentTarget.value; if (src && audio) audio.currentTime = at / 1000; }} />
+            oninput={(e) => { at = +e.currentTarget.value; if (src && audio) audio.currentTime = at / 1000; else follow(); }} />
           <span class="ptime">{clock(length)}</span>
+          {#if page.video && !videoGone}
+            <button class="btn icon" aria-label="Full screen" title="Full screen" onclick={() => (document.fullscreenElement ? document.exitFullscreen() : stage?.requestFullscreen())?.catch(() => {})}>
+              {@render icon('<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>')}
+            </button>
+          {/if}
         </div>
+        </div>
+        {#if videoGone}<p class="note">The video couldn’t be played.</p>{/if}
         {#if audioErr}<p class="err" role="status">{audioErr}</p>{/if}
       {/if}
       <p class="err" role="status">{error || failed}</p>
@@ -709,6 +732,11 @@
   .at:hover time { color: var(--accent-text); }
   .at:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
   .seg.playing { margin: 0 calc(-1 * var(--sp-2)); padding-left: var(--sp-2); padding-right: var(--sp-2); border-radius: var(--r-md); background: var(--fill-hover); box-shadow: inset 2px 0 0 var(--accent); }
+  .stage.film { max-width: 720px; margin-top: var(--sp-3); }
+  .stage video { display: block; width: 100%; aspect-ratio: 16 / 9; background: black; border-radius: var(--r-md); }
+  .stage.film .player { max-width: none; }
+  .stage:fullscreen { max-width: none; margin: 0; display: flex; flex-direction: column; padding: var(--sp-4); background: var(--bg-content); box-sizing: border-box; }
+  .stage:fullscreen video { flex: 1; min-height: 0; aspect-ratio: auto; object-fit: contain; }
   .player { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); max-width: 520px; }
   .player input { flex: 1; min-width: 0; accent-color: var(--accent); }
   .ptime { color: var(--text-3); font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; }

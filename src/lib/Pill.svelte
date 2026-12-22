@@ -36,6 +36,7 @@
     {:else if kind === "play"}<path class="fill" d="M8 5.5v13l10.5-6.5z" />
     {:else if kind === "stop"}<rect class="fill" x="7" y="7" width="10" height="10" rx="1.5" />
     {:else if kind === "min"}<path d="M6 12h12" />
+    {:else if kind === "window"}<rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 9.5h17" />
     {:else if kind === "x"}<path d="M7 7l10 10M17 7 7 17" />{/if}
   </svg>
 {/snippet}
@@ -98,6 +99,7 @@
     {:else if k === "fix"}{@render ib("Bad dictation", "down", "down", "Bad dictation", true)}{@render tb("Fix it", "fix", "primary")}
     {:else if k.startsWith("rec") || k.startsWith("paused")}
       {@render ib("Hide recording pill", "min", "hide", "Hide (click it to bring it back)")}
+      {#if k.includes("-video")}{@render ib("Choose the window to record", "window", "video", "Choose the window to record")}{/if}
       {#if k.startsWith("paused")}{@render ib("Resume recording", "play", "pause", "Resume")}{:else}{@render ib("Pause recording", "pause", "pause", "Pause")}{/if}
       {#if k.endsWith("-stop")}{@render tb("Stop?", "stop", "danger", "Stop recording now")}{:else}{@render ib("Stop recording", "stop", "stop", "Stop")}{/if}
     {:else if k === "call"}{@render tb("Start notes", "start", "primary")}{@render ib("Dismiss", "x", "close")}
