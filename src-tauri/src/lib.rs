@@ -46,6 +46,7 @@ mod vad;
 mod voice;
 mod voz;
 mod who;
+mod window_video;
 
 use rusqlite::Connection;
 use std::collections::HashMap;
@@ -470,7 +471,7 @@ fn permissions_state() -> permissions::State {
     permissions::state()
 }
 
-/// Asks macOS for `kind` ("mic", "ax", "audio" or "input"); answers once there's a new state to read.
+/// Asks macOS for `kind` ("mic", "ax", "audio", "input" or "screen"); answers once there's a new state to read.
 #[tauri::command]
 async fn permission_ask(kind: String) {
     match asks(&kind, permissions::mic()) {
@@ -479,6 +480,7 @@ async fn permission_ask(kind: String) {
         Asks::Audio => permissions::ask_audio(),
         Asks::Ax => permissions::ask_ax(),
         Asks::Input => permissions::ask_input(),
+        Asks::Screen => permissions::ask_screen(),
     }
 }
 
@@ -490,6 +492,7 @@ enum Asks {
     Audio,
     Ax,
     Input,
+    Screen,
 }
 
 fn asks(kind: &str, mic: permissions::Mic) -> Asks {
@@ -498,6 +501,7 @@ fn asks(kind: &str, mic: permissions::Mic) -> Asks {
         ("mic", _) => Asks::Pane("Privacy_Microphone"),
         ("audio", _) => Asks::Audio,
         ("input", _) => Asks::Input,
+        ("screen", _) => Asks::Screen,
         _ => Asks::Ax,
     }
 }
@@ -874,22 +878,30 @@ async fn meeting_audio(s: tauri::State<'_, Arc<MeetingSession>>, id: i64) -> Res
     tauri::async_runtime::spawn_blocking(move || s.audio(id)).await.map_err(|e| e.to_string())?.map(|_| ())
 }
 
-/// `meeting://localhost/<id>`: a meeting's mixed audio for Play. Tauri's asset protocol cuts every range to 1 MB, and
+/// The most of a window video sent at once: more than the sample table of a meeting of several hours.
+const PIECE: u64 = 32_000_000;
+
+/// `meeting://localhost/<id>`: a meeting's mixed audio for Play, and `video-<id>` its window video. Tauri's asset protocol cuts every range to 1 MB, and
 /// WebKit gives up on a meeting past about 90 minutes, whose sample table it asks for in one bigger piece.
 fn meeting_audio_scheme(ctx: tauri::UriSchemeContext<'_, Wry>, req: tauri::http::Request<Vec<u8>>, res: tauri::UriSchemeResponder) {
     use std::io::{Read, Seek, SeekFrom};
     use tauri::http::{header::*, Response};
     let s = ctx.app_handle().state::<Arc<MeetingSession>>().inner().clone();
-    let id = req.uri().path().trim_start_matches('/').parse::<i64>();
+    let path = req.uri().path().trim_start_matches('/');
+    let (video, id) = path.strip_prefix("video-").map_or((false, path), |id| (true, id));
+    let id = id.parse::<i64>();
     let range = req.headers().get(RANGE).and_then(|r| r.to_str().ok()).map(str::to_owned);
     tauri::async_runtime::spawn_blocking(move || {
         let reply = (|| -> Result<Response<Vec<u8>>, String> {
-            let path = s.audio(id.map_err(|_| "No such meeting.".to_string())?)?;
+            let id = id.map_err(|_| "No such meeting.".to_string())?;
+            let path = if video { s.video_file(id).ok_or("This meeting has no video.")? } else { s.audio(id)? };
             let mut f = std::fs::File::open(&path).map_err(|e| e.to_string())?;
             let len = f.metadata().map_err(|e| e.to_string())?.len();
             let mime = audio_mime(&path);
             let r = Response::builder().header(CONTENT_TYPE, mime).header(ACCEPT_RANGES, "bytes");
-            let (r, start, end) = match range.as_deref().map(|h| byte_range(h, len)) {
+            // A video is read in pieces, since it can be hundreds of MB: WebKit asks for the rest.
+            let piece = |a: u64, b: u64| if video { b.min(a + PIECE - 1) } else { b };
+            let (r, start, end) = match range.as_deref().map(|h| byte_range(h, len).map(|(a, b)| (a, piece(a, b)))) {
                 None => (r.status(200), 0, len),
                 Some(Some((a, b))) => (r.status(206).header(CONTENT_RANGE, format!("bytes {a}-{b}/{len}")), a, b + 1),
                 Some(None) => return Ok(Response::builder().status(416).header(CONTENT_RANGE, format!("bytes */{len}")).body(vec![]).unwrap()),
@@ -903,7 +915,11 @@ fn meeting_audio_scheme(ctx: tauri::UriSchemeContext<'_, Wry>, req: tauri::http:
 }
 
 fn audio_mime(path: &std::path::Path) -> &'static str {
-    if path.extension().is_some_and(|e| e == "m4a") { "audio/mp4" } else { "audio/wav" }
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("m4a") => "audio/mp4",
+        Some("mp4") => "video/mp4",
+        _ => "audio/wav",
+    }
 }
 
 /// The first range a `Range` header asks for, inclusive, sent whole: none when it can't be met.
@@ -1019,8 +1035,9 @@ fn speaker_rename(app: AppHandle, d: tauri::State<Data>, id: i64, from: String, 
 
 /// One meeting and its transcript, for its page.
 #[tauri::command]
-fn meeting_page(d: tauri::State<Data>, id: i64) -> Result<meeting::Page, String> {
-    meeting::page(&d.db.lock().unwrap(), id)
+fn meeting_page(d: tauri::State<Data>, s: tauri::State<Arc<MeetingSession>>, id: i64) -> Result<meeting::Page, String> {
+    let page = meeting::page(&d.db.lock().unwrap(), id)?;
+    Ok(meeting::Page { video: s.video_file(id).is_some(), ..page })
 }
 
 /// The recording in progress, `{ id, started, source, mic }` (source: the app on the call, once heard), for the Meetings
@@ -1199,6 +1216,63 @@ fn watch_mic_button(app: AppHandle) {
             }
         }
     });
+}
+
+type Video = Arc<Mutex<window_video::Video>>;
+
+/// Records the call's window beside the meeting, on its own thread: a slow capture never holds up the audio.
+fn watch_video(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let on = meeting::get(&app.state::<Data>().db.lock().unwrap()).is_ok_and(|n| n.on && n.video);
+        let call = app.state::<Calls>().0.lock().unwrap().app();
+        // Safari's audio can show up as its WebKit GPU process, which has no windows.
+        let call = call.map(|(b, _)| if b == "com.apple.WebKit.GPU" { "com.apple.Safari".into() } else { b });
+        let meeting = app.state::<Arc<MeetingSession>>().filmed();
+        let dictating = app.state::<Arc<Session>>().busy();
+        let state = app.state::<Video>();
+        let mut video = state.lock().unwrap();
+        video.dictating = dictating;
+        let todo = video.poll(meeting, on, call);
+        drop(video);
+        video_do(&app, todo);
+    });
+}
+
+fn video_do(app: &AppHandle, todo: Vec<window_video::Do>) {
+    use window_video::Do;
+    for d in todo {
+        match d {
+            Do::Status(s) => {
+                let _ = app.emit_to("pill", "window-video", s);
+            }
+            Do::Ask(windows) => {
+                let _ = app.emit_to("picker", "window-pick", windows);
+                pill::picker(app, true);
+            }
+            Do::Close => pill::picker(app, false),
+        }
+    }
+}
+
+/// A window picked in the window picker; none is No video, for the rest of this meeting.
+#[tauri::command]
+async fn video_pick(app: AppHandle, window: Option<u32>) {
+    let todo = app.state::<Video>().lock().unwrap().pick(window);
+    video_do(&app, todo);
+}
+
+/// The pill's window button: the picker again.
+#[tauri::command]
+async fn video_change(app: AppHandle) {
+    app.state::<Video>().lock().unwrap().change();
+}
+
+/// The picker put away with nothing picked: the pill's window button brings it back.
+#[tauri::command]
+fn video_later(app: AppHandle) {
+    app.state::<Video>().lock().unwrap().later();
+    pill::picker(&app, false);
 }
 
 /// "Start notes" on the Meeting detected offer.
@@ -1842,7 +1916,7 @@ fn open_update(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![pill::pill_frame, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, cli_get, cli_install, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_offered, meeting_stt_unsaved, meeting_stt_local, meeting_stt_endpoint, meeting_stt_remove, meeting_stt_choose, meeting_stt_skip, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, call_resume, call_new, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
+        .invoke_handler(tauri::generate_handler![pill::pill_frame, dictation_fix, fix_take, debug_on, ai_get, ai_add, ai_remove, ai_order, ai_set, ai_models, ai_test, ai_test_draft, ai_decide_models, ai_decide_set, ai_decide, ai_log_list, ai_log_get, ai_log_clear, storage_status, storage_reveal, models_list, model_select, model_download, model_cancel, model_delete, model_add, permissions_state, permission_ask, stt_unload_get, stt_unload_set, pill_look_get, pill_look_set, look_get, look_set, glass_set, voice_get, voice_set, rules_get, rules_set, cleanup_get, cleanup_set, cleanup_spell, traces_list, traces_all, trace_get, trace_delete, traces_clear, history_keep_get, history_keep_set, feedback_set, fixes_get, fix_add, fix_dismiss, feedback_export, text_copy, agents_read_get, agents_read_set, cli_get, cli_install, markdown_get, markdown_set, markdown_pick, markdown_backfill, markdown_reveal, markdown_note, settings_open, voice_pause, meeting_get, meeting_set, meeting_text, segments_include, addon_get, addon_disconnect, addon_folder, meeting_retry, meeting_local, meeting_again, meeting_rename, folders_list, folder_create, folder_rename, folder_delete, meeting_move, folder_hint_dismiss, folder_suggest, folder_suggest_set, meeting_delete, meeting_audio, meeting_pause, meeting_stt_get, meeting_stt_offered, meeting_stt_unsaved, meeting_stt_local, meeting_stt_endpoint, meeting_stt_remove, meeting_stt_choose, meeting_stt_skip, meeting_stt_models, meeting_stt_test, meeting_open, meetings_list, meetings_search, meeting_page, speaker_rename, meeting_running, meeting_toggle, call_start, call_dismiss, call_keep, call_stop, call_resume, call_new, video_pick, video_change, video_later, summary_get, summary_pick, summary_delete, summary_edit, summary_run, summary_estimate, summary_model, chat_get, chat_clear, chat_model, chat_prefs_get, chat_prefs_set, chat_ask, summary_prefs_get, summary_prefs_set, title_prefs_get, title_prefs_set, summary_templates_get, summary_templates_set, transcript_prefs_get, transcript_prefs_set, globe_ok, globe_open, updates_get, updates_set, update_state, update_check, update_download, update_restart, update_cancel, update_open, open_link, onboarding_open, onboarding_done])
         .register_asynchronous_uri_scheme_protocol("meeting", meeting_audio_scheme)
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Updates::default())
@@ -1886,6 +1960,7 @@ pub fn run() {
                     app.manage(MeetingSession::new(Box::new(meeting_session::Mac(app.handle().clone())), db.clone(), meetings, second, std::time::Duration::from_secs(10)));
                     let handle = app.handle().clone();
                     app.manage(Calls(Mutex::default(), Mutex::default()));
+                    app.manage::<Video>(Arc::new(Mutex::new(window_video::Video::new(Box::new(window_video::Bridge)))));
                     app.manage(addon::Addon::new(db.clone(), addon::ORIGIN, &addon::PORTS, move |e| on_addon(&handle, e)));
                     let handle = app.handle().clone();
                     ai_log::on_append(move |s| {
@@ -1914,6 +1989,9 @@ pub fn run() {
                         if let Ok(look) = look {
                             pill::place_on(app.handle(), look.place, pill::Which::Main);
                         }
+                    }
+                    if let Some(w) = app.get_webview_window("picker") {
+                        pill::setup_picker(&w);
                     }
                     let l = look::get(&app.state::<Data>().db.lock().unwrap(), models::macos_major());
                     if let Ok(l) = l {
@@ -2017,6 +2095,7 @@ pub fn run() {
                 app.state::<Arc<MeetingSession>>().resume();
                 watch_calls(app.handle().clone());
                 watch_mic_button(app.handle().clone());
+                watch_video(app.handle().clone());
             }
             if failed {
                 open_window(app.handle(), "settings"); // never fail silently: Settings shows the error
@@ -2045,7 +2124,12 @@ pub fn run() {
             tauri::RunEvent::Reopen { .. } => open_main(app),
             // Quit mid-recording: the watcher never sees the recording end, so the apps whose accessibility Myna
             // turned up get it back here.
-            tauri::RunEvent::Exit => calls::mic_buttons_quit(),
+            tauri::RunEvent::Exit => {
+                calls::mic_buttons_quit();
+                if let Some(v) = app.try_state::<Video>() {
+                    v.lock().unwrap().close(); // its last seconds are written, and it's closed
+                }
+            }
             _ => {}
         });
 }
@@ -2182,6 +2266,7 @@ mod tests {
         assert_eq!(asks("audio", Mic::Ask), Asks::Audio);
         assert_eq!(asks("ax", Mic::Ask), Asks::Ax);
         assert_eq!(asks("input", Mic::Ask), Asks::Input);
+        assert_eq!(asks("screen", Mic::Ask), Asks::Screen);
         assert_eq!(asks("anything", Mic::Denied), Asks::Ax);
     }
 

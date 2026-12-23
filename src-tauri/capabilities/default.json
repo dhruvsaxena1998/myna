@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window, Settings, setup, the update pop-up and the dictation pill",
+  "description": "The main window, Settings, setup, the update pop-up, the dictation pill and the window picker",
   "windows": [
     "main",
     "settings",
     "update",
     "onboarding",
-    "pill"
+    "pill",
+    "picker"
   ],
   "permissions": [
     "core:default",

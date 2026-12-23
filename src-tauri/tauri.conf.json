@@ -111,6 +111,24 @@
         }
       },
       {
+        "label": "picker",
+        "title": "Choose a window to record",
+        "url": "/picker",
+        "width": 496,
+        "height": 340,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "focus": false,
+        "acceptFirstMouse": true,
+        "contentProtected": true,
+        "visibleOnAllWorkspaces": true,
+        "skipTaskbar": true
+      },
+      {
         "label": "pill",
         "title": "Voice typing",
         "url": "/pill",

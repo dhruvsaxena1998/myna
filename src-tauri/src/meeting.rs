@@ -42,6 +42,9 @@ pub struct Notes {
     /// After a stop, the pill waits for a pick with Skip on it, even with no Endpoint saved.
     #[serde(default)]
     pub ask_write_up: bool,
+    /// Record the call's window too (`window_video.rs`).
+    #[serde(default)]
+    pub video: bool,
 }
 
 fn yes() -> bool {
@@ -59,6 +62,7 @@ pub fn get(conn: &Connection) -> Result<Notes, String> {
         stop_on_end: read_switch(conn, "meeting_stop_on_end", true).map_err(err)?,
         show_pill: read_switch(conn, "meeting_show_pill", true).map_err(err)?,
         ask_write_up: read_switch(conn, "meeting_ask_write_up", false).map_err(err)?,
+        video: read_switch(conn, "meeting_video", false).map_err(err)?,
     })
 }
 
@@ -76,6 +80,7 @@ pub fn set(conn: &Connection, n: &Notes) -> Result<(), String> {
     write_switch(conn, "meeting_stop_on_end", n.stop_on_end).map_err(err)?;
     write_switch(conn, "meeting_show_pill", n.show_pill).map_err(err)?;
     write_switch(conn, "meeting_ask_write_up", n.ask_write_up).map_err(err)?;
+    write_switch(conn, "meeting_video", n.video).map_err(err)?;
     Ok(())
 }
 
@@ -967,6 +972,25 @@ impl Meetings {
         self.paused() || self.held() || self.alone.load(std::sync::atomic::Ordering::Relaxed)
     }
 
+    /// The meeting recording now, as its window video needs it; none until the mic's first sample starts the clock.
+    pub fn filmed(&self) -> Option<crate::window_video::Meeting> {
+        let active = self.active.lock().unwrap();
+        let a = active.as_ref()?;
+        Some(crate::window_video::Meeting {
+            id: a.id,
+            file: self.dir.join("meetings").join(a.id.to_string()).join(crate::window_video::FILE),
+            origin: *a.origin.get()?,
+            held: self.paused() || self.held(),
+            over: self.alone.load(std::sync::atomic::Ordering::Relaxed),
+        })
+    }
+
+    /// Meeting `id`'s window video, if it has one. One older than the meeting is a deleted meeting's with the same id.
+    pub fn video_file(&self, id: i64) -> Option<PathBuf> {
+        let started = started(&self.db.lock().unwrap(), id).ok()?;
+        Some(self.dir.join("meetings").join(id.to_string()).join(crate::window_video::FILE)).filter(|f| f.exists() && !older(f, started))
+    }
+
     /// Holds both tracks while the pill asks, or lets them go on; false when nothing is recording.
     pub fn hold(&self, on: bool) -> bool {
         let active = self.active.lock().unwrap();
@@ -1708,6 +1732,8 @@ pub struct Page {
     pub cleanup: Option<serde_json::Value>,
     /// The Endpoint that transcribed it, `{provider, model, off, cost}` (no cost while it runs); none when the Local model did.
     pub stt: Option<serde_json::Value>,
+    /// It has a window video, at `meeting://localhost/video-<id>`.
+    pub video: bool,
 }
 
 /// Every meeting, newest first. The one still recording isn't in it: the list shows it as its live card.
@@ -1742,7 +1768,7 @@ pub fn page(db: &Connection, id: i64) -> Result<Page, String> {
     let meeting = list(db)?.into_iter().find(|m| m.id == id).ok_or("That meeting isn't there anymore.")?;
     let (cleanup, stt): (Option<String>, Option<String>) = db.query_row("SELECT cleanup, stt FROM meeting WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| format!("Couldn't read the meeting: {e}"))?;
     let json = |c: Option<String>| c.and_then(|c| serde_json::from_str(&c).ok());
-    Ok(Page { meeting, segments: lines(db, id)?, cleanup: json(cleanup), stt: json(stt) })
+    Ok(Page { meeting, segments: lines(db, id)?, cleanup: json(cleanup), stt: json(stt), video: false })
 }
 
 /// Whose call page meeting `id`'s mute state was mirrored from: the last report's, Teams if none.
@@ -2636,13 +2662,13 @@ pub(crate) mod tests {
         assert!(out(&db).contains("secret") && page(&db, 1).unwrap().segments[1].included);
         db.execute("UPDATE segment SET included = 0", []).unwrap();
         assert!(!out(&db).contains("secret"));
-        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: true, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }).unwrap();
+        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: true, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false, video: false }).unwrap();
         assert!(out(&db).contains("secret"), "the setting keeps muted lines, old meetings too");
         db.execute("INSERT INTO mute_event(meeting, at_ms, state, source) VALUES (1, 0, 'muted', 'meet')", []).unwrap();
         assert!(!out(&db).contains("secret"), "a Meet meeting goes by the Meet switch");
-        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: false, keep_meet: true, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }).unwrap();
+        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: false, keep_meet: true, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false, video: false }).unwrap();
         assert!(out(&db).contains("secret"));
-        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: true, keep_meet: true, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }).unwrap();
+        set(&db, &Notes { on: true, key: KEY.into(), keep_teams: true, keep_meet: true, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false, video: false }).unwrap();
         db.execute("INSERT INTO mute_event(meeting, at_ms, state, source) VALUES (1, 1, 'muted', 'other')", []).unwrap();
         assert!(!out(&db).contains("secret"), "no switch keeps a page this build doesn't know");
     }
@@ -2691,7 +2717,7 @@ pub(crate) mod tests {
     fn settings_default_off_and_save_only_real_shortcuts() {
         let tmp = tempfile::tempdir().unwrap();
         let conn = crate::storage::open(tmp.path()).unwrap();
-        let n = |on, key: &str| Notes { on, key: key.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false };
+        let n = |on, key: &str| Notes { on, key: key.into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false, video: false };
         assert_eq!(get(&conn), Ok(n(false, "Ctrl+Alt+KeyM")));
         set(&conn, &n(true, "")).unwrap();
         assert_eq!(get(&conn), Ok(n(true, "")));
@@ -2727,7 +2753,7 @@ pub(crate) mod tests {
         for (k, v) in [("meeting_on", "yes"), ("meeting_keep_teams", "true"), ("meeting_key", "")] {
             conn.execute("INSERT INTO setting(key, value) VALUES (?1, ?2)", [k, v]).unwrap();
         }
-        assert_eq!(get(&conn), Ok(Notes { on: false, key: "".into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false }), "unknown switches are off; \"\" stays no shortcut");
+        assert_eq!(get(&conn), Ok(Notes { on: false, key: "".into(), keep_teams: false, keep_meet: false, offer_calls: true, stop_on_end: true, show_pill: true, ask_write_up: false, video: false }), "unknown switches are off; \"\" stays no shortcut");
         // Today a stored shortcut is returned as saved, even one this build can't parse.
         conn.execute("UPDATE setting SET value = 'Alt+Nope' WHERE key = 'meeting_key'", []).unwrap();
         assert_eq!(get(&conn).unwrap().key, "Alt+Nope");

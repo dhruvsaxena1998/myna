@@ -3,7 +3,7 @@
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import Pill from "$lib/Pill.svelte";
-  import { WAVE, shown, style, words, type Look, type Shown } from "$lib/pillState";
+  import { WAVE, shown, style, words, type Look, type Shown, type Video } from "$lib/pillState";
   import { rect, reporter, type Frame } from "$lib/pillFrame";
   import { spoken } from "$lib/shortcut";
   import { left as secsTo, type SttAsk } from "$lib/meetings"; // `left` is the dictation pill's
@@ -39,6 +39,7 @@
   // A meeting just stopped: Local or the saved Endpoint (#478). The backend counts down and ends it; shown whatever showPill says.
   let choice = $state<SttAsk | null>(null);
   let stopAsk = $state(false);
+  let video = $state<Video | null>(null); // the recording's window video
   // Ask how it went: the thumbs for the dictation just added, then "Fix it" after a thumbs down.
   let ask = $state<{ trace: number; rated: "up" | "down" | null } | null>(null);
 
@@ -46,7 +47,7 @@
   const tapLeft = $derived(dict.state === "listening" && dict.limit && !dict.hold && dict.limit - secs <= 30 ? Math.max(0, dict.limit - secs) : null);
   const dictation = $derived<Shown | null>(on ? (dict.state === "listening" ? { ...dict, left: tapLeft } : dict) : null);
   // The state to draw: shown() picks it (src/lib/pillState.ts).
-  const cur = $derived(shown({ dictation, ask: ask && { rated: ask.rated }, meeting: meetStarted !== null ? { started: meetStarted, words: meetWords, muted } : null, call, choice, notes, showPill, mini, paused, stopAsk }));
+  const cur = $derived(shown({ dictation, ask: ask && { rated: ask.rated }, meeting: meetStarted !== null ? { started: meetStarted, words: meetWords, muted } : null, call, choice, notes, showPill, mini, paused, stopAsk, video }));
   // While the pill goes, the last state stays drawn, with no button: a going pill takes no click, so a button there would take none.
   let last: Shown = { state: "listening", hold: true, key: "Alt+Space", left: null };
   const draw = $derived.by(() => ((last = cur ?? last), last));
@@ -134,6 +135,7 @@
     else if (name === "hide") mini = true;
     else if (name === "pause") pause();
     else if (name === "stop") stop();
+    else if (name === "video") invoke("video_change").catch(() => {});
     else if (name === "start") callDo("call_start");
     else if (name === "keep") callDo("call_keep");
     else if (name === "stop-now") callDo("call_stop");
@@ -187,6 +189,7 @@
         if (payload.state === "done") notesHide = setTimeout(() => (notes = null), 8000); // a failure stays until it's dealt with
       }),
       listen<NonNullable<typeof call> | { state: "none" }>("call", ({ payload }) => (call = payload.state === "none" ? null : payload)),
+      listen<Video | { state: "none" }>("window-video", ({ payload }) => (video = payload.state === "none" ? null : payload)),
       listen<number>("dictation-ask", ({ payload }) => ((ask = { trace: payload, rated: null }), (on = true), close(4000))),
       // Over the buttons (pill.rs tells us; the page can't see the pointer leave): up to 8 s, then 1.5 s after leaving. Never for good.
       listen<boolean>("pill-hover", ({ payload }) => ask && ask.rated !== "up" && close(payload ? 8000 : 1500)),

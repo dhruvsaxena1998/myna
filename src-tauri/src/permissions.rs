@@ -35,16 +35,35 @@ pub struct State {
     pub audio: Audio,
     /// Input Monitoring, so the event tap hears a shortcut with a key in it (#505).
     pub input: bool,
+    /// Screen Recording, for a meeting's window video. A yes given while Myna runs may count only after a restart.
+    pub screen: bool,
 }
 
 pub fn state() -> State {
-    State { mic: mic(), ax: ax(), audio: audio(), input: input() }
+    State { mic: mic(), ax: ax(), audio: audio(), input: input(), screen: screen() }
 }
 
 #[link(name = "IOKit", kind = "framework")]
 unsafe extern "C" {
     fn IOHIDCheckAccess(request: u32) -> u32;
     fn IOHIDRequestAccess(request: u32) -> bool;
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGPreflightScreenCaptureAccess() -> bool;
+    fn CGRequestScreenCaptureAccess() -> bool;
+}
+
+pub fn screen() -> bool {
+    unsafe { CGPreflightScreenCaptureAccess() }
+}
+
+/// macOS's pop-up the first time, then the Screen Recording pane.
+pub fn ask_screen() {
+    if !unsafe { CGRequestScreenCaptureAccess() } {
+        open_pane("Privacy_ScreenCapture");
+    }
 }
 
 /// `kIOHIDRequestTypeListenEvent`, and `kIOHIDAccessTypeGranted`.
@@ -162,10 +181,10 @@ mod tests {
 
     #[test]
     fn state_serialises_as_the_ui_reads_it() {
-        let s = State { mic: Mic::Allowed, ax: true, audio: Audio::Unknown, input: true };
-        assert_eq!(serde_json::to_string(&s).unwrap(), r#"{"mic":"allowed","ax":true,"audio":"unknown","input":true}"#);
-        let s = State { mic: Mic::Ask, ax: false, audio: Audio::Denied, input: false };
-        assert_eq!(serde_json::to_value(&s).unwrap(), serde_json::json!({ "mic": "ask", "ax": false, "audio": "denied", "input": false }));
+        let s = State { mic: Mic::Allowed, ax: true, audio: Audio::Unknown, input: true, screen: true };
+        assert_eq!(serde_json::to_string(&s).unwrap(), r#"{"mic":"allowed","ax":true,"audio":"unknown","input":true,"screen":true}"#);
+        let s = State { mic: Mic::Ask, ax: false, audio: Audio::Denied, input: false, screen: false };
+        assert_eq!(serde_json::to_value(&s).unwrap(), serde_json::json!({ "mic": "ask", "ax": false, "audio": "denied", "input": false, "screen": false }));
     }
 
     // AC79

@@ -1,9 +1,10 @@
 <!-- What macOS lets Myna use (prototype: obPerms rows): voice typing's, or meeting notes'. Onboarding (story 02) reuses this. -->
 <script lang="ts" module>
   /** `audio` is "unknown" when macOS gives no way to check; it asks the first time a meeting records. */
+  /** `screen`: Screen Recording, for a meeting's window video. */
   /** `input`: Input Monitoring, so the event tap hears shortcuts with a key (#505). */
-  export type Perms = { mic: "ask" | "allowed" | "denied"; ax: boolean; audio: "ask" | "allowed" | "denied" | "unknown"; input?: boolean };
-  type Kind = "mic" | "ax" | "audio" | "input";
+  export type Perms = { mic: "ask" | "allowed" | "denied"; ax: boolean; audio: "ask" | "allowed" | "denied" | "unknown"; input?: boolean; screen?: boolean };
+  type Kind = "mic" | "ax" | "audio" | "input" | "screen";
 </script>
 
 <script lang="ts">
@@ -45,6 +46,7 @@
       { kind: "ax" as const, title: "Accessibility", desc: !perms.ax ? ON : shortcut ? "So Myna can hear your shortcut." : "So Myna can put your words into your app.", ok: perms.ax, popup: false },
       { kind: "input" as const, title: "Input Monitoring", desc: perms.input ? "So Myna can hear a shortcut that has a key in it." : ON, ok: !!perms.input, popup: false },
       { kind: "audio" as const, title: "Screen & System Audio Recording", desc: perms.audio === "unknown" ? "Myna can’t check this one. Your Mac asks the first time you record a meeting." : "So Myna can hear the other people on a call.", ok: perms.audio === "allowed", popup: perms.audio === "ask" },
+      { kind: "screen" as const, title: "Screen Recording", desc: perms.screen ? "So Myna can record the call’s window." : "Switch Myna on in System Settings, then quit and reopen Myna.", ok: !!perms.screen, popup: false },
     ].filter((r) => kinds.includes(r.kind)),
   );
 </script>
